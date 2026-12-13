@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { flatpakId, launchCommand, launcherFolder, tvShell } from '../src/platform';
 import {
   addApp,
+  appAnswer,
   appFor,
+  appRequestFrom,
+  appsFileContent,
+  applyAppRequest,
+  APPS_FORMAT,
   appPartition,
   launcherEntry,
   launcherFileName,
@@ -197,5 +202,140 @@ describe("where an app's entry goes, and how it starts Crumpet Browser", () => {
     expect(flatpakId({ FLATPAK_ID: 'io.example.Browser' })).toBe('io.example.Browser');
     expect(flatpakId({ FLATPAK_ID: 'x; rm -rf ~' })).toBeNull();
     expect(flatpakId({})).toBeNull();
+  });
+});
+
+describe('web apps another program asks for (Crumpet Store)', () => {
+  const youtube = app({ id: 'youtube-com', url: 'https://www.youtube.com/', name: 'YouTube', launcher: true });
+
+  it('reads a request to add or remove, and nothing else', () => {
+    expect(
+      appRequestFrom([
+        '/x/crumpet-browser',
+        '--add-app=https://www.youtube.com/tv',
+        '--app-name=YouTube\nTV',
+        '--app-icon=/home/me/.cache/crumpet/icons/web-youtube.png',
+        '--app-answer-to=/tmp/answer.json',
+      ]),
+    ).toEqual({
+      op: 'add',
+      url: 'https://www.youtube.com/tv',
+      // A new line in a name would start a new key in the entry.
+      name: 'YouTube TV',
+      ownSession: false,
+      icon: '/home/me/.cache/crumpet/icons/web-youtube.png',
+      answerTo: '/tmp/answer.json',
+    });
+    expect(appRequestFrom(['--add-app=https://a.example/', '--app-own-session'])).toMatchObject({
+      ownSession: true,
+      icon: null,
+      answerTo: null,
+    });
+    expect(appRequestFrom(['--remove-app=youtube-com'])).toEqual({
+      op: 'remove',
+      which: 'youtube-com',
+      answerTo: null,
+    });
+    // Not a web address, a picture that is not a path to a PNG, an answer that is not a JSON file.
+    expect(appRequestFrom(['--add-app=file:///etc/passwd'])).toBeNull();
+    expect(appRequestFrom(['--add-app=https://a.example/', '--app-icon=icon.png'])).toMatchObject({ icon: null });
+    expect(appRequestFrom(['--add-app=https://a.example/', '--app-icon=/x/icon.svg'])).toMatchObject({ icon: null });
+    expect(appRequestFrom(['--add-app=https://a.example/', '--app-answer-to=answer.json'])).toMatchObject({
+      answerTo: null,
+    });
+    expect(appRequestFrom(['--remove-app='])).toBeNull();
+    expect(appRequestFrom(['--app=youtube-com'])).toBeNull();
+  });
+
+  it('adds a new site as an app in the app list, and gives the one there for a site it has', () => {
+    const added = applyAppRequest([], {
+      op: 'add',
+      url: 'https://www.netflix.com/',
+      name: 'Netflix',
+      ownSession: false,
+      icon: null,
+      answerTo: null,
+    });
+    expect(added).toMatchObject({ changed: true, problem: null, app: { id: 'netflix-com', launcher: true } });
+    // The person's own name and sign-ins stay; any page of the site is the same app.
+    const again = applyAppRequest([youtube], {
+      op: 'add',
+      url: 'https://youtube.com/tv',
+      name: 'YouTube on TV',
+      ownSession: true,
+      icon: null,
+      answerTo: null,
+    });
+    expect(again).toMatchObject({ changed: false, app: youtube });
+    expect(again.list).toEqual([youtube]);
+    // On Home but not in the app list: it is put there.
+    const homeOnly = applyAppRequest([{ ...youtube, launcher: false }], {
+      op: 'add',
+      url: 'https://www.youtube.com/',
+      name: '',
+      ownSession: false,
+      icon: null,
+      answerTo: null,
+    });
+    expect(homeOnly).toMatchObject({ changed: true, app: { id: 'youtube-com', launcher: true } });
+  });
+
+  it('removes by id or by any address of the site, and removing what is not there is no change', () => {
+    const answerTo = null;
+    expect(applyAppRequest([youtube], { op: 'remove', which: 'youtube-com', answerTo })).toMatchObject({
+      list: [],
+      app: youtube,
+      changed: true,
+    });
+    expect(
+      applyAppRequest([youtube], { op: 'remove', which: 'https://youtube.com/watch?v=1', answerTo }),
+    ).toMatchObject({ list: [], changed: true });
+    expect(applyAppRequest([youtube], { op: 'remove', which: 'netflix-com', answerTo })).toMatchObject({
+      list: [youtube],
+      app: null,
+      changed: false,
+      problem: null,
+    });
+  });
+
+  it('says when the list is full', () => {
+    const full = Array.from({ length: MAX_APPS }, (_, i) => app({ id: `a${i}`, url: `https://a${i}.example/` }));
+    const req = {
+      op: 'add',
+      url: 'https://new.example/',
+      name: 'New',
+      ownSession: false,
+      icon: null,
+      answerTo: null,
+    } as const;
+    const result = applyAppRequest(full, req);
+    expect(result).toMatchObject({ changed: false, app: null });
+    expect(appAnswer(req, result)).toEqual({
+      format: APPS_FORMAT,
+      op: 'add',
+      ok: false,
+      app: null,
+      problem: `There are already ${MAX_APPS} apps`,
+    });
+  });
+
+  it('writes the file with its format, and where each picture and entry is', () => {
+    const plain = app({ id: 'example-com', launcher: false });
+    const file = appsFileContent([youtube, plain], (id) =>
+      id === 'youtube-com' ? '/data/icons/youtube-com.png' : null,
+    );
+    expect(file).toEqual({
+      format: APPS_FORMAT,
+      apps: [
+        {
+          ...youtube,
+          icon: '/data/icons/youtube-com.png',
+          launcherFile: 'io.github.oncrumpet.browser.app-youtube-com.desktop',
+        },
+        plain,
+      ],
+    });
+    // Read back as the list it was.
+    expect(parseApps(JSON.parse(JSON.stringify(file)))).toEqual([youtube, plain]);
   });
 });

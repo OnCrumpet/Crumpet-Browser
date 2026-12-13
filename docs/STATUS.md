@@ -47,6 +47,29 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-13, later: one list of web apps with Crumpet Store, on the branch `fresh-start-home` (not released, not pushed)
+
+Crumpet Browser's `apps.json` is the one list (DECISIONS, 2026-12-13): it now
+says its format and where each app's picture and entry are, and another
+program adds or removes an app with `--add-app=` / `--remove-app=` and reads
+the answer from `--app-answer-to=`. Crumpet Store's side is not written yet
+(it is another repository's work); until it is, nothing changes for the
+Store.
+
+**Run:** `npm run check` (837 unit tests, type check, lint, layout, build,
+rule check: pass). `npm run e2e` (under xvfb, with the session's Wayland
+variables unset, or the engine looks for Wayland and every scenario fails to
+start): the same 24 checks fail as on 0.4.3 on this machine (keyring,
+profile sizes, panels over a player; not looked into), two that failed once
+under load passed when run again, and the new scenario for another
+program's requests passes, as does the same run for the commit before this. On the VM's KDE desktop: Netflix added with the Store's
+own picture while Crumpet Browser was not running (no window, done in about
+a second, entry and picture written, answer written); then, running, Prime
+Video added, YouTube asked for again (the existing app given back, name
+kept), Netflix removed by its address: Home showed each change at once,
+pictures kept. **Not run:** the Flatpak (its sandbox and `--filesystem=`
+for the answer and the picture), a real Crumpet Store asking.
+
 ## 2026-12-13: Crumpet Browser's entry shows Home on a TV, on the branch `fresh-start-home` (not released, not pushed)
 
 Andrew's report from Plasma Bigscreen, the cause and the change are in

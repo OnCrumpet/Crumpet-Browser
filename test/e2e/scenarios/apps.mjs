@@ -1,8 +1,9 @@
 // Sites added as apps.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check, sleep, until } from '../harness.mjs';
+import { appCommand, check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
 /** Whether a window of this name is on the screen, by xdotool; null where there is no xdotool to ask. */
@@ -81,16 +82,22 @@ export default async function run() {
       await page.toastText(),
       'Added "Crumpet Browser fixture: generic streaming home" to Home and to the TV\'s app list. Open it from Home to use its own sign-ins',
     );
-    const saved = JSON.parse(readFileSync(join(app.userData, 'apps.json'), 'utf8')).apps;
-    check('the app is saved', saved, [
-      {
-        id: '127-0-0-1',
-        url: `${site.origin}/home.html`,
-        name: 'Crumpet Browser fixture: generic streaming home',
-        ownSession: true,
-        launcher: true,
-      },
-    ]);
+    const savedFile = JSON.parse(readFileSync(join(app.userData, 'apps.json'), 'utf8'));
+    // It says its format, and where the picture and the entry are, for Crumpet Store to read.
+    check('the app is saved', savedFile, {
+      format: 1,
+      apps: [
+        {
+          id: '127-0-0-1',
+          url: `${site.origin}/home.html`,
+          name: 'Crumpet Browser fixture: generic streaming home',
+          ownSession: true,
+          launcher: true,
+          icon: join(app.userData, 'icons', '127-0-0-1.png'),
+          launcherFile: 'io.github.oncrumpet.browser.app-127-0-0-1.desktop',
+        },
+      ],
+    });
     const entryFile = join(app.userData, 'xdg/applications/io.github.oncrumpet.browser.app-127-0-0-1.desktop');
     const entry = existsSync(entryFile) ? readFileSync(entryFile, 'utf8') : '';
     check(
@@ -341,6 +348,90 @@ export default async function run() {
         'and its picture is a file kept in the data folder, not one inside the package',
         [icon.startsWith(app.userData), existsSync(icon)],
         [true, true],
+      );
+    },
+  );
+
+  // Crumpet Store adds and removes web apps by starting Crumpet Browser with
+  // a request (shared/apps.ts, DECISIONS 2026-12-13): with no copy running it
+  // is done with no window and the copy quits; with one running, that copy
+  // does it and Home shows it.
+  const ask = (data, args) => {
+    const [program, ...first] = appCommand;
+    execFileSync(
+      program,
+      [...first, '--automation', `--user-data-dir=${data}`, '--password-store=basic', '--disable-gpu', ...args],
+      { stdio: 'ignore', timeout: 60000, env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg') } },
+    );
+  };
+  {
+    const data = mkdtempSync(join(tmpdir(), 'longboard-e2e-'));
+    const answer = join(data, 'answer.json');
+    const started = Date.now();
+    ask(data, [`--add-app=${site.origin}/home.html`, '--app-name=Asked for', `--app-answer-to=${answer}`]);
+    const said = existsSync(answer) ? JSON.parse(readFileSync(answer, 'utf8')) : null;
+    check(
+      'asked to add an app with no copy running, it is added, with its entry, and the copy goes again',
+      [
+        said?.ok,
+        said?.app?.id,
+        JSON.parse(readFileSync(join(data, 'apps.json'), 'utf8')).apps.map((a) => a.name),
+        existsSync(join(data, 'xdg/applications/io.github.oncrumpet.browser.app-127-0-0-1.desktop')),
+        Date.now() - started < 30000,
+      ],
+      [true, '127-0-0-1', ['Asked for'], true, true],
+    );
+    rmSync(data, { recursive: true, force: true });
+  }
+  await scenario(
+    'an app asked for by another program while Crumpet Browser runs',
+    {
+      seed: (data) =>
+        writeFileSync(
+          join(data, 'apps.json'),
+          JSON.stringify({
+            apps: [{ id: 'kept', url: `${site.origin}/article.html`, name: 'Kept', ownSession: false, launcher: true }],
+          }),
+        ),
+    },
+    async (app) => {
+      // Started with nothing asked for: Home is in front.
+      const chrome = await app.chrome();
+      const tiles = () =>
+        chrome.evaluate('[...document.querySelectorAll("#apps .site")].map((t) => t.textContent.trim())');
+      await until(tiles, (t) => Array.isArray(t) && t.length === 1, 60);
+      const answer = join(app.userData, 'answer.json');
+      ask(app.userData, [
+        `--add-app=http://localhost:${new URL(site.origin).port}/`,
+        '--app-name=Other',
+        `--app-answer-to=${answer}`,
+      ]);
+      check(
+        'it is added, and Home shows it',
+        await until(tiles, (t) => Array.isArray(t) && t.some((x) => x.includes('Other')), 60),
+        ['Kept', 'Other'],
+      );
+      rmSync(answer, { force: true });
+      ask(app.userData, [`--add-app=${site.origin}/results.html`, '--app-name=Renamed', `--app-answer-to=${answer}`]);
+      await until(
+        () => existsSync(answer),
+        (there) => there,
+        60,
+      );
+      const again = JSON.parse(readFileSync(answer, 'utf8'));
+      check(
+        'a site that is already an app gives that app, as the person named it',
+        [again.ok, again.app?.name],
+        [true, 'Kept'],
+      );
+      ask(app.userData, ['--remove-app=kept']);
+      check(
+        'removed, it is gone from Home and from the app list',
+        [
+          await until(tiles, (t) => Array.isArray(t) && !t.some((x) => x.includes('Kept')), 60),
+          existsSync(join(app.userData, 'xdg/applications/io.github.oncrumpet.browser.app-kept.desktop')),
+        ],
+        [['Other'], false],
       );
     },
   );

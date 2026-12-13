@@ -17,6 +17,8 @@ const electronPath = createRequire(import.meta.url)('electron');
 const packaged = process.env.LONGBOARD_APP ? resolve(process.env.LONGBOARD_APP) : null;
 const appBinary = packaged ?? electronPath;
 const appFirst = packaged ? [] : [root];
+/** How a second copy of the app under test is started, as another program would start it. */
+export const appCommand = [appBinary, ...appFirst];
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let failures = 0;

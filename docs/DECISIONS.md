@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change](#2026-12-13-one-list-of-web-apps-crumpet-browsers-which-crumpet-store-reads-and-asks-to-change)
 - [2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front](#2026-12-13-on-a-tvs-desktop-the-window-is-hidden-not-minimised-when-another-program-comes-in-front)
 - [2026-12-11: the review's fixes: what the agent chose](#2026-12-11-the-reviews-fixes-what-the-agent-chose)
 - [2026-12-11: the TV identity carries the new name, and has not been measured with it](#2026-12-11-the-tv-identity-carries-the-new-name-and-has-not-been-measured-with-it)
@@ -105,6 +106,49 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change
+
+Andrew: "Crumpet Browser and Crumpet Store should probably communicate when
+each other makes web apps too."
+
+**What each wrote until now (read 2026-12-13):** Crumpet Browser keeps its
+apps in `apps.json` in its data folder (`{ apps: [{ id, url, name,
+ownSession, launcher }] }`), their pictures in `icons/<id>.png`, and an entry
+`io.github.oncrumpet.browser.app-<id>.desktop` that starts it with
+`--app=<id>`. Crumpet Store keeps a web app as `web:<host>` in its library
+(`~/.config/crumpet/library.json`) and writes its own entry
+`crumpet-web-<host>.desktop` that starts Crumpet Browser with `--url=`.
+Neither read the other's: a site added in one did not show in the other, and
+the same site added in both had two entries in the TV's app list.
+
+- **Decided (the coordinator's direction, the agent's details):** there is
+  one list, Crumpet Browser's `apps.json`. Crumpet Browser alone writes it.
+  It now says its format (`"format": 1`) and, for each app, where its
+  picture is (`icon`, a PNG path, when it has one) and the file name of its
+  entry (`launcherFile`, when it has one). The format number goes up only
+  when a reader would misread the file; fields may be added without it.
+- **Asking for a change:** another program starts Crumpet Browser with
+  `--add-app=<address>` (and `--app-name=`, `--app-icon=<a PNG>`,
+  `--app-own-session`) or `--remove-app=<id or address>`, with
+  `--app-answer-to=<a .json file>` for the answer (`{ format, op, ok, app,
+  problem }`). Running, Crumpet Browser does it without coming forward;
+  not running, it is started for this alone, does it with no window, and
+  quits. Adding a site that is already an app gives that app: the name the
+  person gave it and its sign-ins stay, and it is put in the app list if it
+  was not. One site is one app, by the same rule as everywhere
+  (`siteKey`: the host without `www.`). Removing takes the app's entry,
+  picture and, for an app with sign-ins of its own, what it stored.
+- **Assumption:** no question is put to the person for a change asked this
+  way. It adds a site to Home and an entry that opens it, as choosing
+  Install in the Store already did; a program on the machine could write
+  such an entry without asking anyone. The picture is read as an image and
+  written again as PNG, so a file that is not a picture is not kept.
+- **The Store's side** (its entries made before this, which it moves over
+  itself, and how it reads the file) is written for the Store's own
+  session; Crumpet Browser does not touch the Store's entries.
+- [Tried: the pure rules by unit test; the rest as the STATUS entry of the
+  same day says.]
 
 ## 2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front
 

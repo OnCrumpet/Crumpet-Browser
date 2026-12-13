@@ -121,6 +121,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
       if (core.surface === 'page') core.showHome();
     },
     handBack: core.handBack,
+    appRequest: core.appRequest,
     clearSiteData: core.clearSiteData,
   };
 }

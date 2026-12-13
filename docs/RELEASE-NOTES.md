@@ -13,6 +13,11 @@ Not yet released:
   press away, and choosing an app shows that app where you left it. While
   you are away it is not in the TV's list of open programs.
 
+- **Crumpet Store can put web apps in Crumpet Browser.** There is one list
+  of web apps, Crumpet Browser's; a store can add one to it, with its
+  picture, or remove one, and it shows on Home and in the TV's app list
+  with a single entry. (Crumpet Store does this from a later version.)
+
 New in 0.4.2:
 
 - **The menu's last two buttons can be read again.** "Quit Crumpet Browser" is

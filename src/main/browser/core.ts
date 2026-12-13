@@ -4,6 +4,7 @@
 import type { BaseWindow } from 'electron';
 import { type HandBack } from '../handback';
 import { type UserConfig } from '../../shared/config';
+import { type AppRequest } from '../../shared/apps';
 import { type ProfileStore } from '../profiles';
 import { type FilterSet } from '../adblock';
 import { type UpdateMode } from '../../shared/update';
@@ -114,6 +115,8 @@ export interface Browser {
   showHome: () => void;
   /** Opens the sign-in page for something another program asked to be handed back (main/handback.ts). */
   handBack: (ask: HandBack) => void;
+  /** Adds or removes a web app another program asked for on the command line (main/app-requests.ts). */
+  appRequest: (req: AppRequest) => void;
   /** Clears what every site has stored, for "clear when Crumpet Browser closes". */
   clearSiteData: () => Promise<void>;
 }

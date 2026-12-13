@@ -1,19 +1,21 @@
 // Web apps: a site added to Home and to the desktop's app list.
 import { app, nativeImage, session } from 'electron';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { flatpakId, launchCommand, readLauncher, removeLauncher, writeLauncher } from '../../platform';
+import { flatpakId, readLauncher, removeLauncher } from '../../platform';
 import {
   addApp,
   appFor,
+  applyAppRequest,
+  type AppRequest,
   appPartition,
-  launcherEntry,
   launcherFileName,
   removeApp,
   windowIdentity,
   type WebApp,
 } from '../../shared/apps';
 import { formerLauncherFileName, staleFormerLauncher } from '../../shared/takeover';
+import { answer, takeIcon, writeAppLauncherIn } from '../app-requests';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -28,28 +30,12 @@ export interface AppsPart {
   openApp: (id: string) => boolean;
   /** Names the window, and gives it its icon, after the app in front; Crumpet Browser's own anywhere else. */
   showIdentity: () => void;
+  /** Carries out what another program asked for on the command line (Crumpet Store adding or removing a web app). */
+  appRequest: (req: AppRequest) => void;
 }
 
 export function createApps(core: Core): AppsPart {
-  const writeAppLauncher = (item: WebApp): boolean => {
-    // With no picture of the site, Crumpet Browser's own. A copy of it is kept in
-    // the data folder: the one inside the package is at a path the desktop
-    // cannot see (a Flatpak) or one that changes at every start (an AppImage).
-    const fallbackIcon = join(core.iconsDir, 'longboard.png');
-    if (!core.iconOf(item.id)) {
-      try {
-        mkdirSync(core.iconsDir, { recursive: true });
-        copyFileSync(join(app.getAppPath(), 'assets', 'icon.png'), fallbackIcon);
-      } catch {
-        // The entry is written all the same; it will have no picture.
-      }
-    }
-    const ownIcon = core.iconOf(item.id) ? join(core.iconsDir, `${item.id}.png`) : fallbackIcon;
-    return writeLauncher(
-      launcherFileName(item.id),
-      launcherEntry(item, launchCommand(process.execPath, app.getAppPath(), app.isPackaged), ownIcon),
-    );
-  };
+  const writeAppLauncher = (item: WebApp): boolean => writeAppLauncherIn(core.iconsDir, item);
   // What Longboard, as this browser was called, wrote for the same app: its
   // folder is this browser's now, so its entry opens nothing and would sit
   // beside the new one (shared/takeover.ts). A Flatpak took no folder over
@@ -87,6 +73,8 @@ export function createApps(core: Core): AppsPart {
       core.iconData.delete(item.id);
       return;
     }
+    // The apps file says where the picture is, for Crumpet Store.
+    core.saveApps();
     let said = `Added "${item.name}" to Home`;
     if (item.launcher)
       said += writeAppLauncher(item) ? " and to the TV's app list" : ". It could not be put in the TV's app list";
@@ -118,6 +106,25 @@ export function createApps(core: Core): AppsPart {
         .catch(() => undefined);
     }
     core.notify(`Removed the app "${item.name}"`);
+  };
+  // Another program's request, made while Crumpet Browser runs: the same as
+  // when it is started for it alone (main/app-requests.ts), on the list in
+  // memory. The window is not brought forward for it.
+  const appRequest = (req: AppRequest): void => {
+    const result = applyAppRequest(core.apps, req);
+    if (result.app && req.op === 'add') {
+      const item = result.app;
+      core.apps = result.list;
+      if (req.icon && takeIcon(core.iconsDir, item.id, req.icon)) core.iconData.delete(item.id);
+      writeAppLauncher(item);
+      core.saveApps();
+      core.layout();
+    } else if (result.app) {
+      removeAppById(result.app.id);
+      // Home is drawn again without it: removed from Home itself, Home redraws on its own.
+      core.layout();
+    }
+    answer(req, result);
   };
   const openApp = (id: string): boolean => {
     const item = core.apps.find((a) => a.id === id);
@@ -153,5 +160,5 @@ export function createApps(core: Core): AppsPart {
   };
   core.eachPage((wc) => wc.on('did-navigate', () => wc === core.page && showIdentity()));
 
-  return { writeAppLauncher, addCurrentAsApp, removeAppById, openApp, showIdentity };
+  return { writeAppLauncher, addCurrentAsApp, removeAppById, openApp, showIdentity, appRequest };
 }

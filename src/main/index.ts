@@ -36,6 +36,8 @@ import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
+import { appRequestAlone } from './app-requests';
+import { appRequestFrom } from '../shared/apps';
 import { ProfileStore } from './profiles';
 import { readJson, writeJson } from './store';
 import { saveStream, Updater } from './update';
@@ -135,6 +137,14 @@ function startUrl(config: UserConfig): string | null {
 
 async function main(): Promise<void> {
   if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  // Started by another program to add or remove a web app, and for nothing
+  // else: done without a window, and Crumpet Browser goes again.
+  const appAsk = appRequestFrom(argv);
+  if (appAsk) {
+    await appRequestAlone(appAsk);
     app.quit();
     return;
   }
@@ -507,6 +517,13 @@ async function main(): Promise<void> {
   // for nothing, it shows Home, as a fresh start does: Crumpet Browser's own entry
   // means Crumpet Browser, and the site left open is one press away on Home.
   app.on('second-instance', (_event, args) => {
+    // Another program adding or removing a web app (Crumpet Store): the list
+    // changes, and the window stays as it is.
+    const appAsk = appRequestFrom(args);
+    if (appAsk) {
+      browser.appRequest(appAsk);
+      return;
+    }
     const wantedApp = args.find((a) => a.startsWith('--app='))?.slice(6);
     const given =
       args.find((a) => a.startsWith('--url='))?.slice(6) ?? args.slice(1).find((a) => /^https?:\/\//i.test(a));

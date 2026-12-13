@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { siteName } from '../../shared/address';
 import { zoomStep } from '../../shared/sites';
 import { writeJson } from '../store';
+import { appsFileContent } from '../../shared/apps';
+import { iconPathIn } from '../app-requests';
 import type { Core } from './core';
 import { PANEL_WIDTH } from './core';
 
@@ -165,7 +167,8 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     }
   };
   const saveSites = (): void => writeJson(core.sitesFile, core.sites);
-  const saveApps = (): void => writeJson(core.appsFile, { apps: core.apps });
+  // Read by Crumpet Store too (shared/apps.ts): it says where each app's picture and entry are.
+  const saveApps = (): void => writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)));
 
   const applyZoom = (): void => {
     if (core.win.isDestroyed() || core.page.isDestroyed()) return;
