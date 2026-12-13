@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front](#2026-12-13-on-a-tvs-desktop-the-window-is-hidden-not-minimised-when-another-program-comes-in-front)
 - [2026-12-11: the review's fixes: what the agent chose](#2026-12-11-the-reviews-fixes-what-the-agent-chose)
 - [2026-12-11: the TV identity carries the new name, and has not been measured with it](#2026-12-11-the-tv-identity-carries-the-new-name-and-has-not-been-measured-with-it)
 - [2026-12-10: Longboard is Crumpet Browser](#2026-12-10-longboard-is-crumpet-browser)
@@ -104,6 +105,72 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front
+
+Andrew, again (as on 2026-11-26), on Fedora Kinoite with Plasma Bigscreen:
+"Crumpet Browser shouldn't go back to the last web app you were using when
+you open it up, it should only do that if you opened that web app again."
+The change of 2026-11-26 (a second start asked for nothing shows Home) did
+not reach him, because on his TV the second start does not happen.
+
+**The cause, read and measured (2026-12-13):**
+
+- Plasma Bigscreen's homescreen (plasma-bigscreen at 88dbe1d,
+  `AppDelegate.qml` and `FavDelegate.qml`) does not start an entry whose
+  program it thinks is running: it brings that program's window back as it
+  was (`ApplicationListSearchModel::maximizeApplication`). Its Home button
+  and the remote's Home key minimise every window first (`main.qml`,
+  `minimizeAllTasks`).
+- Whether a program is running is KDE's task manager's answer, which names
+  the window after one entry. Crumpet Browser shows every site and app in
+  one window under one app id (`io.github.oncrumpet.browser`). With
+  KDE's real task manager on the VM's Plasma 6.8 (Wayland), the window was
+  named after **YouTube's entry** as soon as that entry existed (it says
+  `StartupWMClass=io.github.oncrumpet.browser`, 2026-12-11), whatever the
+  window showed; with no such entry it is named after Crumpet Browser's own
+  entry when that is called `io.github.oncrumpet.browser.desktop` (the
+  Flatpak's). Either way one entry only brings the window back as it was:
+  Crumpet Browser's showed the app last used (his report), or YouTube's
+  showed Home (reproduced with 0.4.3 by doing what Bigscreen does).
+- The entries that are started do start Crumpet Browser again, but under
+  Wayland a minimised window cannot bring itself back: `restore()`,
+  `show()` and `focus()` from the second start left it minimised, in
+  Crumpet Browser 0.4.3 and in a bare Electron 45 window alike. The engine
+  takes the launcher's activation token from the second start's
+  environment and does not pass it on. That is the "loads forever" he saw
+  in December.
+
+- **Decided (the agent, to meet Andrew's words):** on a TV's desktop, a
+  full-screen window that has lost the screen is **hidden**, not
+  minimised. With no window there, Bigscreen counts nothing as running and
+  starts whichever entry is chosen; the second start says what was asked
+  for, and showing a hidden window again works under Wayland (tried). So
+  Crumpet Browser's entry shows Home, an app's entry shows that app (a tab
+  app where it was; an app with sign-ins of its own carries on too when it
+  is still open behind Home), and the window comes back full screen. What
+  is shown is chosen before the window comes up, so the old page does not
+  flash first.
+- **How a TV's desktop is known:** Plasma Bigscreen's session sets
+  `PLASMA_PLATFORM=mediacenter` for every program (its
+  `plasma-bigscreen-common-env`). Anywhere else nothing changes: a desk
+  keeps the minimised window in its task bar. [No other TV desktop was
+  looked at.]
+- **Not changed:** the apps' entries keep `StartupWMClass`; with the window
+  hidden it no longer decides anything on a TV.
+- **Cost:** while Crumpet Browser is away it is not in Bigscreen's list of
+  open programs, so it is come back to by its entry or an app's, not from
+  that list. The page left stays loaded, silent and still, one press away
+  on Home ("Carry on").
+- **Verified:** on the VM's KDE Plasma 6.8 under Wayland, with KDE's own
+  task manager and window manager and the homescreen's own rules for
+  choosing an entry and for Home played by a script (`TasksModel`, as the
+  homescreen uses it): YouTube's entry, Home, Crumpet Browser's entry, Home,
+  YouTube's entry, repeated, showed YouTube, nothing, Home, nothing,
+  YouTube, with Crumpet Browser's entry named both as the Flatpak's and as
+  Crumpet Store names it. 0.4.3 the same way showed YouTube, nothing,
+  nothing (the window stayed minimised), nothing, Home. [Not tried on a
+  Plasma Bigscreen itself, nor with the Flatpak itself.]
 
 ## 2026-12-11: the review's fixes: what the agent chose
 

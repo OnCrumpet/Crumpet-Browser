@@ -507,13 +507,6 @@ async function main(): Promise<void> {
   // for nothing, it shows Home, as a fresh start does: Crumpet Browser's own entry
   // means Crumpet Browser, and the site left open is one press away on Home.
   app.on('second-instance', (_event, args) => {
-    // Asked for in full every time: on Wayland a window does not always know it
-    // is minimised (it was, after handing a sign-in back), and the launcher that
-    // started this again waits until the window it asked for has come up.
-    // [Tried on KDE's desktop; not on a Plasma Bigscreen, where it was reported.]
-    win.restore();
-    win.show();
-    win.focus();
     const wantedApp = args.find((a) => a.startsWith('--app='))?.slice(6);
     const given =
       args.find((a) => a.startsWith('--url='))?.slice(6) ?? args.slice(1).find((a) => /^https?:\/\//i.test(a));
@@ -523,6 +516,18 @@ async function main(): Promise<void> {
     else if (wantedApp) browser.openApp(wantedApp);
     else if (address) browser.openAddress(address);
     else browser.showHome();
+    // Then the window comes up, already showing what was asked for: a window
+    // a TV's desktop took off the screen (away.ts) does not first show what
+    // it showed before. Asked for in full every time: on Wayland a window
+    // does not always know it is minimised, and the launcher that started
+    // this again waits until the window it asked for has come up. A window
+    // that is minimised under Wayland stays so (tried on KDE, 2026-12-13);
+    // on a TV's desktop it is hidden instead, and showing it again works.
+    // [Tried on KDE's desktop with Plasma Bigscreen's own way of choosing an
+    // entry; not on a Plasma Bigscreen itself.]
+    win.restore();
+    win.show();
+    win.focus();
   });
   // New versions are looked for at start and once a day, unless Settings
   // says not to. The timer runs every hour and `updater.check` decides

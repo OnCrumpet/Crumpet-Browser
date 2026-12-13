@@ -31,6 +31,18 @@ export function removableFolders(): string[] {
   return out;
 }
 
+/**
+ * Whether the desktop is a TV's: Plasma Bigscreen, which says so to every
+ * program it starts (its session script sets PLASMA_PLATFORM=mediacenter).
+ * There, leaving a program minimises every window, and choosing a program
+ * whose window is still there only brings that window back as it was
+ * (plasma-bigscreen's AppDelegate.qml, read 2026-12-13). [No other TV
+ * desktop has been looked at.]
+ */
+export function tvShell(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (env['PLASMA_PLATFORM'] ?? '').split(':').includes('mediacenter');
+}
+
 /** The name this copy runs under as a Flatpak, or null when it is not one. */
 export function flatpakId(env: NodeJS.ProcessEnv = process.env): string | null {
   const id = env['FLATPAK_ID'];

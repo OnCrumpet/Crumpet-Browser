@@ -3,6 +3,16 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+Not yet released:
+
+- **On a TV, Crumpet Browser opens on Home, and a web app opens that app.**
+  On Plasma Bigscreen, choosing Crumpet Browser brought back the app you
+  used last, and choosing an app could bring back Home, or nothing at all.
+  Now Crumpet Browser's window leaves the screen when you go to the TV's
+  menu, so choosing Crumpet Browser shows Home, with the app you left one
+  press away, and choosing an app shows that app where you left it. While
+  you are away it is not in the TV's list of open programs.
+
 New in 0.4.2:
 
 - **The menu's last two buttons can be read again.** "Quit Crumpet Browser" is

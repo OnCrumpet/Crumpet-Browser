@@ -47,6 +47,19 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-13: Crumpet Browser's entry shows Home on a TV, on the branch `fresh-start-home` (not released, not pushed)
+
+Andrew's report from Plasma Bigscreen, the cause and the change are in
+DECISIONS, 2026-12-13. In short: on a TV's desktop (`PLASMA_PLATFORM=mediacenter`)
+the full-screen window is hidden when another program comes in front, so
+every entry starts Crumpet Browser again and shows what it names.
+
+**Run:** `npm run check` (unit tests, type check, lint, layout, build, rule
+check: pass). On the VM's KDE desktop under Wayland, the browser from source
+with Bigscreen's way of choosing an entry and going Home played by script
+against KDE's own task manager: right every time, with pictures. **Not run:**
+a real Plasma Bigscreen; the Flatpak; a packaged build.
+
 ## 2026-12-11, later: the review's findings, on the branch `review-fixes` (not released, not pushed)
 
 A review of the renamed browser (2026-12-11, kept outside the repository) found

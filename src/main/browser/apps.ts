@@ -123,8 +123,15 @@ export function createApps(core: Core): AppsPart {
     const item = core.apps.find((a) => a.id === id);
     if (!item) return false;
     // An app with a session of its own has a view of its own. Any other is a tab's page, and has one tab.
-    if (item.ownSession) core.open(item.url, false, appPartition(item));
-    else core.openAppInTab(item.url, (url) => appFor(core.apps, url)?.id === item.id);
+    if (item.ownSession) {
+      // Still open behind Home (its view stays until another place is in
+      // front): it carries on where it was, as an app in a tab does.
+      const place = appPartition(item);
+      const left = core.views.get(place)?.webContents;
+      if (core.partition === place && left && !left.isDestroyed() && appFor(core.apps, left.getURL())?.id === item.id)
+        core.showPage();
+      else core.open(item.url, false, place);
+    } else core.openAppInTab(item.url, (url) => appFor(core.apps, url)?.id === item.id);
     return true;
   };
   // The window takes the name and icon of the app in front, so the TV's

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flatpakId, launchCommand, launcherFolder } from '../src/platform';
+import { flatpakId, launchCommand, launcherFolder, tvShell } from '../src/platform';
 import {
   addApp,
   appFor,
@@ -157,6 +157,15 @@ describe("where an app's entry goes, and how it starts Crumpet Browser", () => {
     expect(launcherFolder({ ...boxed, HOST_XDG_DATA_HOME: '/elsewhere/share' }, 'linux')).toBe(
       '/elsewhere/share/applications',
     );
+  });
+
+  it("knows a TV's desktop by what Plasma Bigscreen tells the programs it starts", () => {
+    expect(tvShell({ PLASMA_PLATFORM: 'mediacenter' })).toBe(true);
+    expect(tvShell({ PLASMA_PLATFORM: 'phone:mediacenter' })).toBe(true);
+    expect(tvShell({ PLASMA_PLATFORM: 'phone' })).toBe(false);
+    expect(tvShell({ PLASMA_PLATFORM: 'mediacenterx' })).toBe(false);
+    expect(tvShell({ XDG_CURRENT_DESKTOP: 'KDE' })).toBe(false);
+    expect(tvShell({})).toBe(false);
   });
 
   it('is started the way its kind of package is started', () => {

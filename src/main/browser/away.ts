@@ -1,4 +1,5 @@
 // The window losing the screen to another program, and getting it back.
+import { tvShell } from '../../platform';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -12,7 +13,7 @@ export interface AwayPart {
 export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   // A TV shows one thing at a time. When another app comes in front: what is
   // playing is paused, by the layer, with the site's own key; the app is
-  // silenced; a fullscreen window is minimised. Sound returns with the
+  // silenced; a fullscreen window is minimised (on a TV's desktop, hidden). Sound returns with the
   // window; playback waits for the person.
   core.awayTimer = undefined;
   const away = (): void => {
@@ -27,11 +28,30 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.tellFront();
     clearTimeout(core.awayTimer);
     core.awayTimer = setTimeout(() => {
-      if (!core.win.isDestroyed() && core.win.isFullScreen() && !core.win.isFocused() && !core.win.isMinimized())
-        core.win.minimize();
+      if (core.win.isDestroyed() || !core.win.isFullScreen() || core.win.isFocused() || !core.win.isVisible()) return;
+      // On a TV's desktop the window is taken off the screen altogether, not
+      // minimised. Plasma Bigscreen, choosing an entry whose window is still
+      // there, only brings that window back as it was, and it counts this
+      // one as whichever entry names it: Crumpet Browser's own or a web
+      // app's. So Crumpet Browser came back showing the app last used, or an
+      // app's entry came back showing Home. A minimised window cannot bring
+      // itself back under Wayland either (tried on KDE, 2026-12-13: it
+      // stayed minimised). With no window there, every entry starts Crumpet
+      // Browser again, and what was asked for is what is shown.
+      if (tvShell()) {
+        hidden = true;
+        core.win.hide();
+      } else if (!core.win.isMinimized()) core.win.minimize();
     }, 700);
   };
+  // Shown again, the window does not come back full screen by itself (seen
+  // on KDE under Wayland): it is put back as it was taken off.
+  let hidden = false;
   const returned = (): void => {
+    if (hidden && core.win.isVisible()) {
+      hidden = false;
+      if (!core.win.isFullScreen()) core.win.setFullScreen(true);
+    }
     clearTimeout(core.awayTimer);
     core.awayAt = 0;
     core.windowAway = false;
