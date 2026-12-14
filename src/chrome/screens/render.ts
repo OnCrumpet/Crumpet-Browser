@@ -26,6 +26,26 @@ let drawnPanel: string | null = null;
  * when that control is still there.
  */
 export function render(): void {
+  // Home's field is kept as it is while it is typed in (home.ts), and loses
+  // the cursor as it is moved into the screen being put together: that is
+  // not leaving it, and the cursor goes back to it once it is in place.
+  const cursor = document.activeElement;
+  ui.drawing = true;
+  try {
+    draw();
+  } finally {
+    ui.drawing = false;
+  }
+  if (
+    cursor instanceof HTMLElement &&
+    cursor !== document.body &&
+    cursor.isConnected &&
+    document.activeElement !== cursor
+  )
+    cursor.focus({ preventScroll: true });
+}
+
+function draw(): void {
   const s = ui.state;
   if (!s) return;
   const keep = document.querySelector('[data-longboard-focus]')?.id;

@@ -180,6 +180,46 @@ export default async function run() {
     },
   );
 
+  // The shell may send Home a new state at any moment, and Home is drawn again. (Seen in a test,
+  // 2026-12-14: one that came as the field opened left Home showing a field that Back could not
+  // put away.) A remote's Home button on Home is such a moment, at will.
+  await scenario('Home drawn again while its field is typed in', {}, async (app) => {
+    const chrome = await app.chrome();
+    await until(
+      () => chrome.focused(),
+      (id) => id === 'go',
+    );
+    await chrome.press('Enter', 500);
+    await chrome.press('Enter', 300); // "a" on the on-screen keyboard
+    check(
+      'the field is up with the keyboard, and "a" typed',
+      [
+        await chrome.evaluate('document.activeElement?.id'),
+        await chrome.keyboardShown(),
+        await chrome.evaluate('document.getElementById("address")?.value'),
+      ],
+      ['address', true, 'a'],
+    );
+    await chrome.press('BrowserHome', 600);
+    check(
+      'drawn again, the field keeps what is typed, the cursor and the keyboard',
+      [
+        await chrome.evaluate('document.activeElement?.id'),
+        await chrome.keyboardShown(),
+        await chrome.evaluate('document.getElementById("address")?.value'),
+      ],
+      ['address', true, 'a'],
+    );
+    await chrome.press('Escape', 400);
+    check(
+      'Back puts the keyboard away and leaves the field',
+      [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
+      [false, 'address'],
+    );
+    await chrome.press('Escape', 500);
+    check('a second Back puts the button back', await chrome.focused(), 'go');
+  });
+
   await scenario('Back held with the keyboard up, on Home', {}, async (app) => {
     const chrome = await app.chrome();
     await until(
@@ -217,21 +257,11 @@ export default async function run() {
       [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
       [false, 'address'],
     );
-    await chrome.press('Escape', 200);
-    // (Read once after half a second, this failed in 3 runs of some 55 on 2026-12-14, with the
-    // machine short of memory. The cause, reproduced by holding back the shell's key: in an empty
-    // search box Back also has the shell press Escape for the site, and the layer takes the next
-    // Escape within a second to be that one. When the shell is slow, this Back comes first and
-    // is taken for it, and the shell's Escape, coming late, is the Back. It is waited for.)
-    check(
-      'a second Back puts the button back',
-      await until(
-        () => chrome.focused(),
-        (id) => id === 'go',
-        10,
-      ),
-      'go',
-    );
+    await chrome.press('Escape', 500);
+    // (This failed in 4 runs of some 60 on 2026-12-14: Home had been drawn again as its field
+    // opened, and was left showing a field that Back could not put away. The scenario above draws
+    // it again on purpose. Read once, after half a second.)
+    check('a second Back puts the button back', await chrome.focused(), 'go');
   });
 
   await scenario(

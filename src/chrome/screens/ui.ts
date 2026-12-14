@@ -38,6 +38,8 @@ export const ui: {
   layer: Layer | undefined;
   /** True while the address field stands in for the "go to" button. */
   typing: boolean;
+  /** True while render() puts the screen back together: a field that loses the cursor then has not been left. */
+  drawing: boolean;
   /** What the person has chosen so far on the "add as an app" panel. */
   draft: { name: string; ownSession: boolean; launcher: boolean };
   /** The menu's own second page, about the site in front. */
@@ -64,6 +66,7 @@ export const ui: {
   state: boot.state,
   layer: undefined,
   typing: false,
+  drawing: false,
   draft: { name: '', ownSession: false, launcher: true },
   menuPage: 'main',
   choosing: null,

@@ -112,21 +112,36 @@ function tile(
   return t;
 }
 
+/** Home's address field, in place of the "go to" button while it is typed in. */
+function typingField(): HTMLInputElement {
+  const input = addressField('address');
+  // Leaving the field without opening anything puts the button back.
+  input.addEventListener('blur', () => {
+    // Losing the cursor while the screen is drawn again is not leaving it.
+    if (ui.drawing) return;
+    // With suggestions showing, the highlight may be on its way to one of them: the field stays.
+    if (!ui.typing || document.getElementById('suggestions')?.childElementCount) return;
+    ui.typing = false;
+    render();
+    const again = document.getElementById('go');
+    if (again) ui.layer?.focus(again);
+  });
+  return input;
+}
+
 /** Home: the top bar, the address field, the page left behind, and the tiles, or a welcome when there are none. */
 export function home(s: ChromeState): HTMLElement {
   let go: HTMLElement;
   if (ui.typing) {
-    const input = addressField('address');
+    // Drawn again while it is typed in (the shell may send a new state at
+    // any moment), the field is the same one: what is typed stays, and so
+    // does the cursor (render.ts). (Seen in a test, 2026-12-14: a state that
+    // came as the field opened drew a new field, the old one's losing the
+    // cursor was taken for leaving it, and Home was left showing a field
+    // that Back could not put away.)
+    const had = document.getElementById('address');
+    const input = had instanceof HTMLInputElement && had.closest('#home') ? had : typingField();
     go = el('div', { cls: 'field typing' }, [icon('search'), input]);
-    // Leaving the field without opening anything puts the button back.
-    input.addEventListener('blur', () => {
-      // With suggestions showing, the highlight may be on its way to one of them: the field stays.
-      if (!ui.typing || document.getElementById('suggestions')?.childElementCount) return;
-      ui.typing = false;
-      render();
-      const again = document.getElementById('go');
-      if (again) ui.layer?.focus(again);
-    });
   } else {
     go = button(
       'go',
