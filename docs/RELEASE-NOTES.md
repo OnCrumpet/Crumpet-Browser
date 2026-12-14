@@ -13,6 +13,15 @@ Not yet released:
   press away, and choosing an app shows that app where you left it. While
   you are away it is not in the TV's list of open programs.
 
+- **Back puts the on-screen keyboard away, and does nothing else.** With
+  the keyboard up, Back only closes it, on websites and on Crumpet
+  Browser's own screens, however Back is pressed: held down, from a game
+  controller, from the phone remote, or as Alt+Left on a keyboard. Before,
+  holding Back closed the keyboard and then went back a page or out of the
+  field, and Alt+Left went back a page with the keyboard still up. The
+  menu button no longer leaves the keyboard showing beside the menu. Press
+  Back again, with the keyboard gone, for what Back usually does.
+
 - **Crumpet Store can put web apps in Crumpet Browser.** There is one list
   of web apps, Crumpet Browser's; a store can add one to it, with its
   picture, or remove one, and it shows on Home and in the TV's app list

@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-14: with the on-screen keyboard up, Back only puts it away](#2026-12-14-with-the-on-screen-keyboard-up-back-only-puts-it-away)
 - [2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change](#2026-12-13-one-list-of-web-apps-crumpet-browsers-which-crumpet-store-reads-and-asks-to-change)
 - [2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front](#2026-12-13-on-a-tvs-desktop-the-window-is-hidden-not-minimised-when-another-program-comes-in-front)
 - [2026-12-11: the review's fixes: what the agent chose](#2026-12-11-the-reviews-fixes-what-the-agent-chose)
@@ -106,6 +107,51 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-14: with the on-screen keyboard up, Back only puts it away
+
+Andrew: "Back should always make the keyboard disappear when pressed when the
+keyboard is up for crumpet browser."
+
+**Decided (Andrew's rule; the agent's reading of "always", marked as
+assumptions):** whenever the on-screen keyboard is up, in a website, in a
+field inside a frame, or on one of Crumpet Browser's own screens (Home's
+address field, Settings, the editor's panels, the keyring screen), Back puts
+it away and nothing else happens. The next Back, with the keyboard gone,
+does what Back does. The one thing kept beside it: in a search box with
+nothing typed, the site is still told Escape (2026-11-23, below), because
+that is how such a box closes; nothing of Crumpet Browser's moves.
+
+- **The keyboard comes before pointer mode and a drop-down's list**
+  (`src/shared/keyboard-back.ts`, `backGoesTo`). Both are only open under the
+  keyboard for the moment it takes the shell to hear that the keyboard is
+  up; Back then went through the pointer to the shell, which went back a
+  page. Pointer mode's own Back, which the shell sends to the layer, goes
+  through the same check.
+- **A held Back is one press** (assumption). A remote or keyboard repeats a
+  key that is held; the first press put the keyboard away and each repeat
+  was a Back of its own, which left the field and went back a page (seen in
+  the new end-to-end scenarios before the change, 2026-12-14). Now the
+  repeats and the release of the key that put the keyboard away do nothing,
+  in the page, in a frame, and in pointer mode that comes back by itself for
+  a field clicked with the pointer (where the hold had also put the pointer
+  away). A game controller's B that puts the keyboard away is not counted
+  again when pointer mode comes back while it is down, nor repeated when it
+  is a button that repeats.
+- **Alt+Left counts as Back here** (assumption). It is a desk keyboard's Back
+  (About and help lists it so), and with the keyboard up it went back a page
+  and left the keyboard on the screen. The layer now tells the shell when its
+  keyboard comes and goes (a `keyboard` message saying only up or down), and
+  with it up Alt+Left is passed to the view in front as a remote's Back. Alt+Right
+  and the other shortcuts are unchanged.
+- **The keyboard goes when another view comes in front** (assumption). The
+  menu key, which the shell hears itself, opened the menu with the page's
+  keyboard still showing beside it, and Back then closed the menu and left
+  the keyboard up (seen in a picture, 2026-12-14). A controller's menu
+  button already put the keyboard away first. Now a layer that the shell
+  says is behind another view puts its keyboard away, and the field's
+  getting the focus again as the menu opens does not bring it back. Not when
+  the shell cannot say (the window itself behind another program's).
 
 ## 2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change
 

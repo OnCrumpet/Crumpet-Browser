@@ -47,6 +47,91 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-14: with the on-screen keyboard up, Back only puts it away, on the branch `fresh-start-home` (not released, not pushed)
+
+Andrew: "Back should always make the keyboard disappear when pressed when
+the keyboard is up for crumpet browser." The decisions are in DECISIONS,
+2026-12-14. The decision about where Back goes is `backGoesTo` in
+`src/shared/keyboard-back.ts`.
+
+**Every way Back arrives, and what was wrong** (found by reading, and the
+wrong ones seen in the new end-to-end scenarios before the change):
+
+- A remote's or keyboard's key (Escape, Backspace, BrowserBack, GoBack, and
+  any key the person gave the job), on a page or on Crumpet Browser's own
+  screens (Home, the menu, Settings, the editor's panels, the keyring
+  screen, which all run the same layer): one press was right. **Held, it
+  was wrong**: the first press put the keyboard away and the repeats went
+  out of the field and back a page (on Home: out of the field; in Settings:
+  up a page).
+- A field inside a frame, whose keys the shell takes and hands to the page:
+  **held, wrong**, the repeats went into the frame, out of it, and back a
+  page. Clicked with the pointer, the keyboard's going brings pointer mode
+  back at once, and **a held Back then also put the pointer away**.
+- Pointer mode's Back, which the shell hears and sends to the layer: it
+  called the layer's Back directly, past the keyboard. With the keyboard
+  up, pointer mode is off within a moment, so this was **wrong only in that
+  moment** (and in the profile editor, where nothing opens the keyboard
+  with the pointer). The layer's own order (pointer mode, then a list,
+  before the keyboard) was the same.
+- A game controller's B: one press was right. **Wrong** when the keyboard
+  was for a field clicked with the pointer: pointer mode came back while B
+  was down, and its release went back a page. A button the person gave the
+  job of Back that repeats (a shoulder button) repeated after the keyboard
+  was gone. (Unit tests only: no controller here.)
+- Alt+Left, a desk keyboard's Back, which the shell does itself: **wrong**,
+  it went back a page with the keyboard still up.
+- The phone remote's Back, which the shell presses as Escape in the view in
+  front: right, as one press of a key (now checked end to end).
+- The menu key, which the shell takes: it opened the menu with the page's
+  keyboard **still showing beside it**, and Back closed the menu and left the
+  keyboard up (seen in a picture). A controller's menu button already put
+  the keyboard away.
+- In an app made for TVs (`ownRemote`) the keyboard is checked first
+  already; unchanged.
+
+**What changed:** the keyboard comes first for Back everywhere, including
+the shell's pointer-mode Back; a Back that has put the keyboard away is one
+press (its repeats and release do nothing, in the layer, in the shell for a
+field in a frame, and for a controller); the layer tells the shell when its
+keyboard comes and goes, and Alt+Left with it up is passed to the view in
+front as a remote's Back; a view that the shell says is behind another puts
+its keyboard away. In an empty search box the site is still told Escape, as
+before (2026-11-23).
+
+**Run:** `npm run check`: type check, lint, layout, 860 unit tests in 58
+files, build, rule check: pass. The new unit tests are
+`test/keyboard-back.test.ts` (the decision, a held key, a controller) and
+`test/keyboard-back-layer.test.ts` (the layer under jsdom: a screen of
+Crumpet Browser's own, a page, an empty and a filled search box, pointer
+mode still on under the keyboard, the shell's Back, a field in a frame,
+another view in front). `npm run e2e` under xvfb (Wayland variables unset):
+809 checks pass and 24 fail, the same 24 that fail on the branch's head
+without this change, run the same way the same day (16 in seven
+scenarios: the arrows' bump, panels over a player, a bar and a pop-up, a
+notice, a frame first on the page, a profile's sizes, the desktop site; and
+8 in the KDE Wallet scenarios). The new scenarios
+(`test/e2e/scenarios/keyboard-back.mjs`, and checks added in Settings and
+typing from a phone) pass. **One of their checks was flaky**: on Home,
+after Alt+Left had put the keyboard away, the next Back was read once after
+half a second and found the field still highlighted, in 3 of some 55 runs;
+the cause was not found (it never came with a key log on, or under load).
+The check now waits up to a second.
+
+**Looked at:** pictures of the whole screen from the real app under Xvfb
+(an invented form, and Home's search), before and after Back with the
+keyboard up, and the menu key with the keyboard up, in
+`~/.cache/crumpet-keyboard-back/` (not committed).
+
+**Not run:** a real remote, a real game controller, the phone remote from a
+real phone, a desk keyboard on a desktop (Alt+Left by DevTools only), the
+keyring screen (its scenarios fail on this machine before any keyboard is
+up), the profile editor's panels with the keyboard, a packaged build, the
+Flatpak. **Seen and left:** clicking with the pointer a field in a frame
+that still has the cursor does not bring the keyboard back (the frame says
+so only when the cursor comes to a field); the new scenario clicks
+elsewhere in the frame first.
+
 ## 2026-12-13, later: one list of web apps with Crumpet Store, on the branch `fresh-start-home` (not released, not pushed)
 
 Crumpet Browser's `apps.json` is the one list (DECISIONS, 2026-12-13): it now
