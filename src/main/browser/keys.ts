@@ -23,9 +23,12 @@ export interface KeysPart {
   awayAt: number;
   /** Tells every layer the button mappings as they now are; pages opened later get them when they start. */
   sendKeys: () => void;
+  /** The views whose on-screen keyboard is up, as their layers say. */
+  keyboardUp: WeakSet<WebContents>;
 }
 
 export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> {
+  const keyboardUp = new WeakSet<WebContents>();
   // While the on-screen keyboard is up for a text field inside an embedded
   // frame, that frame has the keys. The shell takes the arrows, OK and Back
   // before the frame sees them and hands them to the page's layer, which
@@ -61,7 +64,10 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   );
   core.eachPage((wc) =>
     wc.on('did-start-navigation', (details) => {
-      if (wc === core.page && details.isMainFrame && !details.isSameDocument && core.frameField) {
+      if (!details.isMainFrame || details.isSameDocument) return;
+      // A page that goes somewhere else starts again with no keyboard.
+      keyboardUp.delete(wc);
+      if (wc === core.page && core.frameField) {
         core.frameField = null;
         if (!core.pointerOn) core.detach();
       }
@@ -218,6 +224,15 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   /** A desk browser's keyboard shortcut (shared/shortcuts.ts), done with what the menu already does. */
   const runShortcut = (shortcut: Shortcut): void => {
     if (core.win.isDestroyed()) return;
+    // Back with the on-screen keyboard up only puts it away. The view in
+    // front is pressed a remote's Back, and its layer does that, wherever
+    // the keyboard is.
+    const front = core.active();
+    if (shortcut === 'back' && keyboardUp.has(front) && !front.isDestroyed()) {
+      front.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+      front.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+      return;
+    }
     const onPage = core.surface === 'page';
     const step = (by: number): void => {
       const places = core.tabPlaces();
@@ -344,5 +359,5 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   };
   watchKeys(core.chrome);
   core.eachPage(watchKeys);
-  return { sentKeys, toggleMenu, sendKeys };
+  return { sentKeys, toggleMenu, sendKeys, keyboardUp };
 }

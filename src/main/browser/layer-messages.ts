@@ -354,6 +354,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           core.askIntoFrame(core.page.mainFrame, msg.stay === true);
         }
         break;
+      case 'keyboard':
+        if (msg.up === true) core.keyboardUp.add(wc);
+        else core.keyboardUp.delete(wc);
+        break;
       case 'frameFieldDone': {
         // The person put the keyboard away: back to the pointer, where it was, if that is how they got there.
         const was = core.frameField;

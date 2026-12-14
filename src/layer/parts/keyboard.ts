@@ -65,12 +65,14 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     // Keep the keyboard off the field, so what is typed can be seen.
     const box = field.getBoundingClientRect();
     oskSide = oskDock({ top: box.top, bottom: box.bottom }, core.doc.defaultView?.innerHeight ?? 0);
+    if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
     core.oskOpen = true;
     drawOsk();
   };
   const closeOsk = (): void => {
     if (!core.oskOpen) return;
     core.oskOpen = false;
+    core.send({ kind: 'keyboard', up: false });
     if (core.frameTyping) {
       core.frameTyping = false;
       core.send({ kind: 'frameFieldDone' });
@@ -93,6 +95,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
       core.doc.defaultView?.innerHeight ?? 0,
     );
     core.frameTyping = true;
+    if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
     core.oskOpen = true;
     drawOsk();
   };
