@@ -173,10 +173,18 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           break;
         }
         if (info) {
-          core.ownKeys.push({ to: wc, key: info.domKey, until: Date.now() + 600 });
-          wc.sendInputEvent({ type: 'keyDown', keyCode: info.code });
-          if (info.char) wc.sendInputEvent({ type: 'char', keyCode: info.char });
-          wc.sendInputEvent({ type: 'keyUp', keyCode: info.code });
+          // Escape from the number pad, so the layer knows it from a person's (shared/player-keys.ts, OWN_ESCAPE_LOCATION).
+          const modifiers: Array<'iskeypad'> = info.domKey === 'Escape' ? ['iskeypad'] : [];
+          const press = (): void => {
+            if (wc.isDestroyed()) return;
+            core.ownKeys.push({ to: wc, key: info.domKey, until: Date.now() + 600 });
+            wc.sendInputEvent({ type: 'keyDown', keyCode: info.code, modifiers });
+            if (info.char) wc.sendInputEvent({ type: 'char', keyCode: info.char, modifiers });
+            wc.sendInputEvent({ type: 'keyUp', keyCode: info.code, modifiers });
+          };
+          // A test of a slow shell makes its own presses late (--late-own-keys=, test only).
+          if (core.deps.lateOwnKeys) setTimeout(press, core.deps.lateOwnKeys);
+          else press();
         }
         break;
       }

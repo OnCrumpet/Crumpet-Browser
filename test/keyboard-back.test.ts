@@ -3,6 +3,7 @@ import type { Action } from '../src/shared/actions';
 import { backGoesTo, HeldBack, type BackState } from '../src/shared/keyboard-back';
 import { Btn, startPolling } from '../src/layer/input/gamepad';
 import { HOLD_TO_LEAVE_MS } from '../src/shared/hold';
+import { InjectedKeys, OWN_ESCAPE_LOCATION } from '../src/shared/player-keys';
 
 const nothing: BackState = { keyboard: false, frameField: false, emptySearch: false, pointer: false, list: false };
 
@@ -193,5 +194,35 @@ describe("a game controller's Back with the keyboard up", () => {
     pressed.add(Btn.LB);
     for (let t = 0; t < 60; t++) tick(16);
     expect(done.length).toBeGreaterThan(1);
+  });
+});
+
+describe("the shell's own Escape, which Back sends an empty search box", () => {
+  it("is known however late it comes, and the person's Escape is never taken for it", () => {
+    const keys = new InjectedKeys();
+    keys.expect('Escape', 0);
+    // The person's next Back comes before the shell's Escape: it is Back.
+    expect(keys.consume('Escape', 300, 0)).toBe(false);
+    // The shell's comes long after any time limit: it is still the site's, not a second Back.
+    expect(keys.consume('Escape', 60_000, OWN_ESCAPE_LOCATION)).toBe(true);
+    // And the person's after it are Back.
+    expect(keys.consume('Escape', 60_100, 0)).toBe(false);
+  });
+
+  it("in time, it is the site's as before, once asked for or not", () => {
+    const keys = new InjectedKeys();
+    keys.expect('Escape', 0);
+    expect(keys.consume('Escape', 10, OWN_ESCAPE_LOCATION)).toBe(true);
+    expect(keys.consume('Escape', 20, OWN_ESCAPE_LOCATION)).toBe(true);
+    expect(keys.consume('Escape', 30, 0)).toBe(false);
+  });
+
+  it('other keys are still known by time', () => {
+    const keys = new InjectedKeys();
+    keys.expect('ArrowDown', 0);
+    expect(keys.consume('ArrowDown', 500)).toBe(true);
+    expect(keys.consume('ArrowDown', 600)).toBe(false);
+    keys.expect('ArrowDown', 1000);
+    expect(keys.consume('ArrowDown', 2500)).toBe(false);
   });
 });

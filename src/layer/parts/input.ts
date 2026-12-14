@@ -60,7 +60,7 @@ export function createInput(core: LayerCore): InputPart {
     // the browser's own input channel). A key event the page made up is not one.
     if (!e.isTrusted) return;
     // A key the layer asked the shell to press: it belongs to the site.
-    if (core.injected.consume(e.key, Date.now())) return;
+    if (core.injected.consume(e.key, Date.now(), e.location)) return;
     if (heldBack.drops(e.key, false, e.repeat)) {
       e.preventDefault();
       e.stopImmediatePropagation();

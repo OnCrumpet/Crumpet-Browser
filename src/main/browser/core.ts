@@ -48,6 +48,8 @@ export interface BrowserDeps {
   phoneKey?: string | undefined;
   /** A folder that already has the speech model, so a scripted run fetches nothing. */
   voiceModel?: string | undefined;
+  /** Milliseconds by which the shell's own key presses are made late, to test a slow shell (--late-own-keys=, test only). */
+  lateOwnKeys?: number | undefined;
   fullscreen: boolean;
   /** The --size=WIDTHxHEIGHT option: the window's size when it is not full screen. */
   size: [number, number] | undefined;

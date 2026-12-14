@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_SWITCHES, testSwitchesCount } from '../src/shared/switches';
 
 describe('the switches that point Crumpet Browser at a made-up feed or list', () => {
-  it('are the four the tests use', () => {
-    expect([...TEST_ONLY_SWITCHES].sort()).toEqual(['catalogue', 'filters', 'harmful', 'updates']);
+  it('are the five the tests use', () => {
+    expect([...TEST_ONLY_SWITCHES].sort()).toEqual(['catalogue', 'filters', 'harmful', 'late-own-keys', 'updates']);
   });
   it('count in a scripted run from source, and in a package the harness says is under test', () => {
     expect(testSwitchesCount({ automation: true, packaged: false, underTest: false })).toBe(true);

@@ -137,9 +137,23 @@ export function cdpKey(
 }
 
 /**
+ * Where on the keyboard the shell presses its own Escape: the number pad
+ * (KeyboardEvent.location 3), where no remote's or keyboard's Escape is. A
+ * site goes by the key's name and code, which are Escape's as ever.
+ */
+export const OWN_ESCAPE_LOCATION = 3;
+
+/**
  * Remembers which key presses the layer itself asked for, so that when they
  * arrive as real key events the layer lets them through to the site instead
  * of handling them again. Time is passed in to keep this testable.
+ *
+ * Escape is known by where it was pressed (OWN_ESCAPE_LOCATION), not by
+ * when: Back sends one, and a person's next Back is an Escape too. Told
+ * apart by time, a shell slow to press its own let the person's be taken
+ * for it, and then its own, coming late, was a Back of its own: one press
+ * went back twice. (Reproduced by making the shell's presses late,
+ * test/e2e/scenarios/keyboard-back.mjs, 2026-12-14.)
  */
 export class InjectedKeys {
   private pending: Array<{ domKey: string; until: number }> = [];
@@ -151,9 +165,19 @@ export class InjectedKeys {
     this.pending.push({ domKey, until: now + this.windowMs });
   }
 
-  /** True, once, for a key press that was asked for and has not expired. */
-  consume(domKey: string, now: number): boolean {
+  /**
+   * True, once, for a key press that was asked for and has not expired.
+   * For Escape: true for the shell's own however late it comes, and never
+   * for any other (`location`, the key event's).
+   */
+  consume(domKey: string, now: number, location = 0): boolean {
     this.pending = this.pending.filter((p) => p.until > now);
+    if (domKey === 'Escape') {
+      if (location !== OWN_ESCAPE_LOCATION) return false;
+      const own = this.pending.findIndex((p) => p.domKey === 'Escape');
+      if (own >= 0) this.pending.splice(own, 1);
+      return true;
+    }
     const i = this.pending.findIndex((p) => p.domKey === domKey);
     if (i < 0) return false;
     this.pending.splice(i, 1);

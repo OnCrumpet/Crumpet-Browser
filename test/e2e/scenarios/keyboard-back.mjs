@@ -140,6 +140,46 @@ export default async function run() {
     },
   );
 
+  // Back in an empty search box also has the shell press Escape for the site. With the shell slow
+  // to press it, the person's next Back comes first. Each press must act once: the next Back is
+  // Back, and the shell's Escape, when it comes, is the site's and nothing more.
+  await scenario(
+    'a slow shell: Back again before its own Escape for an empty search box has come',
+    { url: `${site.origin}/home.html`, args: ['--late-own-keys=2500'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, press } = page;
+      await sleep(800);
+      await evaluate('history.pushState({}, "", "#further"); 0');
+      await press('/', 700);
+      check(
+        'the search key puts the cursor in the search box, with the keyboard',
+        [await evaluate('document.activeElement?.id'), await page.keyboardShown()],
+        ['search', true],
+      );
+      await press('Escape', 1300);
+      check(
+        'Back puts the keyboard away',
+        [await page.keyboardShown(), await evaluate('document.activeElement?.id')],
+        [false, 'search'],
+      );
+      await press('Escape', 300);
+      check(
+        'Back again, before the late Escape, leaves the box and nothing more',
+        [await evaluate('document.activeElement === document.body'), await evaluate('location.hash')],
+        [true, '#further'],
+      );
+      await sleep(2500);
+      check(
+        "the shell's Escape, when it comes, is not a Back of its own: the page has not gone back",
+        await evaluate('location.hash'),
+        '#further',
+      );
+      await press('Escape', 900);
+      check('the next Back goes back', await evaluate('location.hash'), '');
+    },
+  );
+
   await scenario('Back held with the keyboard up, on Home', {}, async (app) => {
     const chrome = await app.chrome();
     await until(
