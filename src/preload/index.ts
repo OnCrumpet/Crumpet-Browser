@@ -84,11 +84,13 @@ function watchFrameFields(): (el: Element) => void {
     },
     true,
   );
-  // A click on a field that already had the cursor.
+  // A click on a field that already had the cursor. Said again even when
+  // it has been said: Back puts the keyboard away and leaves the cursor in
+  // the field, and the person clicks it again to have the keyboard back.
   window.addEventListener(
     'mouseup',
     (e) => {
-      if (e.isTrusted && !told && isField(document.activeElement) && document.activeElement.contains(e.target as Node))
+      if (e.isTrusted && isField(document.activeElement) && document.activeElement.contains(e.target as Node))
         say(document.activeElement);
     },
     true,

@@ -160,6 +160,20 @@ export function createInput(core: LayerCore): InputPart {
     if (e.isTrusted) core.lastPressAt = Date.now();
   };
   core.view.addEventListener('mousedown', onMouseDown, true);
+  // A click on the text field that already has the cursor brings the
+  // keyboard up, as the click that gave it the cursor did: after Back has
+  // put the keyboard away the cursor stays in the field, and the person
+  // clicks it again. Not once a real keyboard has typed in it. (A field in
+  // a frame is the frame's preload's to tell: preload/index.ts.)
+  const onMouseUp = (e: MouseEvent): void => {
+    if (!e.isTrusted || core.oskOpen || core.frame) return;
+    const el = deepActiveElement(core.doc);
+    if (!el || !isTextEntry(el) || el.closest(HOST_TAG) || core.typedInto === el) return;
+    if (!(e.target instanceof Node) || !(el === e.target || el.contains(e.target) || e.composedPath().includes(el)))
+      return;
+    if (!core.keyboardBarred(el)) core.openOsk(el);
+  };
+  core.view.addEventListener('mouseup', onMouseUp, true);
   const onFocusIn = (e: FocusEvent): void => {
     const el = e.target instanceof Element ? e.target : null;
     // The page drew again what had the highlight and gave the new one its

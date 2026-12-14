@@ -28,6 +28,14 @@ export default async function run() {
         [await page.keyboardShown(), await evaluate('location.hash'), await evaluate('document.activeElement?.id')],
         [false, '#further', 'name'],
       );
+      await press('Enter', 400);
+      check('OK on the field brings the keyboard back', await page.keyboardShown(), true);
+      await press('Escape', 400);
+      check(
+        'Back puts it away again',
+        [await page.keyboardShown(), await evaluate('document.activeElement?.id')],
+        [false, 'name'],
+      );
       await press('Escape', 400);
       check(
         'a second Back leaves the field, as Back always has',
@@ -36,6 +44,41 @@ export default async function run() {
       );
       await press('Escape', 800);
       check('and the next goes back', await evaluate('location.hash'), '');
+    },
+  );
+
+  await scenario(
+    'a text field clicked with the pointer again after Back',
+    { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, press } = page;
+      await sleep(800);
+      const box = await evaluate(
+        '(() => { const r = document.getElementById("name").getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; })()',
+      );
+      await press('F2', 500);
+      check('the pointer can be walked onto the field', await page.pointTo(box.x, box.y), true);
+      await press('Enter', 700);
+      check(
+        'clicking it brings the keyboard up and puts the pointer away',
+        [await page.keyboardShown(), await page.pointerAt()],
+        [true, null],
+      );
+      await press('Escape', 500);
+      check(
+        'Back puts the keyboard away; the cursor stays in the field',
+        [await page.keyboardShown(), await evaluate('document.activeElement?.id')],
+        [false, 'name'],
+      );
+      await press('F2', 500);
+      check('the pointer comes back to the field', await page.pointTo(box.x, box.y), true);
+      await press('Enter', 700);
+      check(
+        'clicking the field again, which still has the cursor, brings the keyboard back',
+        [await page.keyboardShown(), await page.pointerAt()],
+        [true, null],
+      );
     },
   );
 
@@ -181,6 +224,14 @@ export default async function run() {
         ],
         [false, 'frame', '#further', null, []],
       );
+      await press('Enter', 900);
+      check('OK on the field brings the keyboard back', [await at(), await page.keyboardShown()], ['at name', true]);
+      await press('Enter', 500);
+      check(
+        'and it types into the field again',
+        (await evaluate('__frame.messages')).filter((m) => m.startsWith('typed ')).length,
+        1,
+      );
     },
   );
 
@@ -211,13 +262,12 @@ export default async function run() {
         [await page.keyboardShown(), (await page.pointerAt()) !== null, await evaluate('location.hash')],
         [false, true, '#further'],
       );
-      // (Clicking the field that still has the cursor does not bring the keyboard back: the frame
-      // only says so when the cursor comes to a field. So something else in the frame is clicked first.)
-      await page.pointTo(box.l + 2 + 200 + 100, box.t + 2 + 80 + 50);
-      await press('Enter', 700);
-      await page.pointTo(field.x, field.y);
       await press('Enter', 900);
-      check('clicking the field again brings the keyboard up again', await page.keyboardShown(), true);
+      check(
+        'clicking the field again, which still has the cursor, brings the keyboard back',
+        [await page.keyboardShown(), await page.pointerAt()],
+        [true, null],
+      );
       await page.hold('Escape', 1300);
       await sleep(600);
       check(
