@@ -121,6 +121,16 @@ describe('Back with the keyboard up', () => {
     expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
   });
 
+  it('is not needed once another view comes in front (the menu): the keyboard has gone with it', () => {
+    const { layer, since } = start('<input id="name" type="text">');
+    layer.typeIn(document.getElementById('name')!);
+    // The window itself behind another program's: the shell cannot say, and the keyboard stays.
+    layer.front(null);
+    expect(since()).toEqual([]);
+    layer.front(false);
+    expect(since()).toEqual([{ kind: 'keyboard', up: false }]);
+  });
+
   it('tells the shell each time the keyboard comes and goes, once', () => {
     const { layer, sent } = start('<input id="a" type="text"><input id="b" type="text">');
     layer.typeIn(document.getElementById('a')!);

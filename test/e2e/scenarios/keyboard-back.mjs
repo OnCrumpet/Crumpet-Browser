@@ -66,6 +66,37 @@ export default async function run() {
     },
   );
 
+  await scenario(
+    'the menu key with the keyboard up',
+    { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, press } = page;
+      const chrome = await app.chrome();
+      await sleep(800);
+      await evaluate('history.pushState({}, "", "#further"); 0');
+      await press('ArrowDown', 300);
+      await press('Enter', 400);
+      check('the keyboard is up', await page.keyboardShown(), true);
+      await press('ContextMenu', 800);
+      check(
+        'the menu opens and the keyboard goes: it is not left showing beside the menu',
+        [await chrome.evaluate('document.querySelector("#panel h1")?.textContent'), await page.keyboardShown()],
+        ['Menu', false],
+      );
+      await chrome.press('Escape', 700);
+      check(
+        'Back closes the menu, and the page is where it was',
+        [
+          await chrome.evaluate('!!document.querySelector("#panel h1")'),
+          await page.keyboardShown(),
+          await evaluate('location.hash'),
+        ],
+        [false, false, '#further'],
+      );
+    },
+  );
+
   await scenario('Back held with the keyboard up, on Home', {}, async (app) => {
     const chrome = await app.chrome();
     await until(

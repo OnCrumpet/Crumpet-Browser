@@ -136,6 +136,17 @@ export function startLayer(deps: LayerDeps): Layer {
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
     front: (on) => {
       toldFront = on ?? undefined;
+      // Another view is in front (the menu, a question, Home): the keyboard
+      // goes, as it does when a controller opens the menu. Left up, it showed
+      // beside the menu, and Back closed the menu with the keyboard still
+      // there (seen in a picture, 2026-12-14).
+      if (on === false) {
+        core.closeOsk();
+        // Nor does the field bring it back: the field hears that it has the
+        // focus again as the menu takes the keys (seen in the same test, OK
+        // pressed on it moments before), which is not the person asking.
+        core.lastPressAt = 0;
+      }
     },
     dropHighlight: () => core.nav.clear(),
     takeHighlight: (stay) => {
