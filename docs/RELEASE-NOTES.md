@@ -20,7 +20,8 @@ Not yet released:
   holding Back closed the keyboard and then went back a page or out of the
   field, and Alt+Left went back a page with the keyboard still up. The
   menu button no longer leaves the keyboard showing beside the menu. Press
-  Back again, with the keyboard gone, for what Back usually does.
+  Back again, with the keyboard gone, for what Back usually does; press OK
+  on the field, or click it with the pointer, to have the keyboard back.
 
 - **Crumpet Store can put web apps in Crumpet Browser.** There is one list
   of web apps, Crumpet Browser's; a store can add one to it, with its

@@ -47,6 +47,68 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-14, later: the keyboard back on a second click; the flaky check; the 24 failures here (not released, not pushed)
+
+Three follow-ups to the entry below, on the same branch.
+
+**A field clicked again brings the keyboard back.** After Back puts the
+keyboard away the cursor stays in the field. OK from the remote already
+brought the keyboard back, on a page and in a frame (now checked end to
+end). A click with the pointer did not, on a page or in a frame: a frame
+told the shell of a field only once until the cursor left it, and a page
+brought the keyboard up only when the cursor came to a field. Both now do,
+except in a field a real keyboard has typed in. Seen failing before and
+passing after in `test/e2e/scenarios/keyboard-back.mjs`.
+
+**The flaky Home check: the cause.** In an empty search box Back also has
+the shell press Escape for the site (2026-11-23), and the layer takes the
+next Escape within a second (`InjectedKeys`, 1000 ms) to be that press.
+When the shell is slow (the machine was short of memory and swapping in
+the runs that failed), the person's next Back can come first: it is taken
+for the shell's Escape and passed to the site, and the shell's Escape,
+coming late, is then the Back. The Back still happens, late. Reproduced by
+holding back the shell's second Escape on Home by 1.2 seconds in a test
+build: half a second after the Back the field was still highlighted (the
+failure seen), and a second later Home showed the button. Never seen with
+the delay taken out (40 runs in a row). **By reading, not tried:** if the
+shell's Escape is more than a second late and the next Back comes after
+that second, both are taken as Back, and one press goes back twice. Not
+changed here; one way is for the layer to keep waiting for its key until
+it comes (with a longer limit) rather than a fixed second. Andrew's call.
+
+**The 24 checks that fail on this machine.** Run on the branch and on
+`dff168f` (0.4.3): the same 24 fail on both, so this branch did not bring
+them.
+
+- 16 in seven scenarios fail because this machine's `xvfb-run` makes a
+  640x480 screen by default (`XVFBARGS="-screen 0 640x480x24"` in
+  `/usr/bin/xvfb-run`). With `-s "-screen 0 1920x1080x24"` all 16 pass, on
+  the branch. What CI's Ubuntu `xvfb-run` makes was not looked up.
+  - *a page driven with the arrows* (1): the ring has no room to bump
+    toward the edge.
+  - *a panel over the picture that stays open under the pointer* (2): the
+    highlight cannot leave the panel, so the panel stays open.
+  - *a bar, a banner and a pop-up lying over the page* (3): Right lands on
+    the card under the panel (`card5`), not the panel's button.
+  - *a notice beside a dark layer over the whole screen* (1): the arrows
+    leave the notice's buttons.
+  - *a frame that is the first thing on the page* (1): Up again does not
+    open the menu.
+  - *a profile of your own* (6): the page is drawn 575 wide where the
+    profile asks for 640, and what follows from that.
+  - *a desktop site, the reader view, and asking not to be tracked* (2): the
+    site does not get a desk screen's width; the reader view does not fill
+    the screen.
+- 8 in the four KDE Wallet scenarios: the browser logs "keyring: none
+  Crumpet Browser can open" with the scenario's throwaway wallet (this
+  machine has `kwalletd6` and `ksecretd`), so its own keyring screen never
+  comes and every later step finds nothing. Why it cannot open that wallet
+  was not looked into.
+
+**Run:** `npm run check` (860 unit tests in 58 files, type check, lint,
+layout, build, rule check: pass). The whole of `npm run e2e` with the
+1920x1080 screen: 834 checks pass, and the 8 KDE Wallet ones fail.
+
 ## 2026-12-14: with the on-screen keyboard up, Back only puts it away, on the branch `fresh-start-home` (not released, not pushed)
 
 Andrew: "Back should always make the keyboard disappear when pressed when
@@ -130,7 +192,7 @@ up), the profile editor's panels with the keyboard, a packaged build, the
 Flatpak. **Seen and left:** clicking with the pointer a field in a frame
 that still has the cursor does not bring the keyboard back (the frame says
 so only when the cursor comes to a field); the new scenario clicks
-elsewhere in the frame first.
+elsewhere in the frame first. (Fixed later the same day: the entry above.)
 
 ## 2026-12-13, later: one list of web apps with Crumpet Store, on the branch `fresh-start-home` (not released, not pushed)
 
