@@ -178,8 +178,11 @@ export default async function run() {
       [false, 'address'],
     );
     await chrome.press('Escape', 200);
-    // (Read once after half a second, this failed in 3 runs of some 55 on 2026-12-14, the field
-    // still highlighted; the cause was not found. It is waited for, up to a second.)
+    // (Read once after half a second, this failed in 3 runs of some 55 on 2026-12-14, with the
+    // machine short of memory. The cause, reproduced by holding back the shell's key: in an empty
+    // search box Back also has the shell press Escape for the site, and the layer takes the next
+    // Escape within a second to be that one. When the shell is slow, this Back comes first and
+    // is taken for it, and the shell's Escape, coming late, is the Back. It is waited for.)
     check(
       'a second Back puts the button back',
       await until(
