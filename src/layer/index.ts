@@ -57,6 +57,7 @@ export function startLayer(deps: LayerDeps): Layer {
       held: (dirs) => core.send({ kind: 'pointerHeld', dirs }),
     },
     () => toldFront,
+    () => core.oskOpen,
   );
 
   // A desktop that takes a remote's track keys for itself (KDE Plasma does)
@@ -120,7 +121,7 @@ export function startLayer(deps: LayerDeps): Layer {
 
   return {
     dispatch: core.dispatch,
-    back: () => core.back(),
+    back: () => core.shellBack(),
     upAtTop: (again) => {
       const page = core.doc.scrollingElement;
       if (!again || core.view.scrollY > 0 || (page && page.scrollTop > 0)) core.topEdge.reset();

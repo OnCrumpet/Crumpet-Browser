@@ -176,6 +176,8 @@ export function startPolling(
   pointer?: PointerPad,
   /** What the shell has said about this view being the one in front; undefined until it has. */
   toldFront?: () => boolean | undefined,
+  /** The on-screen keyboard is up. */
+  keyboardUp?: () => boolean,
 ): () => void {
   const trackers = new Map<number, RepeatTracker>();
   // In pointer mode Back is told from a hold, which leaves pointer mode (shared/hold.ts).
@@ -227,21 +229,28 @@ export function startPolling(
             pointer.held(dirs);
           }
         }
-        for (const b of tracker.update(held, view.performance.now())) {
-          const action = buttonToAction(b, getMode(), overrides);
-          if (!action || (pointing && action.type === 'move')) continue;
-          if (action.type === 'back' && (pointing || backHolds.get(pad.index)?.swallow)) continue;
-          dispatch(action);
-        }
         let hold = backHolds.get(pad.index);
         if (!hold) {
           hold = { tell: new BackHold(), swallow: false };
           backHolds.set(pad.index, hold);
         }
+        for (const b of tracker.update(held, view.performance.now())) {
+          const action = buttonToAction(b, getMode(), overrides);
+          if (!action || (pointing && action.type === 'move')) continue;
+          if (action.type === 'back' && (pointing || hold.swallow)) continue;
+          const putAway = action.type === 'back' && keyboardUp?.() === true;
+          dispatch(action);
+          // A Back that has put the keyboard away is one press: nothing more
+          // comes of it while it is held, neither its repeats (a button the
+          // person gave the job of Back may repeat) nor, when the keyboard was
+          // for a field clicked with the pointer and pointer mode comes back
+          // at once, its release (shared/keyboard-back.ts).
+          if (putAway) hold.swallow = true;
+        }
         const backDown = [...held].some((b) => buttonToAction(b, getMode(), overrides)?.type === 'back');
-        // The B that has just left pointer mode is not Back as well, while it is still held.
+        // The B that has just left pointer mode, or put the keyboard away, is not Back as well while it is still held.
         if (!backDown) hold.swallow = false;
-        if (pointing) {
+        if (pointing && !hold.swallow) {
           const what = backDown ? hold.tell.repeat(view.performance.now()) : hold.tell.release();
           if (what === 'back') dispatch({ type: 'back' });
           else if (what === 'leave') {

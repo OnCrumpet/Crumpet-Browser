@@ -73,7 +73,7 @@ export function isTextEntry(el: Element | null): boolean {
 export interface Layer {
   /** Carries out one action, as if its key had been pressed. */
   dispatch: (a: Action) => void;
-  /** Back, as without the pointer: in pointer mode the shell hears the key and asks for this. */
+  /** Back, as without the pointer: in pointer mode the shell hears the key and asks for this. With the keyboard up it only puts the keyboard away. */
   back: () => void;
   /** Up with the pointer at the top edge, in pointer mode; `again` when the press before it was one too. At the top of the page it counts towards the menu. */
   upAtTop: (again: boolean) => void;

@@ -1,12 +1,44 @@
 // Back with the on-screen keyboard up puts the keyboard away and does
 // nothing else (Andrew, 2026-12-14: "Back should always make the keyboard
-// disappear when pressed when the keyboard is up"), however Back is
-// pressed. Only a second Back does what Back does.
-import { check, sleep } from '../harness.mjs';
+// disappear when pressed when the keyboard is up"), however Back is pressed:
+// held, so that the key repeats, or as a desk keyboard's Alt+Left; on a
+// page, on Home, and for a field inside a frame, reached with the highlight
+// or clicked with the pointer. Only a second Back does what Back does.
+import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  await scenario(
+    'Back held with the keyboard up, on a page',
+    { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, press, focused } = page;
+      await sleep(800);
+      // A place to go back to that is this same page, so going back can be seen.
+      await evaluate('history.pushState({}, "", "#further"); 0');
+      await press('ArrowDown', 300);
+      await press('Enter', 400);
+      check('OK on the field brings the keyboard up', [await focused(), await page.keyboardShown()], ['name', true]);
+      await page.hold('Escape', 1300);
+      await sleep(500);
+      check(
+        'Back held puts the keyboard away and does nothing else: the page stays, and so does the cursor in the field',
+        [await page.keyboardShown(), await evaluate('location.hash'), await evaluate('document.activeElement?.id')],
+        [false, '#further', 'name'],
+      );
+      await press('Escape', 400);
+      check(
+        'a second Back leaves the field, as Back always has',
+        await evaluate('document.activeElement === document.body'),
+        true,
+      );
+      await press('Escape', 800);
+      check('and the next goes back', await evaluate('location.hash'), '');
+    },
+  );
+
   await scenario(
     "a desk keyboard's Alt+Left with the keyboard up",
     { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
@@ -31,6 +63,139 @@ export default async function run() {
       await page.keyUp('ArrowLeft');
       await sleep(800);
       check('with the keyboard gone it goes back', await evaluate('location.hash'), '');
+    },
+  );
+
+  await scenario('Back held with the keyboard up, on Home', {}, async (app) => {
+    const chrome = await app.chrome();
+    await until(
+      () => chrome.focused(),
+      (id) => id === 'go',
+    );
+    await chrome.press('Enter', 500);
+    check(
+      'OK on "go to address" brings the field up with the keyboard',
+      [await chrome.evaluate('document.activeElement?.id'), await chrome.keyboardShown()],
+      ['address', true],
+    );
+    await chrome.hold('Escape', 1300);
+    await sleep(500);
+    check(
+      'Back held puts the keyboard away and leaves the field as it was',
+      [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
+      [false, 'address'],
+    );
+    await chrome.keyDown('ArrowLeft', { modifiers: 1 });
+    await chrome.keyUp('ArrowLeft');
+    await sleep(400);
+    check(
+      'Alt+Left with the keyboard gone is no Back here: nothing to go back to, and the field stays',
+      [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
+      [false, 'address'],
+    );
+    await chrome.press('Enter', 400);
+    check('OK brings the keyboard up again', await chrome.keyboardShown(), true);
+    await chrome.keyDown('ArrowLeft', { modifiers: 1 });
+    await chrome.keyUp('ArrowLeft');
+    await sleep(500);
+    check(
+      'and Alt+Left only puts it away',
+      [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
+      [false, 'address'],
+    );
+    await chrome.press('Escape', 200);
+    // (Read once after half a second, this failed in 3 runs of some 55 on 2026-12-14, the field
+    // still highlighted; the cause was not found. It is waited for, up to a second.)
+    check(
+      'a second Back puts the button back',
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'go',
+        10,
+      ),
+      'go',
+    );
+  });
+
+  await scenario(
+    'Back held with the keyboard up for a field in a frame',
+    { url: `${site.origin}/frames.html` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/frames.html`);
+      const { evaluate, press, focused } = page;
+      const at = async () => (await evaluate('__frame.messages')).filter((m) => m.startsWith('at ')).at(-1);
+      await sleep(1000);
+      await evaluate('history.pushState({}, "", "#further"); 0');
+      await press('ArrowDown');
+      await press('ArrowDown');
+      check('the highlight lands on the frame', await focused(), 'frame');
+      await press('Enter', 900);
+      await press('ArrowLeft', 500);
+      await press('Enter', 900);
+      check(
+        'OK on the text field in the frame brings the keyboard up',
+        [await at(), await page.keyboardShown()],
+        ['at name', true],
+      );
+      await page.hold('Escape', 1300);
+      await sleep(600);
+      check(
+        'Back held puts the keyboard away and nothing else: the frame keeps the keys, and the page stays',
+        [
+          await page.keyboardShown(),
+          await evaluate('document.activeElement?.id'),
+          await evaluate('location.hash'),
+          await page.pointerAt(),
+          (await evaluate('__frame.messages')).filter((m) => m === 'key Escape'),
+        ],
+        [false, 'frame', '#further', null, []],
+      );
+    },
+  );
+
+  await scenario(
+    'Back with the keyboard up for a field in a frame clicked with the pointer',
+    { url: `${site.origin}/frames.html` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/frames.html`);
+      const { evaluate, press } = page;
+      await sleep(1000);
+      await evaluate('history.pushState({}, "", "#further"); 0');
+      await press('F2', 500);
+      // The text field in the frame (test/fixtures/inner.html): 20 pixels in from the frame's border, 115 down, 160 by 30.
+      const box = await evaluate(
+        '(() => { const r = document.getElementById("frame").getBoundingClientRect(); return { l: r.left, t: r.top }; })()',
+      );
+      const field = { x: box.l + 2 + 20 + 80, y: box.t + 2 + 115 + 15 };
+      check('the pointer can be walked onto the field in the frame', await page.pointTo(field.x, field.y), true);
+      await press('Enter', 900);
+      check(
+        'clicking it brings the keyboard up and puts the pointer away',
+        [await page.keyboardShown(), await page.pointerAt()],
+        [true, null],
+      );
+      await press('Escape', 900);
+      check(
+        'Back puts the keyboard away and the pointer comes back, without going back',
+        [await page.keyboardShown(), (await page.pointerAt()) !== null, await evaluate('location.hash')],
+        [false, true, '#further'],
+      );
+      // (Clicking the field that still has the cursor does not bring the keyboard back: the frame
+      // only says so when the cursor comes to a field. So something else in the frame is clicked first.)
+      await page.pointTo(box.l + 2 + 200 + 100, box.t + 2 + 80 + 50);
+      await press('Enter', 700);
+      await page.pointTo(field.x, field.y);
+      await press('Enter', 900);
+      check('clicking the field again brings the keyboard up again', await page.keyboardShown(), true);
+      await page.hold('Escape', 1300);
+      await sleep(600);
+      check(
+        'Back held does the same: the pointer comes back, is not put away by the hold, and the page stays',
+        [await page.keyboardShown(), (await page.pointerAt()) !== null, await evaluate('location.hash')],
+        [false, true, '#further'],
+      );
+      await press('Escape', 900);
+      check('a second Back goes back, with the pointer out', await evaluate('location.hash'), '');
     },
   );
 }

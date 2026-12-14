@@ -1,7 +1,9 @@
 // What each action does, whatever it came from: a remote's key, a
-// controller's button, or the shell. What is open decides first (pointer
-// mode, a drop-down, the keyboard, a list of suggestions), then the action.
+// controller's button, or the shell. What is open decides first (the
+// keyboard for Back, pointer mode, a drop-down, the keyboard, a list of
+// suggestions), then the action.
 import type { Action } from '../../shared/actions';
+import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
 import { playerKeyFor } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
 import { buildOutline, sanitizeUrl } from '../diagnostics/outline';
@@ -17,9 +19,52 @@ import { isTextEntry } from './core';
 export interface DispatchPart {
   /** Carries out one action. */
   dispatch: (a: Action) => void;
+  /** Back asked for by the shell, which has the keys in pointer mode: the keyboard comes first, as for any Back. */
+  shellBack: () => void;
 }
 
 export function createDispatch(core: LayerCore): DispatchPart {
+  /** Where Back goes now (shared/keyboard-back.ts). `shell`: the shell has the keys and has done pointer mode's part. */
+  const whereBack = (shell: boolean): BackGoesTo => {
+    const field = core.oskOpen ? deepActiveElement(core.doc) : null;
+    return backGoesTo({
+      keyboard: core.oskOpen,
+      frameField: core.frameTyping,
+      emptySearch:
+        !!field && isTextEntry(field) && core.isSearchField(field) && isEmptyField(field) && !openDialog(core.doc),
+      pointer: core.pointerOn && !shell,
+      list: core.listOpen(),
+    });
+  };
+  /**
+   * Back with the keyboard up: the keyboard goes, and nothing else happens.
+   * Back out of a search box with nothing typed is "not searching after
+   * all". The site is told so with its own Escape key, while the cursor is
+   * still in the box: a search box that has spread over the page's menu
+   * closes on that, and on nothing Crumpet Browser does otherwise. (Seen on a
+   * film service: left open, the box covered half the menu for good; moving
+   * the highlight away did not close it, Escape with the cursor in it did.)
+   * Not inside a pop-up, where Escape would close the pop-up, and not for a
+   * field in a frame.
+   */
+  const keyboardAway = (to: 'keyboard' | 'keyboardAndEscape'): void => {
+    core.closeOsk();
+    if (to === 'keyboardAndEscape') core.pressKey('close');
+  };
+  /** Waits that the previous key started and a new key overrides. */
+  const clearWaits = (): void => {
+    core.view.clearTimeout(core.scrollTimer);
+    // A pending "pick focus up again" belongs to the previous key; a new key
+    // overrides it (Back right after Enter must not have focus put back).
+    core.view.clearTimeout(core.refocusTimer);
+    core.view.clearTimeout(core.followTimer);
+    core.view.clearInterval(core.coverTimer);
+  };
+  const shellBack = (): void => {
+    const to = whereBack(true);
+    if (to === 'keyboard' || to === 'keyboardAndEscape') keyboardAway(to);
+    else core.back();
+  };
   const dispatch = (a: Action): void => {
     if (!core.inPlayer()) {
       core.browseUrl = core.view.location.href;
@@ -33,6 +78,15 @@ export function createDispatch(core: LayerCore): DispatchPart {
     if (!core.doc.documentElement.classList.contains('longboard-no-pointer') && !core.pointerOn)
       core.send({ kind: 'pointerAway' });
     core.doc.documentElement.classList.add('longboard-no-pointer');
+    // Back with the keyboard up puts it away and does nothing else, whatever
+    // else is open: the pointer and a list are only ever open under the
+    // keyboard for the moment it takes the shell to hear it is up.
+    const backTo = a.type === 'back' ? whereBack(false) : null;
+    if (backTo === 'keyboard' || backTo === 'keyboardAndEscape') {
+      clearWaits();
+      keyboardAway(backTo);
+      return;
+    }
     // (Saving an outline is asked for by the shell, pointer or no pointer.)
     if (core.pointerOn && a.type !== 'diagnostics') {
       // From a game controller (the shell takes a remote's keys itself). The
@@ -57,12 +111,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
       }
       if (a.type === 'move' || a.type === 'select' || a.type === 'back') return;
     }
-    core.view.clearTimeout(core.scrollTimer);
-    // A pending "pick focus up again" belongs to the previous key; a new key
-    // overrides it (Back right after Enter must not have focus put back).
-    core.view.clearTimeout(core.refocusTimer);
-    core.view.clearTimeout(core.followTimer);
-    core.view.clearInterval(core.coverTimer);
+    clearWaits();
     if (core.oskOpen) {
       if (a.type === 'move') {
         // Up from the top row leaves the keyboard for the page.
@@ -82,27 +131,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         core.pressOsk();
         return;
       }
-      if (a.type === 'back') {
-        // Back out of a search box with nothing typed is "not searching
-        // after all". The site is told so with its own Escape key, while the
-        // cursor is still in the box: a search box that has spread over the
-        // page's menu closes on that, and on nothing Crumpet Browser does
-        // otherwise. (Seen on a film service: left open, the box covered
-        // half the menu for good; moving the highlight away did not close
-        // it, Escape with the cursor in it did.) Not inside a pop-up, where
-        // Escape would close the pop-up, and not for a field in a frame.
-        const field = deepActiveElement(core.doc);
-        const dropSearch =
-          !core.frameTyping &&
-          !!field &&
-          isTextEntry(field) &&
-          core.isSearchField(field) &&
-          isEmptyField(field) &&
-          !openDialog(core.doc);
-        core.closeOsk();
-        if (dropSearch) core.pressKey('close');
-        return;
-      }
+      // (Back has been dealt with above.)
       core.closeOsk();
     }
     // A field with its list of suggestions open: Up and Down go to the
@@ -314,5 +343,5 @@ export function createDispatch(core: LayerCore): DispatchPart {
         break;
     }
   };
-  return { dispatch };
+  return { dispatch, shellBack };
 }

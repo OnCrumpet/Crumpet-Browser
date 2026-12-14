@@ -351,7 +351,19 @@ export default async function run() {
           'Choose a text field on the TV first, then send again',
         );
         await chrome.press('Enter', 400);
-        await chrome.press('Escape', 200);
+        check('OK on "go to address" brings the on-screen keyboard up', await chrome.keyboardShown(), true);
+        await post(sealed({ t: 'key', v: 'back' }));
+        check(
+          "the phone's Back puts the on-screen keyboard away and nothing else",
+          [
+            await until(
+              () => chrome.keyboardShown(),
+              (up) => up === false,
+            ),
+            await chrome.evaluate('document.activeElement?.id'),
+          ],
+          [false, 'address'],
+        );
         await post(sealed({ t: 'text', v: 'films tonight' }));
         check(
           'with the address field selected, what the phone sends is typed into it',

@@ -7,6 +7,7 @@ import { shortcutFor, type Shortcut } from '../../shared/shortcuts';
 import { keyToAction } from '../../layer/input/keys';
 import { strayKeyCode } from '../../shared/player-keys';
 import { BackHold, HOLD_TO_LEAVE_MS } from '../../shared/hold';
+import { HeldBack } from '../../shared/keyboard-back';
 import { CANCEL_KEYS, mapButton } from '../../shared/settings';
 import type { Core } from './core';
 import { isNotice } from './core';
@@ -28,6 +29,23 @@ export interface KeysPart {
 }
 
 export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> {
+  // A Back that has put the keyboard away for a field in a frame is one
+  // press. While it is held its repeats, and its release, do nothing: not in
+  // the frame, which has the keys again, and not in pointer mode, which is
+  // back on at once when the field was clicked with the pointer
+  // (shared/keyboard-back.ts). This comes first, so the handlers below can
+  // tell what it has dropped.
+  const heldBack = new HeldBack();
+  let dropped: Electron.Input | null = null;
+  core.eachPage((wc) =>
+    wc.on('before-input-event', (event, input) => {
+      if (wc !== core.page) return;
+      if (heldBack.drops(input.key, input.type === 'keyUp', input.isAutoRepeat)) {
+        event.preventDefault();
+        dropped = input;
+      }
+    }),
+  );
   const keyboardUp = new WeakSet<WebContents>();
   // While the on-screen keyboard is up for a text field inside an embedded
   // frame, that frame has the keys. The shell takes the arrows, OK and Back
@@ -38,6 +56,7 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   const sentKeys: { key: string; until: number }[] = [];
   core.eachPage((wc) =>
     wc.on('before-input-event', (event, input) => {
+      if (input === dropped) return;
       if (wc !== core.page || !core.frameField || core.pointerOn || core.active() !== core.page) return;
       const now = Date.now();
       while (sentKeys.length && sentKeys[0]!.until < now) sentKeys.shift();
@@ -54,6 +73,8 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
       );
       if (!action || (action.type !== 'move' && action.type !== 'select' && action.type !== 'back')) return;
       event.preventDefault();
+      // The layer puts the keyboard away for Back, and does nothing else.
+      if (action.type === 'back' && input.type === 'keyDown') heldBack.closed(input.key);
       // Handed over after this event has been dealt with: acting on the page
       // from inside the handling of a key event stalls the key (as in pointer mode).
       if (input.type === 'keyDown')
@@ -135,6 +156,7 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   };
   core.eachPage((wc) =>
     wc.on('before-input-event', (event, input) => {
+      if (input === dropped) return;
       if (wc === core.page && swallow !== null && input.key === swallow) {
         if (input.type === 'keyUp' || input.isAutoRepeat) {
           event.preventDefault();
@@ -224,9 +246,9 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   /** A desk browser's keyboard shortcut (shared/shortcuts.ts), done with what the menu already does. */
   const runShortcut = (shortcut: Shortcut): void => {
     if (core.win.isDestroyed()) return;
-    // Back with the on-screen keyboard up only puts it away. The view in
-    // front is pressed a remote's Back, and its layer does that, wherever
-    // the keyboard is.
+    // Back with the on-screen keyboard up only puts it away
+    // (shared/keyboard-back.ts). The view in front is pressed a remote's
+    // Back, and its layer does that, wherever the keyboard is.
     const front = core.active();
     if (shortcut === 'back' && keyboardUp.has(front) && !front.isDestroyed()) {
       front.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });

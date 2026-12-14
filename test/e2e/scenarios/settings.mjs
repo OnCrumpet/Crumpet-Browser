@@ -458,6 +458,15 @@ export default async function run() {
         [await chrome.evaluate('document.activeElement?.id'), await chrome.keyboardShown()],
         ['starts-off-add', true],
       );
+      await chrome.hold('Escape', 1300);
+      await sleep(400);
+      check(
+        'Back held there puts the keyboard away and nothing else: the same page of Settings, the cursor in the field',
+        [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id'), (await entries()).length],
+        [false, 'starts-off-add', 3],
+      );
+      await chrome.press('Enter', 400);
+      check('OK brings it up again', await chrome.keyboardShown(), true);
       await chrome.press('Escape', 200);
       await chrome.type('https://WWW.Example.org/some/page');
       await chrome.press('Enter', 500);

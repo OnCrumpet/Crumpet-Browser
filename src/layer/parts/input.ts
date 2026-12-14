@@ -1,5 +1,6 @@
 // Listening to the page: keys, focus and the mouse. Every key pressed comes
 // to onKey first, which decides whether it is Crumpet Browser's or the site's.
+import { HeldBack } from '../../shared/keyboard-back';
 import { isNativePlayerKey } from '../../shared/player-keys';
 import { keyToAction, ownRemoteKey } from '../input/keys';
 import { deepActiveElement } from '../spatial/deep';
@@ -51,12 +52,20 @@ export function createInput(core: LayerCore): InputPart {
     }, 200);
   };
 
+  // A Back that has put the keyboard away is one press: held, its repeats do
+  // nothing, here or in the field it leaves (shared/keyboard-back.ts).
+  const heldBack = new HeldBack();
   const onKey = (e: KeyboardEvent): void => {
     // Only keys that were really pressed (by a person, or by a script through
     // the browser's own input channel). A key event the page made up is not one.
     if (!e.isTrusted) return;
     // A key the layer asked the shell to press: it belongs to the site.
     if (core.injected.consume(e.key, Date.now())) return;
+    if (heldBack.drops(e.key, false, e.repeat)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     // A real keyboard is in use: typing a character puts the on-screen one away.
     // Not Space: on some remotes that is the OK button, and it must press the highlighted key.
     // Backspace in a text field deletes, as it always has; it is only Back elsewhere.
@@ -87,8 +96,13 @@ export function createInput(core: LayerCore): InputPart {
     // Immediate: the site may also listen on the window, and must not see a
     // key the layer has taken.
     e.stopImmediatePropagation();
+    const keyboardWasUp = core.oskOpen;
     core.dispatch(action);
+    if (action.type === 'back' && keyboardWasUp && !core.oskOpen) heldBack.closed(e.key);
   };
+  // (Its release is not listened for. A new press is known without it, and
+  // the release of the Escape that Back sends an empty search box would end
+  // the hold early.)
   core.view.addEventListener('keydown', onKey, true);
 
   // An embedded frame that takes the keys for itself would leave the remote
