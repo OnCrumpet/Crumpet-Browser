@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name](#2026-12-15-crumpet-store-is-crumpet-market-nothing-here-goes-by-its-name)
 - [2026-12-15: a notice in the middle of a dimmed page is a pop-up](#2026-12-15-a-notice-in-the-middle-of-a-dimmed-page-is-a-pop-up)
 - [2026-12-14: with the on-screen keyboard up, Back only puts it away](#2026-12-14-with-the-on-screen-keyboard-up-back-only-puts-it-away)
 - [2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change](#2026-12-13-one-list-of-web-apps-crumpet-browsers-which-crumpet-store-reads-and-asks-to-change)
@@ -108,6 +109,30 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name
+
+Andrew renamed Crumpet Store to Crumpet Market (2026-12-13; program
+`crumpet-market`, app id `io.github.oncrumpet.market`, from its 0.10), and
+wants Crumpet Browser 0.4.4 out beside it, taking both names.
+
+- **Found by reading the code (2026-12-15):** Crumpet Browser does not call,
+  start or recognise the Store by any name. A hand-back (`--hand-back=`) and
+  a web app asked for (`--add-app=`, `--remove-app=`) are taken from any
+  program on the command line and judged by what is asked; the paths given
+  are only checked to be absolute files of the right kind; the Flatpak's
+  permissions name none of the Store's folders. So the "bridge" is that
+  nothing changes: the Market is answered under either name. Tests now say
+  so for both names and both kinds of folder (`test/apps.test.ts`,
+  `test/handback.test.ts`), and that the release signer is neither
+  repository's (`test/update.test.ts`).
+- **Decided (the agent's):** the code, the website and the documents people
+  read first say Crumpet Market; the old name may stand only beside the new
+  one (`test/brand.test.ts` holds to it). The entries in STATUS and here
+  that were written while it was Crumpet Store keep the name they were
+  written with: they say what was true then.
+- **If the Market ever needs the Browser to tell it apart** (a question that
+  names the program asking, say), it is to be done then, by both names.
 
 ## 2026-12-15: a notice in the middle of a dimmed page is a pop-up
 

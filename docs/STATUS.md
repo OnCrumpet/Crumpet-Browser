@@ -47,6 +47,22 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-15, later: Crumpet Market, and 0.4.4 made ready (not tagged, not pushed, not released)
+
+Crumpet Store is Crumpet Market from its 0.10 (DECISIONS, 2026-12-15). The
+Browser goes by no name of the Store's, so it takes requests from it under
+either name as before; tests now say so for both. Comments, test names and
+the release notes say Crumpet Market. The version is 0.4.4 in package.json
+and its lock; the notes' unreleased part is "New in 0.4.4", and a line for
+0.4.3, whose release page showed the notes for 0.4.2, is added after the
+fact. Nothing is tagged, pushed or released: that waits for Andrew's word.
+
+**Run:** `npm run check` (866 unit tests in 58 files, type check, lint,
+layout, build, rule check: pass). The whole of `npm run e2e` on the
+1920x1080 screen: 881 checks pass, and the 8 KDE Wallet ones fail as before.
+**Not run:** the Market asking the Browser for anything, under either name
+(no Market 0.10 here); a packaged build or the Flatpak of 0.4.4.
+
 ## 2026-12-15: a notice that comes up by itself over a dimmed page, on the branch `fresh-start-home` (not released, not pushed)
 
 Andrew: "for browser on kid's account for Disney the kids notice that pops
