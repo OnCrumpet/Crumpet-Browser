@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-15: a notice in the middle of a dimmed page is a pop-up](#2026-12-15-a-notice-in-the-middle-of-a-dimmed-page-is-a-pop-up)
 - [2026-12-14: with the on-screen keyboard up, Back only puts it away](#2026-12-14-with-the-on-screen-keyboard-up-back-only-puts-it-away)
 - [2026-12-13: one list of web apps, Crumpet Browser's, which Crumpet Store reads and asks to change](#2026-12-13-one-list-of-web-apps-crumpet-browsers-which-crumpet-store-reads-and-asks-to-change)
 - [2026-12-13: on a TV's desktop the window is hidden, not minimised, when another program comes in front](#2026-12-13-on-a-tvs-desktop-the-window-is-hidden-not-minimised-when-another-program-comes-in-front)
@@ -107,6 +108,43 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-15: a notice in the middle of a dimmed page is a pop-up
+
+Andrew: "for browser on kid's account for Disney the kids notice that pops
+up is hard to navigate to." Disney+'s notice itself was not seen: looking
+at it needs Andrew's sign-in to a profile for children (rule 10). What was
+found is what the browser did with the shapes such a notice can take, made
+up in `test/fixtures/kidsnotice.html`: every one of them was missed. The
+highlight did not go into the notice, and the arrows walked the page behind
+it.
+
+- **Decided (the agent's, an assumption about the real notice):** a box in
+  the middle of the screen, smaller than it, with something to press, while
+  each corner of the screen is under a layer over the whole screen or in a
+  part of the page made `inert`, is a pop-up, whatever its markup says
+  (`noticeInFront` in `src/layer/spatial/dialogs.ts`). It is treated as a
+  dialog is: the highlight goes in by itself (within two seconds of its
+  coming, or at the next key) on its first button, the arrows stay in it,
+  and Back tells the site Escape and then presses its close button if it
+  has one; the highlight goes back to where it was once it has gone.
+- **Back on such a notice with no close button that Escape does not close
+  stays on it** (assumption). It is a pop-up, and a pop-up's Back is the
+  pop-up's (2026-11-29); its own button ("Got it") closes it. A layer over
+  the whole screen with nothing in the middle (the gate of 2026-11-23,
+  `coveringLayer`) is unchanged: Back there still leaves the site.
+- **What it is not:** a box over a page that stays usable round it (a
+  cookie bar, a notice in a corner, a box in the middle with no dimming);
+  a player's layer over the whole screen with controls of its own round a
+  box in the middle (the dimming layer holds nothing to press outside the
+  notice); a page that is one fixed box.
+- **Also found and changed:** the covered rule took a layer over the whole
+  screen for a bar at an edge whenever a notice stood in the middle of it,
+  so the page behind counted as reachable; a layer over the whole screen is
+  now never such a bar. And what is on top at a point is now asked inside
+  open shadow roots, and dialogs are looked for there: a notice built as a
+  web component was invisible to all of this. Closed shadow roots stay
+  closed (`deep.ts`); a notice in one is still not reached.
 
 ## 2026-12-14: with the on-screen keyboard up, Back only puts it away
 

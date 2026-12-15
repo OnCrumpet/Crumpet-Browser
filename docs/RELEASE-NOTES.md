@@ -13,6 +13,14 @@ Not yet released:
   press away, and choosing an app shows that app where you left it. While
   you are away it is not in the TV's list of open programs.
 
+- **A notice that comes up by itself over a dimmed page takes the
+  highlight.** Some sites put up a notice in the middle of the screen with
+  the page darkened behind it (one on a streaming service's profile for
+  children was hard to reach with a remote). The highlight now goes onto
+  its first button by itself, the arrows stay in it until it is closed, and
+  Back closes it where the site lets it, by Escape or its close button.
+  Cookie bars and notices that leave the page usable are left alone.
+
 - **Back puts the on-screen keyboard away, and does nothing else.** With
   the keyboard up, Back only closes it, on websites and on Crumpet
   Browser's own screens, however Back is pressed: held down, from a game

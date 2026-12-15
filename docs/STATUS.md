@@ -47,6 +47,58 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-15: a notice that comes up by itself over a dimmed page, on the branch `fresh-start-home` (not released, not pushed)
+
+Andrew: "for browser on kid's account for Disney the kids notice that pops
+up is hard to navigate to." Disney+'s notice itself was **not seen**: that
+needs Andrew's sign-in to a profile for children, and rule 10 leaves it to
+him. The decision is in DECISIONS, 2026-12-15.
+
+**Found** (with invented pages, `test/fixtures/kidsnotice.html`, a notice
+that comes up by itself over a dimmed streaming home): every shape tried
+was missed. The highlight never went into the notice, and the arrows walked
+the page behind it. The shapes: the dimming layer and the notice as two
+fixed boxes side by side; the same with the notice calling itself a dialog
+(not a modal one); the notice inside the dimming layer; both inside a web
+component's open shadow root; the page behind made `inert`. Three causes:
+
+- a box in the middle over a dimming layer, with nothing in its markup
+  saying "modal", was nothing the layer knew (`openDialog` knew marked
+  dialogs, dialogs inside their own backdrop, and `coveringLayer` a layer
+  over the whole screen with nothing in front of it);
+- the covered rule took the dimming layer for a bar at an edge, because the
+  middle of the screen showed the notice and not the layer, so the page
+  behind counted as reachable;
+- what is on top at a point was asked of the document only, which names a
+  web component's host: a notice in a shadow root was invisible.
+
+**Changed:** such a notice is a pop-up (`noticeInFront`,
+`src/layer/spatial/dialogs.ts`): the highlight goes onto its first button by
+itself, the arrows stay in it, Back tells the site Escape and then presses
+its close button if it has one, and afterwards the page is walked again. A
+layer over the whole screen is never a bar at an edge (`covered.ts`).
+Dialogs are looked for, and what is on top asked, inside open shadow roots
+too (`deepElementFromPoint`, `deep.ts`). With the keyboard up, Back still
+only puts the keyboard away. Not a notice: a cookie bar, a box in the
+middle of a page that stays usable round it, and a player's layer over the
+whole screen with controls of its own round a box in the middle (a first
+try took a player's languages panel for a notice, and the end-to-end
+scenario for it failed; the dimming layer must now hold nothing to press
+outside the notice).
+
+**Run:** `npm run check` (863 unit tests in 58 files, type check, lint,
+layout, build, rule check: pass). The new end-to-end scenarios
+(`test/e2e/scenarios/notices.mjs`, ten of them) failed before the change, all
+the notice shapes but the cookie bar, and pass after. The whole of
+`npm run e2e` on the 1920x1080 screen: 881 checks pass, and the 8 KDE Wallet
+ones fail as before. Pictures of the invented notice before and after it is
+closed, from the real app under Xvfb: `~/.cache/crumpet-kids-notice/` (not
+committed).
+
+**Not run:** Disney+ on a profile for children (waiting for Andrew to sign
+in himself on the VM); a notice in a closed shadow root, which stays out of
+reach; a real remote or controller.
+
 ## 2026-12-14, later: the keyboard back on a second click; the flaky check's two faults; the 24 failures here (not released, not pushed)
 
 Three follow-ups to the entry below, on the same branch.
