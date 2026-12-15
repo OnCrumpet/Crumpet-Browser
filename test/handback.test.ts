@@ -20,6 +20,19 @@ import {
 } from '../src/main/handback';
 
 describe('what another program may ask Crumpet Browser to hand back', () => {
+  it('takes a request from Crumpet Market as from Crumpet Store: it goes by what is asked, not who asks', () => {
+    for (const to of [
+      '/home/me/.cache/crumpet/steam.json',
+      '/home/me/.cache/crumpet/market/steam.json',
+      '/home/me/.var/app/io.github.oncrumpet.store/cache/crumpet/steam.json',
+      '/home/me/.var/app/io.github.oncrumpet.market/cache/crumpet/steam.json',
+    ])
+      expect(handBackFrom(['crumpet-browser', '--hand-back=steam-library', `--hand-back-to=${to}`]), to).toMatchObject({
+        what: 'steam-library',
+        to,
+      });
+  });
+
   it('is asked for by a known name and a whole path to a .json file', () => {
     expect(
       handBackFrom(['longboard', '--hand-back=steam-library', '--hand-back-to=/home/me/.cache/x/steam.json']),

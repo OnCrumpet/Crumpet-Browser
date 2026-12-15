@@ -30,7 +30,7 @@ export interface AppsPart {
   openApp: (id: string) => boolean;
   /** Names the window, and gives it its icon, after the app in front; Crumpet Browser's own anywhere else. */
   showIdentity: () => void;
-  /** Carries out what another program asked for on the command line (Crumpet Store adding or removing a web app). */
+  /** Carries out what another program asked for on the command line (Crumpet Market adding or removing a web app). */
   appRequest: (req: AppRequest) => void;
 }
 
@@ -73,7 +73,7 @@ export function createApps(core: Core): AppsPart {
       core.iconData.delete(item.id);
       return;
     }
-    // The apps file says where the picture is, for Crumpet Store.
+    // The apps file says where the picture is, for Crumpet Market.
     core.saveApps();
     let said = `Added "${item.name}" to Home`;
     if (item.launcher)

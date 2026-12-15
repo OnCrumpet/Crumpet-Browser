@@ -1,4 +1,4 @@
-// Web apps asked for by another program on the command line (Crumpet Store),
+// Web apps asked for by another program on the command line (Crumpet Market),
 // and the writing an app's picture and entry need, whether Crumpet Browser
 // is running or was started for this alone (DECISIONS, 2026-12-13).
 import { app, nativeImage, session } from 'electron';

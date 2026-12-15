@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -56,5 +56,33 @@ describe('the accent', () => {
       'site/style.css',
     ])
       expect(read(file)).not.toMatch(/#5fd6c4|#5ed6c5|#0f8f7e|#0f766e/i);
+  });
+});
+
+describe('the store this browser works with', () => {
+  // Crumpet Store is Crumpet Market from its 0.10 (Andrew, 2026-12-13). What
+  // Crumpet Browser ships and shows says the new name; the old one may stand
+  // only beside it, saying what it was called before.
+  const shipped = (dir: string): string[] =>
+    readdirSync(join(__dirname, '..', dir), { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && /\.(ts|html|css|js|json|md|txt|svg)$/.test(f.name))
+      .map((f) => join(f.parentPath, f.name));
+  it('is called Crumpet Market in the code, the website and the documents people read first', () => {
+    const files = [
+      ...shipped('src'),
+      ...shipped('site'),
+      ...['README.md', 'PRIVACY.md', 'SECURITY.md', 'SUPPORT.md', 'CONTRIBUTING.md'].map((f) =>
+        join(__dirname, '..', f),
+      ),
+    ];
+    const old: string[] = [];
+    for (const file of files)
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (/crumpet[ -]store|oncrumpet\.store/i.test(line) && !/crumpet market|oncrumpet\.market/i.test(line))
+            old.push(`${file}:${i + 1}`);
+        });
+    expect(old).toEqual([]);
   });
 });

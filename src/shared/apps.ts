@@ -144,9 +144,11 @@ export function launcherEntry(app: WebApp, command: readonly string[], icon: str
 
 // ---- The apps file as other programs read it, and what they may ask for ----
 //
-// Crumpet Store installs web apps too. There is one list of them, this
-// browser's: the Store reads the apps file and asks for changes on the
-// command line, and never writes the file itself (DECISIONS, 2026-12-13).
+// Crumpet Market (Crumpet Store until its 0.10) installs web apps too.
+// There is one list of them, this browser's: the Market reads the apps file
+// and asks for changes on the command line, and never writes the file
+// itself (DECISIONS, 2026-12-13). Nothing here asks which program is
+// asking, so the Market under either name is answered alike.
 
 /** The apps file's format, written into it so that a reader knows what it has. Raised only when a reader would misread the file. */
 export const APPS_FORMAT = 1;

@@ -83,7 +83,7 @@ export default async function run() {
       'Added "Crumpet Browser fixture: generic streaming home" to Home and to the TV\'s app list. Open it from Home to use its own sign-ins',
     );
     const savedFile = JSON.parse(readFileSync(join(app.userData, 'apps.json'), 'utf8'));
-    // It says its format, and where the picture and the entry are, for Crumpet Store to read.
+    // It says its format, and where the picture and the entry are, for Crumpet Market to read.
     check('the app is saved', savedFile, {
       format: 1,
       apps: [
@@ -352,7 +352,7 @@ export default async function run() {
     },
   );
 
-  // Crumpet Store adds and removes web apps by starting Crumpet Browser with
+  // Crumpet Market adds and removes web apps by starting Crumpet Browser with
   // a request (shared/apps.ts, DECISIONS 2026-12-13): with no copy running it
   // is done with no window and the copy quits; with one running, that copy
   // does it and Home shows it.

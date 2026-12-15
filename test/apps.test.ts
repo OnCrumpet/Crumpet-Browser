@@ -205,8 +205,27 @@ describe("where an app's entry goes, and how it starts Crumpet Browser", () => {
   });
 });
 
-describe('web apps another program asks for (Crumpet Store)', () => {
+describe('web apps another program asks for (Crumpet Market, once Crumpet Store)', () => {
   const youtube = app({ id: 'youtube-com', url: 'https://www.youtube.com/', name: 'YouTube', launcher: true });
+
+  it('answers Crumpet Market as it answered Crumpet Store: nothing asks which program is asking', () => {
+    // Their folders, as each would name them: on the desktop and in a Flatpak, before the rename and after it.
+    for (const folder of [
+      '/home/me/.cache/crumpet/icons',
+      '/home/me/.cache/crumpet/market/icons',
+      '/home/me/.var/app/io.github.oncrumpet.store/cache/crumpet',
+      '/home/me/.var/app/io.github.oncrumpet.market/cache/crumpet',
+    ])
+      expect(
+        appRequestFrom([
+          '/x/crumpet-browser',
+          '--add-app=https://www.youtube.com/',
+          `--app-icon=${folder}/web-youtube.png`,
+          `--app-answer-to=${folder}/answer.json`,
+        ]),
+        folder,
+      ).toMatchObject({ op: 'add', icon: `${folder}/web-youtube.png`, answerTo: `${folder}/answer.json` });
+  });
 
   it('reads a request to add or remove, and nothing else', () => {
     expect(

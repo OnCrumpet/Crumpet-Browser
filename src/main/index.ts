@@ -519,7 +519,7 @@ async function main(): Promise<void> {
   // for nothing, it shows Home, as a fresh start does: Crumpet Browser's own entry
   // means Crumpet Browser, and the site left open is one press away on Home.
   app.on('second-instance', (_event, args) => {
-    // Another program adding or removing a web app (Crumpet Store): the list
+    // Another program adding or removing a web app (Crumpet Market): the list
     // changes, and the window stays as it is.
     const appAsk = appRequestFrom(args);
     if (appAsk) {

@@ -321,6 +321,7 @@ describe('the build proof', () => {
       'https://github.com/OnCrumpet/Crumpet-Browser/.github/workflows/release.yml@refs/heads/main',
       'https://github.com/Someone/Crumpet-Browser/.github/workflows/release.yml@refs/tags/v0.3.34',
       'https://github.com/OnCrumpet/Crumpet-Store/.github/workflows/release.yml@refs/tags/v0.3.34',
+      'https://github.com/OnCrumpet/Crumpet-Market/.github/workflows/release.yml@refs/tags/v0.3.34',
       'https://github.com/OnCrumpet/Crumpet-Browser-Profiles/.github/workflows/release.yml@refs/tags/v0.3.34',
       // Where it was before it moved: nothing is built there any more.
       'https://github.com/AndrewGBest/Longboard/.github/workflows/release.yml@refs/tags/v0.3.34',

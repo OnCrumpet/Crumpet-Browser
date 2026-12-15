@@ -167,7 +167,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     }
   };
   const saveSites = (): void => writeJson(core.sitesFile, core.sites);
-  // Read by Crumpet Store too (shared/apps.ts): it says where each app's picture and entry are.
+  // Read by Crumpet Market too (shared/apps.ts): it says where each app's picture and entry are.
   const saveApps = (): void => writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)));
 
   const applyZoom = (): void => {
