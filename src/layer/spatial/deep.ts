@@ -68,6 +68,22 @@ export function deepContains(outer: Element, inner: Element): boolean {
   return false;
 }
 
+/**
+ * What is on top at a point, inside open shadow roots too: the document
+ * alone names only the outermost host. (A notice built as a web component
+ * was a plain element to the document, and its dimming layer no layer at
+ * all: test/fixtures/kidsnotice.html, 2026-12-15.)
+ */
+export function deepElementFromPoint(doc: Document, x: number, y: number): Element | null {
+  let hit = doc.elementFromPoint(x, y);
+  for (let i = 0; hit?.shadowRoot && i < 20; i++) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
+
 /** The element that really has keyboard focus, however many shadow roots deep. */
 export function deepActiveElement(doc: Document): Element | null {
   let active: Element | null = doc.activeElement;

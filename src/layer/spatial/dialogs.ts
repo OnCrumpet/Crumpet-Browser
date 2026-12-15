@@ -1,7 +1,7 @@
 // What a page puts in front of itself: a modal dialog, an unmarked layer
 // over the whole screen, a notice pinned to an edge, a menu's entries. A
 // dialog or a covering layer holds the highlight; a pinned notice does not.
-import { composedParent, deepContains } from './deep';
+import { composedParent, deepClosest, deepContains, deepElementFromPoint, deepQueryAll } from './deep';
 import { isPinned, isVisible } from './visibility';
 
 /** What a menu's entries are. */
@@ -98,8 +98,31 @@ function actsModal(el: Element, doc: Document, view: Window): boolean {
     const b = node.getBoundingClientRect();
     if (b.left <= 2 && b.top <= 2 && b.right >= w - 2 && b.bottom >= h - 2) layer = node;
   }
-  if (!layer) return false;
-  const covering = layer;
+  // A layer of its own over the whole screen, or one beside it: a dimming
+  // layer next to the dialog rather than round it is just as much in the way.
+  return layer
+    ? cornersUnder(doc, view, { inLayer: (hit) => deepContains(layer, hit) })
+    : cornersUnder(doc, view, { outside: el });
+}
+
+/** What a notice holds that can be pressed. */
+const CONTROLS =
+  'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * True when at each corner of the screen what is on top is in a layer fixed
+ * over the whole screen, or in a part of the page made inert: the page
+ * cannot be used there. `inLayer` narrows it to one layer; what is in
+ * `outside` does not count; `found` is given each layer over the whole
+ * screen that was met.
+ */
+function cornersUnder(
+  doc: Document,
+  view: Window,
+  { inLayer, outside, found }: { inLayer?: (hit: Element) => boolean; outside?: Element; found?: Set<Element> } = {},
+): boolean {
+  const w = view.innerWidth;
+  const h = view.innerHeight;
   const corners = [
     [0.03, 0.03],
     [0.97, 0.03],
@@ -107,9 +130,64 @@ function actsModal(el: Element, doc: Document, view: Window): boolean {
     [0.97, 0.97],
   ] as const;
   return corners.every(([x, y]) => {
-    const hit = doc.elementFromPoint(w * x, h * y);
-    return !!hit && deepContains(covering, hit);
+    const hit = deepElementFromPoint(doc, w * x, h * y);
+    if (!hit || (outside && deepContains(outside, hit))) return false;
+    if (inLayer) return inLayer(hit);
+    for (let n: Element | null = hit, i = 0; n && i < 60; n = composedParent(n), i++) {
+      if (n.hasAttribute('inert')) return true;
+      if (view.getComputedStyle(n).position !== 'fixed') continue;
+      const b = n.getBoundingClientRect();
+      if (b.left <= 2 && b.top <= 2 && b.right >= w * 0.97 && b.bottom >= h * 0.97) {
+        found?.add(n);
+        return true;
+      }
+    }
+    return false;
   });
+}
+
+/**
+ * A box in the middle of the screen, smaller than it, with something in it
+ * to press, while the page round it cannot be used: each corner is under a
+ * layer over the whole screen (a dimming layer, beside the box or round it)
+ * or in a part of the page made inert. Nothing in its markup need say it is
+ * a dialog. (Andrew, 2026-12-15, of a streaming service's notice on a
+ * profile for children: "the kids notice that pops up is hard to navigate
+ * to". Its markup was not seen; the shapes tried are in
+ * test/fixtures/kidsnotice.html.) A cookie bar, a notice in a corner, or a
+ * page in one fixed box over the whole screen is none of this.
+ */
+function noticeInFront(doc: Document, view: Window): Element | null {
+  const w = view.innerWidth;
+  const h = view.innerHeight;
+  const hit = deepElementFromPoint(doc, w / 2, h / 2);
+  if (!hit) return null;
+  // The outermost box positioned on its own (fixed or absolute) that is
+  // smaller than the screen: the notice, not a button in it.
+  let box: Element | null = null;
+  for (
+    let n: Element | null = hit, i = 0;
+    n && n !== doc.body && n !== doc.documentElement && i < 60;
+    n = composedParent(n), i++
+  ) {
+    const position = view.getComputedStyle(n).position;
+    if (position !== 'fixed' && position !== 'absolute') continue;
+    const r = n.getBoundingClientRect();
+    if (r.width >= w * 0.97 && r.height >= h * 0.97) break;
+    box = n;
+  }
+  if (!box || deepClosest(box, '[aria-hidden="true"], [inert]') || !isVisible(box, view)) return null;
+  const r = box.getBoundingClientRect();
+  if (r.width * r.height < w * h * 0.02) return null;
+  if (deepQueryAll(box, CONTROLS).length === 0) return null;
+  const layers = new Set<Element>();
+  if (!cornersUnder(doc, view, { outside: box, found: layers })) return null;
+  // A layer that dims the page holds nothing to press but what is in the
+  // notice. A player over the whole screen holds its controls round a box
+  // in the middle (a big play button): that box is no notice.
+  for (const layer of layers)
+    if (deepQueryAll(layer, CONTROLS).some((c) => !deepContains(box, c) && isVisible(c, view))) return null;
+  return box;
 }
 
 /**
@@ -119,7 +197,7 @@ function actsModal(el: Element, doc: Document, view: Window): boolean {
  */
 export function openDialog(doc: Document): Element | null {
   let found: Element | null = null;
-  for (const el of doc.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')) {
+  for (const el of deepQueryAll(doc, '[role="dialog"], [role="alertdialog"], dialog[open]')) {
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) continue;
     const view = doc.defaultView;
@@ -150,12 +228,15 @@ export function openDialog(doc: Document): Element | null {
     // say what is on top (no layout), the dialog is taken at its word.
     const top =
       typeof doc.elementFromPoint === 'function'
-        ? doc.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+        ? deepElementFromPoint(doc, (r.left + r.right) / 2, (r.top + r.bottom) / 2)
         : null;
-    if (top && !el.contains(top) && !top.contains(el)) continue;
+    if (top && !deepContains(el, top) && !deepContains(top, el)) continue;
     found = el;
   }
-  return found;
+  if (found) return found;
+  const view = doc.defaultView;
+  if (!view || typeof doc.elementFromPoint !== 'function' || view.innerWidth < 1 || view.innerHeight < 1) return null;
+  return noticeInFront(doc, view);
 }
 
 /**
@@ -183,7 +264,7 @@ export function coveringLayer(doc: Document): Element | null {
   ] as const) {
     let over: Element | null = null;
     for (
-      let node = doc.elementFromPoint(view.innerWidth * x, view.innerHeight * y), i = 0;
+      let node = deepElementFromPoint(doc, view.innerWidth * x, view.innerHeight * y), i = 0;
       node && node !== doc.body && node !== doc.documentElement && i < 60;
       node = composedParent(node), i++
     ) {
@@ -194,7 +275,8 @@ export function coveringLayer(doc: Document): Element | null {
     if (!over || (layer && over !== layer)) return null;
     layer = over;
   }
-  return layer?.querySelector('a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]')
+  return layer &&
+    deepQueryAll(layer, 'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]').length
     ? layer
     : null;
 }

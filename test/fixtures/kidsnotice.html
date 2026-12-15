@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a notice that comes up on its own over a dimmed page</title>
+<!-- A made-up page for testing. It imitates no real service; its words are invented.
+     A streaming service's home, with rows of titles. Shortly after it loads, a notice comes up by itself in the
+     middle of the screen, over a layer that dims the page, as a service may say "this is a profile for children".
+     The address says how it is built:
+       (nothing)   the dimming layer and the notice are two fixed boxes side by side, neither says it is a dialog;
+       ?dialog     the notice calls itself a dialog, not a modal one, with the dimming layer beside it;
+       ?nested     the notice is inside the dimming layer;
+       ?shadow     both are inside a web component's (open) shadow root;
+       ?inert      the page behind is made inert and hidden from assistive technology while the notice is up;
+       ?escape     the notice also closes on Escape (otherwise only its buttons close it);
+       ?bar        no notice: a cookie bar across the bottom of a page that stays usable;
+       ?toast      no dimming: the same box in the middle, over a page that stays usable;
+       ?player     no notice: a player's layer over the whole screen, a big button in its middle and a bar of
+                   controls along its foot (a box in the middle of a layer over everything that is no notice). -->
+<style>
+  body { margin: 0; background: #0c1220; color: #eee; font: 16px system-ui, sans-serif; }
+  nav { display: flex; gap: 12px; padding: 16px 36px; }
+  nav a, .row a { color: #eee; background: #24324a; display: block; text-decoration: none; }
+  nav a { padding: 10px 16px; }
+  h2.row-title { margin: 24px 36px 8px; font-size: 18px; }
+  .row { display: flex; gap: 16px; padding: 0 36px; }
+  .row a { flex: 0 0 180px; height: 100px; padding: 8px; box-sizing: border-box; }
+  .dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); z-index: 100; }
+  .notice { position: fixed; z-index: 101; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 460px;
+            padding: 28px; background: #1d2a44; border-radius: 12px; text-align: center; }
+  .notice h2 { margin: 0 0 12px; }
+  .notice p { margin: 0 0 20px; color: #bcd; }
+  .notice .buttons { display: flex; gap: 12px; justify-content: center; }
+  .notice button { padding: 12px 24px; font: inherit; border: 0; border-radius: 6px; background: #3a5280; color: #fff; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 36px; background: #2b2b2b; display: flex;
+         gap: 16px; align-items: center; z-index: 100; }
+  .bar button { padding: 10px 18px; font: inherit; }
+</style>
+</head>
+<body>
+<main id="page">
+  <nav><a href="#home" id="nav-home">Home</a><a href="#search" id="nav-search">Search</a><a href="#films" id="nav-films">Films</a></nav>
+  <h2 class="row-title">Cartoons</h2>
+  <div class="row"><a href="#t1" id="t1">Title one</a><a href="#t2" id="t2">Title two</a><a href="#t3" id="t3">Title three</a></div>
+  <h2 class="row-title">Animals</h2>
+  <div class="row"><a href="#t4" id="t4">Title four</a><a href="#t5" id="t5">Title five</a><a href="#t6" id="t6">Title six</a></div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  window.__n = { ok: 0, more: 0, open: false, escapes: 0 };
+  const page = document.getElementById('page');
+  const parts = () => {
+    const dim = document.createElement('div');
+    dim.className = 'dim';
+    const notice = document.createElement('div');
+    notice.className = 'notice';
+    if (q.has('dialog')) {
+      notice.setAttribute('role', 'dialog');
+      notice.setAttribute('aria-labelledby', 'notice-title');
+    }
+    notice.innerHTML =
+      '<h2 id="notice-title">This profile is for children</h2>' +
+      '<p>Only titles for younger viewers are shown here. A grown-up can change this in the profile settings.</p>' +
+      '<div class="buttons"><button id="ok">Got it</button><button id="more">Learn more</button></div>';
+    if (q.has('nested')) {
+      dim.append(notice);
+      return [dim];
+    }
+    return q.has('toast') ? [notice] : [dim, notice];
+  };
+  let host = null;
+  const close = () => {
+    if (!__n.open) return;
+    __n.open = false;
+    host.remove();
+    if (q.has('inert')) {
+      page.inert = false;
+      page.removeAttribute('aria-hidden');
+    }
+  };
+  const open = () => {
+    const made = parts();
+    if (q.has('shadow')) {
+      customElements.define('kids-notice', class extends HTMLElement {});
+      host = document.createElement('kids-notice');
+      const root = host.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = [...document.styleSheets[0].cssRules].map((r) => r.cssText).join('\n');
+      root.append(style, ...made);
+    } else {
+      host = document.createElement('div');
+      host.id = 'notice-holder';
+      host.append(...made);
+    }
+    document.body.append(host);
+    const root = host.shadowRoot ?? document;
+    root.getElementById('ok').addEventListener('click', () => { __n.ok++; close(); });
+    root.getElementById('more').addEventListener('click', () => { __n.more++; });
+    if (q.has('inert')) {
+      page.inert = true;
+      page.setAttribute('aria-hidden', 'true');
+    }
+    __n.open = true;
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    __n.escapes++;
+    if (q.has('escape')) close();
+  });
+  if (q.has('player')) {
+    const player = document.createElement('div');
+    player.id = 'player';
+    player.style.cssText = 'position: fixed; inset: 0; background: #000; z-index: 100;';
+    player.innerHTML =
+      '<div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 300px; height: 160px;">' +
+      '<button id="big-play" style="width: 100%; height: 100%; font: inherit;">Play</button></div>' +
+      '<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 16px; display: flex; gap: 12px;">' +
+      '<button id="rewind">Back ten seconds</button><button id="subtitles">Subtitles</button></div>';
+    document.body.append(player);
+  } else if (q.has('bar')) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.id = 'bar';
+    bar.innerHTML = '<span>This made-up site keeps a note of nothing.</span><button id="accept">Accept</button>';
+    document.body.append(bar);
+    document.getElementById('accept').addEventListener('click', () => bar.remove());
+  } else setTimeout(open, 800);
+</script>
+</body>
+</html>

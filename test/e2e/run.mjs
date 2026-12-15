@@ -15,6 +15,7 @@ import pages from './scenarios/pages.mjs';
 import frames from './scenarios/frames.mjs';
 import pointer from './scenarios/pointer.mjs';
 import keyboardBack from './scenarios/keyboard-back.mjs';
+import notices from './scenarios/notices.mjs';
 import profiles from './scenarios/profiles.mjs';
 import adblock from './scenarios/adblock.mjs';
 import wholeWindow from './scenarios/window.mjs';
@@ -33,6 +34,7 @@ const subjects = [
   frames,
   pointer,
   keyboardBack,
+  notices,
   profiles,
   adblock,
   wholeWindow,

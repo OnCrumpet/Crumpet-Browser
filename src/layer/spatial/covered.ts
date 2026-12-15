@@ -14,7 +14,7 @@
 // from under the bar, so it can be reached and must not be jumped over. A
 // pinned layer that also lies over the middle of the screen, where the
 // control would be scrolled to, is a pop-up and does count.
-import { composedParent, deepContains } from './deep';
+import { composedParent, deepContains, deepElementFromPoint } from './deep';
 import type { Rect } from './geometry';
 import { isPinned, shownPart } from './visibility';
 
@@ -98,13 +98,22 @@ export function isCovered(el: Element, view: Window, popups?: Set<Element>): boo
   const middle = { x: (part.left + part.right) / 2, y: view.innerHeight / 2 };
   const over = new Set<Element>();
   for (const [x, y] of POINTS) {
-    const top = doc.elementFromPoint(part.left + (part.right - part.left) * x, part.top + (part.bottom - part.top) * y);
+    const top = deepElementFromPoint(
+      doc,
+      part.left + (part.right - part.left) * x,
+      part.top + (part.bottom - part.top) * y,
+    );
     const front = top && layerInFront(el, top, area, view);
     if (!front) return false;
     // A bar at an edge, over what scrolls: it comes out from under it,
     // unless what it comes out under is a backdrop over the whole screen.
-    if (front.pinned && scrolls) {
-      const there = doc.elementFromPoint(middle.x, middle.y);
+    // A layer over the whole screen is no bar at an edge, whatever is in
+    // the middle: with a notice there in front of it, the page behind it
+    // was taken to come out from under it. (Seen with a notice beside its
+    // dimming layer, test/fixtures/kidsnotice.html, 2026-12-15: the arrows
+    // went to the page behind the notice.)
+    if (front.pinned && scrolls && !isBackdrop(front.pinned, view)) {
+      const there = deepElementFromPoint(doc, middle.x, middle.y);
       if (!there || (!deepContains(front.pinned, there) && !underBackdrop(there, view))) return false;
     }
     if (front.pinned) over.add(front.pinned);
