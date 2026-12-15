@@ -3,7 +3,7 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
-Not yet released:
+New in 0.4.4:
 
 - **On a TV, Crumpet Browser opens on Home, and a web app opens that app.**
   On Plasma Bigscreen, choosing Crumpet Browser brought back the app you
@@ -31,10 +31,19 @@ Not yet released:
   Back again, with the keyboard gone, for what Back usually does; press OK
   on the field, or click it with the pointer, to have the keyboard back.
 
-- **Crumpet Store can put web apps in Crumpet Browser.** There is one list
-  of web apps, Crumpet Browser's; a store can add one to it, with its
-  picture, or remove one, and it shows on Home and in the TV's app list
-  with a single entry. (Crumpet Store does this from a later version.)
+- **Crumpet Market can put web apps in Crumpet Browser.** There is one list
+  of web apps, Crumpet Browser's; Crumpet Market (until now Crumpet Store)
+  can add one to it, with its picture, or remove one, and it shows on Home
+  and in the TV's app list with a single entry. It works the same whichever
+  of its two names your copy has. (The Market does this from a later
+  version.)
+
+New in 0.4.3:
+
+- **Starting Crumpet Browser again always brings its window up**, and a web
+  app's entry in the TV's app list says whose window it is. (This line was
+  written after 0.4.3 came out, whose release page showed the notes for
+  0.4.2.)
 
 New in 0.4.2:
 
