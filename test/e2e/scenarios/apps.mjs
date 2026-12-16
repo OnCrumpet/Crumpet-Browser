@@ -356,11 +356,26 @@ export default async function run() {
   // a request (shared/apps.ts, DECISIONS 2026-12-13): with no copy running it
   // is done with no window and the copy quits; with one running, that copy
   // does it and Home shows it.
+  // Started as the harness starts the app (harness.mjs, `launch`): without the
+  // engine's sandbox, which needs what the CI machines do not allow
+  // (DECISIONS, 2026-12-01: unprivileged user namespaces, or its helper
+  // set-uid root). Without --no-sandbox the engine stopped itself there
+  // before doing anything (CI, 2026-12-16: SIGTRAP, "The SUID sandbox helper
+  // binary was found, but is not configured correctly"; the same here with
+  // user namespaces taken away by bwrap --disable-userns).
   const ask = (data, args) => {
     const [program, ...first] = appCommand;
     execFileSync(
       program,
-      [...first, '--automation', `--user-data-dir=${data}`, '--password-store=basic', '--disable-gpu', ...args],
+      [
+        ...first,
+        '--automation',
+        `--user-data-dir=${data}`,
+        '--password-store=basic',
+        '--disable-gpu',
+        '--no-sandbox',
+        ...args,
+      ],
       { stdio: 'ignore', timeout: 60000, env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg') } },
     );
   };
