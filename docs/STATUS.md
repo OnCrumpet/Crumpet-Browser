@@ -47,6 +47,25 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-16: CI after 0.4.4 was merged, on the branch `e2e-direct-start-sandbox` (not pushed)
+
+CI on main failed on both machines (run 49707140918) at the check that
+another program can add a web app with no copy running: the engine stopped
+itself with SIGTRAP and said nothing. That check starts the app directly,
+not through the harness, and left out `--no-sandbox`, which CI needs
+(DECISIONS, 2026-12-01). It came with 2980e72 (the web-app list), which had
+never been through CI. Reproduced here by taking user namespaces away with
+`bwrap --disable-userns` (the engine's message: "The SUID sandbox helper
+binary was found, but is not configured correctly"); fixed by passing the
+flag. A test fault, not the browser's: a person's copy runs with its
+sandbox.
+
+**Run:** `npm run check` (866 unit tests, type check, lint, layout, build,
+rule check: pass). The whole of `npm run e2e` inside
+`bwrap --disable-userns`, on the 1920x1080 screen: 881 checks pass, and the
+8 KDE Wallet ones fail, as on this machine without bwrap. **Not run:** CI
+itself; it is pushed by the coordinator.
+
 ## 2026-12-15, later: Crumpet Market, and 0.4.4 made ready (not tagged, not pushed, not released)
 
 Crumpet Store is Crumpet Market from its 0.10 (DECISIONS, 2026-12-15). The
