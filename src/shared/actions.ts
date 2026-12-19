@@ -17,6 +17,8 @@ export type Action =
   | { type: 'back' }
   | { type: 'playPause' }
   | { type: 'seek'; seconds: number }
+  /** A screen at a time, up or down: a remote's page or channel keys. */
+  | { type: 'page'; dir: 'up' | 'down' }
   | { type: 'search' }
   /** Open or close Crumpet Browser's menu panel. */
   | { type: 'menu' }

@@ -22,6 +22,8 @@ export interface MovingPart {
   typedInto: Element | null;
   /** Pointer mode is on. The shell moves the pointer and clicks; the layer draws it and stays out of the way. */
   pointerOn: boolean;
+  /** A remote's page key: the page moves a screen, and the highlight to what is first on it. */
+  pageMove: (dir: 'up' | 'down') => void;
   /** A drop-down that OK opened as the browser's own list, and that may still be open. */
   nativeList: HTMLSelectElement | null;
   /** True while that list may be open: a controller's buttons are then turned into the list's keys. */
@@ -423,8 +425,22 @@ export function createMoving(
     core.nav.clear();
     return false;
   };
+  // Pg+ and Pg- on a remote: a screen at a time, as on a desk keyboard, and
+  // the highlight comes along to what is now first on screen, so the next
+  // arrow goes on from there. Where nothing scrolls that way the ring nudges.
+  const pageMove = (dir: 'up' | 'down'): void => {
+    topEdge.reset();
+    if (!scrollBy(core.doc, core.nav.focused, dir, true, core.scope())) {
+      core.overlay.feedback(dir);
+      return;
+    }
+    core.view.requestAnimationFrame(() => {
+      core.nav.focusFirstOnScreen();
+    });
+  };
   return {
     PRESS_ANSWER_MS,
+    pageMove,
     listOpen,
     unhover,
     hoverOn,

@@ -62,6 +62,21 @@ describe('keyToAction', () => {
     }
   });
 
+  it("a remote's page keys move a screen while browsing, and are the site's on a video or while typing", () => {
+    expect(keyToAction({ key: 'PageDown' }, 'browse')).toEqual({ type: 'page', dir: 'down' });
+    expect(keyToAction({ key: 'PageUp' }, 'browse')).toEqual({ type: 'page', dir: 'up' });
+    expect(keyToAction({ key: 'ChannelDown' }, 'browse')).toEqual({ type: 'page', dir: 'down' });
+    expect(keyToAction({ key: 'PageDown' }, 'player')).toBeNull();
+    expect(keyToAction({ key: 'PageUp' }, 'picture')).toBeNull();
+    expect(keyToAction({ key: 'PageDown' }, 'text')).toBeNull();
+  });
+
+  it("a remote's DEL is Back away from a field, and digits are the page's", () => {
+    expect(keyToAction({ key: 'Backspace' }, 'browse')).toEqual({ type: 'back' });
+    expect(keyToAction({ key: '5' }, 'browse')).toBeNull();
+    expect(keyToAction({ key: '5' }, 'text')).toBeNull();
+  });
+
   it('leaves typing alone in text mode', () => {
     expect(keyToAction({ key: 'a' }, 'text')).toBeNull();
     expect(keyToAction({ key: ' ' }, 'text')).toBeNull();

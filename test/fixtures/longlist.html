@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a long list</title>
+<!-- A made-up page for testing: forty links one under another, several screens long. It imitates no real site. -->
+<style>
+  body { margin: 0; padding: 20px 40px; background: #fff; font: 20px sans-serif; }
+  a { display: block; width: 500px; height: 100px; margin-bottom: 20px; background: #dde; color: #114; }
+</style>
+</head>
+<body>
+<script>
+  for (let i = 1; i <= 40; i++) document.write(`<a id="l${i}" href="#l${i}">Entry ${i}</a>`);
+</script>
+</body>
+</html>

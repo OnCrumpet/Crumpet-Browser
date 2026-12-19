@@ -281,6 +281,9 @@ export function createDispatch(core: LayerCore): DispatchPart {
       case 'back':
         core.back();
         break;
+      case 'page':
+        core.pageMove(a.dir);
+        break;
       case 'seek':
         // Anything that skips, while a video is watched, is a seek the
         // indicator shows and the site is asked for once the person stops.

@@ -125,6 +125,15 @@ export function keyToAction(
     case 'MediaSkipBackward':
     case 'MediaStepBackward':
       return { type: 'seek', seconds: -SEEK_STEP };
+    // A remote's page keys (Pg+ and Pg- on many, or channel up and down):
+    // a screen at a time, the highlight going along. On a video they are
+    // the site's.
+    case 'PageUp':
+    case 'ChannelUp':
+      return watching(mode) ? null : { type: 'page', dir: 'up' };
+    case 'PageDown':
+    case 'ChannelDown':
+      return watching(mode) ? null : { type: 'page', dir: 'down' };
     // Some remotes send "forward" as the browser's key. On a video it can only mean this.
     case 'BrowserForward':
       return watching(mode) ? { type: 'seek', seconds: SEEK_STEP } : null;

@@ -1,5 +1,5 @@
-// Seeking through a video with the remote: a press, a hold, the skip keys,
-// and a player that refuses.
+// Seeking through a video with the remote: a press, a hold, the media keys,
+// and a player that refuses; and the page keys on a long page.
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
@@ -70,5 +70,23 @@ export default async function run() {
     const after = await state(page);
     check('the site is asked with its own keys', after.keys - before.keys > 1, true);
     check('and the video stays where the site keeps it', after.seeks - before.seeks, 0);
+  });
+
+  await scenario('a long list and the page keys', { url: `${site.origin}/longlist.html` }, async (app) => {
+    const page = await app.page(`${site.origin}/longlist.html`);
+    await sleep(800);
+    await page.press('ArrowDown');
+    const first = await page.focused();
+    await page.press('PageDown', 500);
+    const down = await page.focused();
+    const y = await page.evaluate('scrollY');
+    check('page down moves the page a screen', y > 200 ? 'moved' : y, 'moved');
+    check(
+      'and the highlight goes along to what is on screen',
+      [first !== down, /^l\d+$/.test(down ?? '')],
+      [true, true],
+    );
+    await page.press('PageUp', 500);
+    check('page up comes back', await page.evaluate('scrollY'), 0);
   });
 }
