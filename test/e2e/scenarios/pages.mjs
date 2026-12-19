@@ -43,7 +43,7 @@ export default async function run() {
       await press('ArrowRight');
       await press('ArrowLeft');
       // The first press goes at once; one after it is asked for when the presses stop (parts/scrub.ts).
-      await sleep(700);
+      await sleep(1200);
       check('seek keys reach the player once each', await evaluate('[__p.left, __p.right]'), [1, 1]);
       check(
         'the layer did not move the picture itself',

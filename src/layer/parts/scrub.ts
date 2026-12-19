@@ -129,17 +129,16 @@ export function createScrub(core: LayerCore): ScrubPart {
       core.pressPlayerKey(dir < 0 ? 'seekBack' : 'seekForward');
       return;
     }
-    const starting = !scrub.busy;
-    if (starting) {
+    // A key's own repeats arrive before the seek has begun only when the
+    // key was already down: they start it as a press.
+    const began = scrub.press(dir, Date.now(), v.currentTime, v.duration, scrub.busy ? repeat : undefined);
+    if (began) {
       bar = onBar ?? null;
       if (stepFor !== v) {
         siteStep = 10;
         learn(v);
       }
     }
-    // A key's own repeats arrive before the seek has begun only when the
-    // key was already down: they start it as a press.
-    scrub.press(dir, Date.now(), v.currentTime, v.duration, starting ? undefined : repeat);
     step();
     if (timer === undefined) timer = core.view.setInterval(step, TICK_MS);
   };

@@ -65,6 +65,8 @@ export class Scrub {
   private endAt = 0;
   /** Whether the hold is known from the key's own repeats (true) or told from how close together presses come. */
   private told = false;
+  /** Everything shown has been asked of the site: a press now begins a new seek, from where the video is. */
+  private settled = false;
 
   /** True from the first press until the indicator has gone. */
   get busy(): boolean {
@@ -76,11 +78,14 @@ export class Scrub {
    * repeat (true or false when the key says so, undefined when nothing
    * says: then presses close together are taken for a hold). `at` and
    * `duration` are the video's place and length now, read only when a
-   * new seek begins.
+   * new seek begins. True when this press began one: a press after the
+   * last one has been asked for, while the indicator still shows it, is a
+   * new seek too, and is asked for at once like the first.
    */
-  press(dir: 1 | -1, now: number, at: number, duration: number | null, repeat?: boolean): void {
-    if (!this.active) {
+  press(dir: 1 | -1, now: number, at: number, duration: number | null, repeat?: boolean): boolean {
+    if (!this.active || (this.settled && !repeat)) {
       this.active = true;
+      this.settled = false;
       this.from = at;
       this.duration = duration !== null && Number.isFinite(duration) && duration > 0 ? duration : null;
       this.offset = 0;
@@ -92,7 +97,7 @@ export class Scrub {
       this.pressAt = now;
       this.move(dir * PRESS_STEP);
       this.settleAt = now + PRESS_SETTLE_MS;
-      return;
+      return true;
     }
     const held = repeat ?? (dir === this.dir && now - this.lastAt < INFERRED_REPEAT_MS);
     if (held && dir === this.dir) {
@@ -103,7 +108,7 @@ export class Scrub {
         this.lastTick = now - HOLD_TICK_MS;
       }
       this.lastAt = now;
-      return;
+      return false;
     }
     this.holding = false;
     this.dir = dir;
@@ -111,6 +116,7 @@ export class Scrub {
     this.pressAt = now;
     this.move(dir * PRESS_STEP);
     this.settleAt = now + PRESS_SETTLE_MS;
+    return false;
   }
 
   /** The key was let go. */
@@ -166,12 +172,17 @@ export class Scrub {
       return first * step;
     }
     if (this.holding || now < this.settleAt) return 0;
-    const presses = Math.round(this.offset / step) - this.applied;
+    // At least one press for a seek that went anywhere: near the end of a
+    // short video the target is cut short of a whole step, and rounding it
+    // to none would take the first press back.
+    const whole = Math.max(1, Math.round(Math.abs(this.offset) / step));
+    const presses = (this.offset === 0 ? 0 : Math.sign(this.offset) * whole) - this.applied;
     if (presses !== 0) {
       this.applied += presses;
       this.endAt = now + LINGER_MS;
       return presses * step;
     }
+    this.settled = true;
     if (now >= this.endAt) this.active = false;
     return 0;
   }
@@ -185,6 +196,7 @@ export class Scrub {
   /** Ends the seek where it stands, asking nothing more (the video was left). */
   cancel(): void {
     this.active = false;
+    this.settled = false;
     this.holding = false;
   }
 }

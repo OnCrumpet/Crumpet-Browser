@@ -109,6 +109,26 @@ describe('seeking with the remote', () => {
     expect(run(s, 300, 300 + PRESS_SETTLE_MS + 50)).toBe(0);
   });
 
+  it('near the end of a short video a press still asks for one press, and never takes it back', () => {
+    const s = new Scrub();
+    s.press(1, 0, 0.2, 4, false);
+    expect(s.take(0, 10)).toBe(10);
+    expect(run(s, 50, PRESS_SETTLE_MS + 100)).toBe(0);
+  });
+
+  it('a press after the last one was asked for begins a new seek, asked for at once', () => {
+    const s = new Scrub();
+    expect(s.press(1, 0, 0, 3600, false)).toBe(true);
+    s.take(0, 10);
+    run(s, 50, PRESS_SETTLE_MS + 50);
+    expect(s.busy).toBe(true);
+    expect(s.press(1, 600, 42, 3600, false)).toBe(true);
+    expect(s.view()!.from).toBe(42);
+    expect(s.take(600, 10)).toBe(10);
+    // But a key's own repeat carries on the seek it belongs to.
+    expect(s.press(1, 700, 0, 3600, true)).toBe(false);
+  });
+
   it('never goes before the start or past the end', () => {
     const s = new Scrub();
     s.press(-1, 0, 4, 100, false);
