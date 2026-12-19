@@ -81,7 +81,8 @@
         "--talk-name=org.kde.ksecretd",
         "--talk-name=org.freedesktop.secrets",
         "--filesystem=xdg-data/kwalletd:create",
-        "--own-name=org.mpris.MediaPlayer2.chromium.*"
+        "--own-name=org.mpris.MediaPlayer2.io.github.oncrumpet.browser",
+        "--own-name=org.mpris.MediaPlayer2.io.github.oncrumpet.browser.*"
       ]
     },
     "electronFuses": {

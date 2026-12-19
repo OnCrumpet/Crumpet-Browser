@@ -34,6 +34,7 @@ import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
+import { engineMediaKeysOff, startMediaControls } from './media-controls';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
 import { appRequestAlone } from './app-requests';
@@ -187,6 +188,8 @@ async function main(): Promise<void> {
   if (store) app.commandLine.appendSwitch('password-store', store);
   else if (skipped && !app.commandLine.hasSwitch('password-store'))
     app.commandLine.appendSwitch('password-store', 'basic');
+  // The desktop's media keys come to Crumpet Browser's own media controls, not the engine's (main/media-controls.ts).
+  engineMediaKeysOff();
   // Kept from the keyring means kept from it by every road. The engine has a
   // second one, the desktop's portal for secrets, which it takes inside a
   // Flatpak whatever the switch above says; a locked keyring then asked in
@@ -445,7 +448,10 @@ async function main(): Promise<void> {
   });
 
   const startAsk = handBackFrom(argv, options.automation);
+  // A media key the desktop took for itself is pressed in the page in front, as the key would be there.
+  const media = startMediaControls((what) => browser.mediaAsk(what));
   const browser = createBrowser({
+    playback: (playing, site) => media.playing(playing, site),
     options,
     config,
     // Started to hand something back: its sign-in page is opened below, in place of any address.

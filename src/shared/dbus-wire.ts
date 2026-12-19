@@ -1,6 +1,7 @@
 // The desktop's message bus (D-Bus), as much of its wire format as Crumpet Browser
 // needs to ask a keyring one question and hand it one answer
-// (main/keyring-unlock.ts). Pure, so it is unit-tested: values in, bytes out,
+// (main/keyring-unlock.ts), and to answer the desktop's media controls
+// (main/media-controls.ts). Pure, so it is unit-tested: values in, bytes out,
 // and back. Little-endian only, which is what Crumpet Browser writes and what a bus
 // on the same machine answers in on every machine Crumpet Browser runs on; a
 // big-endian message is refused, not misread.
@@ -244,7 +245,16 @@ export interface BusCall {
 }
 
 const HEADER = 'yyyyuua(yv)';
-const FIELD = { path: 1, iface: 2, member: 3, errorName: 4, replySerial: 5, destination: 6, signature: 8 } as const;
+const FIELD = {
+  path: 1,
+  iface: 2,
+  member: 3,
+  errorName: 4,
+  replySerial: 5,
+  destination: 6,
+  sender: 7,
+  signature: 8,
+} as const;
 
 /** One whole message for `call`, numbered `serial`. */
 export function callMessage(call: BusCall, serial: number): Buffer {
@@ -265,9 +275,61 @@ export function callMessage(call: BusCall, serial: number): Buffer {
 export interface BusMessage {
   /** 1 a call, 2 an answer, 3 an error, 4 a signal. */
   type: number;
+  /** Its own number, which an answer to it names. */
+  serial: number;
+  /** True for a call whose caller wants no answer. */
+  noReply: boolean;
   replyTo: number | null;
   errorName: string | null;
+  /** Who sent it, and, for a call or a signal, what it is about. */
+  sender: string | null;
+  path: string | null;
+  iface: string | null;
+  member: string | null;
+  signature: string;
   body: BusValue[];
+}
+
+/** The answer to a call that came in: `signature` and `body` are what it returns. */
+export function replyMessage(to: BusMessage, serial: number, signature = '', body: BusValue[] = []): Buffer {
+  const fields: BusValue[] = [[FIELD.replySerial, { sig: 'u', value: to.serial }]];
+  if (to.sender) fields.push([FIELD.destination, { sig: 's', value: to.sender }]);
+  return whole(2, fields, serial, signature, body);
+}
+
+/** An error in answer to a call that came in. */
+export function errorMessage(to: BusMessage, serial: number, name: string, text: string): Buffer {
+  const fields: BusValue[] = [
+    [FIELD.replySerial, { sig: 'u', value: to.serial }],
+    [FIELD.errorName, { sig: 's', value: name }],
+  ];
+  if (to.sender) fields.push([FIELD.destination, { sig: 's', value: to.sender }]);
+  return whole(3, fields, serial, 's', [text]);
+}
+
+/** A signal: something that changed, told to whoever listens for it. */
+export function signalMessage(
+  path: string,
+  iface: string,
+  member: string,
+  serial: number,
+  signature = '',
+  body: BusValue[] = [],
+): Buffer {
+  const fields: BusValue[] = [
+    [FIELD.path, { sig: 'o', value: path }],
+    [FIELD.iface, { sig: 's', value: iface }],
+    [FIELD.member, { sig: 's', value: member }],
+  ];
+  return whole(4, fields, serial, signature, body);
+}
+
+function whole(type: number, fields: BusValue[], serial: number, signature: string, body: BusValue[]): Buffer {
+  if (signature) fields.push([FIELD.signature, { sig: 'g', value: signature }]);
+  const bytes = signature ? marshal(signature, body) : Buffer.alloc(0);
+  // 'l': little-endian. Flags: 1 says no reply is wanted, which no answer or signal ever wants.
+  const head = marshal(HEADER, ['l'.charCodeAt(0), type, type === 1 ? 0 : 1, 1, bytes.length, serial, fields]);
+  return Buffer.concat([head, Buffer.alloc((8 - (head.length % 8)) % 8), bytes]);
 }
 
 /**
@@ -291,8 +353,15 @@ export function readMessage(buf: Buffer): { message: BusMessage; used: number } 
   return {
     message: {
       type: head[1] as number,
+      serial: head[5] as number,
+      noReply: ((head[2] as number) & 1) === 1,
       replyTo: (fields.get(FIELD.replySerial) as number | undefined) ?? null,
       errorName: (fields.get(FIELD.errorName) as string | undefined) ?? null,
+      sender: (fields.get(FIELD.sender) as string | undefined) ?? null,
+      path: (fields.get(FIELD.path) as string | undefined) ?? null,
+      iface: (fields.get(FIELD.iface) as string | undefined) ?? null,
+      member: (fields.get(FIELD.member) as string | undefined) ?? null,
+      signature,
       body: signature ? unmarshal(signature, buf.subarray(0, bodyAt + bodyLength), bodyAt) : [],
     },
     used: bodyAt + bodyLength,

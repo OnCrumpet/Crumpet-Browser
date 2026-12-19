@@ -1,7 +1,39 @@
 // Seeking through a video with the remote: a press, a hold, the media keys,
 // and a player that refuses; and the page keys on a long page.
+import { execFileSync } from 'node:child_process';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
+
+/** Calls the desktop's media controls the way a desktop does, with the bus's own tool. Null when it cannot. */
+function mediaCall(member, ...args) {
+  try {
+    return execFileSync(
+      'gdbus',
+      [
+        'call',
+        '--session',
+        '--dest',
+        'org.mpris.MediaPlayer2.io.github.oncrumpet.browser',
+        '--object-path',
+        '/org/mpris/MediaPlayer2',
+        '--method',
+        member,
+        ...args,
+      ],
+      { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+  } catch {
+    return null;
+  }
+}
+function hasGdbus() {
+  try {
+    execFileSync('gdbus', ['help'], { stdio: 'ignore' });
+    return !!process.env.DBUS_SESSION_BUS_ADDRESS;
+  } catch {
+    return false;
+  }
+}
 
 const state = (page) => page.evaluate('({ ...window.__seek, t: document.querySelector("video").currentTime })');
 
@@ -56,6 +88,52 @@ export default async function run() {
     await sleep(1000);
     check('and previous skips back', (await state(page)).keys - after.keys, 2);
   });
+
+  if (!hasGdbus()) console.log("\n# the desktop's media controls: skipped, no session bus or no gdbus here");
+  else
+    await scenario("the desktop's media controls", { url: `${site.origin}/seek.html` }, async (app) => {
+      const page = await app.page(`${site.origin}/seek.html`);
+      await until(
+        () => page.evaluate('document.querySelector("video").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      // The player is offered once a video plays; the layer says so every two seconds.
+      const status = await until(
+        () => mediaCall('org.freedesktop.DBus.Properties.Get', 'org.mpris.MediaPlayer2.Player', 'PlaybackStatus'),
+        (s) => s?.includes('Playing'),
+        50,
+      );
+      check('a playing video is offered to the desktop as Crumpet Browser playing', status?.includes('Playing'), true);
+      check(
+        'by its name',
+        mediaCall('org.freedesktop.DBus.Properties.Get', 'org.mpris.MediaPlayer2', 'Identity')?.includes(
+          'Crumpet Browser',
+        ),
+        true,
+      );
+      const before = await state(page);
+      mediaCall('org.mpris.MediaPlayer2.Player.Next');
+      await sleep(1000);
+      const after = await state(page);
+      check("the desktop's next skips ten seconds through the site's own keys", after.keys - before.keys, 2);
+      mediaCall('org.mpris.MediaPlayer2.Player.Seek', '--', '-5000000');
+      await sleep(1000);
+      check("the desktop's seek back skips back the same way", (await state(page)).keys - after.keys, 2);
+      mediaCall('org.mpris.MediaPlayer2.Player.PlayPause');
+      await sleep(400);
+      check('play-pause pauses the video', await page.evaluate('document.querySelector("video").paused'), true);
+      mediaCall('org.mpris.MediaPlayer2.Player.Pause');
+      await sleep(400);
+      check(
+        'and pause, when it is paused already, leaves it paused',
+        await page.evaluate('document.querySelector("video").paused'),
+        true,
+      );
+      mediaCall('org.mpris.MediaPlayer2.Player.Play');
+      await sleep(400);
+      check('play plays it again', await page.evaluate('document.querySelector("video").paused'), false);
+    });
 
   await scenario('a player that refuses a seek', { url: `${site.origin}/seek.html?refuse` }, async (app) => {
     const page = await app.page(`${site.origin}/seek.html?refuse`);

@@ -293,6 +293,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       }
       case 'playback':
         if (wc !== core.page) break;
+        core.deps.playback?.(msg.playing, siteName(wc.getURL()));
         if (msg.playing && core.blocker === undefined) {
           core.blocker = powerSaveBlocker.start('prevent-display-sleep');
         } else if (!msg.playing && core.blocker !== undefined) {

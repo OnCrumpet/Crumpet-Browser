@@ -4,6 +4,7 @@
 // view or the shell (Hard rule 13). The work is done by the parts in
 // browser/, put together here in order. This file also decides what the
 // window opens with, and tidies up when it closes.
+import type { MediaAsk } from '../shared/mpris';
 import { rmSync } from 'node:fs';
 import { ipcMain } from 'electron';
 import { DECLINED } from './handback';
@@ -123,5 +124,9 @@ export function createBrowser(deps: BrowserDeps): Browser {
     handBack: core.handBack,
     appRequest: core.appRequest,
     clearSiteData: core.clearSiteData,
+    // From the desktop's media controls: the key it stands for, pressed in the page.
+    mediaAsk: (what: MediaAsk) => {
+      if (!core.page.isDestroyed()) core.page.send('longboard:action', what);
+    },
   };
 }

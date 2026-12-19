@@ -1,6 +1,7 @@
 // The browser is one object, built from the parts in this folder. Each part's
 // file says what it adds; this file puts those together as one type, and
 // holds what every part may need: what the shell hands in, and a few constants.
+import type { MediaAsk } from '../../shared/mpris';
 import type { BaseWindow } from 'electron';
 import { type HandBack } from '../handback';
 import { type UserConfig } from '../../shared/config';
@@ -34,6 +35,8 @@ import type { ChromeMessagesPart } from './chrome-messages';
 
 /** What main/index.ts hands the browser when it makes it. */
 export interface BrowserDeps {
+  /** The page in front started or stopped playing a video; `site` is its host name. For the desktop's media controls. */
+  playback?: (playing: boolean, site: string) => void;
   /** The --dev and --automation options. Automation is a scripted run (Hard rules 10 and 11). */
   options: { dev: boolean; automation: boolean };
   /** The person's settings (config.json). */
@@ -121,6 +124,8 @@ export interface Browser {
   appRequest: (req: AppRequest) => void;
   /** Clears what every site has stored, for "clear when Crumpet Browser closes". */
   clearSiteData: () => Promise<void>;
+  /** A key the desktop's media controls stand for, pressed in the page (main/media-controls.ts). */
+  mediaAsk: (what: MediaAsk) => void;
 }
 
 /** Everything the parts share. It is filled in part by part, in the order createBrowser lists them. */

@@ -1,11 +1,22 @@
 // A connection to the desktop session's message bus, for the few calls the
-// keyring work makes (main/keyring-unlock.ts). The wire format is in
+// keyring work makes (main/keyring-unlock.ts) and the desktop's media
+// controls' calls to Crumpet Browser (main/media-controls.ts). The wire format is in
 // shared/dbus-wire.ts; this file is the socket: connect, say who is calling
 // the way the bus asks (the kernel vouches for the user; no secret is sent),
 // then calls and their answers.
 import { connect, type Socket } from 'node:net';
 
-import { busSocket, callMessage, readMessage, type BusCall, type BusValue } from '../shared/dbus-wire';
+import {
+  busSocket,
+  callMessage,
+  errorMessage,
+  readMessage,
+  replyMessage,
+  signalMessage,
+  type BusCall,
+  type BusMessage,
+  type BusValue,
+} from '../shared/dbus-wire';
 
 /** An answer that was an error: `name` is the bus's own name for it. */
 export class BusError extends Error {
@@ -18,6 +29,14 @@ export class BusError extends Error {
 export interface Bus {
   /** Makes a call and waits for its answer. Rejects with a BusError for an error answer, or an Error after `timeoutMs`. */
   call(call: BusCall, timeoutMs?: number): Promise<BusValue[]>;
+  /** Calls `hear` with every call made to this connection. */
+  onCall(hear: (message: BusMessage) => void): void;
+  /** Answers a call that came in. */
+  reply(to: BusMessage, signature?: string, body?: BusValue[]): void;
+  /** Answers a call that came in with an error. */
+  error(to: BusMessage, name: string, text: string): void;
+  /** Tells whoever listens that something changed. */
+  signal(path: string, iface: string, member: string, signature?: string, body?: BusValue[]): void;
   close(): void;
 }
 
@@ -38,6 +57,7 @@ export function openBus(env: NodeJS.ProcessEnv = process.env, uid = process.getu
     let buffered = Buffer.alloc(0);
     let authed = false;
     const waiting = new Map<number, { resolve: (body: BusValue[]) => void; reject: (err: Error) => void }>();
+    const hearers: ((message: BusMessage) => void)[] = [];
     const fail = (err: Error): void => {
       for (const w of waiting.values()) w.reject(err);
       waiting.clear();
@@ -68,6 +88,15 @@ export function openBus(env: NodeJS.ProcessEnv = process.env, uid = process.getu
           });
           socket.write(callMessage(call, n));
         }),
+      onCall: (hear) => void hearers.push(hear),
+      reply: (to, signature, body) => {
+        if (!to.noReply) socket.write(replyMessage(to, ++serial, signature, body));
+      },
+      error: (to, name, text) => {
+        if (!to.noReply) socket.write(errorMessage(to, ++serial, name, text));
+      },
+      signal: (path, iface, member, signature, body) =>
+        void socket.write(signalMessage(path, iface, member, ++serial, signature, body)),
       close: () => socket.destroy(),
     };
     const startTimer = setTimeout(() => fail(new Error('the session bus did not answer')), CALL_TIMEOUT_MS);
@@ -104,6 +133,10 @@ export function openBus(env: NodeJS.ProcessEnv = process.env, uid = process.getu
           if (!next) break;
           buffered = buffered.subarray(next.used);
           const { message } = next;
+          if (message.type === 1) {
+            for (const hear of hearers) hear(message);
+            continue;
+          }
           if (message.replyTo === null) continue;
           const w = waiting.get(message.replyTo);
           if (!w) continue;

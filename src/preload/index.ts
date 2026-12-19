@@ -373,7 +373,13 @@ const start = (): void => {
       layer.upAtTop(name === 'upAtTopAgain');
       return;
     }
-    const actions: Record<string, Action> = { diagnostics: { type: 'diagnostics' } };
+    // The desktop's media controls (main/media-controls.ts) stand for these keys.
+    const actions: Record<string, Action> = {
+      diagnostics: { type: 'diagnostics' },
+      playPause: { type: 'playPause' },
+      skipForward: { type: 'seek', seconds: 10 },
+      skipBack: { type: 'seek', seconds: -10 },
+    };
     if (typeof name === 'string' && Object.hasOwn(actions, name)) layer.dispatch(actions[name]!);
   });
 };
