@@ -49,6 +49,21 @@ const CSS = `
   box-shadow: 0 0 0 .2vh #2b3441, 0 1vh 4vh rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.seek {
+  position: fixed; left: 50%; top: 9vh; transform: translateX(-50%); min-width: 34vh;
+  background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 2.6vh/1.3 system-ui, sans-serif;
+  padding: 2vh 3.4vh 2.2vh; border-radius: 2.4vh; text-align: center; opacity: 0;
+  box-shadow: 0 0 0 .2vh #2b3441, 0 1vh 4vh rgba(0,0,0,.6); transition: opacity .12s;
+}
+.seek.show { opacity: 1; }
+.seek .by { display: flex; align-items: center; justify-content: center; gap: 1.4vh; font: 700 6vh/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.seek .by svg { width: 5vh; height: 5vh; fill: #5fd0d8; }
+.seek .by svg.back { transform: scaleX(-1); }
+.seek .at { margin-top: .6vh; color: #b7bfcb; font-variant-numeric: tabular-nums; }
+.seek .track { position: relative; height: .8vh; margin-top: 1.4vh; border-radius: .4vh; background: #3a4554; }
+.seek .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: .4vh; background: #5fd0d8; }
+.seek .track b { position: absolute; top: 50%; width: 2.2vh; height: 2.2vh; margin: -1.1vh 0 0 -1.1vh; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vh rgba(0,0,0,.6); }
+.seek .track.none, .seek .at.none { display: none; }
 .loading {
   position: fixed; left: 0; top: 0; width: 100vw; height: .7vh; overflow: hidden;
   opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 .3vh rgba(0,0,0,.7));
@@ -75,7 +90,7 @@ const CSS = `
 .osk .key.wide { font-size: 2.6vh; font-weight: 600; background: #1d242e; color: #b7bfcb; }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
 .osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vh rgba(255,255,255,.3); transform: scale(1.06); }
-@media (prefers-reduced-motion: reduce) { .ring, .toast, .loading i { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i { animation: none !important; transition: none !important; } }
 `;
 
 /** How long the ring is followed frame by frame after it was last seen to move. */
@@ -91,6 +106,7 @@ export class Overlay {
   private readonly pointerEl: SVGSVGElement;
   private readonly marksEl: HTMLElement;
   private readonly loadingEl: HTMLElement;
+  private readonly seekEl: HTMLElement;
   private readonly host: HTMLElement;
   private target: Element | null = null;
   private toastTimer: number | undefined;
@@ -133,7 +149,8 @@ export class Overlay {
     this.loadingEl = doc.createElement('div');
     this.loadingEl.className = 'loading';
     this.loadingEl.append(doc.createElement('i'));
-    root.append(this.marksEl, this.ring, this.loadingEl, this.toastEl, this.oskEl, this.pointerEl);
+    this.seekEl = this.buildSeek(SVG);
+    root.append(this.marksEl, this.ring, this.loadingEl, this.seekEl, this.toastEl, this.oskEl, this.pointerEl);
     doc.documentElement.append(host);
     this.host = host;
     // Anything that scrolls may be carrying the target (a row, a list); the
@@ -341,6 +358,53 @@ export class Overlay {
   /** The line along the top while a page is arriving. Shown after a moment, so a page that comes at once shows nothing. */
   loading(on: boolean): void {
     this.loadingEl.classList.toggle('show', on);
+  }
+
+  private buildSeek(SVG: string): HTMLElement {
+    const doc = this.doc;
+    const el = doc.createElement('div');
+    el.className = 'seek';
+    el.setAttribute('role', 'status');
+    const by = doc.createElement('div');
+    by.className = 'by';
+    // Two triangles pointing the way the video is going, drawn here.
+    const icon = doc.createElementNS(SVG, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = doc.createElementNS(SVG, 'path');
+    path.setAttribute('d', 'M2 5 L12 12 L2 19 Z M12 5 L22 12 L12 19 Z');
+    icon.append(path);
+    const label = doc.createElement('span');
+    by.append(icon, label);
+    const at = doc.createElement('div');
+    at.className = 'at';
+    const track = doc.createElement('div');
+    track.className = 'track';
+    track.append(doc.createElement('i'), doc.createElement('b'));
+    el.append(by, at, track);
+    return el;
+  }
+
+  /**
+   * The indicator of a seek under way: how far (`by`, "+30 s"), where to
+   * (`at`, "12:34 / 1:40:00") and that as a share of the whole, along a
+   * track. Null hides it.
+   */
+  seekHint(hint: { by: string; dir: 1 | -1; at: string | null; share: number | null } | null): void {
+    if (!hint) {
+      this.seekEl.classList.remove('show');
+      return;
+    }
+    const [by, at, track] = [...this.seekEl.children] as HTMLElement[];
+    by!.firstElementChild!.setAttribute('class', hint.dir < 0 ? 'back' : '');
+    by!.lastElementChild!.textContent = hint.by;
+    at!.textContent = hint.at ?? '';
+    at!.classList.toggle('none', hint.at === null);
+    track!.classList.toggle('none', hint.share === null);
+    const share = `${Math.round(Math.min(1, Math.max(0, hint.share ?? 0)) * 1000) / 10}%`;
+    (track!.firstElementChild as HTMLElement).style.width = share;
+    (track!.lastElementChild as HTMLElement).style.left = share;
+    this.seekEl.classList.add('show');
   }
 
   /** Shows a short message at the bottom of the screen for `ms` milliseconds. */

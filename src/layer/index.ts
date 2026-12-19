@@ -19,6 +19,7 @@ import { createMoving } from './parts/moving';
 import { createPage } from './parts/page';
 import { createPageKeys } from './parts/page-keys';
 import { createPlayerControls } from './parts/player-controls';
+import { createScrub } from './parts/scrub';
 import { createSearch } from './parts/search';
 import { isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
@@ -40,6 +41,7 @@ export function startLayer(deps: LayerDeps): Layer {
   Object.assign(core, createPageKeys(core));
   Object.assign(core, createDialogs(core));
   Object.assign(core, createPlayerControls(core));
+  Object.assign(core, createScrub(core));
   Object.assign(core, createBack(core));
   Object.assign(core, createSearch(core));
   Object.assign(core, createDispatch(core));

@@ -21,6 +21,8 @@ export interface DispatchPart {
   dispatch: (a: Action) => void;
   /** Back asked for by the shell, which has the keys in pointer mode: the keyboard comes first, as for any Back. */
   shellBack: () => void;
+  /** While a key's action is carried out: whether the key is its own repeat. Undefined for anything that is not a key (a controller, the desktop's media controls). */
+  keyRepeat: boolean | undefined;
 }
 
 export function createDispatch(core: LayerCore): DispatchPart {
@@ -279,8 +281,12 @@ export function createDispatch(core: LayerCore): DispatchPart {
       case 'back':
         core.back();
         break;
-      case 'playPause':
-      case 'seek': {
+      case 'seek':
+        // Anything that skips, while a video is watched, is a seek the
+        // indicator shows and the site is asked for once the person stops.
+        if (core.inPlayer()) core.scrubPress(a.seconds < 0 ? -1 : 1, core.keyRepeat);
+        break;
+      case 'playPause': {
         const key = playerKeyFor(a);
         if (key) core.pressPlayerKey(key);
         // A player may not answer its keys until it has been clicked (seen
@@ -291,7 +297,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         // takes as play or pause. Whether it changed is only looked at; the
         // video is not touched. Not on a site with a profile, which names
         // its player's own key.
-        const v = (core.frame || core.rules.generic) && a.type === 'playPause' ? core.mainVideo() : null;
+        const v = core.frame || core.rules.generic ? core.mainVideo() : null;
         if (v) {
           const was = v.paused;
           let answered = false;
@@ -343,5 +349,5 @@ export function createDispatch(core: LayerCore): DispatchPart {
         break;
     }
   };
-  return { dispatch, shellBack };
+  return { dispatch, shellBack, keyRepeat: undefined };
 }

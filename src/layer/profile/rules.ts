@@ -39,6 +39,8 @@ export interface SiteRules {
   ownRemote: boolean;
   /** The ordinary keys the site's player answers to. */
   playerKeys: { playPause: PlayerKeyName; back: PlayerKeyName; forward: PlayerKeyName };
+  /** A seek moves the video itself, not the player's keys: a site whose player answers none (profile `player.seek`). */
+  seekByVideo: boolean;
 }
 
 /** The selector lists, in the order rulesReport prints them. */
@@ -78,6 +80,7 @@ export function genericRules(): SiteRules {
     groups: [],
     ownRemote: false,
     playerKeys: { playPause: 'Space', back: 'ArrowLeft', forward: 'ArrowRight' },
+    seekByVideo: false,
   };
 }
 
@@ -121,6 +124,7 @@ export function rulesFrom(profile: Profile, doc?: Document): SiteRules {
   rules.initial = initial && usable(initial, doc) ? initial : null;
   rules.groups = (profile.focus?.groups ?? []).filter((g) => usable(g.selector, doc));
   rules.playerKeys = { ...rules.playerKeys, ...profile.player?.keys };
+  rules.seekByVideo = profile.player?.seek === 'video';
   return rules;
 }
 

@@ -14,6 +14,8 @@ export interface PageKeysPart {
   mode: () => Mode;
   /** Keys the shell has been asked to press, so that onKey knows them when they arrive and leaves them to the site. */
   injected: InjectedKeys;
+  /** The same keys' releases, which a key being held must not take for its own. */
+  injectedUps: InjectedKeys;
   /** Asks the shell to press an ordinary key on the page. */
   pressKey: (key: PlayerKey | TextKey | PlayerKeyName) => void;
   /** The ordinary key this site's player uses for an action: the usual one, unless the profile names another. */
@@ -54,10 +56,12 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
   // Player control is a real key press made by the shell, so the site's own
   // player decides what it does (it may refuse a seek during an advertisement).
   const injected = new InjectedKeys();
+  const injectedUps = new InjectedKeys();
   const pressKey = (key: PlayerKey | TextKey | PlayerKeyName): void => {
     const info = playerKeyInfo(key);
     if (!info) return;
     injected.expect(info.domKey, Date.now());
+    injectedUps.expect(info.domKey, Date.now());
     core.send({ kind: 'playerKey', key });
   };
   const siteKey = (key: PlayerKey): PlayerKey | PlayerKeyName =>
@@ -128,5 +132,5 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
     if (v?.controls && deepActiveElement(core.doc) !== v && !isTextEntry(deepActiveElement(core.doc)))
       v.focus({ preventScroll: true });
   };
-  return { mode, injected, pressKey, siteKey, pressPlayerKey, seekAtPlayer, deafBars, watchNativeVideo };
+  return { mode, injected, injectedUps, pressKey, siteKey, pressPlayerKey, seekAtPlayer, deafBars, watchNativeVideo };
 }

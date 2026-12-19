@@ -117,6 +117,11 @@ const VK = {
   ContextMenu: 93,
   BrowserHome: 172,
   BrowserBack: 166,
+  PageUp: 33,
+  PageDown: 34,
+  MediaTrackNext: 176,
+  MediaTrackPrevious: 177,
+  MediaPlayPause: 179,
   Tab: 9,
   F2: 113,
   F4: 115,
@@ -263,6 +268,15 @@ async function attach(target) {
         if (!/display:\s*block/.test(style)) return null;
         const px = (k) => Number(new RegExp(`(?:^|;)\\s*${k}:\\s*(-?[\\d.]+)px`).exec(style)?.[1]);
         return { left: px('left'), top: px('top'), width: px('width'), height: px('height') };
+      }),
+    /** What the seek indicator says while it shows, or null. */
+    seekText: () =>
+      overlay(({ cls, node }) => {
+        if (!/\bseek\b/.test(cls)) return undefined;
+        if (!/\bshow\b/.test(cls)) return null;
+        // Its words are in elements of their own: all of the text below it, in order.
+        const all = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(all).join(' '));
+        return all(node).replace(/\s+/g, ' ').trim();
       }),
     toastText: () => overlay(({ cls, text }) => (/\btoast\b/.test(cls) && /\bshow\b/.test(cls) ? text() : undefined)),
     keyboardShown: async () =>

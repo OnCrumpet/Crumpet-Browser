@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a player that seeks on its arrow keys</title>
+<!-- A made-up video player for testing. It imitates no real service.
+     What it plays is made here: ten minutes of silence, as a sound file in memory, which a
+     video element plays and can be sought through like any film. The player answers Space with play or pause and the arrow keys on the window with five seconds each, as players commonly do,
+     and counts the keys it hears and the seeks it makes. With ?refuse it refuses every seek,
+     as a player does during an advertisement. -->
+<style>
+  body { margin: 0; background: #000; }
+  video { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<video id="v" playsinline></video>
+<script>
+  const state = (window.__seek = { keys: 0, seeks: 0, at: [] });
+  const video = document.getElementById('v');
+  const refuse = location.search.includes('refuse');
+  // Ten minutes of silence: a WAV file, 8000 samples a second of one byte each.
+  const rate = 8000;
+  const length = rate * 600;
+  const wav = new DataView(new ArrayBuffer(44 + length));
+  const text = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); wav.setUint32(4, 36 + length, true); text(8, 'WAVEfmt ');
+  wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+  wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
+  text(36, 'data'); wav.setUint32(40, length, true);
+  new Uint8Array(wav.buffer, 44).fill(128);
+  video.src = URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
+  video.muted = false;
+  video.play();
+  video.addEventListener('seeking', () => {
+    state.seeks += 1;
+    state.at.push(Math.round(video.currentTime));
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === ' ') return void (video.paused ? video.play() : video.pause());
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    state.keys += 1;
+    if (refuse) return;
+    video.currentTime = Math.max(0, video.currentTime + (e.key === 'ArrowRight' ? 5 : -5));
+  });
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // nothing here controls the video element or touches the media pipeline or
 // DRM (Hard rule 2). Control is sent as ordinary key presses (see
 // shared/player-keys.ts).
+import { deepContains, deepQueryAll } from './spatial/deep';
 
 /** The part of an element's box that lies inside the window, in square pixels. */
 function shownArea(el: Element): number {
@@ -75,7 +76,7 @@ export function pageVideo(doc: Document, minShare = PAGE_PLAYER_SHARE): HTMLVide
   if (!view) return null;
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
-  for (const v of doc.querySelectorAll('video')) {
+  for (const v of deepQueryAll(doc, 'video') as HTMLVideoElement[]) {
     if (v.muted) continue;
     const r = v.getBoundingClientRect();
     const area = r.width * r.height;
@@ -108,7 +109,8 @@ export function passedOver(
 function largestVideo(scope: ParentNode, skipMuted: boolean): { video: HTMLVideoElement; area: number } | null {
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
-  for (const v of scope.querySelectorAll('video')) {
+  // Inside open shadow roots too: an archive's player is a web component (seen 2026-12-19).
+  for (const v of deepQueryAll(scope, 'video') as HTMLVideoElement[]) {
     // Background trailers on browse and title pages start muted; the player does not.
     if (skipMuted && v.muted) continue;
     // What of it is on screen: a video the page has scrolled half away is
@@ -162,7 +164,7 @@ export function findMainVideo(
   if (!found) return null;
   // A video the page has put in full screen is being watched, whatever its box says.
   const full = doc.fullscreenElement;
-  if (full && (full === found.video || full.contains(found.video))) return found.video;
+  if (full && deepContains(full, found.video)) return found.video;
   return found.area / viewport >= minShare ? found.video : null;
 }
 

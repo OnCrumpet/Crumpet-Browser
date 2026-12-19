@@ -25,6 +25,7 @@ import apps from './scenarios/apps.mjs';
 import keysSuggestions from './scenarios/keys-suggestions.mjs';
 import speech from './scenarios/speech.mjs';
 import keyring from './scenarios/keyring.mjs';
+import seeking from './scenarios/seeking.mjs';
 
 const subjects = [
   arrows,
@@ -42,6 +43,7 @@ const subjects = [
   settings,
   apps,
   keysSuggestions,
+  seeking,
   speech,
   keyring,
 ];

@@ -14,6 +14,7 @@ import type { BackPart } from './back';
 import type { SearchPart } from './search';
 import type { DispatchPart } from './dispatch';
 import type { InputPart } from './input';
+import type { ScrubPart } from './scrub';
 
 /** What a layer is started with. */
 export interface LayerDeps {
@@ -127,6 +128,7 @@ export type LayerCore = { deps: LayerDeps } & PagePart &
   PageKeysPart &
   DialogsPart &
   PlayerControlsPart &
+  ScrubPart &
   BackPart &
   SearchPart &
   DispatchPart &

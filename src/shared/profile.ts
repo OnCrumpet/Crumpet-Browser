@@ -79,6 +79,12 @@ export interface Profile {
     close?: string;
     /** The ordinary keys the site's player answers to. */
     keys?: { playPause?: PlayerKeyName; back?: PlayerKeyName; forward?: PlayerKeyName };
+    /**
+     * How a seek is asked for: with the player's keys (the default), or, for
+     * a site whose player answers no key and plays no advertising in its
+     * video, by moving the video itself ("video"; DECISIONS, 2026-12-19).
+     */
+    seek?: 'keys' | 'video';
   };
   text?: {
     /** The search field. */
@@ -299,7 +305,7 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
 
   const player = section('player');
   if (player) {
-    only(player, ['container', 'controls', 'close', 'keys'], 'player');
+    only(player, ['container', 'controls', 'close', 'keys', 'seek'], 'player');
     profile.player = {};
     for (const key of ['container', 'controls', 'close'] as const) {
       const sel = selector(player[key], `player.${key}`);
@@ -318,6 +324,10 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
           else profile.player.keys[key] = name as PlayerKeyName;
         }
       }
+    }
+    if (player['seek'] !== undefined) {
+      if (player['seek'] !== 'keys' && player['seek'] !== 'video') bad('"player.seek" must be "keys" or "video"');
+      else profile.player.seek = player['seek'];
     }
   }
 

@@ -1,9 +1,10 @@
 // A playing video: showing the player's controls and moving among them.
 import type { Direction } from '../../shared/actions';
-import { isSeekBar, pageVideo, panelAt, playControl, restingPoint, tracksPlayback } from '../player';
+import { pageVideo, panelAt, playControl, restingPoint } from '../player';
 import { isSidewaysSlider } from '../spatial/controls';
 import { deepActiveElement } from '../spatial/deep';
 import type { LayerCore } from './core';
+import { onProgressBar } from './scrub';
 
 /** What this part adds for the other parts to use. */
 export interface PlayerControlsPart {
@@ -66,49 +67,16 @@ export function createPlayerControls(
     if (core.doc.hidden) return;
     if (Date.now() - core.lastControlKeyAt < CONTROLS_LINGER_MS && core.onPlayerControl()) revealControls();
   }, 1000);
-  /** How many presses a progress bar has taken without the video moving. */
-  const deafMisses = new WeakMap<Element, number>();
   const moveInPlayer = (dir: Direction): void => {
     core.lastControlKeyAt = Date.now();
     revealControls();
     if (core.onPlayerControl()) {
-      // On the progress bar, left and right are sent to the site as its seek
-      // keys: nothing lies beside a bar that spans the screen. (On Steamboat's
-      // site the focused bar answers them with its own small steps.)
+      // On the progress bar, left and right seek, as on the picture: with
+      // the indicator, and the site asked once the person stops. Nothing
+      // lies beside a bar that spans the screen.
       const f = core.nav.focused;
-      const video = core.mainVideo();
-      if (
-        f &&
-        (dir === 'left' || dir === 'right') &&
-        (isSeekBar(f, core.view) || (video && tracksPlayback(f, video)))
-      ) {
-        const key = dir === 'left' ? 'seekBack' : 'seekForward';
-        if (core.deafBars.has(f)) {
-          core.seekAtPlayer(key);
-          return;
-        }
-        core.pressPlayerKey(key, true);
-        // A bar that takes the key and moves nothing (on a film service the
-        // knob slides along and the film stays where it was) is not asked
-        // again: the key is pressed for the player, now and from then on.
-        // Only where the bar is known to stand for the video's place can a
-        // video that did not move be told from a bar that is something else.
-        if (video && tracksPlayback(f, video)) {
-          let heard = false;
-          const hear = (): void => {
-            heard = true;
-          };
-          video.addEventListener('seeking', hear, { once: true });
-          core.view.setTimeout(() => {
-            video.removeEventListener('seeking', hear);
-            if (heard || core.nav.focused !== f) return;
-            // Twice before it is taken for one that only slides: a player can be slow to answer once.
-            const misses = (deafMisses.get(f) ?? 0) + 1;
-            deafMisses.set(f, misses);
-            if (misses >= 2) core.deafBars.add(f);
-            core.seekAtPlayer(key);
-          }, 500);
-        }
+      if ((dir === 'left' || dir === 'right') && onProgressBar(f, core.view, core.mainVideo())) {
+        core.scrubPress(dir === 'left' ? -1 : 1, core.keyRepeat, f);
         return;
       }
       // Any other slider that lies sideways (a volume track) takes them as the keys they are.

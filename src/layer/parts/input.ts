@@ -55,6 +55,8 @@ export function createInput(core: LayerCore): InputPart {
   // A Back that has put the keyboard away is one press: held, its repeats do
   // nothing, here or in the field it leaves (shared/keyboard-back.ts).
   const heldBack = new HeldBack();
+  /** The key whose press is skipping through a video, or moving on its progress bar. */
+  let skipKey: string | null = null;
   const onKey = (e: KeyboardEvent): void => {
     // Only keys that were really pressed (by a person, or by a script through
     // the browser's own input channel). A key event the page made up is not one.
@@ -82,9 +84,6 @@ export function createInput(core: LayerCore): InputPart {
     core.nativeList = null;
     const action = keyToAction(e, core.mode(), core.options.keys);
     if (!action) return;
-    // In the player, a key that is already the site's own key for the action
-    // goes straight to the site, untouched.
-    if (isNativePlayerKey(e.key, action, core.rules.playerKeys) && core.inPlayer()) return;
     // An app made for TVs answers the remote itself. With Crumpet Browser's own
     // things out of the way (keyboard, menu, pointer), the arrows and OK are
     // the site's, and so is Back when it is a key such an app knows as Back.
@@ -92,18 +91,43 @@ export function createInput(core: LayerCore): InputPart {
       ownRemoteUp(e.key);
       return;
     }
+    // In the player, a key that is already the site's own key for the action
+    // goes straight to the site, untouched. Not a skip: a held arrow asked
+    // the site for one seek after another, each waiting for the picture, and
+    // on one video site the player gave up ("Something went wrong",
+    // measured 2026-12-19). Skips go through the indicator (parts/scrub.ts).
+    if (action.type !== 'seek' && isNativePlayerKey(e.key, action, core.rules.playerKeys) && core.inPlayer()) return;
     e.preventDefault();
     // Immediate: the site may also listen on the window, and must not see a
     // key the layer has taken.
     e.stopImmediatePropagation();
     const keyboardWasUp = core.oskOpen;
-    core.dispatch(action);
+    if (action.type === 'seek' || action.type === 'move') skipKey = e.key;
+    core.keyRepeat = e.repeat;
+    try {
+      core.dispatch(action);
+    } finally {
+      core.keyRepeat = undefined;
+    }
     if (action.type === 'back' && keyboardWasUp && !core.oskOpen) heldBack.closed(e.key);
   };
   // (Its release is not listened for. A new press is known without it, and
   // the release of the Escape that Back sends an empty search box would end
   // the hold early.)
   core.view.addEventListener('keydown', onKey, true);
+  // The release of a key that is skipping through a video ends the hold.
+  // Only that key's: the release of the Escape that Back sends must not end
+  // anything (see above). The site does not hear it either, as it did not
+  // hear the key go down.
+  const onKeyUp = (e: KeyboardEvent): void => {
+    if (!e.isTrusted || e.key !== skipKey || core.injectedUps.consume(e.key, Date.now(), e.location)) return;
+    skipKey = null;
+    if (!core.scrubbing()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    core.scrubRelease();
+  };
+  core.view.addEventListener('keyup', onKeyUp, true);
 
   // An embedded frame that takes the keys for itself would leave the remote
   // dead: nothing pressed would reach here again. Outside pointer mode (where
