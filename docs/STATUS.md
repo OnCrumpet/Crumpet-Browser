@@ -47,6 +47,74 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-19: seeking with the remote, and the desktop's media keys (not released, not pushed)
+
+Andrew: seeking through Netflix's progress bar "is really slow", and his
+remote's fast forward and rewind "dont work". What was measured and decided
+is in DECISIONS, 2026-12-19.
+
+**Changed:** every skip while a video is watched (left and right on the
+picture or its progress bar, fast forward, rewind, ⏭ ⏮, a controller, the
+desktop's media controls) shows an indicator at once ("+1:30", the time it
+goes to, a track) and runs ahead faster while held; the site is asked with
+its own key at once for a press, and for the rest in one go when the person
+stops. Crumpet Browser is the desktop's media player on Linux in place of the
+engine's (which did not seek). Pg+ and Pg- move a screen. A video inside an
+open shadow root is found. A profile may say `player.seek: "video"` for a
+player that answers no key.
+
+**Measured** on a Lab VM, Fedora Kinoite 45 with Plasma Bigscreen 6.8.4
+(Wayland), the packaged app, keys from a virtual `uinput` keyboard (the
+kernel's own codes: KEY_RIGHT, KEY_NEXTSONG, KEY_FASTFORWARD and the rest),
+signed out, through the VPN. "Landed": from the first key until the video
+plays on at its new place. Before is the 0.4.4 package, after is this branch.
+
+| Site (generic mode, full screen) | Before | After |
+|---|---|---|
+| Blender's PeerTube (video.blender.org), hold Right | 1.5 s: +120 s, landed 2.1 s, 18 seeks | 1.6 s: +121 s, landed 2.2 s, 3 seeks; again +96 s; hold Left 1.6 s: −150 s, 2.3 s |
+| same, presses | 5 s a press: 24 presses for 2 min | 10 s a press: 12 presses |
+| YouTube watch page, hold Right | the player gave up: "Something went wrong" (2 of 2) | 1.6 s: +120 s, landed 2.5 s, no error; the first try after loading +71 s, landed 6.3 s. Once (hold ⏭, 23 of its presses in one go at the end) the player gave up as before: see below |
+| same, presses | 24 presses: +116 s, landed 6.5 s, 21 seeks | 12 presses: +122 s, landed 4.5 s (the presses took 3.1 s), 2 seeks |
+| YouTube, ⏭ / fast forward (Plasma takes them) | nothing (fast forward), ⏭ only where the page lets it | ⏭: +10 s in 0.9 s; hold ⏭ 1.6 s: +130 s, 3.2 s; fast forward +10 s, 1.0 s; hold rewind 1.6 s: −100 s, 3.5 s |
+| YouTube, ⏯ | arrived as Play, changed nothing | pauses and plays, twice in a second too |
+| An archive's film (JW Player in a web component) | nothing moved | nothing moves without a profile; with a trial profile saying `player.seek: "video"`: hold 1.6 s +120 s, landed 3.1 s |
+
+**Not settled:** that video site's player gave up ("Something went wrong")
+with this change too, once, after one burst of 23 of its presses, and once
+of two with the old build after 24 presses sent by script about 30 ms apart.
+Spaced 90 ms or more apart they never did (2 of 2), and other bursts of
+over 20 did not (4). It may be the number of presses in a short time, the
+VPN, or both. If it happens on Andrew's TV, the next step is to send the
+site's presses spaced out (about 1 s to land two minutes), or to give the
+site's 10-second key in a profile (`player.keys.forward: "l"`) to halve them.
+
+On Plasma Bigscreen these keys of the remote never reach the window: Home
+(Bigscreen's home), Menu (Bigscreen's task overview), the voice key and
+Select (nothing arrived); Stop and the CD play key are the desktop's media
+keys. Pg+/Pg-, DEL, Delete, the digits, Back and the arrows arrive.
+
+**Run:** `npm run check` (889 unit tests in 60 files, type check, lint,
+layout, build, rule check: pass). New end-to-end scenarios
+(`test/e2e/scenarios/seeking.mjs`, 25 checks, on an invented player that
+plays a sound made in the page): 8 of the 16 that do not need a bus failed on
+the old code and pass now; the refusing player passes on both (the site still
+decides). The media controls' checks need a session bus and `gdbus`, and are
+skipped without them. The whole of `npm run e2e` on a private 1920x1080
+screen and a private session bus (so that nothing reached this machine's
+desktop): 895 checks pass and 10 fail: the 8 KDE Wallet ones, as before;
+"an extension" (no answer from the page after 15 s), which fails the same
+way on the commit before this work in that private session, so it comes
+from the set-up, not from this; and "seek keys reach the player once each",
+a rounding fault this run found and f9b05f3 fixed. After it, every scenario
+with a player in it, the new ones and the page keys were run again: 73
+checks pass. Along the way the old scenarios of the knob that only slides
+and the thin progress bar caught two faults, fixed in 4511f8b.
+
+**Not run:** Netflix (Andrew's account: a checklist went to him); a real
+remote (only the kernel codes such remotes send, from a virtual device);
+GNOME's media keys; the Flatpak (its new name permission is untested); the
+`"video"` seek with a profile from the catalogue (only a local trial one).
+
 ## 2026-12-16: CI after 0.4.4 was merged, on the branch `e2e-direct-start-sandbox` (not pushed)
 
 CI on main failed on both machines (run 49707140918) at the check that

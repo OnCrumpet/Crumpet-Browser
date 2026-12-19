@@ -29,7 +29,9 @@ rules list in [CLAUDE.md](../CLAUDE.md); the numbers match.
 
 Removing the rule did not change what Crumpet Browser does. As of 2026-11-18 it
 still changes no response and sends a site's player ordinary key presses
-rather than driving its video directly. It does now put things into pages,
+rather than driving its video directly (the one exception: a profile's
+`player.seek: "video"` for a player that answers no key and plays no
+advertising, DECISIONS 2026-12-19). It does now put things into pages,
 each by a recorded decision: a stylesheet for the highlight and bigger
 focused cards (`src/layer/ui/tv.css`), and, in the page's own world, the
 corrections that make the page tell the truth about what this engine can

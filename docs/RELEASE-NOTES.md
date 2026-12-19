@@ -3,6 +3,29 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.4.5:
+
+- **Fast forward and rewind are quick, and show where they are going.**
+  Left and right on a playing video, a remote's fast forward and rewind,
+  and its skip buttons (⏭ ⏮) now show at once how far and to what time
+  the video is going: "+30 s", "12:34 / 1:40:00". Press for ten seconds;
+  hold to run ahead faster the longer you hold (two minutes take under two
+  seconds), and let go where you want to be. The site is asked to go there
+  once you stop, not at every step, so it does not stop to load each
+  one.
+
+- **A remote's media buttons work on Plasma.** KDE Plasma (and Plasma
+  Bigscreen) takes play/pause, skip, fast forward and rewind for itself and
+  passes them to the media player in front. Crumpet Browser is now that
+  player: those buttons play and pause and skip in the video you are
+  watching, held ones too. Before, fast forward and rewind did nothing,
+  and the skip buttons did nothing on sites that switch them off.
+
+- **Pg+ and Pg- move a screen at a time**, and the highlight comes along.
+
+- **A video inside a page built from web components is found.** One
+  archive's film player was not seen as a video at all.
+
 New in 0.4.4:
 
 - **On a TV, Crumpet Browser opens on Home, and a web app opens that app.**

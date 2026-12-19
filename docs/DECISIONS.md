@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
 - [2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name](#2026-12-15-crumpet-store-is-crumpet-market-nothing-here-goes-by-its-name)
 - [2026-12-15: a notice in the middle of a dimmed page is a pop-up](#2026-12-15-a-notice-in-the-middle-of-a-dimmed-page-is-a-pop-up)
 - [2026-12-14: with the on-screen keyboard up, Back only puts it away](#2026-12-14-with-the-on-screen-keyboard-up-back-only-puts-it-away)
@@ -109,6 +110,112 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser
+
+Andrew: "for browser, controlling the video playback bar is really slow in
+netflix, we should try to make handling fast forwarding in media much more
+fluid and faster. Also try to add in support for fast forward and rewind
+buttons ours dont work". His remote is a common air-mouse TV remote (D-pad,
+OK, Back, Home, Pg+ and Pg-, ⏮ ⏯ ⏭, digits, DEL).
+
+**Measured** (2026-12-19; a Lab VM with Fedora Kinoite 45 and Plasma
+Bigscreen 6.8.4 under Wayland, as Andrew's TV box runs, keys sent by a
+virtual keyboard made with the kernel's `uinput`, so they came through the
+kernel, KWin and the engine as a remote's do; and the engine alone on a
+private X server and session bus here):
+
+- Plasma 6.8 takes these keys for itself as global shortcuts
+  (`mediacontrol` in `kglobalshortcutsrc`): Media Play, Pause, Stop, Next,
+  Previous, Rewind and Fast Forward. The window never sees them; the
+  desktop calls the "current" media player over MPRIS instead. Pg+ and
+  Pg- (PageUp, PageDown), DEL (Backspace), the digits, Back (BrowserBack)
+  and the arrows reach the window. Home (KEY_HOMEPAGE) opens Bigscreen's
+  own home screen and never reaches the window.
+- The engine's own MPRIS player (Electron 45, castLabs) answers Seek and
+  SetPosition with nothing at all, with or without the page's own seek
+  handlers; Next and Previous reach a page only when the page set a
+  handler for them (Netflix turns them off, DECISIONS 2026-11-29). The
+  remote's ⏯ arrived as Play while a video played, and changed nothing.
+  Fast forward and rewind sent no call at all. So on Andrew's TV, ⏭ and
+  ⏮ did nothing on Netflix, and fast forward and rewind nothing anywhere:
+  "ours dont work".
+- Holding an arrow on a player in generic mode asked the site for one seek
+  per key repeat, about 25 a second: on a video site's watch page the
+  player gave up after a dozen ("Something went wrong. Refresh or try
+  again later.", twice of two; it played again after a reload). On an
+  open-source player it worked: 18 seeks for two minutes. The same site's
+  player also gave up, with the change below, once after one burst of 23
+  of its presses at the end of a hold, and once of two after 24 of its
+  presses sent by script about 30 ms apart; 24 sent 90 or 190 ms apart, 6
+  at once and three other bursts of over 20 did not. Through the VPN,
+  signed out. Many presses in a short time seem to be what it dislikes,
+  but how many, and whether the VPN plays a part, is not settled.
+- Electron's `--disable-features=HardwareMediaKeyHandling` takes the
+  engine's MPRIS player away. Under a plain X server, with no desktop
+  taking the keys, the media keys reach the page as `MediaPlayPause`,
+  `MediaTrackNext` and the rest, once each, with or without that feature:
+  the engine does not act on them a second time.
+
+**Decided (the agent's choices, assumptions unless Andrew says otherwise):**
+
+- **A seek is shown at once and asked of the site once.** Every skip while
+  a video is watched (the arrows on the picture or its progress bar, fast
+  forward and rewind, next and previous, a controller, the desktop's
+  media controls) goes to one place (`shared/scrub.ts`,
+  `layer/parts/scrub.ts`). A press moves the target 10 s; held, 10 s each
+  fifth of a second for the first second, then 30, then 60, then 120. The
+  indicator (how far, where to, along a track) shows at once. The site is
+  asked for one of its own presses at once, so a single press is
+  immediate, and for the rest in one go once the person stops: 450 ms
+  after the last press, 150 ms after a hold is let go. How far one of the
+  site's presses goes is learnt from the first (5 s on two of the sites
+  measured), so the presses add up to what the indicator showed.
+  A press that comes once everything shown has been asked for begins a
+  new seek, asked for at once; a seek that went anywhere asks for at least
+  one press (near the end of a short video the target is less than a
+  step).
+- **Still the site's own keys.** The site's player keeps deciding whether a
+  seek is allowed (during an advertisement, say: Hard rule 5); a player
+  that refuses is refused again, all at once (`test/fixtures/seek.html?refuse`).
+  The page's Media Session handlers are not called: a page's own script
+  cannot be reached from the layer's world, and the engine's way to them
+  (MPRIS) does not seek (above).
+- **`player.seek: "video"`, for a site whose player answers no key.** An
+  archive's film player answered neither the arrows nor the media keys,
+  with focus or without (measured 2026-12-19). A profile may say
+  `"video"`: the layer then moves the video itself, to the target, once.
+  Only for a site whose video carries no advertising, which the reviewers
+  check: otherwise it would skip one (Hard rule 5). No profile in this
+  repository uses it; a reviewed one belongs in the profiles catalogue.
+- **Crumpet Browser is the desktop's media player** (Linux,
+  `main/media-controls.ts`, `shared/mpris.ts`), from the first video
+  played. The engine's own is switched off. Next, Previous and Seek skip,
+  as the keys do in the window, held ones included (the desktop repeats
+  its call while the key is held, about 25 a second); PlayPause toggles;
+  Play and Pause act only when they change something; Stop pauses (the
+  Stop key in the window is Back; a desktop's Stop is more likely meant
+  as "stop playing"). SetPosition does nothing: the page's own bar is the
+  way there. The desktop shows the site's name, not the page's title. It
+  is the session's own bus on this machine; nothing leaves it, so it is
+  not a background request under rule 12. The Flatpak may own the name
+  `org.mpris.MediaPlayer2.io.github.oncrumpet.browser` (and a numbered one
+  for a second copy) instead of the engine's.
+- **The arrows on a player are no longer passed to the site as they are**
+  when they are its own seek keys: they go through the indicator too.
+- **Pg+ and Pg-** move the page a screen, and the highlight to what is
+  first on it. On a video they are the site's. **DEL** stays as it was:
+  Backspace deletes in a field typed into and is Back elsewhere, and with
+  the on-screen keyboard up it closes the keyboard, as Back does (some
+  remotes' Back is Backspace). **Digits** reach the page as they are:
+  typed into a field, or the site's own shortcuts.
+- **Videos inside open shadow roots** count as the page's video: the
+  archive's player is a web component, and its film was never seen.
+
+**Not done, and why:** the Home key on Plasma Bigscreen is the desktop's;
+the voice, menu and backlight keys of such a remote were not sent in this
+test (the remote's own codes for them are not known here); Netflix was not
+measured (Andrew's account).
 
 ## 2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name
 

@@ -101,6 +101,7 @@ Only `longboard`, the identity fields, `match` and `evidence` are required.
 | `player.controls` | The player's own controls, when Crumpet Browser does not find them itself |
 | `player.close` | The player's close button, which Back presses |
 | `player.keys` | Which ordinary keys the site's player answers to. Only these can be named: Space, Enter, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, k, j, l, f, m |
+| `player.seek` | `"keys"` (as without it) or `"video"`. A seek with the remote is asked of the site's player with its keys. `"video"` is for a site whose player answers no key: Crumpet Browser then moves the video itself. Only for a site whose video carries no advertising, since it would skip it (Hard rule 5; DECISIONS, 2026-12-19) |
 | `text.search` | The search field, for the search key |
 | `text.searchOpen` | A control that reveals the search field when it is hidden |
 | `dismiss` | Close buttons that Back presses first. While one is showing in a bar pinned right across the window (a cookie notice), the highlight also starts on it; a small panel in a corner does not take it |

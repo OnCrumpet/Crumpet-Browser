@@ -144,7 +144,7 @@ view. It is Tropic Video's layer, generalised:
 | Profile interpreter | reads a validated profile, feeds the engine | new |
 | Generic mode | finds targets on unknown pages | new, built on the engine |
 | Pointer | on-screen cursor, synthesised pointer events | new |
-| Player | detects full-screen video, sends ordinary keys | Tropic Video |
+| Player | detects full-screen video, sends ordinary keys; seeks with an indicator, asked of the site once (`layer/parts/scrub.ts`) | Tropic Video |
 | Outline | structure-only page dump for evidence and bug reports | Tropic Video |
 | Guard | blocks purchase controls during automated runs | Tropic Video |
 
@@ -299,6 +299,7 @@ Whether protected video actually plays on each is unverified.
 | `src/phone/` | The page a phone opens for typing from a phone |
 | `src/voice/` | The page that hears speech, in a view of its own |
 | `src/extension/` | What extensions' own pages and workers are given |
+| `src/main/media-controls.ts` | The desktop's media controls (MPRIS, Linux): the player a desktop sends a remote's media keys to when it takes them for itself; each call is pressed in the page as its key (`shared/mpris.ts` answers, `main/dbus.ts` carries) |
 | `src/keyring/` | The screen that asks for the desktop keyring's password before the browser opens (`main/keyring-ask.ts` shows it, `main/keyring-unlock.ts` talks to the keyring over the session bus with `main/dbus.ts`) |
 | `src/platform/` | Per-OS code |
 | `src/shared/` | Types and the profile schema |
