@@ -150,7 +150,8 @@ export class Scrub {
   private move(by: number): void {
     let target = this.from + this.offset + by;
     target = Math.max(0, this.duration === null ? target : Math.min(target, this.duration - 1));
-    this.offset = target - this.from;
+    // Kept to a thousandth: a press and one back must come to nothing, not to a rounding error that asks for a press.
+    this.offset = Math.round((target - this.from) * 1000) / 1000;
   }
 
   /**
@@ -176,7 +177,7 @@ export class Scrub {
     // short video the target is cut short of a whole step, and rounding it
     // to none would take the first press back.
     const whole = Math.max(1, Math.round(Math.abs(this.offset) / step));
-    const presses = (this.offset === 0 ? 0 : Math.sign(this.offset) * whole) - this.applied;
+    const presses = (Math.abs(this.offset) < 0.5 ? 0 : Math.sign(this.offset) * whole) - this.applied;
     if (presses !== 0) {
       this.applied += presses;
       this.endAt = now + LINGER_MS;

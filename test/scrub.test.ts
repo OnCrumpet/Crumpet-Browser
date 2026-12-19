@@ -129,6 +129,14 @@ describe('seeking with the remote', () => {
     expect(s.press(1, 700, 0, 3600, true)).toBe(false);
   });
 
+  it('a press and one back come to nothing, from wherever the video was', () => {
+    const s = new Scrub();
+    s.press(1, 0, 40.123456789, Infinity, false);
+    expect(s.take(0, 10)).toBe(10);
+    s.press(-1, 300, 0, Infinity, false);
+    expect(run(s, 300, 300 + PRESS_SETTLE_MS + 50)).toBe(-10);
+  });
+
   it('never goes before the start or past the end', () => {
     const s = new Scrub();
     s.press(-1, 0, 4, 100, false);
