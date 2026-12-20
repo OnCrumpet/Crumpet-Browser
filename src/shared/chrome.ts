@@ -86,6 +86,8 @@ export interface ChromeState {
     app: { id: string; name: string } | null;
     /** Whether the TV's app list can be written to on this system. */
     canAddToAppList: boolean;
+    /** What that list is called here: "the TV's app list", "the Start menu". */
+    appListName: string;
   } | null;
   /** The downloads agreed to in this run, newest first. `progress` says how far one under way has got. */
   downloads: Array<{ id: number; name: string; state: 'going' | 'saved' | 'cancelled' | 'failed'; progress: string }>;

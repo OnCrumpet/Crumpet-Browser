@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { flatpakId, launchCommand, launcherFolder, tvShell } from '../src/platform';
+import {
+  appListName,
+  dataFolder,
+  flatpakId,
+  launchCommand,
+  launcherFolder,
+  shortcutFileName,
+  startMenuFolder,
+  tvShell,
+  windowsArg,
+} from '../src/platform';
 import {
   addApp,
   appAnswer,
@@ -356,5 +366,50 @@ describe('web apps another program asks for (Crumpet Market, once Crumpet Store)
     });
     // Read back as the list it was.
     expect(parseApps(JSON.parse(JSON.stringify(file)))).toEqual([youtube, plain]);
+  });
+});
+
+describe('Windows', () => {
+  it('keeps everything in the local settings folder, never the roaming one', () => {
+    expect(
+      dataFolder('C:\\Users\\me\\AppData\\Roaming', { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' }, 'win32'),
+    ).toMatch(/^C:\\Users\\me\\AppData\\Local[\\/]crumpet-browser$/);
+    // Linux keeps to the desktop's settings folder, whatever is set.
+    expect(dataFolder('/home/me/.config', { LOCALAPPDATA: '/x' }, 'linux')).toBe('/home/me/.config/crumpet-browser');
+    // A Windows without the variable falls back to the engine's choice rather than to nothing.
+    expect(dataFolder('/roaming', {}, 'win32')).toMatch(/^[\\/]roaming[\\/]crumpet-browser$/);
+  });
+
+  it('puts web apps in a Start menu folder of their own, and nowhere elsewhere', () => {
+    expect(startMenuFolder({ APPDATA: 'C:\\R' }, 'win32')).toMatch(
+      /^C:\\R[\\/]Microsoft[\\/]Windows[\\/]Start Menu[\\/]Programs[\\/]Crumpet Browser apps$/,
+    );
+    expect(startMenuFolder({}, 'win32')).toBeNull();
+    expect(startMenuFolder({ APPDATA: '/x' }, 'linux')).toBeNull();
+    expect(launcherFolder({ HOME: 'C:\\Users\\me' }, 'win32')).toBeNull();
+    expect(appListName('win32')).toBe('the Start menu');
+    expect(appListName('linux')).toBe("the TV's app list");
+  });
+
+  it('names a shortcut after its app, with what Windows refuses in a name left out', () => {
+    expect(shortcutFileName('Video')).toBe('Video.lnk');
+    expect(shortcutFileName('News: the "best" <bits>?')).toBe('News the best bits.lnk');
+    expect(shortcutFileName('a/b\\c|d*e')).toBe('abcde.lnk');
+    expect(shortcutFileName('Ends with dots...')).toBe('Ends with dots.lnk');
+    expect(shortcutFileName('CON')).toBe('CON_.lnk');
+    expect(shortcutFileName('com1')).toBe('com1_.lnk');
+    expect(shortcutFileName('Console')).toBe('Console.lnk');
+    expect(shortcutFileName('???')).toBe('Web app.lnk');
+    expect(shortcutFileName('x'.repeat(200))).toBe(`${'x'.repeat(80)}.lnk`);
+  });
+
+  it('quotes a command line argument so that the program reads it back as it was', () => {
+    expect(windowsArg('--app=video')).toBe('--app=video');
+    expect(windowsArg('C:\\Program Files\\x\\app.asar')).toBe('"C:\\Program Files\\x\\app.asar"');
+    expect(windowsArg('')).toBe('""');
+    expect(windowsArg('say "hi"')).toBe('"say \\"hi\\""');
+    // A backslash before a quote, or at the end inside quotes, is doubled.
+    expect(windowsArg('a b\\')).toBe('"a b\\\\"');
+    expect(windowsArg('a\\"b')).toBe('"a\\\\\\"b"');
   });
 });

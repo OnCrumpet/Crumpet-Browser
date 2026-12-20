@@ -4,7 +4,9 @@
 import { app, nativeImage, session } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launchCommand, removeLauncher, writeLauncher } from '../platform';
+import { launchCommand, removeLauncher, removeShortcut, writeLauncher, writeShortcut } from '../platform';
+import { siteKey } from '../shared/address';
+import { icoFromPng } from '../shared/ico';
 import {
   appAnswer,
   appPartition,
@@ -27,8 +29,41 @@ export function iconPathIn(iconsDir: string): (id: string) => string | null {
   };
 }
 
+/**
+ * The app's picture as a Windows icon file beside its PNG, for its
+ * shortcut; null when it has no picture or it could not be written (the
+ * shortcut then has Crumpet Browser's own).
+ */
+function iconFileFor(iconsDir: string, id: string): string | null {
+  const png = iconPathIn(iconsDir)(id);
+  if (!png) return null;
+  const image = nativeImage.createFromPath(png);
+  if (image.isEmpty()) return null;
+  const ico = icoFromPng(
+    (image.getSize().width > 256 || image.getSize().height > 256
+      ? image.resize({ width: 256, height: 256 })
+      : image
+    ).toPNG(),
+  );
+  if (!ico) return null;
+  const path = join(iconsDir, `${id}.ico`);
+  try {
+    writeFileSync(path, ico);
+    return path;
+  } catch {
+    return null;
+  }
+}
+
 /** Writes the app's entry in the desktop's app list. False when it could not be written. */
 export function writeAppLauncherIn(iconsDir: string, item: WebApp): boolean {
+  const command = launchCommand(process.execPath, app.getAppPath(), app.isPackaged);
+  if (process.platform === 'win32')
+    return writeShortcut(
+      { id: item.id, name: item.name, site: siteKey(item.url) ?? 'a website' },
+      command,
+      iconFileFor(iconsDir, item.id),
+    );
   // With no picture of the site, Crumpet Browser's own. A copy of it is kept in
   // the data folder: the one inside the package is at a path the desktop
   // cannot see (a Flatpak) or one that changes at every start (an AppImage).
@@ -42,10 +77,7 @@ export function writeAppLauncherIn(iconsDir: string, item: WebApp): boolean {
       // The entry is written all the same; it will have no picture.
     }
   }
-  return writeLauncher(
-    launcherFileName(item.id),
-    launcherEntry(item, launchCommand(process.execPath, app.getAppPath(), app.isPackaged), own ?? fallbackIcon),
-  );
+  return writeLauncher(launcherFileName(item.id), launcherEntry(item, command, own ?? fallbackIcon));
 }
 
 /**
@@ -70,7 +102,9 @@ export function takeIcon(iconsDir: string, id: string, from: string): boolean {
 /** Removes what an app left behind: its entry, its picture, and, if it kept its own sign-ins, what it stored. */
 export function clearAfter(iconsDir: string, item: WebApp): Promise<void> {
   removeLauncher(launcherFileName(item.id));
+  removeShortcut(item.id);
   rmSync(join(iconsDir, `${item.id}.png`), { force: true });
+  rmSync(join(iconsDir, `${item.id}.ico`), { force: true });
   if (!item.ownSession) return Promise.resolve();
   return session
     .fromPartition(appPartition(item))
