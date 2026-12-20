@@ -190,3 +190,14 @@ export function oskDock(field: { top: number; bottom: number }, viewportHeight: 
   const coveredAtTop = Math.max(0, Math.min(bottom, band) - top);
   return coveredAtBottom > coveredAtTop ? 'top' : 'bottom';
 }
+
+/**
+ * Whether a press on a text field by this kind of pointer brings Crumpet
+ * Browser's keyboard up. A mouse's click does (an air-mouse remote's, too);
+ * a finger's or a pen's does not: on a phone or a tablet the system's own
+ * keyboard comes up for those, and two keyboards would cover the page.
+ * `pointerType` is the PointerEvent's; empty when no pointer event came first.
+ */
+export function pressBringsKeyboard(pointerType: string): boolean {
+  return pointerType !== 'touch' && pointerType !== 'pen';
+}

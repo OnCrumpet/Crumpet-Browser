@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isSecretField, OSK_COLUMNS, OSK_PAGES, oskDock, OskModel, typableText } from '../src/shared/osk';
+import {
+  isSecretField,
+  OSK_COLUMNS,
+  OSK_PAGES,
+  oskDock,
+  OskModel,
+  pressBringsKeyboard,
+  typableText,
+} from '../src/shared/osk';
 
 describe('on-screen keyboard layout', () => {
   const pages = Object.values(OSK_PAGES);
@@ -206,5 +214,16 @@ describe('oskDock', () => {
   it('stays at the bottom when there is nothing to measure', () => {
     expect(oskDock({ top: 0, bottom: 0 }, 0)).toBe('bottom');
     expect(oskDock({ top: 2000, bottom: 2040 }, vh)).toBe('bottom');
+  });
+});
+
+describe('pressBringsKeyboard', () => {
+  it('brings the keyboard up for a mouse, an air mouse included, and when no pointer event came first', () => {
+    expect(pressBringsKeyboard('mouse')).toBe(true);
+    expect(pressBringsKeyboard('')).toBe(true);
+  });
+  it("leaves a finger's or a pen's press to the system's own keyboard", () => {
+    expect(pressBringsKeyboard('touch')).toBe(false);
+    expect(pressBringsKeyboard('pen')).toBe(false);
   });
 });
