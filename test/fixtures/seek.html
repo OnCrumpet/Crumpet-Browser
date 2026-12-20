@@ -7,15 +7,31 @@
      What it plays is made here: ten minutes of silence, as a sound file in memory, which a
      video element plays and can be sought through like any film. The player answers Space with play or pause and the arrow keys on the window with five seconds each, as players commonly do,
      and counts the keys it hears and the seeks it makes. With ?refuse it refuses every seek,
-     as a player does during an advertisement. -->
+     as a player does during an advertisement. With ?inpage the player is one part of a longer
+     page, under a link that has the page's cursor, and only the box round the video hears its
+     keys, as some players in pages do. -->
 <style>
   body { margin: 0; background: #000; }
   video { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  body.inpage { background: #fff; font: 20px sans-serif; }
+  .inpage header a { display: inline-block; padding: 12px; }
+  .inpage #box { width: 640px; height: 360px; margin: 20px; background: #000; }
+  .inpage video { position: static; width: 100%; height: 100%; }
+  .inpage article { height: 2400px; padding: 20px; }
 </style>
 </head>
 <body>
-<video id="v" playsinline></video>
+<header hidden><a id="logo" href="#top">Made-up video site</a></header>
+<div id="box"><video id="v" playsinline></video></div>
+<article hidden><p>A long text below the player.</p></article>
 <script>
+  const inpage = location.search.includes('inpage');
+  if (inpage) {
+    document.body.classList.add('inpage');
+    for (const el of document.querySelectorAll('[hidden]')) el.hidden = false;
+    document.getElementById('box').tabIndex = -1;
+    document.getElementById('logo').focus();
+  }
   const state = (window.__seek = { keys: 0, seeks: 0, at: [] });
   const video = document.getElementById('v');
   const refuse = location.search.includes('refuse');
@@ -36,7 +52,7 @@
     state.seeks += 1;
     state.at.push(Math.round(video.currentTime));
   });
-  addEventListener('keydown', (e) => {
+  (inpage ? document.getElementById('box') : window).addEventListener('keydown', (e) => {
     if (e.key === ' ') return void (video.paused ? video.play() : video.pause());
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     state.keys += 1;

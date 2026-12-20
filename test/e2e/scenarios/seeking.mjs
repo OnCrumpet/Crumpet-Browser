@@ -150,6 +150,67 @@ export default async function run() {
     check('and the video stays where the site keeps it', after.seeks - before.seeks, 0);
   });
 
+  /** True when the ring is drawn round the video: the highlight is on the picture. */
+  const onPicture = async (page) => {
+    const ring = await page.ringBox();
+    const v = await page.evaluate(
+      '(() => { const r = document.querySelector("video").getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()',
+    );
+    return (
+      !!ring &&
+      Math.abs(ring.left - v.left) < 40 &&
+      Math.abs(ring.top - v.top) < 40 &&
+      Math.abs(ring.width - v.width) < 80
+    );
+  };
+  /** Opens the player in a page and puts the highlight on its picture. */
+  const inPage = async (app, url) => {
+    const page = await app.page(url);
+    await until(
+      () => page.evaluate('document.querySelector("video").currentTime'),
+      (t) => t > 0.5,
+      50,
+    );
+    await sleep(600);
+    for (let i = 0; i < 4 && !(await onPicture(page)); i++) await page.press('ArrowDown', 300);
+    return page;
+  };
+
+  await scenario('seeking a player in a page', { url: `${site.origin}/seek.html?inpage` }, async (app) => {
+    const page = await inPage(app, `${site.origin}/seek.html?inpage`);
+    check(
+      "the page's cursor is not on the player to begin with",
+      await page.evaluate('document.activeElement?.id'),
+      'logo',
+    );
+    const before = await state(page);
+    await page.keyDown('ArrowRight');
+    await page.keyUp('ArrowRight');
+    await sleep(1200);
+    const after = await state(page);
+    check("a press reaches the player's own keys, not the link that had the cursor", after.keys - before.keys, 2);
+    check('and the video is ten seconds on', Math.round(after.t - before.t - 1.2), 10);
+    check('the highlight stays on the picture', await onPicture(page), true);
+  });
+
+  await scenario(
+    'a player in a page that does not move',
+    { url: `${site.origin}/seek.html?inpage&refuse` },
+    async (app) => {
+      const page = await inPage(app, `${site.origin}/seek.html?inpage&refuse`);
+      await page.keyDown('ArrowRight');
+      await page.keyUp('ArrowRight');
+      await sleep(150);
+      check('the indicator shows at once', (await page.seekText())?.startsWith('+10 s') ? 'shown' : null, 'shown');
+      await sleep(1100);
+      check(
+        'and once the player has not moved, it no longer says it is going anywhere, and says why',
+        [await page.seekText(), await page.toastText()],
+        [null, 'The video did not move: its player did not answer the remote here'],
+      );
+    },
+  );
+
   await scenario('a long list and the page keys', { url: `${site.origin}/longlist.html` }, async (app) => {
     const page = await app.page(`${site.origin}/longlist.html`);
     await sleep(800);

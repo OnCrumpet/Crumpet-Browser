@@ -74,7 +74,15 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
           : key;
   const pressPlayerKey = (key: PlayerKey, toFocused = false): void => {
     if (!core.inPlayer()) return;
-    if (!toFocused && (key === 'seekBack' || key === 'seekForward') && core.onPlayerControl()) {
+    // On a player in a longer page the page's cursor is wherever the page
+    // left it, not on the player: on a PeerTube site it stayed on the
+    // site's logo, which took the skip keys and did nothing (2026-12-19).
+    // So the cursor is put on the player for the skip there too.
+    if (
+      !toFocused &&
+      (key === 'seekBack' || key === 'seekForward') &&
+      (core.onPlayerControl() || core.playerInPage())
+    ) {
       seekAtPlayer(key);
       return;
     }

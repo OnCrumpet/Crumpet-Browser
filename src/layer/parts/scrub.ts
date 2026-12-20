@@ -39,6 +39,30 @@ export function createScrub(core: LayerCore): ScrubPart {
   let stepFor: HTMLVideoElement | null = null;
   let bar: Element | null = null;
   let timer: number | undefined;
+  /**
+   * Whether the site has been seen to move the video for this seek: null
+   * until it is asked, 'waiting' until it does or the time is up, then
+   * true or false. A site that does not
+   * answer its first press in time is taken not to have moved, and the
+   * indicator no longer says that it is going anywhere: a player in a page
+   * whose keys went elsewhere showed "+4:10" for a seek that never came
+   * (seen on a PeerTube site, 2026-12-19).
+   */
+  let moved: boolean | 'waiting' | null = null;
+  const watchAnswer = (v: HTMLVideoElement): void => {
+    moved = 'waiting';
+    const heard = (): void => {
+      moved = true;
+    };
+    v.addEventListener('seeking', heard, { once: true });
+    core.view.setTimeout(() => {
+      v.removeEventListener('seeking', heard);
+      if (moved !== 'waiting') return;
+      moved = false;
+      draw();
+      core.overlay.toast('The video did not move: its player did not answer the remote here');
+    }, ANSWER_MS);
+  };
 
   /** How many presses a progress bar has taken without the video moving. */
   const deafMisses = new WeakMap<Element, number>();
@@ -86,7 +110,7 @@ export function createScrub(core: LayerCore): ScrubPart {
   };
 
   const draw = (): void => {
-    const view = scrub.view();
+    const view = moved === false ? null : scrub.view();
     if (!view) {
       core.overlay.seekHint(null);
       return;
@@ -112,6 +136,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     } else {
       const by = scrub.take(Date.now(), siteStep);
       const presses = Math.round(Math.abs(by) / siteStep);
+      if (presses > 0 && moved === null) watchAnswer(v);
       for (let i = 0; i < presses; i++) pressOnce(by < 0 ? 'seekBack' : 'seekForward');
     }
     draw();
@@ -134,6 +159,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     const began = scrub.press(dir, Date.now(), v.currentTime, v.duration, scrub.busy ? repeat : undefined);
     if (began) {
       bar = onBar ?? null;
+      moved = null;
       if (stepFor !== v) {
         siteStep = 10;
         learn(v);
