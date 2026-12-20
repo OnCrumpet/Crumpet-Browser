@@ -376,7 +376,15 @@ export default async function run() {
         '--no-sandbox',
         ...args,
       ],
-      { stdio: 'ignore', timeout: 60000, env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg') } },
+      {
+        stdio: 'ignore',
+        timeout: 60000,
+        env: {
+          ...process.env,
+          XDG_DATA_HOME: join(data, 'xdg'),
+          ...(process.platform === 'win32' ? { APPDATA: join(data, 'appdata') } : {}),
+        },
+      },
     );
   };
   {
