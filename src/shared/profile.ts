@@ -122,19 +122,53 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isText = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 
+/** What `validateProfile` found. */
+export interface ProfileCheck {
+  profile: Profile | null;
+  /** Everything that stops the profile being used. */
+  problems: string[];
+  /** Only when tolerant: the optional parts left out because this version cannot read them. */
+  dropped: string[];
+  /** The profile says it is in a later format than this version reads (docs/VERSIONING.md). */
+  newerFormat: boolean;
+}
+
+/**
+ * The keys a profile cannot do without. A problem with one of these, or a key
+ * this version does not know inside `match` or `evidence`, always refuses the
+ * profile: leaving any of them out would change which pages it is for or what
+ * shows it is real. Every other key is optional (docs/VERSIONING.md).
+ */
+export const REQUIRED_KEYS = ['longboard', 'id', 'name', 'version', 'authors', 'licence', 'match', 'evidence'] as const;
+
 /**
  * Checks untrusted data against the format. Returns the profile, rebuilt from
  * only the keys the format has, or the list of everything wrong with it.
- * A profile with any problem is not used at all.
+ *
+ * Strict (the default, for the person's own profiles, imported ones and the
+ * profile editor): a profile with any problem is not used at all, and a key
+ * this version does not know is a problem (Hard rule 7).
+ *
+ * Tolerant (only for reviewed profiles from the catalogue, which a later
+ * version of the format may have written): an optional key this version
+ * does not know, or cannot read, is left out and named in `dropped`, and the
+ * rest is used. It is never passed on: the profile is rebuilt from the keys
+ * this file knows. A `scripts` key, a later format number and any problem
+ * with a required key still refuse the whole profile.
  */
-export function validateProfile(raw: unknown): { profile: Profile | null; problems: string[] } {
+export function validateProfile(raw: unknown, { tolerant = false }: { tolerant?: boolean } = {}): ProfileCheck {
   const problems: string[] = [];
+  const dropped: string[] = [];
   const bad = (what: string): void => void problems.push(what);
-  if (!isObject(raw)) return { profile: null, problems: ['a profile must be a JSON object'] };
+  /** A problem with an optional key: refuses in strict mode, leaves the key out in tolerant mode. */
+  const drop = (what: string): void => void (tolerant ? dropped : problems).push(what);
+  if (!isObject(raw))
+    return { profile: null, problems: ['a profile must be a JSON object'], dropped, newerFormat: false };
 
-  const only = (obj: Record<string, unknown>, allowed: readonly string[], where: string): void => {
+  const only = (obj: Record<string, unknown>, allowed: readonly string[], where: string, required = false): void => {
     for (const key of Object.keys(obj))
-      if (!allowed.includes(key)) bad(`unknown key "${key.slice(0, 40)}"${where ? ` in ${where}` : ''}`);
+      if (!allowed.includes(key))
+        (required ? bad : drop)(`unknown key "${key.slice(0, 40)}"${where ? ` in ${where}` : ''}`);
   };
   const selector = (v: unknown, where: string): string | undefined => {
     if (v === undefined) return undefined;
@@ -156,7 +190,7 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
     const v = raw[key];
     if (v === undefined) return undefined;
     if (!isObject(v)) {
-      bad(`"${key}" must be an object`);
+      ((REQUIRED_KEYS as readonly string[]).includes(key) ? bad : drop)(`"${key}" must be an object`);
       return undefined;
     }
     return v;
@@ -185,7 +219,14 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
     '',
   );
 
-  if (raw['longboard'] !== PROFILE_FORMAT) bad(`"longboard" must be ${PROFILE_FORMAT}`);
+  // A later format number means a change this version cannot read safely: the whole profile waits for a newer version.
+  const newerFormat =
+    typeof raw['longboard'] === 'number' && Number.isInteger(raw['longboard']) && raw['longboard'] > PROFILE_FORMAT;
+  if (newerFormat)
+    bad(
+      `the profile is in format ${String(raw['longboard'])}; this version of Crumpet Browser reads ${PROFILE_FORMAT}`,
+    );
+  else if (raw['longboard'] !== PROFILE_FORMAT) bad(`"longboard" must be ${PROFILE_FORMAT}`);
   if (!isText(raw['id'], 60) || !ID.test(raw['id'])) bad('"id" must be lower-case words joined by hyphens');
   if (!isText(raw['name'], 80)) bad('"name" is required');
   if (!isText(raw['version'], 20) || !SEMVER.test(raw['version'])) bad('"version" must look like 1.0.0');
@@ -209,7 +250,7 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
   const match = section('match');
   if (!match) bad('"match" is required');
   else {
-    only(match, ['hosts', 'paths'], 'match');
+    only(match, ['hosts', 'paths'], 'match', true);
     const hosts = match['hosts'];
     if (!Array.isArray(hosts) || hosts.length === 0 || hosts.length > MAX_LIST)
       bad('"match.hosts" must list at least one host');
@@ -233,20 +274,20 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
     profile.view = {};
     if (view['canvas'] !== undefined) {
       if (typeof view['canvas'] !== 'string' || !CANVAS.test(view['canvas']))
-        bad('"view.canvas" must look like 960x540');
+        drop('"view.canvas" must look like 960x540');
       else profile.view.canvas = view['canvas'];
     }
     if (view['device'] !== undefined) {
       // One of two words and nothing else: a profile cannot say what Crumpet Browser calls itself (Hard rule 3).
       if (view['device'] !== 'tv' && view['device'] !== 'tv-browser')
-        bad('"view.device" can only be "tv" or "tv-browser"');
+        drop('"view.device" can only be "tv" or "tv-browser"');
       else profile.view.device = view['device'];
     }
     if (view['entry'] !== undefined) {
       // A path on the site itself and nothing more: never another site, never an address with a question in it.
       const entry = view['entry'];
       if (!isText(entry, 200) || !/^\/[A-Za-z0-9._~\-/]*$/.test(entry) || entry.startsWith('//') || entry === '/')
-        bad('"view.entry" must be a plain path on the site, such as "/tv"');
+        drop('"view.entry" must be a plain path on the site, such as "/tv"');
       else profile.view.entry = entry;
     }
     if (view['carry'] !== undefined) {
@@ -257,14 +298,14 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
         carry.length > 10 ||
         !carry.every((n) => typeof n === 'string' && /^[A-Za-z0-9_-]{1,30}$/.test(n))
       )
-        bad('"view.carry" must be a short list of plain parameter names, such as ["v"]');
-      else if (view['entry'] === undefined) bad('"view.carry" needs "view.entry"');
+        drop('"view.carry" must be a short list of plain parameter names, such as ["v"]');
+      else if (view['entry'] === undefined) drop('"view.carry" needs "view.entry"');
       else profile.view.carry = carry.map(String);
     }
     const margin = view['safeMargin'];
     if (margin !== undefined) {
       if (typeof margin !== 'number' || !(margin >= 0 && margin <= 0.15))
-        bad('"view.safeMargin" must be between 0 and 0.15');
+        drop('"view.safeMargin" must be between 0 and 0.15');
       else profile.view.safeMargin = margin;
     }
   }
@@ -281,20 +322,20 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
     if (initial) profile.focus.initial = initial;
     const groups = focus['groups'];
     if (groups !== undefined) {
-      if (!Array.isArray(groups) || groups.length > MAX_LIST) bad('"focus.groups" must be a list');
+      if (!Array.isArray(groups) || groups.length > MAX_LIST) drop('"focus.groups" must be a list');
       else {
         profile.focus.groups = [];
         groups.forEach((g, i) => {
           const where = `focus.groups[${i}]`;
-          if (!isObject(g)) return bad(`"${where}" must be an object`);
+          if (!isObject(g)) return drop(`"${where}" must be an object`);
           only(g, ['name', 'selector', 'axis', 'remember'], where);
           const sel = selector(g['selector'], `${where}.selector`);
-          if (!isText(g['name'], 60)) bad(`"${where}.name" is required`);
-          if (g['selector'] === undefined) bad(`"${where}.selector" is required`);
+          if (!isText(g['name'], 60)) drop(`"${where}.name" is required`);
+          if (g['selector'] === undefined) drop(`"${where}.selector" is required`);
           if (g['axis'] !== 'horizontal' && g['axis'] !== 'vertical' && g['axis'] !== 'grid')
-            bad(`"${where}.axis" must be horizontal, vertical or grid`);
+            drop(`"${where}.axis" must be horizontal, vertical or grid`);
           if (g['remember'] !== undefined && typeof g['remember'] !== 'boolean')
-            bad(`"${where}.remember" must be true or false`);
+            drop(`"${where}.remember" must be true or false`);
           if (
             sel &&
             isText(g['name'], 60) &&
@@ -321,7 +362,7 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
       if (sel) profile.player[key] = sel;
     }
     if (player['keys'] !== undefined) {
-      if (!isObject(player['keys'])) bad('"player.keys" must be an object');
+      if (!isObject(player['keys'])) drop('"player.keys" must be an object');
       else {
         only(player['keys'], ['playPause', 'back', 'forward'], 'player.keys');
         profile.player.keys = {};
@@ -329,14 +370,14 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
           const name = player['keys'][key];
           if (name === undefined) continue;
           if (!(PLAYER_KEY_NAMES as readonly unknown[]).includes(name))
-            bad(`"player.keys.${key}" must be one of ${PLAYER_KEY_NAMES.join(', ')}`);
+            drop(`"player.keys.${key}" must be one of ${PLAYER_KEY_NAMES.join(', ')}`);
           else profile.player.keys[key] = name as PlayerKeyName;
         }
       }
     }
     if (player['seek'] !== undefined) {
       if (player['seek'] !== 'keys' && player['seek'] !== 'video' && player['seek'] !== 'preview')
-        bad('"player.seek" must be "keys", "video" or "preview"');
+        drop('"player.seek" must be "keys", "video" or "preview"');
       else profile.player.seek = player['seek'];
     }
   }
@@ -364,13 +405,15 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
   const evidence = section('evidence');
   if (!evidence) bad('"evidence" is required: it names the outline that shows the selectors');
   else {
-    only(evidence, ['outline'], 'evidence');
+    only(evidence, ['outline'], 'evidence', true);
     if (!isText(evidence['outline'], 200) || /[\\]|\.\.|^\//.test(String(evidence['outline'])))
       bad('"evidence.outline" must name the outline file, by a plain relative path');
     else profile.evidence.outline = evidence['outline'];
   }
 
-  return problems.length ? { profile: null, problems } : { profile, problems };
+  return problems.length
+    ? { profile: null, problems, dropped, newerFormat }
+    : { profile, problems, dropped, newerFormat };
 }
 
 /** True when `host` is covered by a profile's host entry: the name itself, or with "*." anything under it. */

@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader](#2026-12-20-versioned-profiles-an-index-per-format-a-range-of-versions-per-entry-a-tolerant-reader)
 - [2026-12-20: Crumpet Browser on Windows](#2026-12-20-crumpet-browser-on-windows)
 - [2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest](#2026-12-20-the-linux-test-rounds-fixes-the-desktops-keyboard-kept-away-kde-wallet-controllers-in-the-flatpak-youtubes-tv-seek-and-the-rest)
 - [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
@@ -112,6 +113,50 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader
+
+Andrew, 2026-12-20, of the scheme below: "Go ahead". The whole of it is
+written in `docs/VERSIONING.md`; this entry is why, and which details the
+agent chose.
+
+**Why.** YouTube's profile 1.3.0 (`player.seek: "preview"`, the entry
+below) is refused by 0.4.4's validator. A refused profile was left out and
+the fresh copy replaced the catalogue on disk whole, so every 0.4.4 would
+have lost YouTube's profile and its TV interface; the tar.gz and the
+Flatpak do not update themselves, so that would go on after 0.5.0. The
+index could not say "needs version X".
+
+**What Andrew approved:**
+
+| Part | What |
+|---|---|
+| A range per entry | `"app": ">=0.5.1"` (npm's syntax; without it, every version). Several entries of one profile side by side, ranges not overlapping; a copy takes the newest whose range includes its own version |
+| A file per format | `index-v2.json`, read from 0.5.1. `index.json` stays, with only what 0.4.4 and 0.5.0 read; the next format gets `index-v3.json` |
+| A tolerant reader (0.5.1) | A profile it cannot read is skipped alone; the last good copy of each is kept; unknown optional keys are ignored; only a change in meaning raises `"longboard"` |
+| Checking | The profiles repository checks both indexes with the real validator of every supported release, taken at its tag, and a script runs the same locally |
+| Support window | The newest two minor versions get updates; an index no supported release reads is frozen |
+| Settings | "A newer version of Crumpet Browser supports this site better" when an entry exists for later versions only |
+
+**What the agent chose** (assumptions until Andrew says otherwise):
+
+| Question | Choice | Why |
+|---|---|---|
+| Which reads are tolerant | Only reviewed profiles from the catalogue (fetching and loading them). The person's own, imported ones, the editor and the profiles repository's check stay strict | Hard rule 7 says the validator rejects unknown keys. A reviewed profile was checked by its own CI against the newest format, so what an older copy does not know is something newer, not something smuggled; an imported file has had no such review. **This reads "unknown optional keys are ignored" as amending rule 7 for reviewed catalogue profiles only. CLAUDE.md's wording of rule 7 is not changed by the agent: Andrew to confirm or reword it** |
+| Which keys are optional | Everything but `longboard`, the identity fields, `match` and `evidence`; inside `match` and `evidence` an unknown key still refuses | Ignoring a key in `match` could widen the pages a profile is for; `evidence` is what shows it is real. Left out means never used: the profile is rebuilt from the keys the version knows, so nothing new reaches the layer or the identity (rule 3's words stay fixed in `useragent.ts`) |
+| An unreadable value of an optional key | Left out, like an unknown key | It is the case that started this: `"preview"` in a reader that knows only `"keys"` and `"video"` |
+| Last good copy | Kept when the new file cannot be fetched, fails its checksum, is refused, or is in a later format, and when the index lists the profile for later versions only. Removed only when the index no longer lists the profile | The index is still how maintainers withdraw a profile |
+| A profile that could not be fetched | The day is not counted as checked, so the next hourly look tries again | A network fault is not a reason to wait a day |
+| Side-by-side files in the profiles repository | `profile.json` and `profile-from-<version>.json` in the site's folder, ranges worked out from the names | Ranges cannot overlap by construction; the outline beside them serves all. `index.json` needs `profiles/<folder>/profile.json` (0.5.0's path check), so `profile.json` is the file older versions read |
+| Which releases are checked | Those in `releases.json`: today `v0.4.4`, `v0.5.0` and `main`; 0.5.1 to be added when tagged. Each release's own `DEFAULT_INDEX_URL` says which index it reads | The brief named those three; a release says for itself what it reads, so the list cannot drift from the code |
+| Check before 0.5.1 | The release check fails while no checked release reads `index-v2.json` | So `versioned-index` cannot be merged before a release that reads it exists |
+| Where Settings says it | One line on Profiles and apps, with the sites' names | Cheap (a range check per entry, at the fetch) and out of the way |
+
+**YouTube 1.3.0** (the next entry's "must not be merged before a release
+that knows them") goes into `index-v2.json` only, as
+`profiles/youtube.com/profile-from-0.5.1.json`; `index.json` keeps 1.2.0.
+Publishing it is merging the profiles repository's `versioned-index`, which
+waits for 0.5.1: before that no copy reads `index-v2.json`.
 
 ## 2026-12-20: Crumpet Browser on Windows
 

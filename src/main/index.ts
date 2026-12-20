@@ -400,7 +400,14 @@ async function main(): Promise<void> {
   const fetchCatalogue = async (force: boolean): Promise<boolean> => {
     if (options.automation && !value('catalogue')) return false;
     const changed = await refreshCatalogue(
-      { folder: join(data, 'catalogue'), indexUrl, now: () => Date.now(), note, fetchBytes },
+      {
+        folder: join(data, 'catalogue'),
+        indexUrl,
+        appVersion: app.getVersion(),
+        now: () => Date.now(),
+        note,
+        fetchBytes,
+      },
       force,
     );
     if (!changed) return false;

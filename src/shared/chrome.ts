@@ -135,6 +135,8 @@ export interface ChromeState {
     /** Whether the reviewed catalogue is downloaded daily, and how many profiles there are. */
     catalogue: boolean;
     profiles: number;
+    /** Sites the catalogue has a better profile for in a later version of Crumpet Browser, by name. */
+    betterInNewer: string[];
     hardwareDecode: boolean;
     /** Kinds of access no site may ask for, and all the kinds there are with their words. */
     neverAsk: string[];

@@ -9,7 +9,10 @@ disagree, the code is right and this document needs fixing.
 
 - **Data only [Decision, 2026-11-18].** A version 1 profile is a JSON file of
   selectors, names and numbers. It cannot contain code. Crumpet Browser rejects a
-  file with keys it does not know, so nothing can be smuggled in.
+  file with keys it does not know, so nothing can be smuggled in. The one
+  exception is a reviewed profile from the catalogue, written perhaps for a
+  later version: there an optional key this version does not know is left
+  out and never used, and the rest of the profile is (docs/VERSIONING.md).
 - **Room for scripts later [Decision, 2026-11-18].** The format carries a
   version number and reserves the key `scripts`. A later version may allow
   reviewed scripts with their own permission prompt. Version 1 refuses any
@@ -101,7 +104,7 @@ Only `longboard`, the identity fields, `match` and `evidence` are required.
 | `player.controls` | The player's own controls, when Crumpet Browser does not find them itself |
 | `player.close` | The player's close button, which Back presses |
 | `player.keys` | Which ordinary keys the site's player answers to. Only these can be named: Space, Enter, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, k, j, l, f, m, and a remote's MediaPlayPause, MediaFastForward and MediaRewind (pressed with the numbers TV apps read: 179, 228, 227) |
-| `player.seek` | `"keys"` (as without it), `"video"` or `"preview"`. `"preview"` is for a player whose seek keys move a preview of its own while the video waits, and whose play key goes there (YouTube's TV interface, DECISIONS 2026-12-20): a seek presses the forward or back key once more to open the preview, then as many as the distance, and the play key once the person has stopped; the site's preview is the only indicator. Older versions of Crumpet Browser refuse a profile that says it, and with it everything else the profile says. Otherwise a seek with the remote is asked of the site's player with its keys. `"video"` is for a site whose player answers no key: Crumpet Browser then moves the video itself. Only for a site whose video carries no advertising, since it would skip it (Hard rule 5; DECISIONS, 2026-12-19) |
+| `player.seek` | `"keys"` (as without it), `"video"` or `"preview"`. `"preview"` is for a player whose seek keys move a preview of its own while the video waits, and whose play key goes there (YouTube's TV interface, DECISIONS 2026-12-20): a seek presses the forward or back key once more to open the preview, then as many as the distance, and the play key once the person has stopped; the site's preview is the only indicator. Crumpet Browser 0.4.4 and earlier refuse a profile that says it, and with it everything else the profile says; the catalogue publishes it for 0.5.1 and later only (docs/VERSIONING.md). Otherwise a seek with the remote is asked of the site's player with its keys. `"video"` is for a site whose player answers no key: Crumpet Browser then moves the video itself. Only for a site whose video carries no advertising, since it would skip it (Hard rule 5; DECISIONS, 2026-12-19) |
 | `text.search` | The search field, for the search key |
 | `text.searchOpen` | A control that reveals the search field when it is hidden |
 | `dismiss` | Close buttons that Back presses first. While one is showing in a bar pinned right across the window (a cookie notice), the highlight also starts on it; a small panel in a corner does not take it |
@@ -109,7 +112,11 @@ Only `longboard`, the identity fields, `match` and `evidence` are required.
 | `evidence.outline` | The outline file, next to the profile, that shows the selectors exist |
 
 A file with a key not in this table is refused whole, and so is one with a
-`scripts` key. A selector is at most 300 characters and a list at most 50
+`scripts` key. A reviewed profile from the catalogue is the exception: an
+optional key this version does not know, or cannot read, is left out and
+the rest is used; `scripts`, a later `longboard` number and any problem in
+the identity fields, `match` or `evidence` still refuse it
+(docs/VERSIONING.md, which lists the optional keys). A selector is at most 300 characters and a list at most 50
 entries. A selector the browser cannot parse is dropped, never a reason to
 fail.
 
@@ -171,14 +178,21 @@ A separate GitHub repository: `OnCrumpet/Crumpet-Browser-Profiles`.
   the outline, and checking outlines for text, names or IDs, is done by the
   reviewer until the outline format is fixed and those checks can be
   automated.
-- A maintainer reviews and merges. A script builds `index.json` at the top of
-  the repository: every profile with the SHA-256 of its file, plus the
-  verified sites. The repository's check fails if the index is out of date.
-- Crumpet Browser downloads that index from GitHub's raw file address in the
-  background, at most once a day, then each profile it lists, and checks
-  each against its checksum before keeping it. A profile that fails its
-  checksum or the format check is left out. If anything goes wrong the copy
-  already on disk stays as it was.
+- A maintainer reviews and merges. A script builds the indexes at the top
+  of the repository: every profile with the SHA-256 of its file, plus the
+  verified sites. `index.json` (format 1) is for 0.5.0 and earlier;
+  `index-v2.json` (format 2, from 0.5.1) gives each entry the range of
+  Crumpet Browser versions it is for, so several versions of one profile can
+  sit side by side (docs/VERSIONING.md). The repository's check fails if an
+  index is out of date, and checks both with the real code of every
+  supported release.
+- Crumpet Browser downloads the index of its own format from GitHub's raw
+  file address in the background, at most once a day, then, for each
+  profile, the entry meant for its version, and checks each against its
+  checksum before keeping it. A profile that fails its checksum or the
+  format check is left out alone, and the copy of it already on disk, if
+  any, is kept. If the index itself cannot be had or read, the whole copy on
+  disk stays as it was.
 - `"catalogue": false` in `config.json` switches the download off.
 - No accounts, no server to run, no upload from the TV.
 

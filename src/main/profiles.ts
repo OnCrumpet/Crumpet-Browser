@@ -1,6 +1,9 @@
 // The profile store: the profiles on this machine, where each came from, and
 // which one applies to an address. Every file is validated when it is read
-// and a file with any problem is not used (shared/profile.ts).
+// and a file with any problem is not used (shared/profile.ts). Reviewed
+// profiles from the catalogue are read tolerantly: an optional key this
+// version cannot read is left out rather than the whole profile
+// (docs/VERSIONING.md).
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +18,7 @@ import {
   type ProfileSource,
   type StoredProfile,
 } from '../shared/profile';
+import { NEWER_FILE, parseNewer } from '../shared/catalogue';
 import { readJson, writeJson } from './store';
 
 /** Where each kind of profile is kept on disk. */
@@ -46,7 +50,7 @@ function listDir(dir: string): string[] {
 }
 
 /** Reads and validates one profile file. Problems are reported and the file is left out. */
-function readProfile(file: string, note: (line: string) => void): Profile | null {
+function readProfile(file: string, note: (line: string) => void, tolerant = false): Profile | null {
   try {
     if (statSync(file).size > MAX_FILE) {
       note(`${file}: too large to be a profile; ignored`);
@@ -57,7 +61,7 @@ function readProfile(file: string, note: (line: string) => void): Profile | null
   }
   const raw = readJson(file, (why) => note(`${file} could not be read: ${why}`));
   if (raw === undefined) return null;
-  const { profile, problems } = validateProfile(raw);
+  const { profile, problems } = validateProfile(raw, { tolerant });
   if (!profile) note(`${file} is not a usable profile: ${problems.slice(0, 5).join('; ')}`);
   return profile;
 }
@@ -73,6 +77,7 @@ export function answerKey(profile: Profile): string {
 
 export class ProfileStore {
   private stored: StoredProfile[] = [];
+  private better: string[] = [];
   private answers: Record<string, 'yes' | 'no'> = {};
   /** Imported profiles turned down for now, until the app is next started. */
   private readonly later = new Set<string>();
@@ -88,7 +93,7 @@ export class ProfileStore {
   load(): void {
     const stored: StoredProfile[] = [];
     const add = (source: ProfileSource, file: string): void => {
-      const profile = readProfile(file, this.note);
+      const profile = readProfile(file, this.note, source === 'catalogue');
       if (profile) stored.push({ profile, source });
     };
     for (const name of listDir(this.folders.local))
@@ -99,6 +104,7 @@ export class ProfileStore {
       add('catalogue', join(this.folders.catalogue, 'profiles', name, 'profile.json'));
     for (const name of listDir(this.folders.builtin)) add('builtin', join(this.folders.builtin, name, 'profile.json'));
     this.stored = stored;
+    this.better = parseNewer(readJson(join(this.folders.catalogue, NEWER_FILE)));
     const saved = readJson(this.folders.answers);
     this.answers = {};
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
@@ -109,6 +115,11 @@ export class ProfileStore {
 
   get count(): number {
     return this.stored.length;
+  }
+
+  /** The sites a later version of Crumpet Browser has a better profile for, by name (Settings says so). */
+  get betterInNewer(): string[] {
+    return this.better;
   }
 
   /** Which profile applies to an address (shared/profile.ts chooseProfile). */

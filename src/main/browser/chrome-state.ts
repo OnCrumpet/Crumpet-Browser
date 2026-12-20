@@ -213,6 +213,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             },
             catalogue: core.config.catalogue !== false,
             profiles: core.deps.profiles.count,
+            betterInNewer: core.deps.profiles.betterInNewer,
             hardwareDecode: core.config.hardwareDecode === true,
             neverAsk: core.config.neverAsk ?? [],
             askable: NEVER_ASKABLE.map((name) => ({ name, words: ASKABLE[name] })),
