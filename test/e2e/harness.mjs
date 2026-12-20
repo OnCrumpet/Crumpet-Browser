@@ -346,10 +346,27 @@ export async function launch({
     }
     return port;
   };
+  // Always the X server the run was started on (xvfb-run's), never a Wayland
+  // desktop named in the environment the run inherited: started from a
+  // terminal on a Wayland desktop, the engine opened its windows there,
+  // where the checks of window names (xdotool, X only) could not see them,
+  // and under a keyring's own runtime folder it found no display at all
+  // ("The platform failed to initialize", 2026-12-20).
+  const launchEnv = () => {
+    const out = {
+      ...process.env,
+      XDG_DATA_HOME: join(userData, 'xdg'),
+      XDG_SESSION_TYPE: 'x11',
+      ...(typeof env === 'function' ? env(userData) : env),
+    };
+    delete out.WAYLAND_DISPLAY;
+    return out;
+  };
   const child = spawn(
     appBinary,
     [
       ...appFirst,
+      '--ozone-platform=x11',
       '--dev',
       '--automation',
       ...(width ? [`--size=${width}x${height}`] : []),
@@ -365,11 +382,7 @@ export async function launch({
     // The desktop's app list is kept inside the throw-away folder too: a test never writes to the real one.
     {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        XDG_DATA_HOME: join(userData, 'xdg'),
-        ...(typeof env === 'function' ? env(userData) : env),
-      },
+      env: launchEnv(),
     },
   );
   const app = { child, userData, log: '' };
@@ -384,6 +397,7 @@ export async function launch({
         appBinary,
         [
           ...appFirst,
+          '--ozone-platform=x11',
           '--dev',
           '--automation',
           ...more,
@@ -394,11 +408,7 @@ export async function launch({
         ],
         {
           stdio: 'ignore',
-          env: {
-            ...process.env,
-            XDG_DATA_HOME: join(userData, 'xdg'),
-            ...(typeof env === 'function' ? env(userData) : env),
-          },
+          env: launchEnv(),
         },
       );
       // A copy that does not leave within half a minute is stopped: a hang must fail the scenario, not the run.

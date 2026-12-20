@@ -369,6 +369,7 @@ export default async function run() {
       program,
       [
         ...first,
+        '--ozone-platform=x11',
         '--automation',
         `--user-data-dir=${data}`,
         '--password-store=basic',
@@ -376,7 +377,11 @@ export default async function run() {
         '--no-sandbox',
         ...args,
       ],
-      { stdio: 'ignore', timeout: 60000, env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg') } },
+      {
+        stdio: 'ignore',
+        timeout: 60000,
+        env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg'), XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: '' },
+      },
     );
   };
   {

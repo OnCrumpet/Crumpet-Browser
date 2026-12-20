@@ -6,7 +6,7 @@
 // The bus is told of no services to start by itself, so nothing else from
 // the machine (a portal, another keyring) joins it.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sleep } from './harness.mjs';
@@ -32,11 +32,32 @@ const KINDS = {
   },
 };
 
-/** The keyring's name for the scenario's title, or null when this machine has no such keyring to test with. */
-export function keyringOnThisMachine(kind) {
+/**
+ * True when this machine's KDE Wallet can be opened by Crumpet Browser: it
+ * still has the call its login module made (`pamOpen`). KDE Wallet 6.33 has
+ * not (DECISIONS, 2026-12-20); its interface file says so.
+ */
+export function kwalletOpenable() {
+  for (const file of [
+    '/usr/share/dbus-1/interfaces/kf6_org.kde.KWallet.xml',
+    '/usr/share/dbus-1/interfaces/kf5_org.kde.KWallet.xml',
+  ])
+    if (existsSync(file)) return readFileSync(file, 'utf8').includes('pamOpen');
+  return true;
+}
+
+/**
+ * The keyring's name for the scenario's title, or null when this machine
+ * has no such keyring to test with. `openable`: only one Crumpet Browser can
+ * open (for KDE Wallet, one that still has pamOpen); false asks for the
+ * other kind.
+ */
+export function keyringOnThisMachine(kind, { openable } = {}) {
   const k = KINDS[kind];
   if (!has('dbus-daemon') || !has('dbus-send')) return null;
-  return k.programs.some(([program]) => has(program)) ? k.name : null;
+  if (!k.programs.some(([program]) => has(program))) return null;
+  if (kind === 'kwallet' && openable !== undefined && kwalletOpenable() !== openable) return null;
+  return k.name;
 }
 
 /**

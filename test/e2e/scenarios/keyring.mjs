@@ -59,9 +59,11 @@ async function pressKeyboardEnter(view) {
 }
 
 async function oneKeyring(kind) {
-  const name = keyringOnThisMachine(kind);
+  const name = keyringOnThisMachine(kind, { openable: true });
   if (!name) {
-    console.log(`\n# the keyring scenarios for ${kind}: skipped, this machine has no such keyring to test with`);
+    console.log(
+      `\n# the keyring scenarios for ${kind}: skipped, this machine has no such keyring that Crumpet Browser can open to test with`,
+    );
     return;
   }
   let services = null;
@@ -267,7 +269,7 @@ async function oneKeyring(kind) {
  * own window came up).
  */
 async function walletUnderAnotherName() {
-  const name = keyringOnThisMachine('kwallet');
+  const name = keyringOnThisMachine('kwallet', { openable: true });
   if (!name) return;
   let services = null;
   let data = null;
@@ -333,7 +335,7 @@ async function walletUnderAnotherName() {
  * website stayed black.
  */
 async function walletThatCannotBeOpened() {
-  const name = keyringOnThisMachine('kwallet');
+  const name = keyringOnThisMachine('kwallet', { openable: true });
   if (!name) return;
   let services = null;
   let data = null;
@@ -409,10 +411,50 @@ async function walletThatCannotBeOpened() {
   );
 }
 
+/**
+ * KDE Wallet that only its own windows can open (6.33 and later, which has
+ * no pamOpen): Crumpet Browser offers no screen of its own to unlock or
+ * make it, which would fail. On this private bus nothing stands for KDE's
+ * own prompt, so the engine's request is answered at once and the browser
+ * opens; with the desktop's prompt waiting (Plasma Bigscreen, 2026-12-20)
+ * the waiting screen comes after three seconds instead (STATUS).
+ */
+async function walletOnlyItsOwnWindowsOpen() {
+  const name = keyringOnThisMachine('kwallet', { openable: false });
+  if (!name) return;
+  let services = null;
+  let data = null;
+  await scenario(
+    `keyring (${name}, one only its own windows open): no screen of Crumpet Browser's to unlock or make it`,
+    {
+      prepare: async () => {
+        services = await startKeyring('kwallet');
+        data = mkdtempSync(join(tmpdir(), 'longboard-e2e-'));
+        return { keyring: true, config: { keyring: true }, env: services.env, keep: data };
+      },
+    },
+    async (app) => {
+      try {
+        const chrome = await app.chrome();
+        check(
+          "the browser opens, and Crumpet Browser never offered a field for the wallet's password",
+          [!!chrome, app.log.includes('keyring: kwallet, unsupported'), app.log.includes('asking on screen')],
+          [true, true, false],
+        );
+      } finally {
+        await sleep(300);
+        await services.stop();
+        rmSync(data, { recursive: true, force: true });
+      }
+    },
+  );
+}
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
   await oneKeyring('gnome');
   await oneKeyring('kwallet');
   await walletUnderAnotherName();
   await walletThatCannotBeOpened();
+  await walletOnlyItsOwnWindowsOpen();
 }
