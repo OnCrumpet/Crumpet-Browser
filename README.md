@@ -71,14 +71,17 @@ expect rough edges, and please [say what you find](https://github.com/OnCrumpet/
 
 ## Install
 
-Linux with a desktop session, on a 64-bit Intel/AMD or ARM machine. These
-links always point at the newest release.
+Linux with a desktop session, or Windows 10 or 11, on a 64-bit Intel/AMD or
+ARM machine. These links always point at the newest release; the Windows
+files are in releases from the first one built with them.
 
 | | Intel / AMD | ARM |
 |---|---|---|
 | **AppImage** (updates itself) | [Crumpet-Browser-x86_64.AppImage](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-x86_64.AppImage) | [Crumpet-Browser-arm64.AppImage](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-arm64.AppImage) |
 | **Flatpak** file | [Crumpet-Browser-x86_64.flatpak](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-x86_64.flatpak) | [Crumpet-Browser-aarch64.flatpak](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-aarch64.flatpak) |
 | **tar.gz** | [Crumpet-Browser-x64.tar.gz](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-x64.tar.gz) | [Crumpet-Browser-arm64.tar.gz](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-arm64.tar.gz) |
+| **Windows installer** (updates itself) | [Crumpet-Browser-Setup-x64.exe](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Setup-x64.exe) | [Crumpet-Browser-Setup-arm64.exe](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Setup-arm64.exe) |
+| **Windows zip** | [Crumpet-Browser-Windows-x64.zip](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Windows-x64.zip) | [Crumpet-Browser-Windows-arm64.zip](https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Windows-arm64.zip) |
 
 **AppImage:** download it, make it runnable, run it.
 
@@ -86,6 +89,18 @@ links always point at the newest release.
 chmod +x Crumpet-Browser-x86_64.AppImage
 ./Crumpet-Browser-x86_64.AppImage
 ```
+
+**Windows installer:** run it. It installs for you alone, with no
+administrator's password, opens Crumpet Browser full screen, and puts it in
+the Start menu and on the desktop. It is not signed with a code-signing
+certificate yet, so Windows warns first: "Windows protected your PC" (choose
+"More info", then "Run anyway") or "The publisher could not be verified"
+(choose "Run"). Settings, under "Search and starting", can open it when
+Windows starts, for a computer kept by the TV. Remove it under Windows'
+Settings, Apps.
+
+**Windows zip:** unpack it anywhere and run `Crumpet Browser.exe`. It is told
+when a new version is out, and does not replace itself.
 
 **Flatpak:** `flatpak install --user ./Crumpet-Browser-x86_64.flatpak`, then
 `flatpak run` it or pick it from your app list. It is a file, not on Flathub,
@@ -182,7 +197,11 @@ Compared with a mainstream browser, today:
 - Ad blocking refuses requests that a public filter list names. It does not
   hide the gaps ads leave and does nothing about adverts inside a video.
 - USB, serial and screen capture are refused to every site.
-- Linux only. An Android TV version is researched, not built.
+- Linux and Windows. An Android TV version is researched, not built.
+- On Windows, services that ask for a vouched-for player (Netflix and
+  others) may refuse to play until the Windows build carries castLabs' VMP
+  signature, which needs an account of the project's own
+  ([docs/STATUS.md](docs/STATUS.md)).
 
 ## What it will not do
 

@@ -5,6 +5,16 @@ edges.
 
 New in 0.4.5:
 
+- **Crumpet Browser for Windows.** For a computer kept by the TV and for
+  Windows handhelds: an installer that needs no administrator
+  (`Crumpet-Browser-Setup-x64.exe`, `-arm64.exe`) and a zip. The installed
+  copy updates itself, checked as the AppImage is, when you close it.
+  Settings can open it when Windows starts. Fast forward and rewind on a
+  remote or keyboard skip, as the other media keys do. Not signed with a
+  code-signing certificate yet, so Windows warns before the first start;
+  services that ask for a vouched-for player may not play yet (see the
+  README).
+
 - **Fast forward and rewind are quick, and show where they are going.**
   Left and right on a playing video, a remote's fast forward and rewind,
   and its skip buttons (⏭ ⏮) now show at once how far and to what time
@@ -848,6 +858,11 @@ the menu; Ctrl+Q quits.
   that off.
 - **tar.gz, Flatpak:** these are told when a new version is out, and do not
   replace themselves.
+- **Windows:** `Crumpet-Browser-Setup-x64.exe` (or `-arm64.exe`) installs
+  for you alone and updates itself; Windows warns first because it is not
+  code-signed ("More info", "Run anyway", or "Run"). The
+  `Crumpet-Browser-Windows-*.zip` is unpacked anywhere and is told when a
+  new version is out.
 
 **Checking a file:** `SHA256SUMS.txt` lists each file's SHA-256 sum. From
 0.3.28 each release also carries a build attestation: a signed statement,
