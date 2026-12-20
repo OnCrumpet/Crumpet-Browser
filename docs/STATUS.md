@@ -47,6 +47,73 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-20: the Linux test round's bugs fixed, on `remote-seeking` (not released, not pushed)
+
+A test round on the Lab's Linux systems (report:
+`/persist/claude/test-runs/2026-12-19-browser/report.md`) found the bugs
+below; what was decided is in DECISIONS, 2026-12-20. Pictures, before and
+after: `/persist/claude/test-runs/2026-12-20-browser-fixes/`. Everything
+below was run with `--automation`, the packages built here from this
+branch (tar.gz, AppImage, Flatpak), keys from a virtual `uinput` remote
+or Xbox 360 pad, signed out, through the VPN.
+
+| Bug (report's number) | Fixed? | How it was tried |
+|---|---|---|
+| Plasma's keyboard over the browser's (1) | Yes: `--disable-wayland-ime` | Lab VM, Plasma Bigscreen 6.8 (Kinoite 45): 0.4.4 and this build's tar.gz. KWin's VirtualKeyboard `visible` true before, false after; the remote's arrows and OK type on Crumpet Browser's keyboard; a plugged-in keyboard's keys type. `inputmode="none"` tried, not enough |
+| KDE Wallet: no window during its wizard, "locked", wrong Settings place (2) | Said truly, within 3 s; KDE Wallet 6.33 cannot be opened from here | Bigscreen, the Flatpak: "keyring: kwallet, unsupported", the waiting screen after 3 s with the new words, "Close, and start without the keyring next time" then a start that opens. Locally, on a private bus with KDE Wallet 6.33: its `kwalletd6` has no `pamOpen` any more. **Not tried:** a KDE desktop other than Bigscreen (CachyOS) |
+| Flatpak cannot see game controllers (3) | Yes: `/run/udev` read-only | Lab VM, Bazzite deck image (1280x800), the Flatpak: `getGamepads()` empty with the permission taken away (`flatpak override --nofilesystem`), the pad seen and driving Home with it. The AppImage and tar.gz on the same VM: as before |
+| Media keys on YouTube's TV interface (4) | Yes, with the profile change on the profiles branch `youtube-tv-seek` | Bigscreen, this build's tar.gz, the profile from a local copy of that branch's catalogue, the desktop's media keys (Plasma, MPRIS): ⏭ +10 s, landed 1.4 s after the key; fast forward held 1.6 s +40 s, landed 3.7 s; rewind held 1.6 s −40 s; ⏮ −10 s; ⏯ pauses. Before: nothing, and a held fast forward left the video paused. The route was measured first over DevTools |
+| In-page seek shows an indicator for nothing (5) | Yes | Bigscreen, PeerTube (video.blender.org) in its page: a press +10 s, hold Right 1.6 s +2:00, landed, the highlight still on the picture. End-to-end: a refusing player in a page loses the indicator after 0.8 s, with a notice |
+| MPRIS "Playing" after the browser paused (6) | Yes | Bigscreen: Bigscreen's Home key, `PlaybackStatus` Paused within 0.5 s; one PlayPause from the bus plays. **Not done:** the AppImage's name and icon in Plasma's panel (DECISIONS: needs a desktop entry, for Andrew) |
+| Install docs (7) | README and website: Flathub's remote, `--user`, tar.gz, Ubuntu's sandbox | Docs only. The Ubuntu sandbox steps for the tar.gz are **not tried**. Home and About now say when the sandbox is off (seen in a private-screen picture, `--no-sandbox`) |
+| Full screen lost on an address handed over (8) | Yes | Bigscreen, tar.gz: Bigscreen's Home key, then a second start with an address: 0.4.4's window never came back; this build's comes back full screen with the page. Handed over while in front: both stayed full screen (the report's 1280x720 window was not reproduced that way) |
+| archive.org's player (9) | Not reproduced on this branch | Locally, a private screen, the live page: after the donation banner's X, Down reaches the player's Play button (in an open shadow root) and OK starts the film (playing, readyState 4). Seeking there still needs a profile, as before. **Not tried on a VM** |
+| Menu's keyboard clipped at 1280x800 | Yes | Bazzite (1280x800): the keyboard inside the menu, typed into by the pad; end-to-end check that it fits the menu's view |
+| Phone keeps the TV layout upright | Yes | Emulated 720x1440 over DevTools on a private screen, not on the phone |
+| Back from a Settings page lands on the first row | Yes | Bazzite by pad: Back from Ad blocking lands on Ad blocking; end-to-end checks |
+| SIGTERM does not end the Flatpak | Not reproduced; a five-second safety added | Bigscreen, the Flatpak: SIGTERM to the browser ended it in 0.5 s, also with a video playing; SIGTERM to the Flatpak's bwrap never reaches it (`flatpak kill` does; README) |
+| The Flatpak has no update path | Said in Settings; nothing built | ROADMAP has no Flatpak repository |
+
+**Also, from the coordinator, on every system:** a pad that came back, or
+arrived, while another view had the keys was never read by that view
+(seen on Bazzite: replugged with the menu open, the page behind did not
+move). Fixed; on Bazzite, Home, the menu, Settings and the menu's keyboard
+answered the pad in all three packages, a pad plugged in after the start
+was read, and a replugged one by the page and the menu.
+
+**Not fixed, as asked:** scrolling a long Wikipedia article by holding
+Down is slow (4 to 12 frames a second with stalls of seconds on CachyOS,
+the same with 0.4.4): performance, for later.
+
+**Found along the way: the end-to-end checks ran on the live desktop.**
+Started from a terminal on a Wayland desktop, the harness passed on
+`WAYLAND_DISPLAY`, and Electron opened its windows there instead of on the
+private X server: xdotool's window-name checks failed, and the keyring
+scenarios (which swap the runtime folder) found no display ("The platform
+failed to initialize"). The harness now starts the app with
+`--ozone-platform=x11` and without `WAYLAND_DISPLAY`. Run in a clean X
+environment, the app and keyring scenarios fail the same on the base commit
+(5dd4535) and on `feature/android`: the only failures are the KDE Wallet
+ones, which need `pamOpen`, gone from this machine's KDE Wallet 6.33. Those
+are now skipped where it is gone, with a scenario of their own for 6.33.
+Earlier entries' counts of "the 8 KDE Wallet failures" here were this.
+
+**Run:** `npm run check` (903 unit tests in 61 files, type check, lint,
+layout, build, rule check: pass). The whole of `npm run e2e`, private
+1920x1080 X server and session bus, with the harness fix: 907 checks pass,
+3 fail: "an extension" (no answer from the page after 15 s, as on
+2026-12-19 in a private session; it fails alone too) and the first form of
+the KDE Wallet 6.33 scenario, which expected the waiting screen where the
+private bus answers at once; corrected and run again alone: passes.
+
+**Not done:** the AppImage's own desktop entry (for the media panel's name
+and icon: Andrew's to decide); a Flatpak repository; an AppArmor profile in
+a package; the phone's page not filling its screen (bands top and bottom on
+Plasma Mobile); the tests on CachyOS, Fedora, Ubuntu, Mint and the phone
+again (Bigscreen and Bazzite only); the YouTube profile change is on the
+profiles branch `youtube-tv-seek`, to merge only with a release that knows
+`player.seek: "preview"`.
+
 ## 2026-12-19: seeking with the remote, and the desktop's media keys (not released, not pushed)
 
 Andrew: seeking through Netflix's progress bar "is really slow", and his
