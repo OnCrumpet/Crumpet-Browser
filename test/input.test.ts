@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { keyToAction, ownRemoteKey } from '../src/layer/input/keys';
 import {
@@ -149,5 +150,17 @@ describe('a site that answers the remote itself', () => {
     expect(ownRemoteKey('menu', 'ContextMenu')).toBe(false);
     expect(ownRemoteKey('exit', 'q')).toBe(false);
     expect(ownRemoteKey('move', 'w')).toBe(false);
+  });
+});
+
+describe('game controllers in the Flatpak', () => {
+  it("lets the engine see them: the devices, and udev's list that says which of them are controllers", () => {
+    // Seen on a Steam Deck-like box (2026-12-19): with the devices alone the
+    // engine found no controller, because it learns which input device is a
+    // game controller from udev's records in /run/udev.
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { build: { flatpak: { finishArgs: string[] } } };
+    const args = pkg.build.flatpak.finishArgs;
+    expect(args).toContain('--device=all');
+    expect(args).toContain('--filesystem=/run/udev:ro');
   });
 });

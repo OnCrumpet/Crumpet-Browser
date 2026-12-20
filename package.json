@@ -73,6 +73,7 @@
         "--socket=fallback-x11",
         "--socket=pulseaudio",
         "--device=all",
+        "--filesystem=/run/udev:ro",
         "--filesystem=xdg-data/applications:create",
         "--talk-name=org.freedesktop.ScreenSaver",
         "--talk-name=org.freedesktop.PowerManagement",
