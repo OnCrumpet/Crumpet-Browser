@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isSecretField, OSK_COLUMNS, OSK_PAGES, oskDock, OskModel, typableText } from '../src/shared/osk';
+import {
+  isSecretField,
+  OSK_COLUMNS,
+  OSK_PAGES,
+  oskDock,
+  OskModel,
+  typableText,
+  waylandImeOff,
+} from '../src/shared/osk';
 
 describe('on-screen keyboard layout', () => {
   const pages = Object.values(OSK_PAGES);
@@ -206,5 +214,16 @@ describe('oskDock', () => {
   it('stays at the bottom when there is nothing to measure', () => {
     expect(oskDock({ top: 0, bottom: 0 }, 0)).toBe('bottom');
     expect(oskDock({ top: 2000, bottom: 2040 }, vh)).toBe('bottom');
+  });
+});
+
+describe("the desktop's input method on Wayland", () => {
+  it("is kept away on Linux, so that only the browser's own keyboard comes up", () => {
+    expect(waylandImeOff({ platform: 'linux', enableGiven: false, disableGiven: false })).toBe(true);
+  });
+  it('is left alone when the person asks for it, or said so already, and off Linux', () => {
+    expect(waylandImeOff({ platform: 'linux', enableGiven: true, disableGiven: false })).toBe(false);
+    expect(waylandImeOff({ platform: 'linux', enableGiven: false, disableGiven: true })).toBe(false);
+    expect(waylandImeOff({ platform: 'win32', enableGiven: false, disableGiven: false })).toBe(false);
   });
 });

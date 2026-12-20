@@ -190,3 +190,17 @@ export function oskDock(field: { top: number; bottom: number }, viewportHeight: 
   const coveredAtTop = Math.max(0, Math.min(bottom, band) - top);
   return coveredAtBottom > coveredAtTop ? 'top' : 'bottom';
 }
+
+/**
+ * Whether the engine is told not to use the desktop's input method on
+ * Wayland (`--disable-wayland-ime`). With it, a field the browser types into
+ * itself asked the desktop for an input method, and Plasma Bigscreen's own
+ * keyboard came up over Crumpet Browser's and took the remote's keys (KDE
+ * Plasma 6.8, measured 2026-12-20). `inputmode="none"` with
+ * `virtualkeyboardpolicy="manual"` on the field did not keep it away; the
+ * switch did, and keys from a keyboard that is plugged in still typed.
+ * Linux only, and never against the person's own `--enable-wayland-ime`.
+ */
+export function waylandImeOff(q: { platform: string; enableGiven: boolean; disableGiven: boolean }): boolean {
+  return q.platform === 'linux' && !q.enableGiven && !q.disableGiven;
+}

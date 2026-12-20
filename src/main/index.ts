@@ -16,6 +16,7 @@ import { desktopKeyring } from './keyring-unlock';
 import { KEYRING_SKIP_FILE, KEYRING_WAIT_MS, answeredWithin, passwordStoreSwitch } from '../shared/keyring';
 import { listLogins, parseVault } from '../shared/passwords';
 import { listsInUse } from '../shared/privacy';
+import { waylandImeOff } from '../shared/osk';
 import { PRODUCT } from '../shared/product';
 import { changeSetting, resetSettings } from '../shared/settings';
 import { TEST_ONLY_SWITCHES, testSwitchesCount } from '../shared/switches';
@@ -190,6 +191,15 @@ async function main(): Promise<void> {
     app.commandLine.appendSwitch('password-store', 'basic');
   // The desktop's media keys come to Crumpet Browser's own media controls, not the engine's (main/media-controls.ts).
   engineMediaKeysOff();
+  // The browser's own keyboard is the one on screen; the desktop's stays away (shared/osk.ts).
+  if (
+    waylandImeOff({
+      platform: process.platform,
+      enableGiven: app.commandLine.hasSwitch('enable-wayland-ime'),
+      disableGiven: app.commandLine.hasSwitch('disable-wayland-ime'),
+    })
+  )
+    app.commandLine.appendSwitch('disable-wayland-ime');
   // Kept from the keyring means kept from it by every road. The engine has a
   // second one, the desktop's portal for secrets, which it takes inside a
   // Flatpak whatever the switch above says; a locked keyring then asked in
