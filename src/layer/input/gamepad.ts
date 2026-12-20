@@ -164,6 +164,9 @@ export interface PointerPad {
   held: (dirs: Direction[]) => void;
 }
 
+/** How often a view with no pad reading looks for one that came without its event. */
+export const LOOK_FOR_PADS_MS = 1000;
+
 /**
  * Reads the connected pads every frame and dispatches what their buttons
  * mean. Returns the function that stops it.
@@ -186,6 +189,7 @@ export function startPolling(
   let focused = true;
   const onFocus = (): void => {
     focused = true;
+    start();
   };
   const onBlur = (): void => {
     focused = false;
@@ -271,9 +275,20 @@ export function startPolling(
   view.addEventListener('gamepadconnected', start);
   // One may already be known to this page (the layer starts again on every page).
   start();
+  // But only to the view that has the keys when it comes: a pad unplugged
+  // and plugged in again while the menu was open was seen by the page
+  // behind and its presses never read there (Bazzite, 2026-12-20), and a
+  // pad that arrives while another view is in front is the same. So the
+  // loop also starts when the view gets the keys, and a look once a second
+  // finds a pad no event told of. That look is all there is while no pad
+  // is connected.
+  const look = view.setInterval(() => {
+    if (!running && !stopped && [...view.navigator.getGamepads()].some((p) => !!p && p.connected)) start();
+  }, LOOK_FOR_PADS_MS);
 
   return () => {
     stopped = true;
+    view.clearInterval(look);
     view.removeEventListener('gamepadconnected', start);
     view.removeEventListener('focus', onFocus);
     view.removeEventListener('blur', onBlur);

@@ -102,6 +102,8 @@ function padWindow() {
       frame = f;
       return 1;
     },
+    setInterval: () => 1,
+    clearInterval: () => undefined,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   } as unknown as Window;

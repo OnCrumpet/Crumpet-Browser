@@ -8,6 +8,7 @@ import {
   REPEAT_DELAY_MS,
   REPEAT_INTERVAL_MS,
   RepeatTracker,
+  startPolling,
 } from '../src/layer/input/gamepad';
 
 describe('keyToAction', () => {
@@ -162,5 +163,118 @@ describe('game controllers in the Flatpak', () => {
     const args = pkg.build.flatpak.finishArgs;
     expect(args).toContain('--device=all');
     expect(args).toContain('--filesystem=/run/udev:ro');
+  });
+});
+
+describe('a game controller that comes, goes and comes back while the browser runs', () => {
+  /** A window whose pad can be plugged in and out, with no event to say so, as a view that did not have the keys saw it. */
+  function window2() {
+    let frame: (() => void) | null = null;
+    let looks: (() => void) | null = null;
+    const listeners = new Map<string, () => void>();
+    let plugged = false;
+    const pressed = new Set<number>();
+    const view = {
+      navigator: {
+        getGamepads: () =>
+          plugged
+            ? [
+                {
+                  id: 'a made-up pad',
+                  index: 0,
+                  connected: true,
+                  buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.has(i) })),
+                  axes: [0, 0],
+                },
+              ]
+            : [null],
+      },
+      performance: { now: () => 0 },
+      requestAnimationFrame: (f: () => void) => {
+        frame = f;
+        return 1;
+      },
+      setInterval: (f: () => void) => {
+        looks = f;
+        return 1;
+      },
+      clearInterval: () => {
+        looks = null;
+      },
+      addEventListener: (type: string, f: () => void) => listeners.set(type, f),
+      removeEventListener: () => undefined,
+    } as unknown as Window;
+    const frameNow = (): void => {
+      const f = frame;
+      frame = null;
+      f?.();
+    };
+    return {
+      view,
+      pressed,
+      plug: (on: boolean) => (plugged = on),
+      frameNow,
+      look: () => looks?.(),
+      fire: (type: string) => listeners.get(type)?.(),
+      reading: () => frame !== null,
+    };
+  }
+
+  it('is read again once a look finds it, with no event to say it came back', () => {
+    const w = window2();
+    const done: string[] = [];
+    startPolling(
+      w.view,
+      () => 'browse',
+      (a) => done.push(a.type),
+      {},
+      undefined,
+      () => true,
+    );
+    w.plug(true);
+    w.frameNow();
+    w.plug(false);
+    w.frameNow();
+    expect(w.reading()).toBe(false);
+    w.plug(true);
+    w.look();
+    expect(w.reading()).toBe(true);
+    w.pressed.add(Btn.A);
+    w.frameNow();
+    expect(done).toEqual(['select']);
+  });
+
+  it('is read again as soon as the view gets the keys', () => {
+    const w = window2();
+    startPolling(
+      w.view,
+      () => 'browse',
+      () => undefined,
+      {},
+      undefined,
+      () => true,
+    );
+    w.frameNow();
+    expect(w.reading()).toBe(false);
+    w.plug(true);
+    w.fire('focus');
+    expect(w.reading()).toBe(true);
+  });
+
+  it('stops looking when the layer stops', () => {
+    const w = window2();
+    const stop = startPolling(
+      w.view,
+      () => 'browse',
+      () => undefined,
+      {},
+      undefined,
+      () => true,
+    );
+    w.frameNow();
+    stop();
+    w.plug(true);
+    w.look();
+    expect(w.reading()).toBe(false);
   });
 });
