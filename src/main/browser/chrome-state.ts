@@ -15,7 +15,7 @@ import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
 import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
 import { sizeText, progressText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
-import { launcherFolder, removableFolders } from '../../platform';
+import { appListName, hasAppList, removableFolders } from '../../platform';
 import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
@@ -180,7 +180,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             return { on, note, locked: false };
           })(core.pageSite()),
           app: ((a) => (a ? { id: a.id, name: a.name } : null))(appFor(core.apps, core.page.getURL())),
-          canAddToAppList: launcherFolder() !== null,
+          canAddToAppList: hasAppList(),
+          appListName: appListName(),
         }
       : null,
     settings:

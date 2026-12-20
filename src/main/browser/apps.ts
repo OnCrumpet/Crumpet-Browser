@@ -2,7 +2,7 @@
 import { app, nativeImage, session } from 'electron';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { flatpakId, readLauncher, removeLauncher } from '../../platform';
+import { appListName, flatpakId, readLauncher, removeLauncher, removeShortcut } from '../../platform';
 import {
   addApp,
   appFor,
@@ -77,7 +77,7 @@ export function createApps(core: Core): AppsPart {
     core.saveApps();
     let said = `Added "${item.name}" to Home`;
     if (item.launcher)
-      said += writeAppLauncher(item) ? " and to the TV's app list" : ". It could not be put in the TV's app list";
+      said += writeAppLauncher(item) ? ` and to ${appListName()}` : `. It could not be put in ${appListName()}`;
     if (item.ownSession) said += '. Open it from Home to use its own sign-ins';
     core.layout();
     core.notify(said);
@@ -88,8 +88,10 @@ export function createApps(core: Core): AppsPart {
     core.apps = removeApp(core.apps, id);
     core.saveApps();
     removeLauncher(launcherFileName(id));
+    removeShortcut(id);
     removeFormerLauncher(id);
     rmSync(join(core.iconsDir, `${id}.png`), { force: true });
+    rmSync(join(core.iconsDir, `${id}.ico`), { force: true });
     core.iconData.delete(id);
     // What the app kept for itself goes with it.
     if (item.ownSession) {
