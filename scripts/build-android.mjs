@@ -48,7 +48,11 @@ await writeFile(
   `${OUT}/screens.html`,
   html
     .replace(csp, `content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:"`)
-    .replace('<body></body>', '<body><script src="screens.js"></script></body>'),
+    .replace('<body></body>', '<body><script src="screens.js"></script></body>')
+    // The screens are measured in shares of the screen's height, for a TV. A
+    // phone held upright is over twice as tall as it is wide, and they came
+    // out twice too big for its width (seen 2026-12-20): drawn at half size there.
+    .replace('</head>', '<style>@media (orientation: portrait) { html { zoom: 0.5; } }</style>\n</head>'),
 );
 
 await writeFile(
