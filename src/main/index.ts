@@ -290,6 +290,11 @@ async function main(): Promise<void> {
   });
 
   const data = app.getPath('userData');
+  // Windows: the folder of a copy that the installer installed (beside it, its uninstaller); null for one from the zip.
+  const installedIn =
+    process.platform === 'win32' && app.isPackaged && existsSync(join(dirname(process.execPath), WINDOWS_UNINSTALLER))
+      ? dirname(process.execPath)
+      : null;
   const profiles = new ProfileStore({
     builtin: join(app.getAppPath(), 'profiles'),
     catalogue: join(data, 'catalogue'),
@@ -415,20 +420,26 @@ async function main(): Promise<void> {
     Object.assign(config, parsed);
     startsOff = effectiveVerified(reviewed, config.adBlockingStartsOff, config.adBlockingStartsOn);
     nativeTheme.themeSource = config.theme ?? 'system';
+    keepLoginItem();
     // Switched on in Settings: the lists are wanted now, not at the next start.
     void readyHarmful();
     void readyFilters();
   };
   // The look sites are asked for (their dark or light one), when the person chose.
   nativeTheme.themeSource = config.theme ?? 'system';
+  // Windows: opening at sign-in is Windows' own login item, kept the same as
+  // the setting at every start and every change. Only an installed copy:
+  // one from the zip may be moved or deleted, and would leave a login item
+  // pointing at nothing. Never from a scripted run, which would change the
+  // test machine's sign-in.
+  const keepLoginItem = (): void => {
+    if (!installedIn || options.automation) return;
+    app.setLoginItemSettings({ openAtLogin: config.openAtLogin === true, path: process.execPath, args: [] });
+  };
+  keepLoginItem();
 
   // New versions (shared/update.ts). `--updates=` points a scripted run at a release feed of its own.
   const feed = value('updates') ?? RELEASE_FEED;
-  // Windows: the folder of a copy that the installer installed (beside it, its uninstaller); null for one from the zip.
-  const installedIn =
-    process.platform === 'win32' && app.isPackaged && existsSync(join(dirname(process.execPath), WINDOWS_UNINSTALLER))
-      ? dirname(process.execPath)
-      : null;
   const updater = new Updater({
     current: app.getVersion(),
     feed,
