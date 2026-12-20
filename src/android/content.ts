@@ -12,6 +12,7 @@ import { startLayer } from '../layer/index';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import type { BridgeMessage } from '../shared/actions';
 import { connectNative, toPage } from './native';
+import { typeInto } from './typing';
 
 /**
  * The app moves the page's pointer in screen pixels, and the layer names
@@ -41,7 +42,10 @@ const start = (): void => {
     doc: document,
     options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true },
     rules: rulesFromUntrusted(null, document),
-    send: (msg) => port.postMessage(forApp(msg)),
+    send: (msg) => {
+      if (msg.kind === 'typeText') typeInto(document, msg.text);
+      else port.postMessage(forApp(msg));
+    },
   });
   port.onMessage.addListener((raw) => {
     const m = toPage(raw);

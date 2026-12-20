@@ -18,6 +18,7 @@ import {
   titleRecent,
 } from '../../shared/home';
 import { suggest } from '../../shared/suggest';
+import { typeInto } from '../typing';
 import { connectNative, toScreens, type FromScreens, type Showing } from '../native';
 import { androidOffers, backOnScreens, chromeStateFor, showingFor, type AndroidModel } from './decide';
 import { takeSends, tellScreens } from './electron';
@@ -56,9 +57,19 @@ let showing: Showing | null = null;
 /** Whether the on-screen keyboard is up on these screens (the layer says). */
 let keyboardUp = false;
 
-/** Draws the screens again and tells the app how much of the screen they now take. */
+/** What the screens were last told to draw. */
+let drawn = '';
+/** Draws the screens again if anything changed, and tells the app how much of the screen they now take. */
 function update(): void {
-  tellScreens('longboard:chrome-state', chromeStateFor(model));
+  // Drawn again only when something on the screens changed: drawing again
+  // empties a field being typed in, and the app says how a page is coming
+  // along many times a second.
+  const state = chromeStateFor(model);
+  const key = JSON.stringify(state);
+  if (key !== drawn) {
+    drawn = key;
+    tellScreens('longboard:chrome-state', state);
+  }
   const now = showingFor(model);
   if (now !== showing) {
     showing = now;
@@ -180,6 +191,7 @@ function fromLayer(msg: BridgeMessage): void {
   if (msg.kind === 'keyboard') keyboardUp = msg.up;
   else if (msg.kind === 'menu') toggleMenu();
   else if (msg.kind === 'exit') toApp({ do: 'quit' });
+  else if (msg.kind === 'typeText') typeInto(document, msg.text);
   else if (msg.kind === 'back') {
     // Nothing on the screens took Back: the same as Back on a page with nowhere to go.
     if (model.surface === 'page') pageBack();
