@@ -161,7 +161,7 @@ describe('installing a new version', () => {
     const t = make(feed('1.1.0', 'the new one'), 'the new one');
     expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, installed: '1.1.0' });
     expect(readFileSync(t.target, 'utf8')).toBe('the new one');
-    expect(statSync(t.target).mode & 0o111).toBe(0o111);
+    if (process.platform !== 'win32') expect(statSync(t.target).mode & 0o111).toBe(0o111);
     expect(readdirSync(t.folder).sort()).toEqual(['Crumpet Browser.AppImage', 'Crumpet Browser.AppImage.old', 'data']);
     expect(readFileSync(oldOf(t.target), 'utf8')).toBe('old');
     // Not asked again until tomorrow, and not fetched twice.
@@ -251,7 +251,7 @@ describe('writing a package to the disk', () => {
     });
     expect(readFileSync(to, 'utf8')).toBe('one two three');
     expect(await fileDigest(to)).toEqual({ size: 13, sha256: sha('one two three') });
-    expect(statSync(to).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(to).mode & 0o777).toBe(0o600);
   });
   it('gives up, with an error and not a wait, past the size stated or when the connection fails', async () => {
     await expect(saveStream(stream(['one ', 'two ', 'three']), join(folder(), 'a'), 6)).rejects.toThrow(/larger/);

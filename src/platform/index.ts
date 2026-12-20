@@ -4,7 +4,7 @@
 import { shell } from 'electron';
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { PRODUCT } from '../shared/product';
 
 /**
@@ -21,8 +21,9 @@ export function dataFolder(
   env: NodeJS.ProcessEnv = process.env,
   platform: string = process.platform,
 ): string {
-  const local = platform === 'win32' ? env['LOCALAPPDATA'] : '';
-  return join(local || appData, PRODUCT.packageName);
+  // The given system's own way of joining, so the answer is the same on whichever system it is worked out.
+  if (platform === 'win32') return win32.join(env['LOCALAPPDATA'] || appData, PRODUCT.packageName);
+  return posix.join(appData, PRODUCT.packageName);
 }
 
 /** Folders where a USB stick or card shows up when it is plugged in. Missing ones are skipped. */
@@ -85,9 +86,9 @@ export function launcherFolder(
   platform: string = process.platform,
 ): string | null {
   if (platform !== 'linux') return null;
-  const home = env['HOME'] ? join(env['HOME'], '.local', 'share') : '';
+  const home = env['HOME'] ? posix.join(env['HOME'], '.local', 'share') : '';
   const data = flatpakId(env) ? env['HOST_XDG_DATA_HOME'] || home : env['XDG_DATA_HOME'] || home;
-  return data ? join(data, 'applications') : null;
+  return data ? posix.join(data, 'applications') : null;
 }
 
 /**
@@ -101,7 +102,7 @@ export function startMenuFolder(
   platform: string = process.platform,
 ): string | null {
   if (platform !== 'win32' || !env['APPDATA']) return null;
-  return join(env['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name} apps`);
+  return win32.join(env['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name} apps`);
 }
 
 /** Whether this system has an app list Crumpet Browser can add a web app to. */
