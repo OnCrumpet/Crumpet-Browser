@@ -17,6 +17,7 @@ import {
   buildRecordsFor,
   BUILD_RECORD,
   releaseSigner,
+  installerArgs,
 } from '../src/shared/update';
 import { fileDigest, keepOld, oldOf, partOf, saveStream, Updater } from '../src/main/update';
 import { parseConfig } from '../src/shared/config';
@@ -333,5 +334,110 @@ describe('the build proof', () => {
     expect(attestationsAddress('ab'.repeat(32))).toBe(
       `https://api.github.com/repos/OnCrumpet/Crumpet-Browser/attestations/sha256:${'ab'.repeat(32)}`,
     );
+  });
+});
+
+describe("Windows' installer as the update", () => {
+  const setup = (body: string) => ({
+    name: 'Crumpet-Browser-Setup-x64.exe',
+    browser_download_url:
+      'https://github.com/OnCrumpet/Crumpet-Browser/releases/download/v9/Crumpet-Browser-Setup-x64.exe',
+    size: body.length,
+    digest: `sha256:${sha(body)}`,
+  });
+  const make = (body: string, opts: { installedIn?: boolean; current?: string; arrives?: string } = {}) => {
+    const folder = mkdtempSync(join(tmpdir(), 'longboard-winupdate-'));
+    const data = join(folder, 'data');
+    const target = join(data, 'update', 'Crumpet-Browser-Setup-x64.exe');
+    const notes: string[] = [];
+    const options = {
+      current: opts.current ?? '1.0.0',
+      feed: 'https://feed.example/latest',
+      hosts: ['github.com'],
+      folder: data,
+      target,
+      kind: 'installer' as const,
+      installedIn: opts.installedIn === false ? null : folder,
+      arch: 'x64',
+      fetchJson: async () => ({ tag_name: 'v1.1.0', assets: [feed('1.1.0', 'other').assets[0], setup(body)] }),
+      download: async (_url: string, to: string) => {
+        const arrives = opts.arrives ?? body;
+        writeFileSync(to, arrives);
+        return { size: arrives.length, sha256: sha(arrives) };
+      },
+      prove: async () => undefined,
+      now: () => 1_000_000,
+      note: (l: string) => notes.push(l),
+    };
+    return { updater: new Updater(options), options, target, notes };
+  };
+
+  it('is found in a release by its own name, for this kind of processor', () => {
+    const release = parseRelease({ tag_name: 'v1.1.0', assets: [setup('x')] }, ['github.com'])!;
+    expect(packageFor(release, 'x64', 'installer')?.name).toBe('Crumpet-Browser-Setup-x64.exe');
+    expect(packageFor(release, 'arm64', 'installer')).toBeNull();
+    expect(packageFor(release, 'x64')).toBeNull();
+  });
+
+  it('is kept, checked, until Crumpet Browser closes, and Settings says so', async () => {
+    const t = make('the installer');
+    expect(t.updater.canInstall()).toBe(true);
+    const state = await t.updater.check(true);
+    expect(state).toEqual({
+      checkedAt: 1_000_000,
+      installed: '1.1.0',
+      staged: { version: '1.1.0', sha256: sha('the installer') },
+    });
+    expect(readFileSync(t.target, 'utf8')).toBe('the installer');
+    expect(updateWords('1.0.0', state, 'install')).toBe(
+      'Version 1.1.0 is ready: it is installed when Crumpet Browser closes.',
+    );
+    expect(await t.updater.staged()).toEqual({ file: t.target, version: '1.1.0' });
+  });
+
+  it('is not run when the file was changed after it was checked', async () => {
+    const t = make('the installer');
+    await t.updater.check(true);
+    writeFileSync(t.target, 'something else');
+    expect(await t.updater.staged()).toBeNull();
+    expect(existsSync(t.target)).toBe(false);
+    expect(t.updater.state.staged).toBeUndefined();
+    expect(t.notes.join()).toMatch(/not the file that was checked/);
+  });
+
+  it('is cleared away once the version it installs is the one running', async () => {
+    const t = make('the installer');
+    await t.updater.check(true);
+    const after = new Updater({ ...t.options, current: '1.1.0' });
+    expect(await after.staged()).toBeNull();
+    expect(existsSync(t.target)).toBe(false);
+    expect(after.state).toEqual({ checkedAt: 1_000_000 });
+  });
+
+  it('is not kept when what arrived is not what the release describes', async () => {
+    const t = make('the installer', { arrives: 'a different one' });
+    expect((await t.updater.check(true)).staged).toBeUndefined();
+    expect(existsSync(t.target)).toBe(false);
+    expect(await t.updater.staged()).toBeNull();
+  });
+
+  it('is not fetched for a copy unpacked from the zip', async () => {
+    const t = make('the installer', { installedIn: false });
+    expect(t.updater.canInstall()).toBe(false);
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(existsSync(t.target)).toBe(false);
+  });
+
+  it('remembers an installer run at a start, so one that fails is not run at every start', async () => {
+    const t = make('the installer');
+    await t.updater.check(true);
+    t.updater.ranAtStart('1.1.0');
+    expect(t.updater.state.ranAtStart).toBe('1.1.0');
+    expect(parseUpdateState({ ranAtStart: 'nonsense', staged: { version: '1.1.0', sha256: 'short' } })).toEqual({});
+  });
+
+  it('is run silently, as an update, and opens Crumpet Browser again only when it was closed for it', () => {
+    expect(installerArgs(false)).toEqual(['/S', '--updated']);
+    expect(installerArgs(true)).toEqual(['/S', '--updated', '--force-run']);
   });
 });

@@ -106,10 +106,36 @@ export function parseRelease(raw: unknown, hosts: readonly string[]): Release | 
   return { version: numbers.join('.'), assets };
 }
 
-/** The AppImage in a release for this kind of processor ("x64", "arm64"), or null when there is none. */
-export function packageFor(release: Release, arch: string): ReleaseAsset | null {
+/**
+ * What kind of package can replace this copy: an AppImage (Linux), which
+ * takes the old file's place, or Windows' installer, which is run once
+ * Crumpet Browser has closed.
+ */
+export type PackageKind = 'appimage' | 'installer';
+
+/** The package of `kind` in a release for this kind of processor ("x64", "arm64"), or null when there is none. */
+export function packageFor(release: Release, arch: string, kind: PackageKind = 'appimage'): ReleaseAsset | null {
+  if (kind === 'installer') return release.assets.find((a) => a.name === `Crumpet-Browser-Setup-${arch}.exe`) ?? null;
   const names = arch === 'x64' ? ['x86_64', 'x64'] : arch === 'arm64' ? ['arm64', 'aarch64'] : [arch];
   return release.assets.find((a) => names.some((n) => a.name === `Crumpet-Browser-${n}.AppImage`)) ?? null;
+}
+
+/**
+ * The name of the uninstaller Windows' installer (electron-builder's NSIS)
+ * puts beside the program it installed. Its being there is how a copy
+ * knows it was installed, and not unpacked from the zip, which cannot
+ * update itself.
+ */
+export const WINDOWS_UNINSTALLER = 'Uninstall Crumpet Browser.exe';
+
+/**
+ * How Windows' installer is started for an update: silently (`/S`), as an
+ * update (`--updated`: the shortcuts are left as the person left them),
+ * and, when Crumpet Browser was closed only so it could run, opening it
+ * again afterwards (`--force-run`). Flags of electron-builder's installer.
+ */
+export function installerArgs(reopen: boolean): string[] {
+  return ['/S', '--updated', ...(reopen ? ['--force-run'] : [])];
 }
 
 /** True when it is time to ask again. `last` is when it was last asked, or undefined. */
@@ -124,6 +150,10 @@ export interface UpdateState {
   available?: string;
   /** A newer version put in place, in use from the next start. */
   installed?: string;
+  /** Windows: a checked installer for a newer version, waiting for Crumpet Browser to close, and its SHA-256. */
+  staged?: { version: string; sha256: string };
+  /** Windows: the version whose installer was run at a start, so that one that fails is not run at every start. */
+  ranAtStart?: string;
 }
 export function parseUpdateState(raw: unknown): UpdateState {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -131,11 +161,23 @@ export function parseUpdateState(raw: unknown): UpdateState {
   if (typeof r['checkedAt'] === 'number' && Number.isFinite(r['checkedAt'])) out.checkedAt = r['checkedAt'];
   if (versionNumbers(r['available'])) out.available = r['available'] as string;
   if (versionNumbers(r['installed'])) out.installed = r['installed'] as string;
+  const staged = r['staged'] as { version?: unknown; sha256?: unknown } | null | undefined;
+  if (
+    staged &&
+    typeof staged === 'object' &&
+    versionNumbers(staged.version) &&
+    typeof staged.sha256 === 'string' &&
+    /^[0-9a-f]{64}$/.test(staged.sha256)
+  )
+    out.staged = { version: staged.version as string, sha256: staged.sha256 };
+  if (versionNumbers(r['ranAtStart'])) out.ranAtStart = r['ranAtStart'] as string;
   return out;
 }
 
 /** One line for Settings about where things stand. */
 export function updateWords(current: string, state: UpdateState, mode: UpdateMode): string {
+  if (state.staged && isNewer(state.staged.version, current))
+    return `Version ${state.staged.version} is ready: it is installed when Crumpet Browser closes.`;
   if (state.installed && isNewer(state.installed, current))
     return `Version ${state.installed} is in place: close and open Crumpet Browser to use it.`;
   if (state.available && isNewer(state.available, current))
