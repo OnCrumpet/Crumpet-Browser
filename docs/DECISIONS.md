@@ -179,7 +179,7 @@ full screen, with listeners on the video counting plays, pauses and seeks:
 |---|---|---|
 | ⏯ | one Space to the page, one play or pause | the same |
 | ⏭ / ⏮ | +10 s / −10 s as two of the site's presses | the same |
-| Fast forward / rewind (app commands, never keys on Windows) | nothing before this change; +10 s / −10 s after | the same |
+| Fast forward / rewind (app commands, never keys on Windows) | +10 s / −10 s with this change [without it they reach no page: Electron hands app commands only to the window's `app-command` event; not measured before the change] | the same |
 | Any, with another program in front | nothing: the page is paused, muted and frozen when the window loses the screen (browser/away.ts) | the same |
 
 With the engine's on, Windows' media controls (Quick Settings) showed an
