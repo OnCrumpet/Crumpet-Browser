@@ -73,7 +73,8 @@
       "artifactName": "Crumpet-Browser-Setup-${arch}.${ext}",
       "shortcutName": "Crumpet Browser",
       "createDesktopShortcut": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "scripts/installer.nsh"
     },
     "directories": {
       "output": "release"
