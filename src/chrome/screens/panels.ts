@@ -266,6 +266,14 @@ export function aboutPanel(s: ChromeState): Node[] {
     list,
     el('h2', { text: 'With a keyboard plugged in' }),
     more,
+    ...(s.unsandboxed
+      ? [
+          el('h2', { text: 'Running without the sandbox' }),
+          el('p', {
+            text: `This copy started without its sandbox, because this system did not let it make one. On Ubuntu 24.04 and later the AppImage is kept from making one by the system's AppArmor rules, and starts without it. To have it back: use the Flatpak file, which has its sandbox there; or the tar.gz, set up as its instructions on the project's page say (the sandbox helper made owned by the system, or an AppArmor profile for it). ${PRODUCT.name} does not change the system's rules for you.`,
+          }),
+        ]
+      : []),
     el('h2', { text: `What ${PRODUCT.name} fetches by itself` }),
     el('p', { text: BACKGROUND }),
     row('about-close', 'Close', () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),

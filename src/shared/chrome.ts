@@ -29,6 +29,14 @@ export interface ChromeState {
   /** A site is arriving in place of another: its name, while the whole window is covered so the site being left is not seen. Null otherwise. */
   cover: string | null;
   version: string;
+  /**
+   * True when the engine runs without its sandbox (`--no-sandbox`). The
+   * AppImage starts itself so where the system does not let it make the
+   * sandbox: Ubuntu from 24.04, whose AppArmor rule keeps programs from
+   * making user namespaces (seen on 26.04, 2026-12-19). Said on Home and in
+   * About, never silently.
+   */
+  unsandboxed: boolean;
   home: {
     /** Sites added as apps. `icon` is the site's own icon, fetched from the site when the app was added, as a data: address. */
     apps: Array<{ id: string; name: string; site: string; icon: string | null; ownSession: boolean }>;

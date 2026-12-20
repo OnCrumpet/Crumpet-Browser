@@ -89,6 +89,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     panel: core.panel,
     cover: core.surface === 'page' && !core.panel ? core.covering : null,
     version: app.getVersion(),
+    unsandboxed: app.commandLine.hasSwitch('no-sandbox'),
     home: {
       apps: core.apps.map((a) => ({
         id: a.id,

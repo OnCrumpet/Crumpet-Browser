@@ -203,6 +203,14 @@ export function home(s: ChromeState): HTMLElement {
         text: 'Nothing opened in this tab is kept: no history, no recent sites, and what its sites store goes when the tab is closed.',
       }),
     );
+  if (s.unsandboxed)
+    main.append(
+      el('p', {
+        id: 'unsandboxed',
+        cls: 'where',
+        text: `${PRODUCT.name} is running without its sandbox, which keeps a website that breaks into the browser away from the rest of this computer. This system did not let it make one. About and help, in the menu, says how to have it back.`,
+      }),
+    );
   // The page left behind Home is one press away.
   if (s.page && !ui.typing) {
     const back = button('resume', '', () => tell({ kind: 'menu', action: 'resume' }));
