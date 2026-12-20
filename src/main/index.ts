@@ -16,6 +16,7 @@ import { desktopKeyring } from './keyring-unlock';
 import { KEYRING_SKIP_FILE, KEYRING_WAIT_MS, answeredWithin, passwordStoreSwitch } from '../shared/keyring';
 import { listLogins, parseVault } from '../shared/passwords';
 import { listsInUse } from '../shared/privacy';
+import { bringForward } from '../shared/bring-forward';
 import { waylandImeOff } from '../shared/osk';
 import { PRODUCT } from '../shared/product';
 import { changeSetting, resetSettings } from '../shared/settings';
@@ -559,10 +560,19 @@ async function main(): Promise<void> {
     // that is minimised under Wayland stays so (tried on KDE, 2026-12-13);
     // on a TV's desktop it is hidden instead, and showing it again works.
     // [Tried on KDE's desktop with Plasma Bigscreen's own way of choosing an
-    // entry; not on a Plasma Bigscreen itself.]
-    win.restore();
-    win.show();
-    win.focus();
+    // entry; not on a Plasma Bigscreen itself.] A full-screen window stays
+    // so (shared/bring-forward.ts).
+    const steps = bringForward({
+      minimized: win.isMinimized(),
+      fullScreen: win.isFullScreen(),
+      awayFromFullScreen: browser.awayFromFullScreen(),
+    });
+    for (const step of steps)
+      if (step === 'restore') win.restore();
+      else if (step === 'show') win.show();
+      else if (step === 'fullscreen') {
+        if (!win.isFullScreen()) win.setFullScreen(true);
+      } else win.focus();
   });
   // New versions are looked for at start and once a day, unless Settings
   // says not to. The timer runs every hour and `updater.check` decides

@@ -111,6 +111,8 @@ export const isNotice = (url: string): boolean => url.startsWith('data:') || url
 
 /** What the rest of the shell can ask of the window once it is up. */
 export interface Browser {
+  /** True while the window is off the screen because it lost it in full screen (browser/away.ts). */
+  awayFromFullScreen: () => boolean;
   win: BaseWindow;
   /** Opens an app by its id; false when there is none. */
   openApp: (id: string) => boolean;

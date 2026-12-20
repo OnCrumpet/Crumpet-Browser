@@ -116,6 +116,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
   }
   return {
     win: core.win,
+    awayFromFullScreen: core.awayFromFullScreen,
     openApp: core.openApp,
     openAddress: (url: string) => core.open(url, true),
     showHome: () => {

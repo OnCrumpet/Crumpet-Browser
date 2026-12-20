@@ -8,6 +8,8 @@ export interface AwayPart {
   awayTimer: NodeJS.Timeout | undefined;
   /** The window has the screen again: sound returns and the page wakes. */
   returned: () => void;
+  /** True while the window is off the screen or minimised because it lost the screen in full screen. */
+  awayFromFullScreen: () => boolean;
 }
 
 export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
@@ -38,6 +40,7 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
       // itself back under Wayland either (tried on KDE, 2026-12-13: it
       // stayed minimised). With no window there, every entry starts Crumpet
       // Browser again, and what was asked for is what is shown.
+      fromFullScreen = true;
       if (tvShell()) {
         hidden = true;
         core.win.hide();
@@ -47,7 +50,9 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   // Shown again, the window does not come back full screen by itself (seen
   // on KDE under Wayland): it is put back as it was taken off.
   let hidden = false;
+  let fromFullScreen = false;
   const returned = (): void => {
+    if (core.win.isVisible() && !core.win.isMinimized()) fromFullScreen = false;
     if (hidden && core.win.isVisible()) {
       hidden = false;
       if (!core.win.isFullScreen()) core.win.setFullScreen(true);
@@ -67,5 +72,5 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   core.win.on('focus', returned);
   core.win.on('restore', returned);
   core.win.on('show', returned);
-  return { returned };
+  return { returned, awayFromFullScreen: () => fromFullScreen };
 }
