@@ -93,7 +93,8 @@ that VM from this branch (`npm ci`, `npm run check`, `electron-builder
 
 **Not tried:** the updater finding, proving and running a real newer
 release (none exists for Windows; the path is unit-tested, 8 new tests); the
-CI jobs (not pushed); arm64 (built by CI only, no ARM Windows here);
+CI jobs (not pushed); arm64 on an ARM machine (its packages were built
+on the x64 VM, installer 123 MB and zip 160 MB, and never run);
 Windows 10; a real remote, handheld or Bluetooth pad; touch; YouTube on
 Windows; protected video (no VMP signature, and it needs Andrew's
 accounts); voice; the phone page.
