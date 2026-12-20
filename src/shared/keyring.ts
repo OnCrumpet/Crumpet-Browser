@@ -33,18 +33,17 @@ export function passwordStoreSwitch(q: {
 }
 
 /**
- * How long Crumpet Browser holds its window back at start for the keyring to hand
- * over its key. A locked keyring asks for its password in a window of the
- * desktop's own; with Crumpet Browser's full-screen window opening at the same
- * moment the two fought for the front, and the desktop's window ended up
- * underneath with the page waiting on it (measured 2026-12-04 with KWallet,
- * docs/DECISIONS.md). An open keyring answers in milliseconds. After this
- * long Crumpet Browser puts up a screen of its own that says what is being waited
- * for and offers the ways on (main/keyring-ask.ts): a keyring that never
- * answers must not look like an app that did not start, and with no key no
- * website loads.
+ * How long Crumpet Browser waits at start for the keyring to hand over its
+ * key before it puts up a screen of its own that says what is being waited
+ * for and offers the ways on (main/keyring-ask.ts). An open keyring answers
+ * in milliseconds. It was a minute, so that a keyring's own window would
+ * have the screen to itself (DECISIONS, 2026-12-04); but on a TV nothing
+ * showed for that minute while KDE's wizard for a new wallet waited for a
+ * keyboard, which looked like a browser that did not start (Plasma
+ * Bigscreen, 2026-12-19). A remote cannot reach that window anyway; with a
+ * keyboard it is one Alt+Tab away, as the screen says.
  */
-export const KEYRING_WAIT_MS = 60_000;
+export const KEYRING_WAIT_MS = 3_000;
 
 /** Resolves when `answer` does, or after `ms`, whichever is first; never rejects. True when it answered in time. */
 export function answeredWithin(answer: Promise<unknown>, ms: number): Promise<boolean> {

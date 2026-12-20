@@ -362,17 +362,17 @@ async function walletThatCannotBeOpened() {
         rmSync(join(services.env.XDG_DATA_HOME, 'kwalletd', 'kdewallet.salt'));
         await services.lock();
         app = await launch(options());
-        // The wallet's own window has the screen to itself first (KEYRING_WAIT_MS, a minute).
+        // Within seconds, not a minute (KEYRING_WAIT_MS): the screen is never left empty.
+        ask = await app.view((u) => u === ASK, 15);
         check(
-          "for the first while there is no screen of Crumpet Browser's, and no browser",
-          [await app.view((u) => u === ASK, 30), await app.view((u) => u.startsWith('longboard://screens/'), 1)],
-          [null, null],
+          'within seconds Crumpet Browser says what it is waiting for, before any browser',
+          [ask ? await heading(ask) : null, await app.view((u) => u.startsWith('longboard://screens/'), 1)],
+          [`Waiting for ${name}`, null],
         );
-        ask = await app.view((u) => u === ASK, 700);
         check(
-          'then Crumpet Browser says what it is waiting for',
-          ask ? await heading(ask) : null,
-          `Waiting for ${name}`,
+          'and says only what it knows: that the keyring has not answered, not that it is locked',
+          ask ? /has not answered/.test(await ask.evaluate('document.body.innerText')) : null,
+          true,
         );
         check(
           'the highlight is on the way on without the keyring, and there is no field',

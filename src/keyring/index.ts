@@ -59,7 +59,7 @@ function draw(): void {
         heading(`Waiting for ${name}`, 'lock'),
         el('p', {
           cls: 'lead',
-          text: `${name === "the desktop's keyring" ? 'It' : name} is locked, and it is not one ${PRODUCT.name} can open from here. It is asking for its password in a window of its own, which needs a keyboard. Websites cannot open until it has an answer; this screen goes by itself when it does.`,
+          text: `${name === "the desktop's keyring" ? 'It' : name} has not answered, and ${PRODUCT.name} cannot answer for it from here. It may be asking in a window of its own, for its password or to make a new keyring, and that window needs a keyboard. Websites cannot open until it has an answer; this screen goes by itself when it does.`,
         }),
         button(
           'keyring-without',
@@ -70,7 +70,7 @@ function draw(): void {
         ),
         button('keyring-quit', `Close ${PRODUCT.name}`, () => tell({ kind: 'quit' })),
         note(
-          `Open ${PRODUCT.name} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Privacy and site data.`,
+          `Open ${PRODUCT.name} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`,
         ),
       ])
     : el('div', { id: 'panel', cls: 'still' }, [
@@ -104,7 +104,7 @@ function draw(): void {
           `The password goes to ${name} on this machine and nowhere else. ${PRODUCT.name} does not keep it.` +
             (ask.making
               ? ''
-              : ` To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Privacy and site data.`),
+              : ` To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`),
         ),
       ]);
   // The panel is the whole screen here: in the middle, not down one side.

@@ -44,6 +44,8 @@ describe("the desktop's keyring", () => {
     // Cancel in the keyring's window, or no keyring at all: still an answer.
     expect(await answeredWithin(Promise.reject(new Error('no keyring')), 50)).toBe(true);
     expect(await answeredWithin(new Promise(() => undefined), 20)).toBe(false);
-    expect(KEYRING_WAIT_MS).toBeGreaterThanOrEqual(60_000);
+    // Long enough for an open keyring, short enough that the screen is never empty for long (Plasma Bigscreen, 2026-12-19).
+    expect(KEYRING_WAIT_MS).toBeGreaterThanOrEqual(1_000);
+    expect(KEYRING_WAIT_MS).toBeLessThanOrEqual(5_000);
   });
 });
