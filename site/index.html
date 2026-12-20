@@ -127,13 +127,18 @@
       <h3>Flatpak file</h3>
       <p><a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-x86_64.flatpak">Intel / AMD</a>
          <a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-aarch64.flatpak">ARM</a></p>
-      <pre><code>flatpak install --user ./Crumpet-Browser-x86_64.flatpak</code></pre>
+      <p class="small">It needs Flathub for its runtime. Install for everyone (your password is asked), or add <code>--user</code> to both lines for yourself alone.</p>
+      <pre><code>flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install ./Crumpet-Browser-x86_64.flatpak</code></pre>
+      <p class="small">It does not update itself: Settings says when there is a new file.</p>
     </div>
     <div>
       <h3>tar.gz</h3>
       <p><a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-x64.tar.gz">Intel / AMD</a>
          <a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-arm64.tar.gz">ARM</a></p>
-      <p class="small">Unpack it anywhere and run <code>crumpet-browser</code> inside it.</p>
+      <pre><code>tar -xzf Crumpet-Browser-x64.tar.gz
+./Crumpet-Browser-x64/crumpet-browser</code></pre>
+      <p class="small">On Ubuntu 24.04 and later its sandbox helper has to be made the system's first (<code>sudo chown root:root</code> and <code>sudo chmod 4755</code> on <code>chrome-sandbox</code>), or use the Flatpak. The README says more.</p>
     </div>
   </div>
   <p class="small">Releases are not signed with a key of the project's own. From 0.3.28 each carries a build attestation saying it was built by this repository's release workflow (<code>gh attestation verify &lt;file&gt; -R OnCrumpet/Crumpet-Browser</code>), and GitHub shows a SHA-256 digest beside each file on the <a href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest">release page</a>, where the <a href="https://github.com/OnCrumpet/Crumpet-Browser/blob/main/docs/RELEASE-NOTES.md">release notes</a> are too. The ARM packages are built and tested by script and have not yet been tried on an ARM TV box.</p>

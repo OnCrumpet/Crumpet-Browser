@@ -87,9 +87,64 @@ chmod +x Crumpet-Browser-x86_64.AppImage
 ./Crumpet-Browser-x86_64.AppImage
 ```
 
-**Flatpak:** `flatpak install --user ./Crumpet-Browser-x86_64.flatpak`, then
-`flatpak run` it or pick it from your app list. It is a file, not on Flathub,
-so it does not update itself.
+**Flatpak:** it runs on the Freedesktop runtime, which Flatpak fetches from
+Flathub, so Flathub has to be known to Flatpak first (most systems with
+Flatpak have it; Fedora's own setup does not). Then install the file:
+
+```
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install ./Crumpet-Browser-x86_64.flatpak
+```
+
+Both ask for your password: they install for everyone on the machine. To
+install for yourself alone, add `--user` to both lines. Flathub has to be
+there for the same kind of installation as the file: on Linux Mint, where
+Flathub is set up for everyone, `flatpak install --user` fails with
+"requires the runtime ... which was not found" until the first line has
+been run with `--user` too.
+
+Then pick it from your app list, or `flatpak run io.github.oncrumpet.browser`.
+It is a file, not on Flathub, so neither it nor Flatpak updates it: Settings,
+New versions, says when there is a new one, and you install the new file the
+same way. To stop it from a terminal, `flatpak kill io.github.oncrumpet.browser`
+(as yourself: a plain `kill` of the Flatpak's process does not reach it).
+
+**tar.gz:** unpack it where it is to stay and run `crumpet-browser` in the
+folder it makes:
+
+```
+tar -xzf Crumpet-Browser-x64.tar.gz
+./Crumpet-Browser-x64/crumpet-browser
+```
+
+To update it, unpack the new one over the old.
+
+**Ubuntu 24.04 and later** keep programs from making the sandbox the
+browser engine shuts websites into (AppArmor's rule on user namespaces).
+There the AppImage starts without that sandbox, and says so on Home; the
+tar.gz refuses to start ("The SUID sandbox helper binary was found, but is
+not configured correctly"). The Flatpak has its sandbox there and is the one
+to use. To give the tar.gz its sandbox instead, make its helper the system's:
+
+```
+sudo chown root:root Crumpet-Browser-x64/chrome-sandbox
+sudo chmod 4755 Crumpet-Browser-x64/chrome-sandbox
+```
+
+or allow the program that one exception in AppArmor, with a file
+`/etc/apparmor.d/crumpet-browser` holding (with the real path):
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+profile crumpet-browser /path/to/Crumpet-Browser-x64/crumpet-browser flags=(unconfined) {
+  userns,
+  include if exists <local/crumpet-browser>
+}
+```
+
+then `sudo apparmor_parser -r /etc/apparmor.d/crumpet-browser`. Crumpet Browser
+changes neither for you. [Neither has been tried on Ubuntu yet.]
 
 ### Coming from Longboard
 

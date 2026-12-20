@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest](#2026-12-20-the-linux-test-rounds-fixes-the-desktops-keyboard-kept-away-kde-wallet-controllers-in-the-flatpak-youtubes-tv-seek-and-the-rest)
 - [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
 - [2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name](#2026-12-15-crumpet-store-is-crumpet-market-nothing-here-goes-by-its-name)
 - [2026-12-15: a notice in the middle of a dimmed page is a pop-up](#2026-12-15-a-notice-in-the-middle-of-a-dimmed-page-is-a-pop-up)
@@ -110,6 +111,108 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest
+
+A test round on the Lab's Linux systems (2026-12-19/20, report in
+`/persist/claude/test-runs/2026-12-19-browser/`) found the bugs these answer.
+What was measured for each is in STATUS, 2026-12-20. All are the agent's
+choices, and assumptions where Andrew has not said otherwise.
+
+- **The desktop's input method is turned off on Wayland
+  (`--disable-wayland-ime`, `shared/osk.ts`).** On Plasma Bigscreen and
+  Plasma Mobile the engine asked KWin for an input method on every field it
+  typed into (text-input-v3, on by default in this engine), and
+  plasma-keyboard came up over Crumpet Browser's keyboard and took the
+  remote's keys. Tried and not enough: `inputmode="none"` with
+  `virtualkeyboardpolicy="manual"` on the field (Plasma's keyboard still
+  came). Not used: a KWin rule or the desktop's virtual-keyboard setting,
+  which change the person's desktop. The cost: typing through an input
+  method on Wayland (the composing kind, for Chinese or Japanese) does not
+  reach the browser; a keyboard that is plugged in still types. A person
+  who wants it passes `--enable-wayland-ime`, which is left alone.
+- **KDE Wallet 6.33 is left to its own windows.** It keeps the wallets in
+  ksecretd behind the secret service, and `kwalletd6` no longer has
+  `pamOpen`, the call Crumpet Browser opened and made wallets with
+  (2026-12-04). There is no other call to open or make one without its
+  window (it answers the secret service's Unlock and CreateCollection with
+  a prompt of its own). So such a wallet counts as one Crumpet Browser
+  cannot open, and with no wallet yet its name is read from `kwalletrc`
+  (the service will not say). GNOME Keyring and older KDE Wallet are as
+  before.
+- **The waiting screen comes after three seconds, not a minute**
+  (`KEYRING_WAIT_MS`, changing 2026-12-04's minute). With a minute, nothing
+  showed while KDE's wizard for a new wallet waited for a keyboard. A remote
+  cannot reach that window either way; with a keyboard it is one Alt+Tab
+  away, as the screen says. It says the keyring has not answered (not that
+  it is locked) and points to Settings, Passwords.
+- **The Flatpak may read `/run/udev`** (`--filesystem=/run/udev:ro`). The
+  engine learns which input device is a game controller from udev's
+  records; with the devices alone it found none. `--device=all` stays,
+  rather than `--device=input`: the latter needs Flatpak 1.15.6, and Mint 22
+  and Ubuntu 24.04 have 1.14. `--device=all` also gives `/dev/dri` (the
+  graphics chip) and cameras, which a site still gets only when the person
+  says yes (Hard rule 13). [The reason is recorded now; the permission was
+  there before.]
+- **A pad is looked for once a second while none is read**
+  (`layer/input/gamepad.ts`). The engine tells only the view with the keys
+  that a pad came; the others never read it again. One look a second is
+  all it costs with no pad, and the frame loop runs only with one.
+- **`player.seek: "preview"`, for YouTube's TV interface.** Measured there
+  (2026-12-20): fast forward and rewind (key numbers 228 and 227; their
+  names alone do nothing) pause the video and move a preview, 10 s a key
+  after the first, which only opens it; play (179) or OK takes the video
+  there; nothing else does, however long one waits. A profile may now name
+  the remote's media keys and this route. The desktop's ⏭ ⏮ and fast
+  forward and rewind, which Plasma sends over MPRIS, then land there and
+  play. ⏭ on the TV app's own keys would have been "next video": the skip
+  keeps 2026-12-19's meaning (a film has no next track). The play key waits
+  0.9 s after the last skip, and is pressed only while the video waits.
+  Keys the shell's ordinary key sending has no name for go through the
+  engine's DevTools input channel, as pointer mode's do.
+  **The YouTube profile is changed on a branch of the profiles repository
+  (`youtube-tv-seek`, not pushed), with the catalogue's validator taught
+  the new values**, and must not be merged before a Crumpet Browser
+  release that knows them: every released version refuses a profile with
+  a value it does not know, so 0.4.4 would lose the whole YouTube profile,
+  the TV interface with it. The catalogue's validator also did not know
+  `player.seek` at all (the `"video"` of 2026-12-19); it does on that
+  branch.
+- **A skip on a player in a page puts the page's cursor on the player**,
+  as it already did with the highlight on one of its controls; and an
+  indicator whose seek the site has not begun within 0.8 s is taken down,
+  with a notice. A site that refuses during an advertisement still gets the
+  rest of its keys (2026-12-19); the indicator just stops promising.
+- **The desktop's media controls are told at once** (the video's play and
+  pause events, the page's freeze event), not at the next two-second look.
+- **The AppImage's name and icon on the desktop's media panel: not done.**
+  Crumpet Browser already gives `Identity` and `DesktopEntry`; Plasma takes
+  the icon (and its name for the player) from the desktop entry that
+  `DesktopEntry` names, which an AppImage does not install (KDE's
+  `libkmpris`, read 2026-12-20). The fix would be for the AppImage to add
+  its own entry to the app list, which changes the person's desktop
+  unasked: **for Andrew to decide.**
+- **Full screen is kept when Crumpet Browser is started again**
+  (`shared/bring-forward.ts`): restored only when minimised.
+- **Without the engine's sandbox, it is said** (Home, About). On Ubuntu
+  24.04 and later the AppImage's start script adds `--no-sandbox`. Not
+  shipped: an AppArmor profile. It attaches by the program's path, which
+  for an AppImage is a new folder under /tmp at each start (a profile for
+  that would let any program there make user namespaces), and for the
+  tar.gz is wherever it was unpacked; there is no .deb with a fixed path.
+  The README gives the tar.gz's two ways (the sandbox helper made the
+  system's, or a profile with the person's path) and points to the
+  Flatpak. [Neither way has been tried on Ubuntu.]
+- **The Flatpak's updates: said, not built.** Settings says Flatpak will
+  not update the file and how to; ROADMAP has no Flatpak repository on
+  GitHub Pages (only "not on Flathub"), so none was started.
+- **SIGTERM: closes as Quit does, then ends anyway after five seconds.**
+  The hang the test round saw was not seen again. SIGTERM to the Flatpak's
+  own process (bwrap) does not reach the browser; `flatpak kill`, as the
+  person, does (README).
+- **Sizes on Crumpet Browser's screens are a share of the shorter side**
+  (`vmin` for `vh`): the same on a TV, and a phone standing upright gets
+  sizes for its width. Upright, the welcome cards stack.
 
 ## 2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser
 
