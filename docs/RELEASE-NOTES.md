@@ -3,6 +3,27 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.5.1:
+
+- **A new site profile never breaks an older copy.** The reviewed site
+  profiles now say which versions of Crumpet Browser each is for, and
+  every copy from this one on takes the newest one meant for it. Before, a
+  profile that used something new was refused whole by older copies, and
+  with it everything it did for that site.
+
+- **A profile that cannot be read is skipped, and the last good copy is
+  kept.** If one site's profile cannot be fetched or read, the others are
+  still updated, and that site keeps the profile it had.
+
+- **Settings says when a newer version supports a site better.** Under
+  Profiles and apps, "A newer version of Crumpet Browser supports this
+  site better" names a site whose newest profile is for later versions
+  only.
+
+- **The remote's fast forward and rewind work on YouTube's TV
+  interface**, once the new list of profiles is out, right after this
+  release.
+
 New in 0.5.0:
 
 - **Crumpet Browser for Windows.** For a computer kept by the TV and for
