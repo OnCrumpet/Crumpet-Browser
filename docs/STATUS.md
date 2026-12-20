@@ -91,6 +91,12 @@ that VM from this branch (`npm ci`, `npm run check`, `electron-builder
 | A web app's Start menu shortcut, after fefd88c | "Recently added - Blender Video.lnk" in "Crumpet Browser apps", target the installed program with `--app=video-blender-org`, the site's picture as its icon; opening it brought the running window to that app. Windows' search had not indexed it after a few minutes |
 | Uninstalling (Windows' own uninstaller, with the program running) | "Crumpet Browser is running. Click OK to close it", then the program folder and both shortcuts went and the data folder stayed. Found: the login item and the web apps' folder stayed; a1655bf removes them on uninstalling (not on an update). With it, installed again and uninstalled silently: login item, program folder, shortcuts and the web apps' folder gone, the data folder kept |
 
+**Run on Linux:** `npm run check` (907 unit tests in 61 files, type check,
+lint, layout, build, rule check: pass). The whole of `npm run e2e` on a
+private 1920x1080 screen and session bus: 896 checks pass and 9 fail, the
+same 9 as on 2026-12-19 before this work (the 8 KDE Wallet ones and "an
+extension").
+
 **Not tried:** the updater finding, proving and running a real newer
 release (none exists for Windows; the path is unit-tested, 8 new tests); the
 CI jobs (not pushed); arm64 on an ARM machine (its packages were built
