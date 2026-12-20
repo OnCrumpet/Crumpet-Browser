@@ -380,7 +380,13 @@ export default async function run() {
       {
         stdio: 'ignore',
         timeout: 60000,
-        env: { ...process.env, XDG_DATA_HOME: join(data, 'xdg'), XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: '' },
+        env: {
+          ...process.env,
+          XDG_DATA_HOME: join(data, 'xdg'),
+          XDG_SESSION_TYPE: 'x11',
+          WAYLAND_DISPLAY: '',
+          ...(process.platform === 'win32' ? { APPDATA: join(data, 'appdata') } : {}),
+        },
       },
     );
   };

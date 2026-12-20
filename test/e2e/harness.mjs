@@ -357,6 +357,7 @@ export async function launch({
       ...process.env,
       XDG_DATA_HOME: join(userData, 'xdg'),
       XDG_SESSION_TYPE: 'x11',
+      ...(process.platform === 'win32' ? { APPDATA: join(userData, 'appdata') } : {}),
       ...(typeof env === 'function' ? env(userData) : env),
     };
     delete out.WAYLAND_DISPLAY;
@@ -380,6 +381,7 @@ export async function launch({
       '--disable-gpu',
     ],
     // The desktop's app list is kept inside the throw-away folder too: a test never writes to the real one.
+    // (On Windows that list, the Start menu, is found by APPDATA: src/platform, startMenuFolder.)
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: launchEnv(),
