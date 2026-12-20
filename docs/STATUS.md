@@ -50,6 +50,34 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-20: versioned profiles (branch `feature/versioned-profiles`; not pushed, not released)
+
+Andrew approved the scheme ("Go ahead"); it is written in
+`docs/VERSIONING.md`, and the agent's own choices in DECISIONS, 2026-12-20.
+
+**Changed:** the catalogue is read from `index-v2.json`, each entry with a
+range of versions; a copy takes the newest entry meant for it; a profile
+that cannot be fetched or read is skipped alone and its copy from before
+kept; reviewed catalogue profiles are read tolerantly (optional keys this
+version cannot read are left out); Settings, Profiles and apps, names the
+sites a newer version supports better. In the profiles repository, branch
+`versioned-index`: `index-v2.json`, YouTube 1.3.0 in it only, and a check of
+both indexes with each supported release's own code.
+
+**Verified:** `npm run check` (unit tests included); the end-to-end suite
+under Xvfb, 919 checks passed and one failed in the full run ("once the
+presses stop, its play key takes the video there", the preview scenario),
+which then passed alone 3 times of 3; the new scenario passed in both runs.
+The profiles repository's release check passes against v0.4.4, v0.5.0,
+`main` and this branch read as 0.5.1, and fails as it should with YouTube
+1.3.0 put in `profile.json` (0.4.4 refuses it).
+
+**Not verified:** a real copy of 0.4.4 or 0.5.0 fetching the published
+indexes (their code was run, not their packages); this branch against the
+real GitHub address (nothing is published there yet). **Waits for Andrew:**
+how Hard rule 7 reads now (DECISIONS); merging `versioned-index`, only after
+0.5.1 is released, with `v0.5.1` added to its `releases.json`.
+
 ## 2026-12-20: Windows (branch `feature/windows`, on `remote-seeking`; not pushed, not released)
 
 Andrew: "Lets get crumpet browser with windows and android support too
