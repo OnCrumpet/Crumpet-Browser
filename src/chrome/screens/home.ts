@@ -1,6 +1,6 @@
 // Home: the address field with its suggestions, the clock, and the tiles.
 import { siteName } from '../../shared/address';
-import { type ChromeState } from '../../shared/chrome';
+import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { badge, button, el, icon, logo, type IconName } from '../parts';
 import { render } from './render';
@@ -243,13 +243,20 @@ export function home(s: ChromeState): HTMLElement {
         card(
           'apps',
           'Your sites live here',
-          'Sites you open will appear here. The menu can keep a page on Home, or add a site as an app. On a website, press Up twice at the top of the page for the menu.',
+          `Sites you open will appear here. The menu can keep a page on Home${offers(s, 'addApp') ? ', or add a site as an app' : ''}. On a website, press Up twice at the top of the page for the menu.`,
         ),
-        card(
-          'pointer',
-          'A pointer when you need one',
-          'The arrows move between links and buttons. For a site that needs a mouse, "Pointer mode" in the menu puts an arrow on the screen that you steer.',
-        ),
+        // Only where the shell has pointer mode (the Android one has not; a remote's own pointer works there).
+        offers(s, 'pointer')
+          ? card(
+              'pointer',
+              'A pointer when you need one',
+              'The arrows move between links and buttons. For a site that needs a mouse, "Pointer mode" in the menu puts an arrow on the screen that you steer.',
+            )
+          : card(
+              'menu',
+              'Back and the menu',
+              "Back closes what is open, then goes back a page. The remote's menu button opens the menu anywhere.",
+            ),
       ]),
     );
   }

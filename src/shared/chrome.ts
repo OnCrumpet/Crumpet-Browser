@@ -37,6 +37,12 @@ export interface ChromeState {
    * About, never silently.
    */
   unsandboxed: boolean;
+  /**
+   * A shell that does less than the desktop's (the Android one) says what it
+   * does: the menu entries it carries out, the only ones the menu then shows,
+   * and what it fetches by itself, for About (Hard rule 12). Absent: everything.
+   */
+  shell?: { offers: readonly MenuAction[]; fetches: string };
   home: {
     /** Sites added as apps. `icon` is the site's own icon, fetched from the site when the app was added, as a data: address. */
     apps: Array<{ id: string; name: string; site: string; icon: string | null; ownSession: boolean }>;
@@ -430,3 +436,8 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   'save',
   'discard',
 ];
+
+/** True when the shell drawing these screens carries out this menu entry. */
+export function offers(s: ChromeState, action: MenuAction): boolean {
+  return !s.shell || s.shell.offers.includes(action);
+}

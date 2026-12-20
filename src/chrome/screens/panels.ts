@@ -275,7 +275,7 @@ export function aboutPanel(s: ChromeState): Node[] {
         ]
       : []),
     el('h2', { text: `What ${PRODUCT.name} fetches by itself` }),
-    el('p', { text: BACKGROUND }),
+    el('p', { text: s.shell?.fetches ?? BACKGROUND }),
     row('about-close', 'Close', () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
   ];
 }
