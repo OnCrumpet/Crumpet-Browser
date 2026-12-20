@@ -172,7 +172,8 @@ export function writeShortcut(
     mkdirSync(folder, { recursive: true });
     const path = join(folder, shortcutFileName(item.name));
     for (const old of shortcutsOf(folder, item.id)) if (old !== path) unlinkSync(old);
-    return shell.writeShortcutLink(path, 'replace', {
+    // "create" makes the shortcut or writes over it; "replace" only writes over one that is there, and fails otherwise.
+    return shell.writeShortcutLink(path, 'create', {
       target: command[0],
       args: [...command.slice(1), `--app=${item.id}`].map(windowsArg).join(' '),
       description: `Opens ${item.site} in ${PRODUCT.name}`,
