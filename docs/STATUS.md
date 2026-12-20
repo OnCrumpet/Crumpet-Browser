@@ -88,15 +88,15 @@ that VM from this branch (`npm ci`, `npm run check`, `electron-builder
 | "Open when Windows starts" | the switch, by the remote, wrote `openAtLogin` and Windows' login item (`HKCU\…\Run`, `io.github.oncrumpet.browser`); after a restart, Windows opened Crumpet Browser full screen on Home 18 s after signing in |
 | Adding a site as an app | the panel says "Also in the Start menu"; the first try said it "could not be put in the Start menu": Electron's `replace` needs a shortcut already there. Fixed in fefd88c (`create`) |
 | The installer run as an update (`/S --updated --force-run`, as the updater runs it) | installed silently over the copy, kept the shortcuts, and opened Crumpet Browser again |
+| A web app's Start menu shortcut, after fefd88c | "Recently added - Blender Video.lnk" in "Crumpet Browser apps", target the installed program with `--app=video-blender-org`, the site's picture as its icon; opening it brought the running window to that app. Windows' search had not indexed it after a few minutes |
+| Uninstalling (Windows' own uninstaller, with the program running) | "Crumpet Browser is running. Click OK to close it", then the program folder and both shortcuts went and the data folder stayed. Found: the login item and the web apps' folder stayed; a1655bf removes them on uninstalling (not on an update). With it, installed again and uninstalled silently: login item, program folder, shortcuts and the web apps' folder gone, the data folder kept |
 
 **Not tried:** the updater finding, proving and running a real newer
 release (none exists for Windows; the path is unit-tested, 8 new tests); the
 CI jobs (not pushed); arm64 (built by CI only, no ARM Windows here);
 Windows 10; a real remote, handheld or Bluetooth pad; touch; YouTube on
 Windows; protected video (no VMP signature, and it needs Andrew's
-accounts); voice; the phone page; uninstalling (below, if it was done);
-the web apps' Start menu shortcuts in the real app (unit-tested names and
-quoting only).
+accounts); voice; the phone page.
 
 **Waiting on Andrew:**
 1. **castLabs EVS account, for VMP signing** (protected video on
