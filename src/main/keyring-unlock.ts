@@ -94,15 +94,27 @@ async function kwallet(bus: Bus, env: NodeJS.ProcessEnv): Promise<DesktopKeyring
         return null;
       }
     };
+    // KDE Wallet 6.33 (measured 2026-12-20) keeps the wallets in ksecretd
+    // behind the secret service, and its old name no longer has the call
+    // its login module made: such a wallet is opened or made only by its own
+    // windows, and Crumpet Browser can only say what it waits for.
+    const canOpen = await bus
+      .call({ ...holder, iface: 'org.freedesktop.DBus.Introspectable', member: 'Introspect' })
+      .then(
+        (answer) => text(answer[0]).includes('name="pamOpen"'),
+        () => false,
+      );
     const state = (await isOpen())
       ? 'open'
-      : !exists
-        ? saltPath
-          ? 'none'
-          : 'unsupported'
-        : salt()
-          ? 'locked'
-          : 'unsupported';
+      : !canOpen
+        ? 'unsupported'
+        : !exists
+          ? saltPath
+            ? 'none'
+            : 'unsupported'
+          : salt()
+            ? 'locked'
+            : 'unsupported';
     // Newer KDE Wallet (6.24, measured): once a wallet has just been made, the
     // old name refuses the first request for it and takes the second. The
     // engine's request would be that first one, so Crumpet Browser makes it, and
