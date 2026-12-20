@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import {
   KSECRETD,
   KWALLET_KEY,
+  defaultWallet,
   keyringName,
   kwalletFolder,
+  kwalletSettings,
   kwalletServices,
   onKde,
   walletFileName,
@@ -41,6 +43,19 @@ describe("the desktop's keyrings", () => {
     expect(kwalletFolder({ XDG_DATA_HOME: '/d', HOME: '/h' })).toBe('/d/kwalletd');
     expect(kwalletFolder({ HOME: '/h' })).toBe('/h/.local/share/kwalletd');
     expect(kwalletFolder({})).toBeNull();
+  });
+
+  it('names the wallet KDE Wallet would make when the service will not say', () => {
+    expect(defaultWallet(null)).toBe('kdewallet');
+    expect(defaultWallet('')).toBe('kdewallet');
+    expect(defaultWallet('[Wallet]\nEnabled=true\nDefault Wallet=mine\n')).toBe('mine');
+    expect(defaultWallet('[Wallet]\r\nDefault Wallet = spaced \r\n')).toBe('spaced');
+    // Only the [Wallet] part says it; the same words elsewhere do not count.
+    expect(defaultWallet('[Other]\nDefault Wallet=no\n[Wallet]\nEnabled=true\n')).toBe('kdewallet');
+    expect(defaultWallet('[Wallet]\nDefault Wallet=\n')).toBe('kdewallet');
+    expect(kwalletSettings({ XDG_CONFIG_HOME: '/c', HOME: '/h' })).toBe('/c/kwalletrc');
+    expect(kwalletSettings({ HOME: '/h' })).toBe('/h/.config/kwalletrc');
+    expect(kwalletSettings({})).toBeNull();
   });
 
   it('never lets a wallet name point at a file somewhere else', () => {

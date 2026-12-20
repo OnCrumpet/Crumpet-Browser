@@ -57,10 +57,36 @@ export function kwalletServices(env: { KDE_SESSION_VERSION?: string }): Array<{ 
  */
 export const KSECRETD = { destination: 'org.kde.ksecretd', path: '/ksecretd' } as const;
 
+/**
+ * The wallet KDE Wallet would use for the person's passwords, read from its
+ * settings file (`kwalletrc`), for when the service will not say. Newer KDE
+ * Wallet (6.33, measured 2026-12-20) answers `networkWallet` with an error
+ * while no wallet has been made yet, which is just when one is about to be
+ * made; its own default name is `kdewallet`.
+ */
+export function defaultWallet(kwalletrc: string | null): string {
+  let section = '';
+  for (const line of (kwalletrc ?? '').split(/\r?\n/)) {
+    const head = /^\s*\[([^\]]*)\]\s*$/.exec(line);
+    if (head) section = head[1] ?? '';
+    else if (section === 'Wallet') {
+      const entry = /^\s*Default Wallet\s*=\s*(.*?)\s*$/.exec(line);
+      if (entry?.[1]) return entry[1];
+    }
+  }
+  return 'kdewallet';
+}
+
 /** Where KDE Wallet keeps its files. */
 export function kwalletFolder(env: { XDG_DATA_HOME?: string; HOME?: string }): string | null {
   if (env.XDG_DATA_HOME) return `${env.XDG_DATA_HOME}/kwalletd`;
   return env.HOME ? `${env.HOME}/.local/share/kwalletd` : null;
+}
+
+/** Where KDE Wallet's settings file is. */
+export function kwalletSettings(env: { XDG_CONFIG_HOME?: string; HOME?: string }): string | null {
+  if (env.XDG_CONFIG_HOME) return `${env.XDG_CONFIG_HOME}/kwalletrc`;
+  return env.HOME ? `${env.HOME}/.config/kwalletrc` : null;
 }
 
 /**

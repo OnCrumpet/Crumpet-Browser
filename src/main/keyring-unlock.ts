@@ -12,7 +12,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   KSECRETD,
   KWALLET_KEY,
+  defaultWallet,
   kwalletFolder,
+  kwalletSettings,
   kwalletServices,
   onKde,
   walletFileName,
@@ -34,6 +36,14 @@ export interface DesktopKeyring {
 
 /** A text answer, or '' for anything else. */
 const text = (v: BusValue | undefined): string => (typeof v === 'string' ? v : '');
+/** A small file's text, or null when it cannot be read. */
+const readText = (path: string | null): string | null => {
+  try {
+    return path ? readFileSync(path, 'utf8') : null;
+  } catch {
+    return null;
+  }
+};
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 // A pause before that first request: sent in the same instant as the wallet was made, it once hung the old name for good (seen once in some thirty tries; never with a pause).
@@ -54,10 +64,16 @@ async function kwallet(bus: Bus, env: NodeJS.ProcessEnv): Promise<DesktopKeyring
     let wallet: string;
     try {
       if ((await front('isEnabled'))[0] !== true) return null;
-      wallet = text((await front('networkWallet'))[0]);
     } catch {
       continue;
     }
+    // With no wallet made yet, newer KDE Wallet will not name the one it would make (shared/keyrings.ts).
+    try {
+      wallet = text((await front('networkWallet'))[0]);
+    } catch {
+      wallet = '';
+    }
+    if (!wallet) wallet = defaultWallet(readText(kwalletSettings(env)));
     // Asking the old name has started the program that holds the wallet, where there is one (shared/keyrings.ts).
     const holder = await bus.call({ ...KSECRETD, iface: 'org.kde.KWallet', member: 'isEnabled' }).then(
       () => KSECRETD,
