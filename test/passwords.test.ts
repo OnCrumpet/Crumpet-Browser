@@ -164,7 +164,8 @@ describe('the saved sign-ins on disk', () => {
     const p = new Passwords(at, keyring());
     expect(await p.save(place, 'me', 'correct horse', 1)).toBe(true);
     expect(readFileSync(at, 'utf8')).not.toContain('correct horse');
-    expect(statSync(at).mode & 0o077).toBe(0);
+    // Unix's file modes; on Windows the folder's own permissions are the user's.
+    if (process.platform !== 'win32') expect(statSync(at).mode & 0o077).toBe(0);
     const again = new Passwords(at, keyring());
     expect(again.users(place)).toEqual(['me']);
     expect(await again.reveal(place, 'me')).toBe('correct horse');

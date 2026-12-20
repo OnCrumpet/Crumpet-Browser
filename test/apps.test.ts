@@ -377,12 +377,12 @@ describe('Windows', () => {
     // Linux keeps to the desktop's settings folder, whatever is set.
     expect(dataFolder('/home/me/.config', { LOCALAPPDATA: '/x' }, 'linux')).toBe('/home/me/.config/crumpet-browser');
     // A Windows without the variable falls back to the engine's choice rather than to nothing.
-    expect(dataFolder('/roaming', {}, 'win32')).toMatch(/^[\\/]roaming[\\/]crumpet-browser$/);
+    expect(dataFolder('C:\\Roaming', {}, 'win32')).toBe('C:\\Roaming\\crumpet-browser');
   });
 
   it('puts web apps in a Start menu folder of their own, and nowhere elsewhere', () => {
-    expect(startMenuFolder({ APPDATA: 'C:\\R' }, 'win32')).toMatch(
-      /^C:\\R[\\/]Microsoft[\\/]Windows[\\/]Start Menu[\\/]Programs[\\/]Crumpet Browser apps$/,
+    expect(startMenuFolder({ APPDATA: 'C:\\R' }, 'win32')).toBe(
+      'C:\\R\\Microsoft\\Windows\\Start Menu\\Programs\\Crumpet Browser apps',
     );
     expect(startMenuFolder({}, 'win32')).toBeNull();
     expect(startMenuFolder({ APPDATA: '/x' }, 'linux')).toBeNull();
