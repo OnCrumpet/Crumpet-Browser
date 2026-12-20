@@ -183,10 +183,15 @@ export function createInput(core: LayerCore): InputPart {
   };
   /** The kind of pointer behind the mouse events that follow: a finger's tap arrives as a click too. */
   let pointerType = '';
-  core.view.addEventListener('pointerdown', (e) => (pointerType = e.isTrusted ? e.pointerType : pointerType), {
-    capture: true,
-    passive: true,
-  });
+  core.view.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!e.isTrusted) return;
+      pointerType = e.pointerType;
+      if (!pressBringsKeyboard(pointerType)) core.fingerAt = Date.now();
+    },
+    { capture: true, passive: true },
+  );
   const onMouseDown = (e: MouseEvent): void => {
     if (e.isTrusted && pressBringsKeyboard(pointerType)) core.lastPressAt = Date.now();
   };
