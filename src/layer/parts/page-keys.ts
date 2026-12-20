@@ -55,8 +55,8 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
 
   // Player control is a real key press made by the shell, so the site's own
   // player decides what it does (it may refuse a seek during an advertisement).
-  const injected = new InjectedKeys();
-  const injectedUps = new InjectedKeys();
+  const injected = new InjectedKeys(1000, core.options.escapeByTime === true);
+  const injectedUps = new InjectedKeys(1000, core.options.escapeByTime === true);
   const pressKey = (key: PlayerKey | TextKey | PlayerKeyName): void => {
     const info = playerKeyInfo(key);
     if (!info) return;
