@@ -35,6 +35,8 @@ import org.mozilla.geckoview.WebResponse
 class MainActivity : Activity() {
     private lateinit var pageView: GeckoView
     private lateinit var screensView: GeckoView
+    /** On a phone or tablet: a button for the menu, which a touch screen has no key for. */
+    private var menuButton: View? = null
     private lateinit var page: GeckoSession
     private lateinit var screens: GeckoSession
 
@@ -90,8 +92,41 @@ class MainActivity : Activity() {
         }
         setContentView(
             FrameLayout(this).apply {
+                // Android draws apps under its bars from version 15: the page
+                // starts below the status bar and ends above the navigation bar
+                // and the system's keyboard (on a TV there are none).
+                setOnApplyWindowInsetsListener { view, insets ->
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        val bars = insets.getInsets(
+                            android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime(),
+                        )
+                        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                    }
+                    insets
+                }
                 addView(pageView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(screensView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                if (!onTv) {
+                    val size = (48 * resources.displayMetrics.density).toInt()
+                    menuButton = android.widget.TextView(this@MainActivity).apply {
+                        text = "\u2630"
+                        textSize = 22f
+                        gravity = Gravity.CENTER
+                        setTextColor(0xfff1f3f6.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(0xcc141920.toInt())
+                        }
+                        contentDescription = "Menu"
+                        setOnClickListener { tellScreens(JSONObject().put("do", "key").put("what", "menu")) }
+                    }
+                    addView(menuButton, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
+                        setMargins(0, 0, size / 3, size / 3)
+                    })
+                }
             },
         )
         show("home")
@@ -137,11 +172,14 @@ class MainActivity : Activity() {
         // engine's renderer spun for good as soon as the two were drawn at
         // once, whatever the layout, until the test set the engine to draw in
         // software: docs/ANDROID.md, "Testing". [Not tried on a real TV.])
-        params.width = if (what == "strip") (width * PANEL_WIDTH).toInt() else FrameLayout.LayoutParams.MATCH_PARENT
+        // A phone held upright has no room for a panel beside the page: it takes the width.
+        val upright = resources.displayMetrics.heightPixels > width
+        params.width = if (what == "strip" && !upright) (width * PANEL_WIDTH).toInt() else FrameLayout.LayoutParams.MATCH_PARENT
         params.gravity = Gravity.END
         screensView.layoutParams = params
         screensView.translationX = if (what == "page") width.toFloat() * 2 else 0f
         if (what == "page") pageView.requestFocus() else screensView.requestFocus()
+        menuButton?.visibility = if (what == "page") View.VISIBLE else View.GONE
         page.setFocused(what == "page")
         screens.setFocused(what != "page")
         tellPage(JSONObject().put("do", "front").put("on", what == "page"))
@@ -150,7 +188,7 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // A turned screen is a new width for the strip.
-        if (showing == "strip") screensView.post { show("strip") }
+        screensView.post { show(showing) }
     }
 
     // ---- The remote, a controller, a keyboard ----
@@ -340,7 +378,11 @@ class MainActivity : Activity() {
         // What the screens ask for, never what a page says: no address typed, only what was done.
         Log.d(TAG, "screens: ${msg.optString("do")} ${msg.optString("showing")}")
         when (msg.optString("do")) {
-            "open" -> msg.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { page.loadUri(it) }
+            "open" -> msg.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let {
+                // The system's keyboard, up for Home's field, has done its work.
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(screensView.windowToken, 0)
+                page.loadUri(it)
+            }
             "show" -> msg.optString("showing").takeIf { it in setOf("home", "page", "strip") }?.let { show(it) }
             "back" -> page.goBack()
             "forward" -> page.goForward()
