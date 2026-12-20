@@ -598,6 +598,15 @@ async function main(): Promise<void> {
     void Promise.race([browser.clearSiteData(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
   });
   app.on('window-all-closed', () => app.quit());
+  // Asked to end (SIGTERM: a session ending, a service manager, kill): it
+  // closes as Quit does, and if that has not finished in a few seconds it
+  // ends anyway. A copy in a Flatpak was seen to start closing and hang
+  // until killed outright (Plasma Bigscreen, 2026-12-19; not seen again).
+  process.once('SIGTERM', () => {
+    console.log('[longboard] asked to end (SIGTERM)');
+    setTimeout(() => app.exit(0), 5000).unref();
+    app.quit();
+  });
 }
 
 void main();
