@@ -172,6 +172,28 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           }
           break;
         }
+        if (info?.vk !== undefined && wc === core.page) {
+          // A remote's key the ordinary way of pressing keys has no name for
+          // (shared/player-keys.ts): the engine's own input channel, which
+          // pointer mode uses too, with the number the page reads.
+          const key = {
+            key: info.domKey,
+            code: info.domKey,
+            windowsVirtualKeyCode: info.vk,
+            nativeVirtualKeyCode: info.vk,
+          };
+          try {
+            if (!wc.debugger.isAttached()) wc.debugger.attach('1.3');
+          } catch {
+            break;
+          }
+          core.ownKeys.push({ to: wc, key: info.domKey, until: Date.now() + 600 });
+          void wc.debugger
+            .sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
+            .then(() => wc.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...key }))
+            .catch(() => undefined);
+          break;
+        }
         if (info) {
           // Escape from the number pad, so the layer knows it from a person's (shared/player-keys.ts, OWN_ESCAPE_LOCATION).
           const modifiers: Array<'iskeypad'> = info.domKey === 'Escape' ? ['iskeypad'] : [];

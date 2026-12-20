@@ -100,6 +100,15 @@ describe('player keys', () => {
     expect(playerKeyInfo('playPause')).toEqual({ code: 'Space', domKey: ' ' });
     expect(playerKeyInfo('seekBack')?.code).toBe('Left');
     expect(playerKeyInfo('seekForward')?.code).toBe('Right');
+    // A TV app reads these by their number (YouTube's TV interface, 2026-12-20), which only the engine's own channel can give.
+    expect(playerKeyInfo('MediaFastForward')).toEqual({
+      code: 'MediaFastForward',
+      domKey: 'MediaFastForward',
+      vk: 228,
+    });
+    expect(playerKeyInfo('MediaRewind')?.vk).toBe(227);
+    expect(playerKeyInfo('MediaPlayPause')?.vk).toBe(179);
+    expect(playerKeyInfo('Space')?.vk).toBeUndefined();
     expect(playerKeyInfo('close')).toEqual({ code: 'Escape', domKey: 'Escape' });
     expect(playerKeyInfo('backspace')?.code).toBe('Backspace');
     expect(playerKeyInfo('enter')).toEqual({ code: 'Enter', domKey: 'Enter', char: '\r' });

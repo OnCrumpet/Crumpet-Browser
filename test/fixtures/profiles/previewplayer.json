@@ -1,0 +1,14 @@
+{
+  "longboard": 1,
+  "id": "fixture-preview-player",
+  "name": "A made-up player that seeks through a preview",
+  "version": "1.0.0",
+  "authors": ["longboard"],
+  "licence": "CC0-1.0",
+  "match": { "hosts": ["profile.test"], "paths": ["/seek.html"] },
+  "player": {
+    "keys": { "playPause": "MediaPlayPause", "forward": "MediaFastForward", "back": "MediaRewind" },
+    "seek": "preview"
+  },
+  "evidence": { "outline": "outline.txt" }
+}

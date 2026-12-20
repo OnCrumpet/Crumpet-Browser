@@ -1,8 +1,10 @@
 // Seeking through a video with the remote: a press, a hold, the media keys,
 // and a player that refuses; and the page keys on a long page.
 import { execFileSync } from 'node:child_process';
-import { check, sleep, until } from '../harness.mjs';
-import { scenario, site } from './setup.mjs';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { check, root, sleep, until } from '../harness.mjs';
+import { mapHost, port, scenario, site } from './setup.mjs';
 
 /** Calls the desktop's media controls the way a desktop does, with the bus's own tool. Null when it cannot. */
 function mediaCall(member, ...args) {
@@ -207,6 +209,60 @@ export default async function run() {
         'and once the player has not moved, it no longer says it is going anywhere, and says why',
         [await page.seekText(), await page.toastText()],
         [null, 'The video did not move: its player did not answer the remote here'],
+      );
+    },
+  );
+
+  await scenario(
+    'a player that seeks through a preview of its own (profile player.seek: "preview")',
+    {
+      url: `http://profile.test:${port}/seek.html?preview`,
+      args: [mapHost],
+      seed: (data) => {
+        mkdirSync(join(data, 'catalogue/profiles/preview'), { recursive: true });
+        copyFileSync(
+          join(root, 'test/fixtures/profiles/previewplayer.json'),
+          join(data, 'catalogue/profiles/preview/profile.json'),
+        );
+      },
+    },
+    async (app) => {
+      const page = await app.page('http://profile.test');
+      await until(
+        () => page.evaluate('document.querySelector("video").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      let before = await state(page);
+      await page.keyDown('ArrowRight');
+      await page.keyUp('ArrowRight');
+      await sleep(400);
+      check(
+        'a press opens the preview and moves it once: two of its keys, and the video waits',
+        [(await state(page)).keys - before.keys, await page.evaluate('document.querySelector("video").paused')],
+        [2, true],
+      );
+      await sleep(1500);
+      let after = await state(page);
+      check(
+        'once the presses stop, its play key takes the video there and it plays',
+        [Math.round(after.at.at(-1) - before.t), await page.evaluate('document.querySelector("video").paused')],
+        [10, false],
+      );
+      check("and no indicator of ours is drawn over the site's own preview", await page.seekText(), null);
+      await sleep(800);
+      before = await state(page);
+      // A held key that waits before it repeats, as the desktop's media keys do: the first press is not played on its own.
+      await page.keyDown('ArrowRight');
+      await page.keyUp('ArrowRight');
+      await sleep(640);
+      await page.hold('ArrowRight', 1000);
+      await sleep(2000);
+      after = await state(page);
+      check(
+        'a hold lands a minute or more on, and is left playing, never paused',
+        [after.t - before.t > 50, await page.evaluate('document.querySelector("video").paused')],
+        [true, false],
       );
     },
   );

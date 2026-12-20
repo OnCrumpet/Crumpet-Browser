@@ -9,7 +9,10 @@
      and counts the keys it hears and the seeks it makes. With ?refuse it refuses every seek,
      as a player does during an advertisement. With ?inpage the player is one part of a longer
      page, under a link that has the page's cursor, and only the box round the video hears its
-     keys, as some players in pages do. -->
+     keys, as some players in pages do. With ?preview it answers the way an app made for TVs
+     does: the keys numbered 228 and 227 (a remote's fast forward and rewind) pause the video and
+     move a preview of where it will go, ten seconds a key after the first, which only opens it;
+     the key numbered 179 (play) goes there and plays. -->
 <style>
   body { margin: 0; background: #000; }
   video { position: fixed; inset: 0; width: 100vw; height: 100vh; }
@@ -52,7 +55,27 @@
     state.seeks += 1;
     state.at.push(Math.round(video.currentTime));
   });
+  const preview = location.search.includes('preview');
+  state.preview = null;
+  if (preview)
+    addEventListener('keydown', (e) => {
+      if (e.keyCode === 228 || e.keyCode === 227) {
+        state.keys += 1;
+        if (state.preview === null) {
+          state.preview = video.currentTime;
+          video.pause();
+        } else state.preview = Math.max(0, state.preview + (e.keyCode === 228 ? 10 : -10));
+      } else if (e.keyCode === 179) {
+        if (state.preview !== null) {
+          video.currentTime = state.preview;
+          state.preview = null;
+          video.play();
+        } else if (video.paused) video.play();
+        else video.pause();
+      }
+    });
   (inpage ? document.getElementById('box') : window).addEventListener('keydown', (e) => {
+    if (preview) return;
     if (e.key === ' ') return void (video.paused ? video.play() : video.pause());
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     state.keys += 1;

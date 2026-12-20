@@ -34,6 +34,12 @@ export const PLAYER_KEY_NAMES = [
   'l',
   'f',
   'm',
+  // The remote's own media keys, for a site made for TVs that answers them
+  // (YouTube's TV interface: fast forward and rewind move its preview, and
+  // play applies it; measured 2026-12-20, DECISIONS).
+  'MediaPlayPause',
+  'MediaFastForward',
+  'MediaRewind',
 ] as const;
 export type PlayerKeyName = (typeof PLAYER_KEY_NAMES)[number];
 
@@ -82,9 +88,12 @@ export interface Profile {
     /**
      * How a seek is asked for: with the player's keys (the default), or, for
      * a site whose player answers no key and plays no advertising in its
-     * video, by moving the video itself ("video"; DECISIONS, 2026-12-19).
+     * video, by moving the video itself ("video"; DECISIONS, 2026-12-19);
+     * or, for a player whose keys move a preview of where it will go and
+     * whose play key then goes there, with those keys and then play
+     * ("preview"; the first key only opens the preview; DECISIONS, 2026-12-20).
      */
-    seek?: 'keys' | 'video';
+    seek?: 'keys' | 'video' | 'preview';
   };
   text?: {
     /** The search field. */
@@ -326,7 +335,8 @@ export function validateProfile(raw: unknown): { profile: Profile | null; proble
       }
     }
     if (player['seek'] !== undefined) {
-      if (player['seek'] !== 'keys' && player['seek'] !== 'video') bad('"player.seek" must be "keys" or "video"');
+      if (player['seek'] !== 'keys' && player['seek'] !== 'video' && player['seek'] !== 'preview')
+        bad('"player.seek" must be "keys", "video" or "preview"');
       else profile.player.seek = player['seek'];
     }
   }

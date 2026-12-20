@@ -31,6 +31,16 @@ export interface ScrubPart {
 const ANSWER_MS = 800;
 /** How often a seek under way is looked at. */
 const TICK_MS = 50;
+/** How far one key moves a site's preview (`player.seek: "preview"`): ten seconds on the one site that has one. */
+const PREVIEW_STEP = 10;
+/**
+ * How long after the last skip the site's preview is played. Longer than a
+ * key's wait before it repeats (Plasma's media keys: 640 ms between the
+ * first call and the second, measured 2026-12-20): played sooner, a held key
+ * had its first press played, its repeats then went to a site still
+ * seeking, and the play key that followed paused the video instead.
+ */
+const PREVIEW_PLAY_DELAY_MS = 900;
 
 export function createScrub(core: LayerCore): ScrubPart {
   const scrub = new Scrub();
@@ -49,6 +59,23 @@ export function createScrub(core: LayerCore): ScrubPart {
    * (seen on a PeerTube site, 2026-12-19).
    */
   let moved: boolean | 'waiting' | null = null;
+  /** The site's own preview is open (`player.seek: "preview"`): its play key has yet to be pressed. */
+  let previewOpen = false;
+  let lastSkipAt = 0;
+  let playTimer: number | undefined;
+  /** Plays the site's preview once the skips have stopped; only a video the preview holds still, never one playing. */
+  const playPreviewSoon = (): void => {
+    core.view.clearTimeout(playTimer);
+    playTimer = core.view.setTimeout(
+      () => {
+        if (!previewOpen) return;
+        if (Date.now() - lastSkipAt < PREVIEW_PLAY_DELAY_MS) return playPreviewSoon();
+        previewOpen = false;
+        if (core.mainVideo()?.paused) core.pressKey(core.siteKey('playPause'));
+      },
+      Math.max(50, PREVIEW_PLAY_DELAY_MS - (Date.now() - lastSkipAt)),
+    );
+  };
   const watchAnswer = (v: HTMLVideoElement): void => {
     moved = 'waiting';
     const heard = (): void => {
@@ -110,7 +137,8 @@ export function createScrub(core: LayerCore): ScrubPart {
   };
 
   const draw = (): void => {
-    const view = moved === false ? null : scrub.view();
+    // A site's own preview says where it goes (`player.seek: "preview"`): one indicator is enough.
+    const view = moved === false || core.rules.seekByPreview ? null : scrub.view();
     if (!view) {
       core.overlay.seekHint(null);
       return;
@@ -128,6 +156,21 @@ export function createScrub(core: LayerCore): ScrubPart {
     const v = core.mainVideo();
     if (!v || !core.inPlayer()) {
       scrub.cancel();
+      if (previewOpen) playPreviewSoon();
+    } else if (core.rules.seekByPreview) {
+      // The site's keys move a preview of its own and the video waits;
+      // its play key goes there. The first key only opens the preview, so
+      // a seek begins with one more; play once everything is asked, or the
+      // video is left waiting (YouTube's TV interface, 2026-12-20).
+      const by = scrub.take(Date.now(), PREVIEW_STEP);
+      const presses = Math.round(Math.abs(by) / PREVIEW_STEP);
+      const key = by < 0 ? 'seekBack' : 'seekForward';
+      if (presses > 0 && !previewOpen) {
+        previewOpen = true;
+        core.pressKey(core.siteKey(key));
+      }
+      for (let i = 0; i < presses; i++) core.pressKey(core.siteKey(key));
+      if (previewOpen && scrub.asked) playPreviewSoon();
     } else if (core.rules.seekByVideo) {
       if (scrub.take(Date.now(), 1) !== 0) {
         const to = scrub.view()?.target;
@@ -156,6 +199,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     }
     // A key's own repeats arrive before the seek has begun only when the
     // key was already down: they start it as a press.
+    lastSkipAt = Date.now();
     const began = scrub.press(dir, Date.now(), v.currentTime, v.duration, scrub.busy ? repeat : undefined);
     if (began) {
       bar = onBar ?? null;

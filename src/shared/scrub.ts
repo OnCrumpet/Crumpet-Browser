@@ -188,6 +188,11 @@ export class Scrub {
     return 0;
   }
 
+  /** True once everything shown has been asked of the site. */
+  get asked(): boolean {
+    return this.settled;
+  }
+
   /** What to show now, or null when no seek is in progress. */
   view(): ScrubView | null {
     if (!this.active) return null;

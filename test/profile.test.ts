@@ -149,6 +149,27 @@ describe('validateProfile', () => {
     expect(problemsOf(base({ focus: [] }))).toMatch(/"focus" must be an object/);
   });
 
+  it("takes a TV app's own seek route: its media keys moving a preview, and play going there", () => {
+    const p = valid({
+      player: {
+        keys: { playPause: 'MediaPlayPause', forward: 'MediaFastForward', back: 'MediaRewind' },
+        seek: 'preview',
+      },
+    });
+    expect(p.player).toEqual({
+      keys: { playPause: 'MediaPlayPause', forward: 'MediaFastForward', back: 'MediaRewind' },
+      seek: 'preview',
+    });
+    const rules = rulesFrom(p, document);
+    expect([rules.seekByPreview, rules.seekByVideo, rules.playerKeys.forward]).toEqual([
+      true,
+      false,
+      'MediaFastForward',
+    ]);
+    expect(rulesFrom(valid(), document).seekByPreview).toBe(false);
+    expect(problemsOf(base({ player: { seek: 'scrub' } }))).toMatch(/"keys", "video" or "preview"/);
+  });
+
   it('needs evidence, named by a plain relative path', () => {
     expect(problemsOf(base({ evidence: undefined }))).toMatch(/"evidence" is required/);
     for (const outline of ['', '../../etc/passwd', '/etc/passwd', 'a\\b'])

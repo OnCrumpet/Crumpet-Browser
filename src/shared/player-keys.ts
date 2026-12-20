@@ -20,6 +20,14 @@ interface KeyInfo {
   domKey: string;
   /** Character to send between key down and key up, where the browser acts on the character (Enter submitting a form). */
   char?: string;
+  /**
+   * The key's number as a page reads it (`keyCode`), for a key the shell's
+   * ordinary way of pressing keys has no name for: such a key is pressed
+   * through the engine's own input channel instead. A TV app reads the
+   * remote's fast forward as 228 and rewind as 227 and ignores the key's
+   * name (measured on YouTube's TV interface, 2026-12-20).
+   */
+  vk?: number;
 }
 
 const KEYS: Record<PlayerKey | TextKey | PlayerKeyName, KeyInfo> = {
@@ -46,6 +54,9 @@ const KEYS: Record<PlayerKey | TextKey | PlayerKeyName, KeyInfo> = {
   l: { code: 'l', domKey: 'l' },
   f: { code: 'f', domKey: 'f' },
   m: { code: 'm', domKey: 'm' },
+  MediaPlayPause: { code: 'MediaPlayPause', domKey: 'MediaPlayPause', vk: 179 },
+  MediaFastForward: { code: 'MediaFastForward', domKey: 'MediaFastForward', vk: 228 },
+  MediaRewind: { code: 'MediaRewind', domKey: 'MediaRewind', vk: 227 },
 };
 
 /** The player key an action stands for, if any. */
