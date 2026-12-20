@@ -48,6 +48,7 @@ const SETTING_KEYS = [
   'httpsOnly',
   'theme',
   'autoplay',
+  'openAtLogin',
   'clearOnExit',
   'doNotTrack',
   'blockTrackers',
@@ -109,6 +110,12 @@ export interface UserConfig {
   theme?: 'dark' | 'light';
   /** Set to false to stop videos starting by themselves. Read at start. */
   autoplay?: boolean;
+  /**
+   * Windows: open Crumpet Browser, full screen, when the person signs in to
+   * Windows, as a TV-connected computer's one program. Kept as a login item
+   * of Windows' own; this says what it should be.
+   */
+  openAtLogin?: boolean;
   /** Send "Do Not Track" and "Global Privacy Control" with every request (shared/privacy.ts). */
   doNotTrack?: boolean;
   /** Refuse requests on the public list of trackers as well as ads, by each site's ad-blocking switch. */
@@ -208,6 +215,7 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
   for (const name of [
     'httpsOnly',
     'autoplay',
+    'openAtLogin',
     'clearOnExit',
     'doNotTrack',
     'blockTrackers',

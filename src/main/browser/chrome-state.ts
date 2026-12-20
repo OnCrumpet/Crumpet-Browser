@@ -249,6 +249,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             hideLocalAddress: core.config.hideLocalAddress === true,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
+            openAtLogin: process.platform === 'win32' ? core.config.openAtLogin === true : null,
             clearOnExit: core.config.clearOnExit === true,
             history: core.config.history !== false,
             keepTabs: core.config.keepTabs !== false,

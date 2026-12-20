@@ -169,6 +169,8 @@ export interface ChromeState {
     hideLocalAddress: boolean;
     theme: 'dark' | 'light' | null;
     autoplay: boolean;
+    /** Whether it opens when the person signs in to the system; null where Crumpet Browser cannot ask for that (Linux). */
+    openAtLogin: boolean | null;
     clearOnExit: boolean;
     /** Whether a history of pages is kept, and how many pages are in it. */
     history: boolean;
