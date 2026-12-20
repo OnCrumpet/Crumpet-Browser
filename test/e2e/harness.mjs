@@ -269,6 +269,16 @@ async function attach(target) {
         const px = (k) => Number(new RegExp(`(?:^|;)\\s*${k}:\\s*(-?[\\d.]+)px`).exec(style)?.[1]);
         return { left: px('left'), top: px('top'), width: px('width'), height: px('height') };
       }),
+    /** Where the on-screen keyboard is drawn, its outer edges in the view's pixels, and the view's width; null while it is hidden. */
+    keyboardBox: async () => {
+      const id = await overlay(({ cls, node }) =>
+        /(^| )osk( |$)/.test(cls) ? (/\bshow\b/.test(cls) ? node.nodeId : null) : undefined,
+      );
+      if (!id) return null;
+      const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
+      const xs = model.border.filter((_, i) => i % 2 === 0);
+      return { left: Math.min(...xs), right: Math.max(...xs), width: await evaluate('innerWidth') };
+    },
     /** What the seek indicator says while it shows, or null. */
     seekText: () =>
       overlay(({ cls, node }) => {

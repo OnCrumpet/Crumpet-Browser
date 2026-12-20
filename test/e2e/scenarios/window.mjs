@@ -6,6 +6,20 @@ import { scenario, site, siteMenu, asks, port } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  await scenario('the keyboard in the menu beside a website', { url: `${site.origin}/article.html` }, async (app) => {
+    const page = await app.page(`${site.origin}/article.html`);
+    const chrome = await app.chrome();
+    await sleep(800);
+    await page.press('ContextMenu', 500);
+    for (let i = 0; i < 24 && (await chrome.focused()) !== 'menu-address'; i++) await chrome.press('ArrowUp');
+    await chrome.press('Enter', 500);
+    const box = await chrome.keyboardBox();
+    check(
+      "fits inside the menu's view, which is only as wide as the menu (it went past both sides at 1280x800)",
+      box ? [box.left >= 0, box.right <= box.width] : null,
+      [true, true],
+    );
+  });
   await scenario(
     'opening with the last site',
     {
