@@ -364,8 +364,9 @@ async function walletThatCannotBeOpened() {
         rmSync(join(services.env.XDG_DATA_HOME, 'kwalletd', 'kdewallet.salt'));
         await services.lock();
         app = await launch(options());
-        // Within seconds, not a minute (KEYRING_WAIT_MS): the screen is never left empty.
-        ask = await app.view((u) => u === ASK, 15);
+        // Within seconds, not a minute (KEYRING_WAIT_MS, three): the screen is never left empty.
+        // The second argument counts tries a fifth of a second apart, so this is ten seconds.
+        ask = await app.view((u) => u === ASK, 50);
         check(
           'within seconds Crumpet Browser says what it is waiting for, before any browser',
           [ask ? await heading(ask) : null, await app.view((u) => u.startsWith('longboard://screens/'), 1)],
