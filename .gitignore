@@ -7,3 +7,9 @@ release/
 *.log
 .DS_Store
 spike-report.json
+# Android: built by scripts/build-android.mjs and Gradle
+android/app/src/main/assets/crumpet/
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.kotlin/
