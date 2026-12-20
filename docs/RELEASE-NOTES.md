@@ -3,17 +3,25 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
-New in 0.4.5:
+New in 0.5.0:
 
 - **Crumpet Browser for Windows.** For a computer kept by the TV and for
   Windows handhelds: an installer that needs no administrator
-  (`Crumpet-Browser-Setup-x64.exe`, `-arm64.exe`) and a zip. The installed
-  copy updates itself, checked as the AppImage is, when you close it.
-  Settings can open it when Windows starts. Fast forward and rewind on a
-  remote or keyboard skip, as the other media keys do. Not signed with a
-  code-signing certificate yet, so Windows warns before the first start;
-  services that ask for a vouched-for player may not play yet (see the
-  README).
+  (`Crumpet-Browser-Setup-x64.exe`, `-arm64.exe`) and a zip
+  (`Crumpet-Browser-Windows-x64.zip`, `-arm64.zip`). The installed copy
+  updates itself, checked as the AppImage is, when you close it; the zip's
+  copy is told when a new version is out. Settings, under "Search and
+  starting", can open it when Windows starts. Web apps you add go in the
+  Start menu. Fast forward and rewind on a remote or keyboard skip, as the
+  other media keys do. Two things to know first:
+  - **Protected video does not play on Windows yet.** Services that
+    protect their videos (Netflix and others) play only in a browser
+    vouched for by castLabs' VMP signature, and this Windows build does
+    not carry it yet. On Linux they play as before.
+  - **The installer is not signed**, so Windows warns before it runs:
+    "The publisher could not be verified" with "Unknown Publisher" (choose
+    "Run"), or "Windows protected your PC" (choose "More info", then "Run
+    anyway").
 
 - **Fast forward and rewind are quick, and show where they are going.**
   Left and right on a playing video, a remote's fast forward and rewind,
@@ -35,6 +43,47 @@ New in 0.4.5:
 
 - **A video inside a page built from web components is found.** One
   archive's film player was not seen as a video at all.
+
+- **Plasma's own keyboard stays away.** On Plasma Bigscreen and Plasma
+  Mobile the desktop's on-screen keyboard came up over Crumpet Browser's
+  and took the remote's keys. Now only Crumpet Browser's comes up, and a
+  plugged-in keyboard still types. The cost: on Wayland, typing through an
+  input method that composes characters (for Chinese or Japanese) does not
+  reach the browser; start it with `--enable-wayland-ime` if you need that.
+
+- **Game controllers work in the Flatpak**, and a controller plugged in
+  again, or for the first time, while the menu or Settings is open is
+  answered by the page behind it too.
+
+- **Seeking in a page says only what happens.** If the site has not
+  started a skip within a moment, the "+10 s" goes away and a notice says
+  the video did not move. The desktop's media controls show play and pause
+  at once.
+
+- **Starting Crumpet Browser again with an address keeps it full screen**,
+  with that page in front. Before, on Plasma Bigscreen, the window could
+  stay away.
+
+- **KDE Wallet:** when the keyring has not answered within three seconds
+  (not a minute), a screen says so and points to Settings, Passwords. The
+  newest KDE Wallet (6.33) opens and makes wallets only in its own windows,
+  so Crumpet Browser leaves it to them; with a keyboard they are one
+  Alt+Tab away.
+
+- **Home and About say when the browser runs without its sandbox**, as the
+  AppImage does on Ubuntu 24.04 and later. The README says how to install
+  the Flatpak and the tar.gz, and what Ubuntu does.
+
+- Smaller fixes: the menu's keyboard fits a 1280x800 screen; an upright
+  phone screen gets sizes for its width; Back from a page of Settings
+  comes back to the row it was opened from; Crumpet Browser ends within
+  five seconds when the system asks it to; Settings says how each kind of
+  copy gets a new version (a Flatpak file does not update itself).
+
+- **YouTube's TV interface's own way of seeking** (a preview, then play)
+  is understood, so the remote's fast forward and rewind can work there.
+  It is used once YouTube's reviewed profile is updated, after this
+  release.
 
 New in 0.4.4:
 
