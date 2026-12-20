@@ -182,7 +182,7 @@ Compared with a mainstream browser, today:
 - Ad blocking refuses requests that a public filter list names. It does not
   hide the gaps ads leave and does nothing about adverts inside a video.
 - USB, serial and screen capture are refused to every site.
-- Linux only. An Android TV version is researched, not built.
+- Linux, and a first Android version (TVs, boxes, handhelds, phones; built from source, see [docs/ANDROID.md](docs/ANDROID.md)) that does much less: no Settings, tabs, profiles or ad blocking there yet.
 
 ## What it will not do
 

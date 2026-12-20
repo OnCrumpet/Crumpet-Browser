@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-20: the first Android version, on GeckoView](#2026-12-20-the-first-android-version-on-geckoview)
 - [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
 - [2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name](#2026-12-15-crumpet-store-is-crumpet-market-nothing-here-goes-by-its-name)
 - [2026-12-15: a notice in the middle of a dimmed page is a pop-up](#2026-12-15-a-notice-in-the-middle-of-a-dimmed-page-is-a-pop-up)
@@ -110,6 +111,33 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-20: the first Android version, on GeckoView
+
+Andrew: "Lets get crumpet browser with windows and android support too for
+android / google tvs, windows htpcs and handhelds, etc". This builds the
+plan of 2026-11-19. Every row is **an assumption by the agent** unless it
+says otherwise. How it fits together is docs/ANDROID.md.
+
+| Choice | Reason |
+|---|---|
+| GeckoView 162.0.20261214154921, the newest stable, from maven.mozilla.org; a runtime dependency under MPL 2.0 | The decision of 2026-11-19. It brings, as its own dependencies, AndroidX and Media3 (Apache 2.0), SnakeYAML (Apache 2.0) and Google's `play-services-fido` (the Android SDK's licence), used by the engine for passkeys [Sourced: the package's POM]. Hard rule 14 reads, here, as each stable GeckoView promptly; Dependabot cannot see it (no Gradle file it is set to read), so it is looked for by hand, as the desktop's engine is |
+| Kotlin 2.4.21's compiler, through Android's own plugin (AGP 9.5.3), on Gradle 9.9.4; compiled against API 37.2, `minSdk` 26 | GeckoView's library is built with Kotlin 2.4 and asks for 37.2 (the build refused anything older, measured); 26 is GeckoView's own minimum |
+| The Gradle wrapper is not committed; CI is given Gradle 9.9.4 | The wrapper's jar is someone else's binary in the repository (Hard rule 1) |
+| One package per processor (`arm64-v8a`, `armeabi-v7a`, `x86_64`) by splitting one build; the engine's libraries stored compressed | About 100 MB each to download, against 205 MB stored as they are (measured). There is no 32-bit Intel GeckoView, so no package for the Fire TV emulator image |
+| The layer is a content script of a built-in extension, in the top frame, in generic mode | The decision of 2026-11-19 (Hard rule 13). Profiles, frames' own layers, pointer mode and the rest come later (STATUS.md) |
+| Home, the menu and About are the desktop's own screens, run unchanged in an extension page; their `electron` import is pointed at a stand-in, and an Android shell in TypeScript beside them holds their state | One set of screens to keep, and Crumpet Browser's own interface stays the first user of the navigation engine. The Kotlin side only carries out |
+| `ChromeState.shell` says which menu entries a shell carries out; the menu shows only those, and About says what that shell fetches | An entry that did nothing would be a promise the TV breaks. The desktop sends no such field and shows everything |
+| The user agent is GeckoView's own, unchanged, with ` CrumpetBrowser/<version>` at the end, worded in `Identity.kt` only; the engine's desktop mode is never used; `check-rules.mjs` holds the Kotlin to it | Hard rule 3 as amended on 2026-11-21 (named to every site). The desktop mode says the device is a desktop. No exception is used on Android until one is measured there |
+| On a TV (or anything without a touch screen) pages are laid out at a desk screen's width (`VIEWPORT_MODE_DESKTOP`); on a phone or tablet at the phone's | The decision of 2026-11-19 for TVs. This changes layout, not identity [Sourced, RESEARCH-ANDROID.md]. Sites that go by the user agent send their phone pages; that is the honest result (seen on Wikipedia, 2026-12-20) |
+| Back and Menu are the app's; every other key goes to the view in front as it is, the media keys included, and the layer answers them as on the desktop. A controller's buttons become the keys they stand for there | Android never gives Back or Menu to a page [Sourced, RESEARCH-ANDROID.md]. The media keys then use the one seek path (DECISIONS 2026-12-19) |
+| On Android the layer knows its own Escape by time (`escapeByTime`), not by the number pad | Android has no Escape on the number pad to press, and a person's Back never arrives there as Escape, so the race the number pad guards against cannot happen |
+| A finger's tap on a text field brings up the system's keyboard, not Crumpet Browser's; OK and a mouse's click bring up Crumpet Browser's, and the system's stays down | Two keyboards would cover the page. The system's keyboard is what a phone's owner expects under a finger; on a TV it is the system's that gets in the way |
+| Protected video: `PERMISSION_MEDIA_KEY_SYSTEM_ACCESS` is allowed, nothing more; every other permission is refused for now | Hard rule 2: the engine's standard interface, Android's own decoder (MediaDrm). Hard rule 13: default-deny, until Android has a way to ask the person |
+| The engine's lists of harmful sites (Safe Browsing) are switched off | Hard rule 12: a background request needs disclosing in Settings, and Android has no Settings yet. The desktop's own lists come with Settings |
+| A panel beside a page lies over the live page, as on the desktop: Crumpet Browser's screens are drawn as an ordinary view (`TextureView`) over the page's surface, and both stay on the screen, the screens moved aside when not wanted | So the screens are in front whatever order Android gives surfaces, and neither view starts drawing from nothing. On the Lab's emulators (no graphics chip) the engine's renderer spun for good whenever both were drawn, until the test told the engine to draw in software (`gfx.webrender.software`, a test-only setting, docs/ANDROID.md); measured 2026-12-20, six runs. **Not tried** on a real device's graphics chip |
+| Releases are signed only when the key is among the repository's secrets; the key itself is Andrew's to decide | The decision of 2026-11-19 left it open; docs/ANDROID.md says what is to decide |
+| New versions: from GitHub Releases, as the desktop and Crumpet Market do, once Settings exists to disclose the check; a store copy is updated by its store | docs/ANDROID.md, "New versions". Not built in this first version |
 
 ## 2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser
 
