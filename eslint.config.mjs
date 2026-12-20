@@ -17,6 +17,11 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    // electron-builder's hooks (scripts/vmp-sign.cjs) are loaded with require.
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+  },
+  {
     rules: {
       // Control characters are named in patterns on purpose: to strip them from names and addresses.
       'no-control-regex': 'off',

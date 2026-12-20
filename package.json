@@ -14,6 +14,7 @@
     "start": "npm run build && electron . --dev",
     "e2e": "npm run build && node test/e2e/run.mjs",
     "dist": "npm run build && electron-builder --linux",
+    "dist:win": "npm run build && electron-builder --win",
     "tv": "npm run build && electron .",
     "scorecard": "npm run build && node test/scorecard/run.mjs",
     "lint": "eslint .",
@@ -57,6 +58,23 @@
       "icon": "assets/icon.png",
       "syncDesktopName": true
     },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "Crumpet-Browser-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "artifactName": "Crumpet-Browser-Setup-${arch}.${ext}",
+      "shortcutName": "Crumpet Browser",
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
     "directories": {
       "output": "release"
     },
@@ -92,7 +110,8 @@
       "enableNodeCliInspectArguments": false,
       "onlyLoadAppFromAsar": true,
       "grantFileProtocolExtraPrivileges": false
-    }
+    },
+    "afterSign": "scripts/vmp-sign.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
