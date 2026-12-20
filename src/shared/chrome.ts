@@ -159,7 +159,7 @@ export interface ChromeState {
      */
     keyring: { on: boolean; now: boolean } | null;
     /** New versions: where things stand, the setting, and whether this copy can replace itself. */
-    update: { words: string; mode: 'install' | 'tell' | 'off'; canInstall: boolean };
+    update: { words: string; mode: 'install' | 'tell' | 'off'; canInstall: boolean; howTo: string };
     /** The parental lock, when a PIN is set. */
     lock: { homeOnly: boolean } | null;
     doNotTrack: boolean;

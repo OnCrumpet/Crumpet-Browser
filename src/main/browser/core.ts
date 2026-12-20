@@ -89,7 +89,7 @@ export interface BrowserDeps {
     reset: () => void;
     refreshCatalogue: () => Promise<boolean>;
     /** New versions: where things stand in words, the setting, and whether this copy can replace itself. */
-    update: () => { words: string; mode: UpdateMode; canInstall: boolean };
+    update: () => { words: string; mode: UpdateMode; canInstall: boolean; howTo: string };
     lookForUpdate: () => Promise<unknown>;
   };
 }

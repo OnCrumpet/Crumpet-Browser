@@ -17,6 +17,8 @@ import {
   buildRecordsFor,
   BUILD_RECORD,
   releaseSigner,
+  howToUpdate,
+  packagingOf,
 } from '../src/shared/update';
 import { fileDigest, keepOld, oldOf, partOf, saveStream, Updater } from '../src/main/update';
 import { parseConfig } from '../src/shared/config';
@@ -333,5 +335,26 @@ describe('the build proof', () => {
     expect(attestationsAddress('ab'.repeat(32))).toBe(
       `https://api.github.com/repos/OnCrumpet/Crumpet-Browser/attestations/sha256:${'ab'.repeat(32)}`,
     );
+  });
+});
+
+describe('how this copy is updated, said in Settings', () => {
+  it('knows the package from what it was started with', () => {
+    expect(packagingOf({ FLATPAK_ID: 'io.github.oncrumpet.browser' })).toBe('flatpak');
+    expect(packagingOf({ APPIMAGE: '/home/a/Crumpet-Browser-x86_64.AppImage' })).toBe('appimage');
+    expect(packagingOf({})).toBe('other');
+  });
+
+  it('says plainly that the Flatpak file never updates through Flatpak, and what to do instead', () => {
+    // Its origin is a switched-off remote with no address (seen 2026-12-19).
+    const words = howToUpdate('flatpak', false);
+    expect(words).toContain('"flatpak update" and the software centre never bring a new version');
+    expect(words).toContain('download the new .flatpak file from the release page');
+  });
+
+  it('says the AppImage installs by itself only where it can write, and the tar.gz never', () => {
+    expect(howToUpdate('appimage', true)).toContain('used from the next start');
+    expect(howToUpdate('appimage', false)).toContain('cannot replace itself');
+    expect(howToUpdate('other', false)).toContain('download the new tar.gz');
   });
 });

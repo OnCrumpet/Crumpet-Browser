@@ -111,11 +111,7 @@ export function updatesPage(st: Settings, s: ChromeState): Node[] {
       value: short[u.mode],
       say: `New versions are: ${words[u.mode]}`,
     }),
-    note(
-      u.canInstall
-        ? `Once a day ${PRODUCT.name} asks GitHub whether there is a newer release. A new one is downloaded, checked against the checksum the release states, and used from the next start.`
-        : `Once a day ${PRODUCT.name} asks GitHub whether there is a newer release. This copy was not started from an AppImage it can write to, so it cannot replace itself: it only tells you.`,
-    ),
+    note(u.howTo),
     note('The request names this project and nothing about you or the sites you visit.'),
     once('check-update', 'Look for a new version now', 'checkUpdate', 'update'),
     back(),

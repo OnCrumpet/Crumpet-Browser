@@ -146,6 +146,33 @@ export function updateWords(current: string, state: UpdateState, mode: UpdateMod
     : 'Not looked yet.';
 }
 
+/** How this copy was installed, as far as updating it goes. */
+export type Packaging = 'appimage' | 'flatpak' | 'other';
+
+/** From the environment the package starts the program with: Flatpak names its app, an AppImage its own file. */
+export function packagingOf(env: { FLATPAK_ID?: string; APPIMAGE?: string }): Packaging {
+  if (env.FLATPAK_ID) return 'flatpak';
+  if (env.APPIMAGE) return 'appimage';
+  return 'other';
+}
+
+/**
+ * How this copy gets a new version, said plainly in Settings. The Flatpak
+ * is installed from a file, and Flatpak keeps no address to fetch a newer
+ * one from: `flatpak update` and the software centres pass it over (seen
+ * 2026-12-19: its origin is a remote with no address, switched off).
+ */
+export function howToUpdate(packaging: Packaging, canInstall: boolean): string {
+  const ask = 'Once a day Crumpet Browser asks GitHub whether there is a newer release.';
+  if (packaging === 'appimage' && canInstall)
+    return `${ask} A new one is downloaded, checked against the checksum the release states, and used from the next start.`;
+  if (packaging === 'appimage')
+    return `${ask} This AppImage is in a folder it cannot write to, so it cannot replace itself: it only tells you. To update, download the new AppImage from the release page and put it where this one is.`;
+  if (packaging === 'flatpak')
+    return `${ask} This is the Flatpak file. It was installed from a file, not from a Flatpak repository, so "flatpak update" and the software centre never bring a new version of it: it only tells you. To update, download the new .flatpak file from the release page and install it the way you installed this one. Your settings, sign-ins and apps stay.`;
+  return `${ask} This copy cannot replace itself: it only tells you. To update, download the new tar.gz from the release page and unpack it over this folder.`;
+}
+
 /** Where GitHub lists the attestations of a file, by its SHA-256. */
 export function attestationsAddress(sha256: string): string {
   return `https://api.github.com/repos/OnCrumpet/Crumpet-Browser/attestations/sha256:${sha256}`;
