@@ -176,9 +176,9 @@ export function mediaAnswer(
  * WM_APPCOMMAND's, lower case with hyphens: "media-fast-forward"), when it
  * is one that never arrives as a key: fast forward and rewind. Those that
  * Windows sends as keys too (play/pause, next and previous track) are not
- * here, so a press is not acted on twice. [Which commands also arrive as
- * keys is from Windows' documentation of WM_APPCOMMAND; measured on a
- * Windows 11 Lab VM by sending the message, not with a real remote.]
+ * here, so a press is not acted on twice. Measured 2026-12-20 on a Windows 11 Lab
+ * VM: the keys and these two commands each skipped once. [Sent by script
+ * (keybd_event, and WM_APPCOMMAND to the window), not from a real remote.]
  */
 export function appCommandAsk(command: string): MediaAsk | null {
   switch (command) {

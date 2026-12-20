@@ -17,12 +17,18 @@ import {
 } from '../shared/mpris';
 
 /**
- * Before the engine starts: its own media controls are switched off, so
- * that the desktop has one player to send the keys to, and it is this one.
- * Linux only; elsewhere the engine's are left as they are.
+ * Before the engine starts: its own media controls are switched off. On
+ * Linux so that the desktop has one player to send the keys to, and it is
+ * this one. On Windows too, where the engine's entry in Windows' media
+ * controls could never act: the moment another program (or the media
+ * controls themselves) comes in front, the page is paused, muted and frozen
+ * (browser/away.ts), and in front the keys reach the page as keys either
+ * way (measured 2026-12-20 on Windows 11, DECISIONS). The entry also showed
+ * the page's own title, where Linux shows only the site's name. Elsewhere
+ * the engine's are left as they are.
  */
 export function engineMediaKeysOff(): void {
-  if (process.platform !== 'linux') return;
+  if (process.platform !== 'linux' && process.platform !== 'win32') return;
   const was = app.commandLine.getSwitchValue('disable-features');
   app.commandLine.appendSwitch('disable-features', [was, 'HardwareMediaKeyHandling'].filter(Boolean).join(','));
 }
@@ -110,10 +116,9 @@ export function startMediaControls(ask: (what: MediaAsk) => void): MediaControls
  * commands" (WM_APPCOMMAND), which never reach the page as keys. Each is
  * turned into what the same key does on Linux (shared/mpris.ts,
  * `appCommandAsk`). The keys that do arrive as keys (play/pause, next,
- * previous, stop) are left to the page's keys, so none acts twice.
- * Play/pause, next and previous pressed while another program is in front
- * go to the engine's own entry in Windows' media controls, which is left
- * switched on (`engineMediaKeysOff`).
+ * previous, stop) are left to the page's keys, so none acts twice
+ * (measured 2026-12-20 on Windows 11 by sending the keys and the commands
+ * to the window: each acted once).
  */
 export function windowMediaCommands(win: BaseWindow, ask: (what: MediaAsk) => void): void {
   if (process.platform !== 'win32') return;
