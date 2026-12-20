@@ -14,6 +14,9 @@ the calendar in places** (the agent's slip; the commit dates are right).
   itself, and from now on only to a file whose build record holds), a
   Flatpak file and tar.gz, with checksums, a build attestation and the
   build record attached. Releases are made only at Andrew's word.
+- **Windows (branch `feature/windows`, 2026-12-20, not released):** an
+  installer and a zip for x64 and arm64, tried on a Windows 11 VM (entry
+  below). VMP signing and code signing wait for Andrew's accounts.
 - **Tested by Andrew at his TV with a remote:** general browsing, and a
   number of well-known services signed in. His reports are answered up to
   0.3.33 (Netflix's player, pop-ups, menus and rows, and a remote's fast
@@ -46,6 +49,71 @@ the calendar in places** (the agent's slip; the commit dates are right).
   below), which has not been run in the real app.
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
+
+## 2026-12-20: Windows (branch `feature/windows`, on `remote-seeking`; not pushed, not released)
+
+Andrew: "Lets get crumpet browser with windows and android support too
+for android / google tvs, windows htpcs and handhelds, etc". This is the
+Windows part; what was decided and measured is in DECISIONS, 2026-12-20.
+
+**Changed:** an installer (for the person alone, no administrator) and a
+zip for Windows x64 and arm64, built by new `windows` jobs in "Build
+packages" and "Release"; VMP signing as one step that runs only when the
+EVS account is in the secrets; data in the local settings folder; web apps
+in the Start menu; fast forward and rewind from Windows' app commands; the
+engine's media keys off on Windows as on Linux; the installed copy updates
+itself by running the next installer, checked as an AppImage is, when it
+closes; "Open when Windows starts" in Settings; unit tests that pass on
+Windows too.
+
+**Tried for real** on a Lab VM, Windows 11 Enterprise (build 26100, the
+VM's own; 4 cores, 8 GB, through the VPN), with the x64 installer built on
+that VM from this branch (`npm ci`, `npm run check`, `electron-builder
+--win --x64`). Pictures: `/persist/claude/test-runs/2026-12-20-browser-windows/`.
+
+| What | Result |
+|---|---|
+| `npm run check` on Windows | typecheck, lint, layout and 907 unit tests pass (after the fixes in 71421e2); the rule check needs a git checkout, which CI has. Under load two tests that write files timed out once and passed alone |
+| Building the packages | installer 129 MB and zip 163 MB; fuses, then "no code signing certificate configured", then "VMP: no EVS account in the environment" in that order |
+| Opening the downloaded installer | "The publisher could not be verified … Unknown Publisher": Run. It installs to `%LOCALAPPDATA%\Programs\crumpet-browser` with Start menu and desktop shortcuts, and opens Crumpet Browser full screen on Home. With Defender scanning, the install took about 8 minutes on this busy VM |
+| First start | Home; the data folder in `%LOCALAPPDATA%\crumpet-browser`, nothing in the roaming one; the Widevine CDM 4.10.3112.0 fetched by the component updater; the update check made (nothing newer than 0.4.4) |
+| Remote and keyboard | the arrows move the highlight on Home, the on-screen keyboard and a site (video.blender.org); OK opens and fills the screen with a player; a plugged-in keyboard types |
+| Seeking (video.blender.org, full screen) | hold Right 1.6 s: the indicator at once ("+1:00, 5:02 / 14:17"), landed +2:40; hold 3 s: +6 min |
+| Media keys, Crumpet Browser in front | ⏯ one play or pause; ⏭ ⏮ ±10 s; fast forward and rewind ±10 s (new). Measured with listeners on the video, sent by script |
+| Media keys, another program in front | nothing, by design: the page is paused, muted and frozen (away.ts) |
+| Windows' media controls | with the engine's keys on, an entry with the page's title and no program name; with them off (as built), none |
+| A controller (virtual Xbox 360 pad, ViGEmBus 1.22, `vgamepad`) | seen as "Xbox 360 Controller (XInput STANDARD GAMEPAD)", standard mapping; D-pad moves the highlight and X plays when the pad stays connected. Found: a pad first installed while the app ran needs a restart; a pad reconnected within a run is seen but its presses are not. Its seek buttons (LB, RB) did not seek in the one try on a page's player bar |
+| Connecting the pad | Windows tried to open the Game Bar (`ms-gamebar` link) and took the screen; not Crumpet Browser's, but it is what a pad's Xbox button does on a handheld |
+| Kept passwords | the engine's key is protected by DPAPI (`os_crypt.encrypted_key` starts "DPAPI"); Settings shows Passwords. No password was saved (rule 10) |
+| "Open when Windows starts" | the switch, by the remote, wrote `openAtLogin` and Windows' login item (`HKCU\…\Run`, `io.github.oncrumpet.browser`); after a restart, Windows opened Crumpet Browser full screen on Home 18 s after signing in |
+| Adding a site as an app | the panel says "Also in the Start menu"; the first try said it "could not be put in the Start menu": Electron's `replace` needs a shortcut already there. Fixed in fefd88c (`create`) |
+| The installer run as an update (`/S --updated --force-run`, as the updater runs it) | installed silently over the copy, kept the shortcuts, and opened Crumpet Browser again |
+
+**Not tried:** the updater finding, proving and running a real newer
+release (none exists for Windows; the path is unit-tested, 8 new tests); the
+CI jobs (not pushed); arm64 (built by CI only, no ARM Windows here);
+Windows 10; a real remote, handheld or Bluetooth pad; touch; YouTube on
+Windows; protected video (no VMP signature, and it needs Andrew's
+accounts); voice; the phone page; uninstalling (below, if it was done);
+the web apps' Start menu shortcuts in the real app (unit-tested names and
+quoting only).
+
+**Waiting on Andrew:**
+1. **castLabs EVS account, for VMP signing** (protected video on
+   Windows). Sign up yourself (`python -m pip install castlabs-evs`, then
+   `python -m castlabs_evs.account signup`, and confirm with the code
+   castLabs e-mails), then add two repository secrets, `EVS_ACCOUNT_NAME`
+   and `EVS_PASSWD`. The next "Build packages" or release run signs and
+   verifies both Windows packages; nothing else changes. Once it has worked
+   once, setting `VMP_REQUIRED: '1'` on the packaging step makes a release
+   fail rather than go out unsigned. The account terms are castLabs'.
+2. **A code-signing certificate**, if wanted, so Windows stops warning
+   (an OV or EV certificate from a certificate authority, or Azure Trusted
+   Signing). Not set up; electron-builder signs when `CSC_LINK` and
+   `CSC_KEY_PASSWORD` are given, and the VMP step already runs after it.
+3. Whether Windows' media controls should list Crumpet Browser (page
+   titles shown there) or stay off as built.
+4. Merging `remote-seeking` first, then this branch.
 
 ## 2026-12-20: the Linux test round's bugs fixed, on `remote-seeking` (not released, not pushed)
 

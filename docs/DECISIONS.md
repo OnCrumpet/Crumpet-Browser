@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-20: Crumpet Browser on Windows](#2026-12-20-crumpet-browser-on-windows)
 - [2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest](#2026-12-20-the-linux-test-rounds-fixes-the-desktops-keyboard-kept-away-kde-wallet-controllers-in-the-flatpak-youtubes-tv-seek-and-the-rest)
 - [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
 - [2026-12-15: Crumpet Store is Crumpet Market; nothing here goes by its name](#2026-12-15-crumpet-store-is-crumpet-market-nothing-here-goes-by-its-name)
@@ -111,6 +112,131 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-20: Crumpet Browser on Windows
+
+Andrew, 2026-12-20: "Lets get crumpet browser with windows and android
+support too for android / google tvs, windows htpcs and handhelds, etc".
+This entry is the Windows part: the same Electron app, for computers kept
+by a TV and for Windows handhelds, driven by a remote, a controller, a
+keyboard or touch. Every choice below is the agent's, an assumption until
+Andrew says otherwise, unless it says it is his.
+
+**Packages.** An installer (electron-builder's NSIS, one click, for the
+person alone, no administrator: `Crumpet-Browser-Setup-<arch>.exe`) and a
+zip (`Crumpet-Browser-Windows-<arch>.zip`), for x64 and arm64: castLabs
+publishes both Windows engines for 45.5.0+wvcus [Sourced: the release's own
+list of files]. A `windows` job in "Build packages" and in "Release" builds
+each on a Windows runner of its own processor (`windows-latest`,
+`windows-11-arm`) after `npm run check`; the release attaches both files and
+lists them in `SHA256SUMS.txt`, so the build attestation covers them as it
+covers the Linux files. **The jobs have not run**: nothing was pushed.
+
+**Protected video (Hard rule 2 untouched).** On Windows castLabs' engine gets
+the unmodified Widevine CDM through the component updater, as on Linux
+[Measured 2026-12-20: `WidevineCdm/4.10.3112.0/_platform_specific/win_x64/
+widevinecdm.dll` in the data folder after the first start]. Services that
+use Widevine's stricter levels play only for a program castLabs' Verified
+Media Path signature vouches for, and on Windows that is the VMP signature
+on the package [Sourced: castLabs' wiki, "EVS"]. It needs an account with
+castLabs' signing service, which is Andrew's to open. Built so: a hook
+(`scripts/vmp-sign.cjs`, electron-builder's `afterSign`, after any code
+signing as the wiki says Windows needs) signs with castLabs' own tool
+(`castlabs-evs` 1.3.4, Apache-2.0, a build tool, not shipped) when
+`EVS_ACCOUNT_NAME` and `EVS_PASSWD` are in the environment, and verifies the
+signature; without them it says so and the package is built unsigned. CI
+gives the two secrets to the packaging step only, not to npm's install
+scripts. `VMP_REQUIRED=1` would make a missing account a failure; it is not
+set. [The signing has never run: there is no account.]
+
+**Code signing.** None: there is no certificate. Seen on Windows 11
+(2026-12-20), a downloaded installer opened from Explorer: "The publisher
+could not be verified" with Publisher "Unknown Publisher", Run or Cancel.
+A download through Edge also meets SmartScreen ("Windows protected your
+PC", More info, Run anyway) until the file has a reputation [Sourced:
+Microsoft's documentation; not seen here, the VM's copy was not
+downloaded by a browser]. A certificate is Andrew's decision and cost.
+
+**Where things are kept.** `%LOCALAPPDATA%\crumpet-browser`, not the roaming
+folder the engine picks: a roaming folder is copied to other computers
+where profiles roam, and kept passwords stay on this machine (Hard rule
+10); the cache has no business roaming. The installer installs to
+`%LOCALAPPDATA%\Programs\crumpet-browser`.
+
+**Kept passwords.** The engine's `safeStorage` on Windows encrypts with a key
+that DPAPI protects for the signed-in Windows user [Measured: `Local State`'s
+`os_crypt.encrypted_key` begins "DPAPI"]. Nothing appears in Windows'
+Credential Manager: the engine does not use it, and Crumpet Browser does
+not add a way of its own. There is no keyring to unlock and no switch in
+Settings for one, as before off Linux. [Saving a password was not tried:
+rule 10, an agent never types one.]
+
+**Media keys.** Measured on Windows 11 with keys and app commands sent by
+script to the window (keybd_event, WM_APPCOMMAND), on video.blender.org in
+full screen, with listeners on the video counting plays, pauses and seeks:
+
+| Key | Engine's media keys on | Off (as built) |
+|---|---|---|
+| ⏯ | one Space to the page, one play or pause | the same |
+| ⏭ / ⏮ | +10 s / −10 s as two of the site's presses | the same |
+| Fast forward / rewind (app commands, never keys on Windows) | nothing before this change; +10 s / −10 s after | the same |
+| Any, with another program in front | nothing: the page is paused, muted and frozen when the window loses the screen (browser/away.ts) | the same |
+
+With the engine's on, Windows' media controls (Quick Settings) showed an
+entry with the page's own title and no program name, whose buttons could
+not reach a frozen page. **Decided:** the engine's media keys are off on
+Windows as on Linux (`--disable-features=HardwareMediaKeyHandling`); fast
+forward and rewind come from the window's app commands
+(`main/media-controls.ts`, `shared/mpris.ts`). Windows' media controls do
+not list Crumpet Browser. If Andrew wants the entry back, it is one line,
+and it would show page titles.
+
+**Controllers.** The Gamepad API reads XInput pads as the standard mapping
+[Measured: a virtual Xbox 360 pad (ViGEmBus) appeared as "Xbox 360
+Controller (XInput STANDARD GAMEPAD)", mapping "standard"]. Nothing in the
+layer changed. Found: a pad whose driver was installed while Crumpet
+Browser ran was seen only after a restart, and a pad unplugged and plugged
+again within a run was seen but its presses were not, while one that
+stayed connected worked (D-pad moved the highlight, X played). [A
+handheld's built-in controls stay connected; a Bluetooth pad that sleeps
+and wakes may meet the second fault. Not tried with a real pad.] Home and
+the menu do not read controllers at all on any system: the layer, which
+does, runs only in web pages (unchanged, on Linux too).
+
+**Web apps** go in the Start menu, in a folder "Crumpet Browser apps", as
+shortcuts that start Crumpet Browser with `--app=<id>`, with the site's
+picture as an icon file (`shared/ico.ts`) and the program's own
+AppUserModelID, so the app's window is the one its shortcut started. Found
+again for removal by the `--app=` in each shortcut, not by name. The
+screens call the list "the Start menu".
+
+**Updates.** Hard rule 14 holds on Windows too. electron-updater was not
+taken: it trusts a file (`latest.yml`) the release would carry and checks
+no build record (DECISIONS, 2026-12-01). Instead the same updater fetches
+`Crumpet-Browser-Setup-<arch>.exe`, checks its size and SHA-256 against the
+release and its build record against the release workflow, as for an
+AppImage, and keeps it in the data folder. It is read from the disk again
+and run silently (`/S --updated`) when Crumpet Browser closes; one kept
+from a run that never closed (the computer switched off with it open) is
+run at the next start, once (`--force-run` opens it again after). Only a
+copy the installer put in place updates itself (its uninstaller is beside
+it); one from the zip is told. A scripted run never installs anything.
+
+**Open when Windows starts.** A switch in Settings, Search and starting,
+on Windows only, kept as Windows' own login item and set again from the
+setting at every start; only for an installed copy. It opens full screen,
+as every start does.
+
+**Identity (Hard rule 3).** Unchanged code: the user agent is the engine's
+own, which says Windows on Windows, with Crumpet Browser's name at the
+end. The installer's and program's file details say Crumpet Browser and
+"Crumpet Browser contributors" [Measured on the built program].
+
+**Not built, and why:** USB sticks for importing profiles (Windows has no
+folder to look in; drive letters cannot be told removable without native
+code); a Windows on-screen keyboard check (Windows' touch keyboard was not
+looked at); voice (the listening page is the same engine and needs a
+microphone; not tried on Windows).
 
 ## 2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest
 
