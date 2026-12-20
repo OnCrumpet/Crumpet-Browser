@@ -30,6 +30,10 @@ export type SettingsPage =
   | 'updates'
   | 'extensions';
 
+/** The page Back goes up to from a page of Settings; null from the first page. */
+export const settingsParent = (page: SettingsPage): SettingsPage | null =>
+  page === 'main' ? null : page === 'adsList' ? 'ads' : 'main';
+
 /** What the screens share and change: the state from the shell, and where the person is in Crumpet Browser's own screens. */
 export const ui: {
   /** The last state the shell sent; undefined until the first arrives. */
@@ -48,6 +52,12 @@ export const ui: {
   choosing: 'search' | 'language' | 'ads' | 'theme' | null;
   /** The page of Settings that is showing. */
   settingsPage: SettingsPage;
+  /** For each page of Settings, the row it was opened from; going back up puts the highlight there again. */
+  cameFrom: Partial<Record<SettingsPage, string>>;
+  /** The row a list to choose from was opened from. */
+  choosingFrom: string | null;
+  /** The control the highlight goes to at the next drawing, when it is there; used once. */
+  focusNext: string | null;
   /** A button that clears something has been pressed once and waits for the second press. */
   confirming: string | null;
   /** The Home tile the highlight was on when the menu was opened from Home; the menu offers to remove it. */
@@ -71,6 +81,9 @@ export const ui: {
   menuPage: 'main',
   choosing: null,
   settingsPage: 'main',
+  cameFrom: {},
+  choosingFrom: null,
+  focusNext: null,
   confirming: null,
   menuFor: null,
   finding: '',

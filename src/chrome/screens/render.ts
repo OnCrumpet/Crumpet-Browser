@@ -48,7 +48,9 @@ export function render(): void {
 function draw(): void {
   const s = ui.state;
   if (!s) return;
-  const keep = document.querySelector('[data-longboard-focus]')?.id;
+  // Coming back up a page, the highlight goes to the row it went down from (settings/rows.ts).
+  const keep = ui.focusNext ?? document.querySelector('[data-longboard-focus]')?.id;
+  ui.focusNext = null;
   // A site arriving in place of another: the whole window, with its name and a moving line, and nothing to choose.
   if (s.cover !== null && s.surface === 'page' && !s.panel) {
     document.body.classList.remove('strip');

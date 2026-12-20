@@ -18,7 +18,8 @@ import { PRODUCT } from '../shared/product';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
 import { render } from './screens/render';
-import { boot, send, tell, ui } from './screens/ui';
+import { go } from './screens/settings/rows';
+import { boot, send, settingsParent, tell, ui } from './screens/ui';
 
 // A new state from the shell. Before it is drawn, what the screens remember
 // between drawings (ui) is put back to its start for any screen that has closed.
@@ -32,7 +33,10 @@ ipcRenderer.on('longboard:chrome-state', (_event, next: ChromeState) => {
   if (next.panel !== 'find') ui.finding = '';
   if (next.panel !== 'history') ui.historyWords = '';
   // Settings opens on its first page each time; coming back from choosing a PIN it is where it was.
-  if (next.panel !== 'settings' && next.panel !== 'pin') ui.settingsPage = 'main';
+  if (next.panel !== 'settings' && next.panel !== 'pin') {
+    ui.settingsPage = 'main';
+    ui.cameFrom = {};
+  }
   if (next.panel !== 'pin' || ui.state?.panel !== 'pin') ui.pinDigits = '';
   // A "press again" lasts as long as its panel is open.
   if (next.panel !== ui.state?.panel) ui.confirming = null;
@@ -164,16 +168,15 @@ const start = (): void => {
           render();
         } else if (ui.state.panel === 'settings' && ui.choosing) {
           ui.choosing = null;
+          ui.focusNext = ui.choosingFrom;
           render();
         } else if (ui.state.panel === 'settings' && ui.state.settings?.capturing)
           // A controller's Back while Settings waits for a button: the wait ends, and nothing else happens.
           tell({ kind: 'captureButton', action: null });
         else if (ui.state.panel === 'settings' && ui.state.settings?.folders) tell({ kind: 'folder', path: null });
-        else if (ui.state.panel === 'settings' && ui.settingsPage !== 'main') {
-          ui.settingsPage = ui.settingsPage === 'adsList' ? 'ads' : 'main';
-          ui.confirming = null;
-          render();
-        } else if (ui.state.panel) tell({ kind: 'menu', action: 'close' });
+        else if (ui.state.panel === 'settings' && ui.settingsPage !== 'main')
+          go(settingsParent(ui.settingsPage) ?? 'main')();
+        else if (ui.state.panel) tell({ kind: 'menu', action: 'close' });
         else if (ui.state.page) tell({ kind: 'menu', action: 'resume' });
         return true;
       },

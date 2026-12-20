@@ -348,7 +348,11 @@ export default async function run() {
         ['Open with: the last site', 'last'],
       );
       await chrome.press('Escape', 400);
-      check('Back goes up to the first page, not out of Settings', await title(), 'Settings');
+      check(
+        'Back goes up to the first page, not out of Settings, on the row it came from',
+        [await title(), await chrome.focused()],
+        ['Settings', 'settings-general'],
+      );
 
       await open('settings-display');
       await chrome.press('ArrowRight');
@@ -404,7 +408,11 @@ export default async function run() {
       );
       await chrome.press('Enter', 400);
       await chrome.press('Escape', 400);
-      check('Back on the list changes nothing', [await title(), file().adBlocking], ['Ad blocking', 'off']);
+      check(
+        'Back on the list changes nothing, and the highlight is back on the setting',
+        [await title(), file().adBlocking, await chrome.focused()],
+        ['Ad blocking', 'off', 'set-ads'],
+      );
       await chrome.press('Enter', 400);
       await open('pick-0');
       check(
@@ -500,8 +508,17 @@ export default async function run() {
         [3, 'That is not a site name. Try something like example.com'],
       );
       await chrome.press('Escape', 400);
-      check('Back from the list goes to ad blocking', await title(), 'Ad blocking');
+      check(
+        'Back from the list goes to ad blocking, on the row that opened the list',
+        [await title(), await chrome.focused()],
+        ['Ad blocking', 'set-ads-list'],
+      );
       await chrome.press('Escape', 400);
+      check(
+        'and Back again to the first page, on Ad blocking, not the first row',
+        [await title(), await chrome.focused()],
+        ['Settings', 'settings-ads'],
+      );
 
       // Saved sign-ins need the desktop's keyring, which is not used until
       // wanted (shared/keyring.ts), and a scripted run never comes near a

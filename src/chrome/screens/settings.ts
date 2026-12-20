@@ -21,6 +21,7 @@ function choose(
   options.forEach((o, i) => {
     const pickIt = (): void => {
       ui.choosing = null;
+      ui.focusNext = ui.choosingFrom;
       tell({ kind: 'setting', name, value: o.value });
     };
     const b = row(`pick-${i}`, o.text, pickIt, {

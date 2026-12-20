@@ -4,7 +4,7 @@
 import { type ChromeState, type SettingsAction } from '../../../shared/chrome';
 import { row, type IconName } from '../../parts';
 import { render } from '../render';
-import { tell, ui, type SettingsPage } from '../ui';
+import { settingsParent, tell, ui, type SettingsPage } from '../ui';
 
 /** What the shell says about the settings, once it has sent them. */
 export type Settings = NonNullable<ChromeState['settings']>;
@@ -12,8 +12,20 @@ export type Settings = NonNullable<ChromeState['settings']>;
 /** A press that asks the shell to change one setting. Null puts it back to the usual. */
 export const set = (name: string, value: unknown) => (): void => tell({ kind: 'setting', name, value });
 
-/** A press that leads to another page of Settings. */
+/** The control the highlight is on, by its id. */
+const highlighted = (): string | null => document.querySelector('[data-longboard-focus]')?.id || null;
+
+/**
+ * A press that leads to another page of Settings. Going down, the row it was
+ * pressed on is kept; going back up, the highlight lands on that row again
+ * rather than at the top of the page.
+ */
 export const go = (page: SettingsPage) => (): void => {
+  const from = ui.settingsPage;
+  if (settingsParent(page) === from) {
+    const id = highlighted();
+    ui.cameFrom = { ...ui.cameFrom, [page]: id ?? undefined };
+  } else if (settingsParent(from) === page) ui.focusNext = ui.cameFrom[from] ?? null;
   ui.settingsPage = page;
   ui.confirming = null;
   render();
@@ -21,6 +33,7 @@ export const go = (page: SettingsPage) => (): void => {
 
 /** A press that opens one of the lists to choose one thing from. */
 export const pick = (what: NonNullable<typeof ui.choosing>) => (): void => {
+  ui.choosingFrom = highlighted();
   ui.choosing = what;
   ui.confirming = null;
   render();
