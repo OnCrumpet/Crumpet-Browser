@@ -570,7 +570,7 @@ async function main(): Promise<void> {
         words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),
         mode: updateMode(config.updates),
         canInstall: updater.canInstall(),
-        howTo: howToUpdate(packagingOf(process.env), updater.canInstall()),
+        howTo: howToUpdate(packagingOf(process.env, process.platform), updater.canInstall()),
       }),
       lookForUpdate: () => lookForUpdate(true),
     },

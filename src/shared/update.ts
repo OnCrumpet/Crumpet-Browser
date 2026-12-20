@@ -189,10 +189,15 @@ export function updateWords(current: string, state: UpdateState, mode: UpdateMod
 }
 
 /** How this copy was installed, as far as updating it goes. */
-export type Packaging = 'appimage' | 'flatpak' | 'other';
+export type Packaging = 'appimage' | 'flatpak' | 'windows' | 'other';
 
-/** From the environment the package starts the program with: Flatpak names its app, an AppImage its own file. */
-export function packagingOf(env: { FLATPAK_ID?: string; APPIMAGE?: string }): Packaging {
+/**
+ * From the environment the package starts the program with: Flatpak names
+ * its app, an AppImage its own file. On Windows the installer and the zip
+ * are told apart by whether the copy can install (its uninstaller is beside it).
+ */
+export function packagingOf(env: { FLATPAK_ID?: string; APPIMAGE?: string }, platform: string): Packaging {
+  if (platform === 'win32') return 'windows';
   if (env.FLATPAK_ID) return 'flatpak';
   if (env.APPIMAGE) return 'appimage';
   return 'other';
@@ -210,6 +215,10 @@ export function howToUpdate(packaging: Packaging, canInstall: boolean): string {
     return `${ask} A new one is downloaded, checked against the checksum the release states, and used from the next start.`;
   if (packaging === 'appimage')
     return `${ask} This AppImage is in a folder it cannot write to, so it cannot replace itself: it only tells you. To update, download the new AppImage from the release page and put it where this one is.`;
+  if (packaging === 'windows' && canInstall)
+    return `${ask} The new installer is downloaded, checked against the checksum the release states, and run when Crumpet Browser closes.`;
+  if (packaging === 'windows')
+    return `${ask} This copy was unpacked from the zip, so it cannot replace itself: it only tells you. To update, download the new zip from the release page and unpack it over this folder, or use the Windows installer, which updates itself.`;
   if (packaging === 'flatpak')
     return `${ask} This is the Flatpak file. It was installed from a file, not from a Flatpak repository, so "flatpak update" and the software centre never bring a new version of it: it only tells you. To update, download the new .flatpak file from the release page and install it the way you installed this one. Your settings, sign-ins and apps stay.`;
   return `${ask} This copy cannot replace itself: it only tells you. To update, download the new tar.gz from the release page and unpack it over this folder.`;

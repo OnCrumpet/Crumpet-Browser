@@ -341,9 +341,16 @@ describe('the build proof', () => {
 
 describe('how this copy is updated, said in Settings', () => {
   it('knows the package from what it was started with', () => {
-    expect(packagingOf({ FLATPAK_ID: 'io.github.oncrumpet.browser' })).toBe('flatpak');
-    expect(packagingOf({ APPIMAGE: '/home/a/Crumpet-Browser-x86_64.AppImage' })).toBe('appimage');
-    expect(packagingOf({})).toBe('other');
+    expect(packagingOf({ FLATPAK_ID: 'io.github.oncrumpet.browser' }, 'linux')).toBe('flatpak');
+    expect(packagingOf({ APPIMAGE: '/home/a/Crumpet-Browser-x86_64.AppImage' }, 'linux')).toBe('appimage');
+    expect(packagingOf({}, 'linux')).toBe('other');
+    expect(packagingOf({}, 'win32')).toBe('windows');
+  });
+
+  it("says Windows' installer updates itself when it closes, and the zip never", () => {
+    expect(howToUpdate('windows', true)).toContain('run when Crumpet Browser closes');
+    expect(howToUpdate('windows', false)).toContain('download the new zip');
+    expect(howToUpdate('windows', false)).not.toContain('tar.gz');
   });
 
   it('says plainly that the Flatpak file never updates through Flatpak, and what to do instead', () => {
