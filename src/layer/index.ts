@@ -75,23 +75,41 @@ export function startLayer(deps: LayerDeps): Layer {
     // No media session here (one of Crumpet Browser's own screens under test): nothing to say.
   }
 
-  // Tell the shell when video is playing so it can hold off the screensaver.
+  // Tell the shell when video is playing so it can hold off the screensaver,
+  // and so the desktop's media controls say what is true.
   let lastPlaying = false;
   let lastAwayAt = 0;
+  const playingNow = (): boolean => {
+    const v = core.mainVideo();
+    return !core.doc.hidden && !!v && !v.paused && !v.ended;
+  };
+  const tellPlaying = (playing: boolean): void => {
+    if (playing === lastPlaying) return;
+    lastPlaying = playing;
+    core.send({ kind: 'playback', playing });
+  };
+  // Said the moment it changes, not at the next look round: the desktop's
+  // panel showed Pause for a video the browser had paused as its window went
+  // away, and its first press then did nothing (seen on KDE and GNOME,
+  // 2026-12-19). Media events do not bubble; they are heard on the way down.
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied'])
+    core.doc.addEventListener(type, () => tellPlaying(playingNow()), true);
+  // A page the shell puts to sleep (main/browser/standstill.ts) has its video
+  // stopped by the engine and runs nothing more, the two-second look below
+  // included: it is said now, while the page can still speak.
+  core.doc.addEventListener('freeze', () => tellPlaying(false));
+  core.doc.addEventListener('resume', () => tellPlaying(playingNow()));
   /** What carries the player mark now. */
   let marked: Element | null = null;
   core.view.setInterval(() => {
     // Minimised or behind another window: nothing to look after. Playback
     // was paused on the way out, and the shell must hear that it stopped.
     if (core.doc.hidden) {
-      if (lastPlaying) {
-        lastPlaying = false;
-        core.send({ kind: 'playback', playing: false });
-      }
+      tellPlaying(false);
       return;
     }
     const v = core.mainVideo();
-    const playing = !!v && !v.paused && !v.ended;
+    const playing = playingNow();
     if (v && core.inPlayer() && !core.pointerOn) core.watchNativeVideo();
     // Mark the player so the stylesheet can hide controls the site has
     // disabled, and take the mark off again when the video is left: without
@@ -110,10 +128,7 @@ export function startLayer(deps: LayerDeps): Layer {
     if (playing && !core.onPlayerControl()) core.overlay.track(core.pictureStop());
     // A pop-up that opened on its own takes focus too.
     if (!playing) core.enterDialog();
-    if (playing !== lastPlaying) {
-      lastPlaying = playing;
-      core.send({ kind: 'playback', playing });
-    }
+    tellPlaying(playing);
   }, 2000);
 
   if (core.options.automation)
