@@ -37,10 +37,14 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   // tell what it has dropped.
   const heldBack = new HeldBack();
   let dropped: Electron.Input | null = null;
+  /** The OK last handed to the keyboard for a field in a frame. If that put the keyboard away ("hide", "enter"), its repeats are not for the frame or the pointer. */
+  let okForKeyboard: string | null = null;
   core.eachPage((wc) =>
     wc.on('before-input-event', (event, input) => {
       if (wc !== core.page) return;
-      if (heldBack.drops(input.key, input.type === 'keyUp', input.isAutoRepeat)) {
+      if (input.type !== 'keyUp' && !input.isAutoRepeat) okForKeyboard = null;
+      const okStillHeld = input.isAutoRepeat && input.key === okForKeyboard && !core.frameField;
+      if (heldBack.drops(input.key, input.type === 'keyUp', input.isAutoRepeat) || okStillHeld) {
         event.preventDefault();
         dropped = input;
       }
@@ -75,6 +79,7 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
       event.preventDefault();
       // The layer puts the keyboard away for Back, and does nothing else.
       if (action.type === 'back' && input.type === 'keyDown') heldBack.closed(input.key);
+      if (action.type === 'select' && input.type === 'keyDown') okForKeyboard = input.key;
       // Handed over after this event has been dealt with: acting on the page
       // from inside the handling of a key event stalls the key (as in pointer mode).
       if (input.type === 'keyDown')

@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
 - [2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader](#2026-12-20-versioned-profiles-an-index-per-format-a-range-of-versions-per-entry-a-tolerant-reader)
 - [2026-12-20: Crumpet Browser on Windows](#2026-12-20-crumpet-browser-on-windows)
 - [2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest](#2026-12-20-the-linux-test-rounds-fixes-the-desktops-keyboard-kept-away-kde-wallet-controllers-in-the-flatpak-youtubes-tv-seek-and-the-rest)
@@ -113,6 +114,31 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys
+
+Andrew: "there should be a button on the keyboard to make the keyboard go
+away". Shown a picture of it, and told that a mouse's click on the keyboard
+went to the page behind, he chose "Hide key, and all keys clickable".
+
+- **"hide" is the last key of the bottom row on every face**, in the corner
+  (the agent's proposal, in the picture Andrew chose from). "delete" is one
+  column wide instead of two to make the room, and reads "del".
+- **It does what Back does with the keyboard up** (2026-12-14, below), by the
+  same code: the keyboard goes, the cursor stays in the field, and an empty
+  search box is told Escape. OK held on it is one press: its repeats would
+  have pressed the field and brought the keyboard back. The same now holds
+  for "enter".
+- **A click on a key presses it, and the page hears nothing of it**
+  (assumption). Measured on 0.5.1 before the change: the click landed on the
+  page under the keyboard, the field lost the cursor, and the keyboard
+  stayed. The layer takes the click on the window before the page does, so a
+  site that closes its search box on a click beside it does not close it. A
+  click beside the keys, on the keyboard's edge, does nothing. A click made
+  up by a page's script is not a person's and types nothing.
+- **Not done:** holding the mouse button on "del" does not repeat, and a key
+  does not light up as the mouse passes over it: an idle mouse nobody can
+  see would light one for someone using a remote.
 
 ## 2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader
 
