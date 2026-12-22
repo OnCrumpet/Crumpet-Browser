@@ -347,6 +347,18 @@ describe('how this copy is updated, said in Settings', () => {
     expect(packagingOf({}, 'win32')).toBe('windows');
   });
 
+  it('is updated with the system only as the copy in the image of Crumpet OS', () => {
+    const own = 'NAME="Crumpet OS"\nID=crumpetos\nID_LIKE=arch\n';
+    const program = '/usr/lib/crumpet-browser/crumpet-browser';
+    expect(packagingOf({}, 'linux', { program, osRelease: own })).toBe('system');
+    expect(packagingOf({}, 'linux', { program: '/var/home/a/crumpet-browser', osRelease: own })).toBe('other');
+    expect(packagingOf({ FLATPAK_ID: 'x' }, 'linux', { program, osRelease: own })).toBe('flatpak');
+    expect(packagingOf({}, 'linux', { program, osRelease: 'ID=arch\n' })).toBe('other');
+    expect(packagingOf({}, 'linux', { program, osRelease: 'ID=x\nID_LIKE=crumpetos\n' })).toBe('other');
+    expect(howToUpdate('system', false)).toContain('part of this system and is updated with it');
+    expect(howToUpdate('system', false)).not.toContain('GitHub');
+  });
+
   it("says Windows' installer updates itself when it closes, and the zip never", () => {
     expect(howToUpdate('windows', true)).toContain('run when Crumpet Browser closes');
     expect(howToUpdate('windows', false)).toContain('download the new zip');

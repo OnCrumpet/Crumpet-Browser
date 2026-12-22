@@ -253,3 +253,12 @@ export function launchCommand(
   if (env['APPIMAGE']) return [env['APPIMAGE']];
   return packaged ? [execPath] : [execPath, appPath];
 }
+
+/** What a Linux system says it is (os-release), or nothing where there is no such file. */
+export function osRelease(file = '/etc/os-release'): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}

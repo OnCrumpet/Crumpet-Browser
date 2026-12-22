@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
 - [2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader](#2026-12-20-versioned-profiles-an-index-per-format-a-range-of-versions-per-entry-a-tolerant-reader)
@@ -115,6 +116,22 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
+
+**The Crumpet OS plan (2026-12-22)** builds Crumpet Browser into the system's
+read-only image, to be updated and rolled back with it, and has the browser
+leave updating itself to the system. The details are the agent's choices.
+
+- **Which copy:** the one whose program is under `/usr` on a system whose
+  os-release has `ID=crumpetos`. An AppImage or a Flatpak the person added there
+  updates as it does anywhere.
+- **It does not ask GitHub for new versions at all**, rather than ask and only
+  tell: the person could do nothing with the answer. One background request
+  fewer (rule 12). Settings says that it is updated with the system, and does
+  not offer the choice.
+- **Rule 14 then rests on Crumpet OS:** it has to release a new image promptly
+  for each new engine, since this copy cannot be newer than its image.
 
 ## 2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar
 
