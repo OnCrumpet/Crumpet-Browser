@@ -30,7 +30,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
   against the source and against the package; the unit tests (each entry
   below gives the counts of its day). The 68-site survey was last run at
   0.3.27.
-- **Android** (2026-12-20, branch `feature/android`, not released): a
+- **Android** (2026-12-20, brought up to 0.5.2 on 2026-12-22, not released): a
   first version on GeckoView, tried on the Lab's Google TV, Android TV,
   phone and tablet emulators; never on a real device (entry below).
 - **Never tested by anyone:** an ARM TV box; Kinoite with Plasma
@@ -52,6 +52,41 @@ the calendar in places** (the agent's slip; the commit dates are right).
   below), which has not been run in the real app.
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
+
+## 2026-12-22: main (0.5.2) brought into the Android version (not released)
+
+`feature/android` was 27 commits behind and conflicted in seven files. Both
+sides are kept. Android now has the on-screen keyboard's hide key and keys
+that a mouse can press; downloads, versioned profiles and the rest of 0.5.0
+to 0.5.2 need parts Android does not have yet (the entry of 2026-12-20
+lists them).
+
+**Found and fixed:**
+
+- The rule that a finger's press leaves Crumpet Browser's keyboard down was
+  in the shared layer, so a touch screen on Linux or Windows would have had
+  no keyboard at all. Only Android keeps to it now
+  (`LayerOptions.fingerKeyboard`); an end-to-end scenario holds the desktop
+  to it.
+- On a TV the menu beside a website was drawn at half size, with its
+  highlight in the wrong place, and on a phone held upright so were Home and
+  the menu. The half size was made for a phone before main measured the
+  screens by their shorter side (c1bd4b7, 2026-12-19); it is gone, and the
+  sizes and the highlight are right on both.
+
+**Verified:** `npm run check` (975 unit tests); the end-to-end suite from
+source under Xvfb, 943 checks, none failed (skipped there: the GNOME and
+KWallet keyrings); the Kotlin unit tests and the debug packages built. On
+the Lab's Android TV 16 emulator: an address typed by clicking the keys with
+a mouse; the hide key by the remote and by a finger; typing with the remote
+on Wikipedia; the menu beside a page, Back out of it, and Back to Home.
+On its Android 16 phone emulator: Home and the menu upright, the menu beside
+a page on its side, and the system's keyboard, alone, for a finger on the
+address field.
+
+**Not verified:** any real device; the ARM packages; the workflows' Android
+jobs, and the release job with three systems' packages together; video on
+Android after the merge.
 
 ## 2026-12-22: part of Crumpet OS (not released)
 

@@ -48,17 +48,7 @@ await writeFile(
   `${OUT}/screens.html`,
   html
     .replace(csp, `content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:"`)
-    .replace('<body></body>', '<body><script src="screens.js"></script></body>')
-    // The screens are measured in shares of the screen's height, for a TV. A
-    // phone held upright is over twice as tall as it is wide, and they came
-    // out twice too big for its width (seen 2026-12-20): drawn at half size there.
-    // The screen's own shape is asked as well as the view's: beside a website
-    // on a TV the menu's view is taller than wide too, and came out at half
-    // size, too small to read from a sofa (seen 2026-12-22).
-    .replace(
-      '</head>',
-      '<style>@media (orientation: portrait) and (max-device-aspect-ratio: 1/1) { html { zoom: 0.5; } }</style>\n</head>',
-    ),
+    .replace('<body></body>', '<body><script src="screens.js"></script></body>'),
 );
 
 await writeFile(
