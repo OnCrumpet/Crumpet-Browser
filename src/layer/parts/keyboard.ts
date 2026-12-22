@@ -22,8 +22,10 @@ export interface KeyboardPart {
   closeOsk: () => void;
   /** The shell says a click put the cursor in a text field inside a frame (or that it has left). */
   frameField: (field: { hint: string; top: number; bottom: number } | null) => void;
-  /** OK on the highlighted key: types it through the shell. */
+  /** OK on the highlighted key: types it through the shell, or puts the keyboard away. */
   pressOsk: () => void;
+  /** A real click at a place on the keyboard (view pixels): the highlight goes to the key there, and it is pressed. */
+  clickOsk: (x: number, y: number) => void;
 }
 
 export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 'frameTyping'> {
@@ -100,6 +102,11 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     drawOsk();
   };
   const pressOsk = (): void => {
+    if (osk.key.kind === 'hide') {
+      // Exactly what Back does with the keyboard up, the empty search box included.
+      core.shellBack();
+      return;
+    }
     // The field may have changed under the keyboard since it was opened: the
     // page moved the cursor on to the password, or turned the field into one.
     const into = deepActiveElement(core.doc);
@@ -125,5 +132,11 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     core.send({ kind: 'playerKey', key: name });
     if (key.kind === 'submit') closeOsk();
   };
-  return { osk, drawOsk, isSearchField, openOsk, closeOsk, frameField, pressOsk };
+  const clickOsk = (x: number, y: number): void => {
+    const at = core.oskOpen ? core.overlay.keyAt(x, y) : null;
+    if (!at || !osk.pointAt(at.row, at.index)) return;
+    drawOsk();
+    pressOsk();
+  };
+  return { osk, drawOsk, isSearchField, openOsk, closeOsk, frameField, pressOsk, clickOsk };
 }

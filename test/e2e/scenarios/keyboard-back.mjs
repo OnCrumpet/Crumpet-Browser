@@ -83,6 +83,109 @@ export default async function run() {
   );
 
   await scenario(
+    'the hide key, and the keyboard clicked with a mouse',
+    { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, press, click } = page;
+      const state = async () => [await page.keyboardShown(), await evaluate('document.activeElement?.id')];
+      const value = () => evaluate('document.getElementById("name").value');
+      await sleep(800);
+      await evaluate(`window.__heard = [];
+        for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick'])
+          window.addEventListener(t, () => __heard.push(t), true); 0`);
+      await press('ArrowDown', 300);
+      await press('Enter', 400);
+      for (let i = 0; i < 4; i++) await press('ArrowDown', 80);
+      for (let i = 0; i < 9; i++) await press('ArrowRight', 80);
+      await page.hold('Enter', 1300);
+      await sleep(400);
+      check('OK on hide, even held, puts the keyboard away; the cursor stays', await state(), [false, 'name']);
+      await press('Enter', 400);
+      check('OK on the field brings it back', await state(), [true, 'name']);
+      for (const word of ['c', 'a', 'shift', 'B', 'space', 'del', '!#?', '&'])
+        await click(await page.keyboardKey(word));
+      check('clicked keys type, change face and delete', await value(), 'caB&');
+      check('and the keyboard and the cursor stay', await state(), [true, 'name']);
+      const box = await page.keyboardBox();
+      const key = await page.keyboardKey('1');
+      await click({ x: box.left + 4, y: key.y });
+      check(
+        'a click beside the keys, on the keyboard, does nothing',
+        [await value(), ...(await state())],
+        ['caB&', true, 'name'],
+      );
+      await evaluate(`document.querySelector('longboard-overlay').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, clientX: ${key.x}, clientY: ${key.y} })); 0`);
+      await sleep(300);
+      check('a click the page made up types nothing', await value(), 'caB&');
+      await evaluate('__heard.length = 0; 0');
+      await click(await page.keyboardKey('hide'), 500);
+      check('hide clicked puts the keyboard away; the cursor stays', await state(), [false, 'name']);
+      check('the page heard none of it', await evaluate('__heard'), []);
+      await click({ x: key.x, y: key.y });
+      check("with the keyboard gone, a click there is the page's", (await evaluate('__heard')).includes('click'), true);
+    },
+  );
+
+  await scenario('the keyboard clicked with a mouse, on Home', {}, async (app) => {
+    const chrome = await app.chrome();
+    await until(
+      () => chrome.focused(),
+      (id) => id === 'go',
+    );
+    await chrome.press('Enter', 500);
+    for (const word of ['a', 'b']) await chrome.click(await chrome.keyboardKey(word));
+    check(
+      'clicked keys type in the address field',
+      [await chrome.evaluate('document.getElementById("address")?.value'), await chrome.keyboardShown()],
+      ['ab', true],
+    );
+    await chrome.click(await chrome.keyboardKey('hide'), 500);
+    check(
+      'hide clicked puts the keyboard away and leaves the field',
+      [await chrome.keyboardShown(), await chrome.evaluate('document.activeElement?.id')],
+      [false, 'address'],
+    );
+  });
+
+  await scenario(
+    "the keyboard for a frame's field: clicked, and hide held",
+    { url: `${site.origin}/frames.html` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/frames.html`);
+      const { evaluate, press, click } = page;
+      const typed = async () => (await evaluate('__frame.messages')).filter((m) => m.startsWith('typed ')).at(-1);
+      await sleep(1000);
+      await press('ArrowDown');
+      await press('ArrowDown');
+      await press('Enter', 900);
+      await press('ArrowLeft', 500);
+      await press('Enter', 900);
+      check('the keyboard is up for the field in the frame', await page.keyboardShown(), true);
+      for (const word of ['a', 'b']) await click(await page.keyboardKey(word), 600);
+      check(
+        'clicked keys type into it, and the keyboard stays',
+        [await typed(), await page.keyboardShown()],
+        ['typed ab', true],
+      );
+      await click(await page.keyboardKey('hide'), 700);
+      check(
+        "hide clicked puts it away, and the keys are the frame's",
+        [await page.keyboardShown(), await evaluate('document.activeElement?.id')],
+        [false, 'frame'],
+      );
+      await press('Enter', 900);
+      check('OK on the field brings it back', await page.keyboardShown(), true);
+      for (let i = 0; i < 4; i++) await press('ArrowDown', 120);
+      for (let i = 0; i < 9; i++) await press('ArrowRight', 120);
+      await page.hold('Enter', 1300);
+      await sleep(600);
+      check('OK held on hide puts it away, once', await page.keyboardShown(), false);
+    },
+  );
+
+  await scenario(
     "a desk keyboard's Alt+Left with the keyboard up",
     { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
     async (app) => {

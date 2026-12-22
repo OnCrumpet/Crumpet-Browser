@@ -291,6 +291,22 @@ async function attach(target) {
     toastText: () => overlay(({ cls, text }) => (/\btoast\b/.test(cls) && /\bshow\b/.test(cls) ? text() : undefined)),
     keyboardShown: async () =>
       (await overlay(({ cls }) => (/\bosk\b/.test(cls) ? /\bshow\b/.test(cls) : undefined))) === true,
+    /** The middle of the keyboard's key with this word on it (view pixels), or null. */
+    keyboardKey: async (word) => {
+      const id = await overlay(({ cls, node, text }) =>
+        /(^| )key( |$)/.test(cls) && text() === word ? node.nodeId : undefined,
+      );
+      if (!id) return null;
+      const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
+      const middle = (n) => model.border.filter((_, i) => i % 2 === n).reduce((a, b) => a + b, 0) / 4;
+      return { x: middle(0), y: middle(1) };
+    },
+    /** Clicks a place in the view as a mouse does. */
+    click: async ({ x, y }, wait = 300) => {
+      for (const type of ['mousePressed', 'mouseReleased'])
+        await cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      await sleep(wait);
+    },
     /** Where the on-screen pointer is drawn (page pixels), or null when pointer mode is off. */
     pointerAt,
     overlay,

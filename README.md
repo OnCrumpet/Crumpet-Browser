@@ -32,7 +32,8 @@ up per site.
 - **Streaming services play.** Protected video plays through the browser's
   standard component (Widevine), as it does in other browsers.
 - **An on-screen keyboard** comes up when you press OK on a text field, and
-  you can also type from your phone or speak.
+  you can also type from your phone or speak. Back, or its hide key, puts it
+  away.
 - **Any site can be an app.** Add a site to Home and to your TV's app list
   and it opens like one, with a full-screen loading screen in between.
 - **A pointer when you need one.** One button gives you an on-screen cursor
