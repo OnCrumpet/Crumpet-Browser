@@ -97,7 +97,7 @@ const CSS = `
   padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
 }
-.osk.show { display: grid; }
+.osk.show { display: grid; pointer-events: auto; }
 .osk.top { bottom: auto; top: 4vmin; }
 .osk .key {
   height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
@@ -125,6 +125,7 @@ export class Overlay {
   private readonly seekEl: HTMLElement;
   private readonly dlEl: HTMLElement;
   private readonly host: HTMLElement;
+  private readonly root: ShadowRoot;
   private target: Element | null = null;
   private toastTimer: number | undefined;
   private raf = 0;
@@ -180,6 +181,7 @@ export class Overlay {
     );
     doc.documentElement.append(host);
     this.host = host;
+    this.root = root;
     // Anything that scrolls may be carrying the target (a row, a list); the
     // page's own scrolling needs nothing, since the ring scrolls with it.
     doc.addEventListener(
@@ -339,6 +341,10 @@ export class Overlay {
       row.forEach((key, i) => {
         const el = this.doc.createElement('div');
         el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
+        el.dataset.row = String(r);
+        el.dataset.index = String(i);
+        el.setAttribute('role', 'button');
+        if (key.name) el.setAttribute('aria-label', key.name);
         el.style.gridColumn = `span ${key.span}`;
         el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : key.label;
         keys.push(el);
@@ -347,6 +353,13 @@ export class Overlay {
     this.oskEl.replaceChildren(...keys);
     this.oskEl.classList.toggle('top', dock === 'top');
     this.oskEl.classList.add('show');
+  }
+
+  /** Which key of the on-screen keyboard is drawn at a place in the view, or null (between two keys, or beside them). */
+  keyAt(x: number, y: number): { row: number; index: number } | null {
+    const at = this.root.elementFromPoint(x, y);
+    const key = at instanceof HTMLElement ? at.closest<HTMLElement>('.osk .key') : null;
+    return key ? { row: Number(key.dataset.row), index: Number(key.dataset.index) } : null;
   }
 
   /**

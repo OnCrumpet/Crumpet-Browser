@@ -8,6 +8,20 @@ import { HOST_TAG } from '../ui/overlay';
 import type { LayerCore } from './core';
 import { isTextEntry } from './core';
 
+/** Everything a press of a mouse or a finger is told as, kept from the page when it is on the on-screen keyboard. */
+const KEYBOARD_MOUSE = [
+  'pointerdown',
+  'pointerup',
+  'mousedown',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+  'touchstart',
+  'touchend',
+] as const;
+
 /** What this part adds for the other parts to use. */
 export interface InputPart {
   /** A key was pressed: turned into an action and carried out, or left to the site. */
@@ -109,7 +123,8 @@ export function createInput(core: LayerCore): InputPart {
     } finally {
       core.keyRepeat = undefined;
     }
-    if (action.type === 'back' && keyboardWasUp && !core.oskOpen) heldBack.closed(e.key);
+    // (OK on "hide" or "enter" too: its repeats would press the field, and bring the keyboard back.)
+    if ((action.type === 'back' || action.type === 'select') && keyboardWasUp && !core.oskOpen) heldBack.closed(e.key);
   };
   // (Its release is not listened for. A new press is known without it, and
   // the release of the Escape that Back sends an empty search box would end
@@ -180,6 +195,19 @@ export function createInput(core: LayerCore): InputPart {
     if (Date.now() - core.lastPressAt < core.PRESS_ANSWER_MS && !core.oskOpen && !core.keyboardBarred(el))
       core.openOsk(el);
   };
+  // A mouse, an air remote or a finger on the on-screen keyboard. The
+  // keyboard is the only thing of the layer's that can be clicked, so
+  // whatever lands on the layer's own element is for it. The page hears
+  // none of it: a click it took for one beside its search box would close
+  // the box. The field keeps the cursor. A click the page made up is not a
+  // person's, and types nothing.
+  const onKeyboardMouse = (e: Event): void => {
+    if (!e.isTrusted || !(e.target instanceof Element) || !e.target.matches(HOST_TAG)) return;
+    e.stopImmediatePropagation();
+    if (e.type === 'mousedown' || e.type === 'contextmenu') e.preventDefault();
+    if (e.type === 'click' && e instanceof MouseEvent) core.clickOsk(e.clientX, e.clientY);
+  };
+  for (const type of KEYBOARD_MOUSE) core.view.addEventListener(type, onKeyboardMouse, true);
   const onMouseDown = (e: MouseEvent): void => {
     if (e.isTrusted) core.lastPressAt = Date.now();
   };
