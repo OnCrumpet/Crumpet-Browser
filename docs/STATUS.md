@@ -50,6 +50,14 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-22: part of Crumpet OS (not released)
+
+Built into the image of Crumpet OS, Crumpet Browser no longer looks for new
+versions of its own, and Settings says that the system's updates bring them.
+Reasons are in DECISIONS, 2026-12-22. **Verified:** the rule that tells such a
+copy apart, by unit tests. **Not verified:** the Settings page and a start inside
+a real Crumpet OS image.
+
 ## 2026-12-22: downloads reach Downloads, with a progress bar (0.5.2)
 
 Andrew: a tar.gz "crashed, and didnt download the item" on his Fedora

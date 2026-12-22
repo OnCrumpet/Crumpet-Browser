@@ -106,6 +106,13 @@ export function extensionsPage(st: Settings): Node[] {
 /** New versions: the version running, and whether newer ones are installed, announced or not looked for. */
 export function updatesPage(st: Settings, s: ChromeState): Node[] {
   const u = st.update;
+  if (u.withSystem)
+    return [
+      heading('New versions', 'update'),
+      el('p', { cls: 'lead', text: `This is version ${s.version}.` }),
+      note(u.howTo),
+      back(),
+    ];
   const words = {
     install: u.canInstall ? 'installed by themselves' : 'looked for, and you are told',
     tell: 'looked for, and you are told',

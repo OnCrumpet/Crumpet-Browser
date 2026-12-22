@@ -41,7 +41,7 @@ import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
-import { dataFolder } from '../platform';
+import { dataFolder, osRelease } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
@@ -447,6 +447,10 @@ async function main(): Promise<void> {
 
   // New versions (shared/update.ts). `--updates=` points a scripted run at a release feed of its own.
   const feed = value('updates') ?? RELEASE_FEED;
+  const packaging = packagingOf(process.env, process.platform, {
+    program: process.execPath,
+    osRelease: osRelease(),
+  });
   const updater = new Updater({
     current: app.getVersion(),
     feed,
@@ -577,7 +581,8 @@ async function main(): Promise<void> {
         words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),
         mode: updateMode(config.updates),
         canInstall: updater.canInstall(),
-        howTo: howToUpdate(packagingOf(process.env, process.platform), updater.canInstall()),
+        withSystem: packaging === 'system',
+        howTo: howToUpdate(packaging, updater.canInstall()),
       }),
       lookForUpdate: () => lookForUpdate(true),
     },
@@ -651,6 +656,8 @@ async function main(): Promise<void> {
   // whether a day has passed. A scripted run looks only when pointed at a
   // release feed of its own.
   const lookForUpdate = (force = false): Promise<UpdateState> => {
+    // Part of the system's image: its updates bring the newer version.
+    if (packaging === 'system') return Promise.resolve(updater.state);
     const mode = updateMode(config.updates);
     if (mode === 'off' || (options.automation && !value('updates'))) return Promise.resolve(updater.state);
     return updater.check(mode === 'install', force);

@@ -189,17 +189,25 @@ export function updateWords(current: string, state: UpdateState, mode: UpdateMod
 }
 
 /** How this copy was installed, as far as updating it goes. */
-export type Packaging = 'appimage' | 'flatpak' | 'windows' | 'other';
+export type Packaging = 'appimage' | 'flatpak' | 'windows' | 'system' | 'other';
 
 /**
  * From the environment the package starts the program with: Flatpak names
  * its app, an AppImage its own file. On Windows the installer and the zip
  * are told apart by whether the copy can install (its uninstaller is beside it).
+ * `here` is the program's own file and the system's os-release: on Crumpet OS
+ * the copy under /usr is part of the system's read-only image, which is
+ * replaced whole; one the person added is not.
  */
-export function packagingOf(env: { FLATPAK_ID?: string; APPIMAGE?: string }, platform: string): Packaging {
+export function packagingOf(
+  env: { FLATPAK_ID?: string; APPIMAGE?: string },
+  platform: string,
+  here: { program: string; osRelease: string } = { program: '', osRelease: '' },
+): Packaging {
   if (platform === 'win32') return 'windows';
   if (env.FLATPAK_ID) return 'flatpak';
   if (env.APPIMAGE) return 'appimage';
+  if (here.program.startsWith('/usr/') && /^ID=["']?crumpetos["']?\s*$/m.test(here.osRelease)) return 'system';
   return 'other';
 }
 
@@ -210,6 +218,8 @@ export function packagingOf(env: { FLATPAK_ID?: string; APPIMAGE?: string }, pla
  * 2026-12-19: its origin is a remote with no address, switched off).
  */
 export function howToUpdate(packaging: Packaging, canInstall: boolean): string {
+  if (packaging === 'system')
+    return 'Crumpet Browser is part of this system and is updated with it. It does not look for new versions of its own.';
   const ask = 'Once a day Crumpet Browser asks GitHub whether there is a newer release.';
   if (packaging === 'appimage' && canInstall)
     return `${ask} A new one is downloaded, checked against the checksum the release states, and used from the next start.`;

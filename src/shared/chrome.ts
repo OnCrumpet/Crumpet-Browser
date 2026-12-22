@@ -177,8 +177,14 @@ export interface ChromeState {
      * next start (`on`) and in this one (`now`). Null where Crumpet Browser cannot choose.
      */
     keyring: { on: boolean; now: boolean } | null;
-    /** New versions: where things stand, the setting, and whether this copy can replace itself. */
-    update: { words: string; mode: 'install' | 'tell' | 'off'; canInstall: boolean; howTo: string };
+    /** New versions: where things stand, the setting, and whether this copy can replace itself. `withSystem`: the system's updates bring them. */
+    update: {
+      words: string;
+      mode: 'install' | 'tell' | 'off';
+      canInstall: boolean;
+      withSystem: boolean;
+      howTo: string;
+    };
     /** The parental lock, when a PIN is set. */
     lock: { homeOnly: boolean } | null;
     doNotTrack: boolean;
