@@ -636,7 +636,7 @@ describe('focus zoom', () => {
     Object.defineProperty(window, 'innerWidth', { value: 960, configurable: true });
     Object.defineProperty(window, 'innerHeight', { value: 540, configurable: true });
     document.body.innerHTML =
-      card('small', 0, 0) +
+      card('small', 0, 0, 'style="display:block"') +
       '<a href="#" id="banner" data-rect="0,100,960,300">x</a>' +
       '<input id="field" type="search" data-rect="0,420,200,40">';
   });
