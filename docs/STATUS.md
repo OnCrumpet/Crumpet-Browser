@@ -50,6 +50,21 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-22: typing from a phone reaches sign-ins in frames, and a phone key (not released)
+
+Text from a phone was refused in any field inside a frame, tv.apple.com's
+sign-in among them. It arrives now, and the on-screen keyboard has a "phone"
+key that shows the code. Reasons are in DECISIONS, 2026-12-22. **Verified:** the
+end-to-end scenarios in `phone.mjs`, on invented pages; and on the live site's
+email field, signed out, in a Kinoite Bigscreen virtual machine, reached with
+the arrows, with a scripted stand-in for the phone. **Not verified:** a real
+phone, a real remote, the live password step (Hard rule 10), speech into a
+frame, and on the live site a field clicked with the pointer after its fix.
+**Seen and left alone:** a mouse's single click on a field in a frame from
+another site did not keep the cursor on the live site, and a mouse's click on
+the on-screen keyboard does nothing while the page shows a modal dialog. The
+remote's arrows and OK work in both.
+
 ## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
 
 Andrew's photo: on tv.apple.com's password step the on-screen keyboard was

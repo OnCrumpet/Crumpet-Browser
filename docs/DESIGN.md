@@ -143,7 +143,8 @@ An on-screen keyboard, plus any real keyboard that is plugged in **[Decision,
 2026-11-18]**.
 
 **From a phone** **[Decision, Andrew, 2026-11-19; the shape is the agent's
-assumption]**. The menu's "Type from a phone" shows a code. A phone on the
+assumption]**. The menu's "Type from a phone", or the on-screen keyboard's
+"phone" key, shows a code. A phone on the
 same home network that scans it gets a page with a text box, Send, Delete
 and Enter, and the arrows, OK, Back, Menu and Play. What is sent goes into
 the text field selected on the TV; with none selected the TV says to choose

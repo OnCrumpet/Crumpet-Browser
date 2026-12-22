@@ -167,6 +167,15 @@ export function startLayer(deps: LayerDeps): Layer {
         // pressed on it moments before), which is not the person asking.
         core.lastPressAt = 0;
       }
+      // Back from the code for a phone. The keyboard comes up again for the field in the frame; if it does
+      // not, because the field has gone or the menu was opened instead, the frame does not keep the keys.
+      const held = core.frameHeld;
+      if (on === true && held)
+        core.view.setTimeout(() => {
+          if (core.frameHeld !== held) return;
+          core.frameHeld = null;
+          if (!core.pointerOn && !core.frameInside && core.doc.activeElement === held) held.blur();
+        }, 1500);
     },
     dropHighlight: () => core.nav.clear(),
     takeHighlight: (stay) => {

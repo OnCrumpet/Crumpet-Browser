@@ -38,6 +38,10 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'close':
         core.capturing = null;
+        if (core.panel === 'phone') {
+          core.closePhone();
+          break;
+        }
         if (
           core.panelBack &&
           (core.panel === 'about' || core.panel === 'tabs' || core.panel === 'history' || core.panel === 'downloads')
@@ -268,21 +272,11 @@ export function createMenu(core: Core): MenuPart {
         core.speak();
         break;
       case 'phone':
-        // `--phone-at=` is for a scripted run on a machine with no network: this machine's own address.
-        void core.phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
-          if (core.win.isDestroyed()) return;
-          if (!ok) {
-            core.notify('Typing from a phone needs this machine to be on your home network');
-            return;
-          }
-          core.panel = 'phone';
-          core.layout();
-        });
+        core.showPhone(null);
         break;
       case 'phoneOff':
         core.phone.stop();
-        core.panel = null;
-        core.layout();
+        core.closePhone();
         core.notify('Typing from a phone is off');
         break;
       case 'savePassword': {

@@ -52,7 +52,13 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
     // Not while the keyboard is typing into a frame of the dialog: taking
     // the highlight there takes the cursor out of the field. (Seen on a
     // film service's sign-in prompt: the keyboard closed as it opened.)
-    if (!core.frameTyping && !core.frameInside && !core.frameAsked && (!f || !deepContains(dialog, f))) {
+    if (
+      !core.frameTyping &&
+      !core.frameHeld &&
+      !core.frameInside &&
+      !core.frameAsked &&
+      (!f || !deepContains(dialog, f))
+    ) {
       beforeDialog = f;
       met.add(dialog);
       goIn(dialog);
@@ -63,7 +69,7 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
       // selects the x again rather than having the selection start on play
       // or resume".)
       met.add(dialog);
-      if (f && pass?.(f) && !core.frameTyping && !core.frameInside && !core.frameAsked) {
+      if (f && pass?.(f) && !core.frameTyping && !core.frameHeld && !core.frameInside && !core.frameAsked) {
         beforeDialog ??= opener;
         goIn(dialog);
       }
