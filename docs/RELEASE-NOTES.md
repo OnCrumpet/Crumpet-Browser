@@ -3,6 +3,30 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.5.2:
+
+- **Downloads in the Flatpak reach your Downloads folder.** Before, the
+  Flatpak had no access to that folder: a file it said was saved was only in
+  memory, and gone when Crumpet Browser closed. It may now write to Downloads,
+  and to no other new folder. The Flatpak does not update itself: take the
+  new file from this page and install it over the old one.
+
+- **Saving a large file no longer freezes the browser.** A download of a few
+  gigabytes could stop everything for many seconds at the end, and then fail.
+
+- **You can see how far a download has got.** A small card says when one
+  starts and when it is saved, a thin line along the bottom shows how far it
+  is in between, and Menu, Downloads has a bar for each file.
+
+- **A file that cannot be saved is not lost at once.** Crumpet Browser says
+  why, keeps the file until you close it, and Menu, Downloads can try again.
+
+- **The on-screen keyboard has a "hide" key**, the last in the bottom row. It
+  puts the keyboard away and leaves the cursor in the field, as Back does.
+
+- **The on-screen keyboard's keys can be clicked with a mouse.** Before, a
+  click on a key went to the page behind it.
+
 New in 0.5.1:
 
 - **A new site profile never breaks an older copy.** The reviewed site

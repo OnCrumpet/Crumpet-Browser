@@ -198,8 +198,11 @@ meant for something else.
   folder under a name that writes over nothing. Crumpet Browser never opens or
   runs a downloaded file. While the question is up, what arrives is held in
   a folder of Crumpet Browser's own and deleted if the answer is no. The menu's
-  Downloads entry lists the downloads of this run, how far each has got,
-  and can cancel one.
+  Downloads entry lists the downloads of this run with a bar for how far
+  each has got, and can cancel one. A card shows for five seconds when a
+  download starts and when it is saved, with a line along the bottom in
+  between. A file that cannot be saved is kept until Crumpet Browser closes,
+  with the reason, and the same entry can try again (2026-12-22).
 
 ### 4.8 Settings **[Decision, 2026-11-18; the contents are the agent's assumption]**
 

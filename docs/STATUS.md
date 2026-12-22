@@ -50,7 +50,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
-## 2026-12-22: downloads reach Downloads, with a progress bar (not released)
+## 2026-12-22: downloads reach Downloads, with a progress bar (0.5.2)
 
 Andrew: a tar.gz "crashed, and didnt download the item" on his Fedora
 Kinoite N97; and "We also need to add a download progress bar". Reasons and
@@ -80,7 +80,7 @@ trying again in the Flatpak after a failed save (end-to-end from source
 only); the line hiding over a full-screen video; closing during a save;
 Windows; ARM.
 
-## 2026-12-22: a hide key on the on-screen keyboard, and its keys clicked with a mouse (not released)
+## 2026-12-22: a hide key on the on-screen keyboard, and its keys clicked with a mouse (0.5.2)
 
 Asked for by Andrew; DECISIONS, 2026-12-22. "hide" is the last key of the
 bottom row and does what Back does; every key can be clicked with a mouse.
@@ -91,8 +91,7 @@ another site; pictures looked at in 1920x1080 and 1280x800.
 **Not verified:** Andrew's Kinoite box, a real remote, an air remote or a
 touch screen, Wayland, Windows, and a live site. KDE Wallet's scenarios and
 those for the desktop's media controls were skipped on the test machine.
-**To do at the release:** `site/images/keyboard.png` shows the keyboard
-without the key.
+`site/images/keyboard.png` was taken again for 0.5.2, with the key.
 
 ## 2026-12-20: versioned profiles (branch `feature/versioned-profiles`; not pushed, not released)
 
