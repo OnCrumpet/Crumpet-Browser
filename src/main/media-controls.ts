@@ -4,17 +4,31 @@
 // engine's). Shown to the desktop from the first video played; each call
 // becomes what the same key does in the window, in the page in front.
 // Local only: the session's own bus, nothing leaves the machine.
-import { app } from 'electron';
+import { app, type BaseWindow } from 'electron';
 import { openBus, type Bus } from './dbus';
-import { MPRIS_NAME, MPRIS_PATH, PLAYER_IFACE, mediaAnswer, mediaProperties, type MediaAsk } from '../shared/mpris';
+import {
+  MPRIS_NAME,
+  MPRIS_PATH,
+  PLAYER_IFACE,
+  appCommandAsk,
+  mediaAnswer,
+  mediaProperties,
+  type MediaAsk,
+} from '../shared/mpris';
 
 /**
- * Before the engine starts: its own media controls are switched off, so
- * that the desktop has one player to send the keys to, and it is this one.
- * Linux only; elsewhere the engine's are left as they are.
+ * Before the engine starts: its own media controls are switched off. On
+ * Linux so that the desktop has one player to send the keys to, and it is
+ * this one. On Windows too, where the engine's entry in Windows' media
+ * controls could never act: the moment another program (or the media
+ * controls themselves) comes in front, the page is paused, muted and frozen
+ * (browser/away.ts), and in front the keys reach the page as keys either
+ * way (measured 2026-12-20 on Windows 11, DECISIONS). The entry also showed
+ * the page's own title, where Linux shows only the site's name. Elsewhere
+ * the engine's are left as they are.
  */
 export function engineMediaKeysOff(): void {
-  if (process.platform !== 'linux') return;
+  if (process.platform !== 'linux' && process.platform !== 'win32') return;
   const was = app.commandLine.getSwitchValue('disable-features');
   app.commandLine.appendSwitch('disable-features', [was, 'HardwareMediaKeyHandling'].filter(Boolean).join(','));
 }
@@ -94,4 +108,24 @@ export function startMediaControls(ask: (what: MediaAsk) => void): MediaControls
       changed();
     },
   };
+}
+
+/**
+ * Windows: a remote's or keyboard's fast forward and rewind have no key of
+ * their own there; Windows hands them to the window in front as "app
+ * commands" (WM_APPCOMMAND), which never reach the page as keys. Each is
+ * turned into what the same key does on Linux (shared/mpris.ts,
+ * `appCommandAsk`). The keys that do arrive as keys (play/pause, next,
+ * previous, stop) are left to the page's keys, so none acts twice
+ * (measured 2026-12-20 on Windows 11 by sending the keys and the commands
+ * to the window: each acted once).
+ */
+export function windowMediaCommands(win: BaseWindow, ask: (what: MediaAsk) => void): void {
+  if (process.platform !== 'win32') return;
+  win.on('app-command', (event, command) => {
+    const what = appCommandAsk(command);
+    if (!what) return;
+    event.preventDefault();
+    ask(what);
+  });
 }

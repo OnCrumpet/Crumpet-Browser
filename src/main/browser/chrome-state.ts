@@ -13,9 +13,9 @@ import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
 import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
-import { sizeText, progressText } from '../../shared/downloads';
+import { shareOf, sizeText, underWayText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
-import { launcherFolder, removableFolders } from '../../platform';
+import { appListName, hasAppList, removableFolders } from '../../platform';
 import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
@@ -180,7 +180,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             return { on, note, locked: false };
           })(core.pageSite()),
           app: ((a) => (a ? { id: a.id, name: a.name } : null))(appFor(core.apps, core.page.getURL())),
-          canAddToAppList: launcherFolder() !== null,
+          canAddToAppList: hasAppList(),
+          appListName: appListName(),
         }
       : null,
     settings:
@@ -212,6 +213,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             },
             catalogue: core.config.catalogue !== false,
             profiles: core.deps.profiles.count,
+            betterInNewer: core.deps.profiles.betterInNewer,
             hardwareDecode: core.config.hardwareDecode === true,
             neverAsk: core.config.neverAsk ?? [],
             askable: NEVER_ASKABLE.map((name) => ({ name, words: ASKABLE[name] })),
@@ -249,6 +251,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             hideLocalAddress: core.config.hideLocalAddress === true,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
+            openAtLogin: process.platform === 'win32' ? core.config.openAtLogin === true : null,
             clearOnExit: core.config.clearOnExit === true,
             history: core.config.history !== false,
             keepTabs: core.config.keepTabs !== false,
@@ -291,7 +294,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       id: d.id,
       name: d.name,
       state: d.state === 'asking' ? ('going' as const) : d.state,
-      progress: d.state === 'going' ? progressText(d.item.getReceivedBytes(), d.item.getTotalBytes()) : '',
+      ...((now) => ({
+        progress: now ? underWayText(now) : '',
+        share: now ? shareOf(now.received, now.total) : null,
+      }))(core.underWay(d)),
     })),
     pastDownloads: core.pastDownloads().map((d) => d.name),
     edit: !core.edit

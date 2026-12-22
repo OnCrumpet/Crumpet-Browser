@@ -24,6 +24,17 @@ export function generalPage(st: Settings): Node[] {
       chevron: true,
       sub: 'Takes effect the next time it starts',
     }),
+    ...(st.openAtLogin === null
+      ? []
+      : [
+          flip(
+            'set-login',
+            'Open when Windows starts',
+            st.openAtLogin,
+            set('openAtLogin', st.openAtLogin ? null : true),
+            'Full screen, as soon as you sign in to Windows',
+          ),
+        ]),
     ...(st.canSuggest
       ? [
           flip(

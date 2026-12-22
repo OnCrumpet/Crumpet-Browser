@@ -3,7 +3,7 @@ import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
-import { button, el, heading, icon, note, row } from '../parts';
+import { button, el, heading, icon, note, progressBar, row } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 
@@ -234,11 +234,20 @@ export function historyPanel(s: ChromeState): Node[] {
 
 /** What was downloaded in this run and how each one went. Crumpet Browser does not open the files. */
 export function downloadsPanel(s: ChromeState): Node[] {
-  const said = { saved: 'Saved', cancelled: 'Cancelled', failed: 'Failed' } as const;
+  const said = { saved: 'Saved', unsaved: 'Not saved', cancelled: 'Cancelled', failed: 'Failed' } as const;
   const items: Node[] = [heading('Downloads', 'download')];
   for (const d of s.downloads) {
-    items.push(note(`${d.name}: ${d.state === 'going' ? d.progress : said[d.state]}`));
-    if (d.state === 'going')
+    const going = d.state === 'going' || d.state === 'saving';
+    items.push(note(`${d.name}: ${going ? d.progress : said[d.state as keyof typeof said]}`));
+    if (going && d.share !== null) items.push(progressBar(d.name, d.progress, d.share));
+    if (d.state === 'unsaved')
+      items.push(
+        row(`dl-save-${d.id}`, `Try to save ${d.name} again`, () => tell({ kind: 'saveDownload', id: d.id }), {
+          icon: 'download',
+          sub: 'Kept until Crumpet Browser closes. Settings has the folder',
+        }),
+      );
+    if (going)
       items.push(
         row(`dl-cancel-${d.id}`, `Cancel ${d.name}`, () => tell({ kind: 'cancelDownload', id: d.id }), {
           icon: 'close',

@@ -8,7 +8,7 @@ import {
   errorMessage,
   type BusMessage,
 } from '../src/shared/dbus-wire';
-import { MPRIS_PATH, PLAYER_IFACE, ROOT_IFACE, mediaAnswer, mediaProperties } from '../src/shared/mpris';
+import { MPRIS_PATH, PLAYER_IFACE, ROOT_IFACE, appCommandAsk, mediaAnswer, mediaProperties } from '../src/shared/mpris';
 
 const playing = { playing: true, title: 'video.example' };
 const paused = { playing: false, title: 'video.example' };
@@ -99,5 +99,17 @@ describe("the desktop's media controls", () => {
       ]),
     )!.message;
     expect([sig.type, sig.member, sig.body[0]]).toEqual([4, 'PropertiesChanged', PLAYER_IFACE]);
+  });
+});
+
+describe("Windows' app commands", () => {
+  it('turn fast forward and rewind into skips, as the keys are on Linux', () => {
+    expect(appCommandAsk('media-fast-forward')).toBe('skipForward');
+    expect(appCommandAsk('media-rewind')).toBe('skipBack');
+  });
+  it('leave alone the ones that arrive as keys as well, so none is acted on twice', () => {
+    for (const both of ['media-play-pause', 'media-nexttrack', 'media-previoustrack', 'media-stop', 'browser-backward'])
+      expect(appCommandAsk(both)).toBeNull();
+    expect(appCommandAsk('')).toBeNull();
   });
 });

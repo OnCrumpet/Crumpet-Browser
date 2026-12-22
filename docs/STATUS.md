@@ -14,6 +14,9 @@ the calendar in places** (the agent's slip; the commit dates are right).
   itself, and from now on only to a file whose build record holds), a
   Flatpak file and tar.gz, with checksums, a build attestation and the
   build record attached. Releases are made only at Andrew's word.
+- **Windows (branch `feature/windows`, 2026-12-20, not released):** an
+  installer and a zip for x64 and arm64, tried on a Windows 11 VM (entry
+  below). VMP signing and code signing wait for Andrew's accounts.
 - **Tested by Andrew at his TV with a remote:** general browsing, and a
   number of well-known services signed in. His reports are answered up to
   0.3.33 (Netflix's player, pop-ups, menus and rows, and a remote's fast
@@ -49,6 +52,157 @@ the calendar in places** (the agent's slip; the commit dates are right).
   below), which has not been run in the real app.
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
+
+## 2026-12-22: part of Crumpet OS (not released)
+
+Built into the image of Crumpet OS, Crumpet Browser no longer looks for new
+versions of its own, and Settings says that the system's updates bring them.
+Reasons are in DECISIONS, 2026-12-22. **Verified:** the rule that tells such a
+copy apart, by unit tests. **Not verified:** the Settings page and a start inside
+a real Crumpet OS image.
+
+## 2026-12-22: downloads reach Downloads, with a progress bar (0.5.2)
+
+Andrew: a tar.gz "crashed, and didnt download the item" on his Fedora
+Kinoite N97; and "We also need to add a download progress bar". Reasons and
+the agent's choices are in DECISIONS, 2026-12-22.
+
+**Found in the released 0.5.1 Flatpak (Kinoite and Bigscreen VM):** it had no
+access to Downloads, so a file it called saved was in memory only and gone
+when it closed; and saving a 3 GB file froze the browser for about 11
+seconds, then failed and deleted it. No crash of the program was ever
+reproduced. That the freeze is what Andrew saw, and that he runs the
+Flatpak, are guesses.
+
+**Changed:** the Flatpak may write to Downloads; saving no longer blocks the
+browser; a file that cannot be saved is kept until the browser closes, with
+the reason and a way to try again; a card when a download starts and when it
+is saved, a thin line in between, and a bar in Menu, Downloads.
+
+**Verified:** `npm run check`; the end-to-end suite from source under Xvfb,
+no failures (skipped there: desktop media controls, the GNOME and KWallet
+keyrings, the window-name check). A Flatpak built from this branch on that
+VM: 400 MB and 3 GB files arrived whole in Downloads, with no wait longer
+than 0.04 seconds; with the permission taken away, it said the file was not
+saved and offered to try again; the card, line, bar and list seen.
+
+**Not verified:** Andrew's N97; the instant copy on btrfs (the VM is ext4);
+trying again in the Flatpak after a failed save (end-to-end from source
+only); the line hiding over a full-screen video; closing during a save;
+Windows; ARM.
+
+## 2026-12-22: a hide key on the on-screen keyboard, and its keys clicked with a mouse (0.5.2)
+
+Asked for by Andrew; DECISIONS, 2026-12-22. "hide" is the last key of the
+bottom row and does what Back does; every key can be clicked with a mouse.
+
+**Verified:** `npm run check`; the end-to-end suite on Linux (X11) against the
+source, with new scenarios on a page, on Home and for a field in a frame from
+another site; pictures looked at in 1920x1080 and 1280x800.
+**Not verified:** Andrew's Kinoite box, a real remote, an air remote or a
+touch screen, Wayland, Windows, and a live site. KDE Wallet's scenarios and
+those for the desktop's media controls were skipped on the test machine.
+`site/images/keyboard.png` was taken again for 0.5.2, with the key.
+
+## 2026-12-20: versioned profiles (branch `feature/versioned-profiles`; not pushed, not released)
+
+Andrew approved the scheme ("Go ahead"); it is written in
+`docs/VERSIONING.md`, and the agent's own choices in DECISIONS, 2026-12-20.
+
+**Changed:** the catalogue is read from `index-v2.json`, each entry with a
+range of versions; a copy takes the newest entry meant for it; a profile
+that cannot be fetched or read is skipped alone and its copy from before
+kept; reviewed catalogue profiles are read tolerantly (optional keys this
+version cannot read are left out); Settings, Profiles and apps, names the
+sites a newer version supports better. In the profiles repository, branch
+`versioned-index`: `index-v2.json`, YouTube 1.3.0 in it only, and a check of
+both indexes with each supported release's own code.
+
+**Verified:** `npm run check` (unit tests included); the end-to-end suite
+under Xvfb, 919 checks passed and one failed in the full run ("once the
+presses stop, its play key takes the video there", the preview scenario),
+which then passed alone 3 times of 3; the new scenario passed in both runs.
+The profiles repository's release check passes against v0.4.4, v0.5.0,
+`main` and this branch read as 0.5.1, and fails as it should with YouTube
+1.3.0 put in `profile.json` (0.4.4 refuses it).
+
+**Not verified:** a real copy of 0.4.4 or 0.5.0 fetching the published
+indexes (their code was run, not their packages); this branch against the
+real GitHub address (nothing is published there yet). **Waits for Andrew:**
+how Hard rule 7 reads now (DECISIONS); merging `versioned-index`, only after
+0.5.1 is released, with `v0.5.1` added to its `releases.json`.
+
+## 2026-12-20: Windows (branch `feature/windows`, on `remote-seeking`; not pushed, not released)
+
+Andrew: "Lets get crumpet browser with windows and android support too
+for android / google tvs, windows htpcs and handhelds, etc". This is the
+Windows part; what was decided and measured is in DECISIONS, 2026-12-20.
+
+**Changed:** an installer (for the person alone, no administrator) and a
+zip for Windows x64 and arm64, built by new `windows` jobs in "Build
+packages" and "Release"; VMP signing as one step that runs only when the
+EVS account is in the secrets; data in the local settings folder; web apps
+in the Start menu; fast forward and rewind from Windows' app commands; the
+engine's media keys off on Windows as on Linux; the installed copy updates
+itself by running the next installer, checked as an AppImage is, when it
+closes; "Open when Windows starts" in Settings; unit tests that pass on
+Windows too.
+
+**Tried for real** on a Lab VM, Windows 11 Enterprise (build 26100, the
+VM's own; 4 cores, 8 GB, through the VPN), with the x64 installer built on
+that VM from this branch (`npm ci`, `npm run check`, `electron-builder
+--win --x64`). Pictures: `/persist/claude/test-runs/2026-12-20-browser-windows/`.
+
+| What | Result |
+|---|---|
+| `npm run check` on Windows | typecheck, lint, layout and 907 unit tests pass (after the fixes in 71421e2); the rule check needs a git checkout, which CI has. Under load two tests that write files timed out once and passed alone |
+| Building the packages | installer 129 MB and zip 163 MB; fuses, then "no code signing certificate configured", then "VMP: no EVS account in the environment" in that order |
+| Opening the downloaded installer | "The publisher could not be verified … Unknown Publisher": Run. It installs to `%LOCALAPPDATA%\Programs\crumpet-browser` with Start menu and desktop shortcuts, and opens Crumpet Browser full screen on Home. With Defender scanning, the install took about 8 minutes on this busy VM |
+| First start | Home; the data folder in `%LOCALAPPDATA%\crumpet-browser`, nothing in the roaming one; the Widevine CDM 4.10.3112.0 fetched by the component updater; the update check made (nothing newer than 0.4.4) |
+| Remote and keyboard | the arrows move the highlight on Home, the on-screen keyboard and a site (video.blender.org); OK opens and fills the screen with a player; a plugged-in keyboard types |
+| Seeking (video.blender.org, full screen) | hold Right 1.6 s: the indicator at once ("+1:00, 5:02 / 14:17"), landed +2:40; hold 3 s: +6 min |
+| Media keys, Crumpet Browser in front | ⏯ one play or pause; ⏭ ⏮ ±10 s; fast forward and rewind ±10 s (new). Measured with listeners on the video, sent by script |
+| Media keys, another program in front | nothing, by design: the page is paused, muted and frozen (away.ts) |
+| Windows' media controls | with the engine's keys on, an entry with the page's title and no program name; with them off (as built), none |
+| A controller (virtual Xbox 360 pad, ViGEmBus 1.22, `vgamepad`) | seen as "Xbox 360 Controller (XInput STANDARD GAMEPAD)", standard mapping; D-pad moves the highlight and X plays when the pad stays connected. Found: a pad first installed while the app ran needs a restart; a pad reconnected within a run is seen but its presses are not. Its seek buttons (LB, RB) did not seek in the one try on a page's player bar |
+| Connecting the pad | Windows tried to open the Game Bar (`ms-gamebar` link) and took the screen; not Crumpet Browser's, but it is what a pad's Xbox button does on a handheld |
+| Kept passwords | the engine's key is protected by DPAPI (`os_crypt.encrypted_key` starts "DPAPI"); Settings shows Passwords. No password was saved (rule 10) |
+| "Open when Windows starts" | the switch, by the remote, wrote `openAtLogin` and Windows' login item (`HKCU\…\Run`, `io.github.oncrumpet.browser`); after a restart, Windows opened Crumpet Browser full screen on Home 18 s after signing in |
+| Adding a site as an app | the panel says "Also in the Start menu"; the first try said it "could not be put in the Start menu": Electron's `replace` needs a shortcut already there. Fixed in fefd88c (`create`) |
+| The installer run as an update (`/S --updated --force-run`, as the updater runs it) | installed silently over the copy, kept the shortcuts, and opened Crumpet Browser again |
+| A web app's Start menu shortcut, after fefd88c | "Recently added - Blender Video.lnk" in "Crumpet Browser apps", target the installed program with `--app=video-blender-org`, the site's picture as its icon; opening it brought the running window to that app. Windows' search had not indexed it after a few minutes |
+| Uninstalling (Windows' own uninstaller, with the program running) | "Crumpet Browser is running. Click OK to close it", then the program folder and both shortcuts went and the data folder stayed. Found: the login item and the web apps' folder stayed; a1655bf removes them on uninstalling (not on an update). With it, installed again and uninstalled silently: login item, program folder, shortcuts and the web apps' folder gone, the data folder kept |
+
+**Run on Linux:** `npm run check` (907 unit tests in 61 files, type check,
+lint, layout, build, rule check: pass). The whole of `npm run e2e` on a
+private 1920x1080 screen and session bus: 896 checks pass and 9 fail, the
+same 9 as on 2026-12-19 before this work (the 8 KDE Wallet ones and "an
+extension").
+
+**Not tried:** the updater finding, proving and running a real newer
+release (none exists for Windows; the path is unit-tested, 8 new tests); the
+CI jobs (not pushed); arm64 on an ARM machine (its packages were built
+on the x64 VM, installer 123 MB and zip 160 MB, and never run);
+Windows 10; a real remote, handheld or Bluetooth pad; touch; YouTube on
+Windows; protected video (no VMP signature, and it needs Andrew's
+accounts); voice; the phone page.
+
+**Waiting on Andrew:**
+1. **castLabs EVS account, for VMP signing** (protected video on
+   Windows). Sign up yourself (`python -m pip install castlabs-evs`, then
+   `python -m castlabs_evs.account signup`, and confirm with the code
+   castLabs e-mails), then add two repository secrets, `EVS_ACCOUNT_NAME`
+   and `EVS_PASSWD`. The next "Build packages" or release run signs and
+   verifies both Windows packages; nothing else changes. Once it has worked
+   once, setting `VMP_REQUIRED: '1'` on the packaging step makes a release
+   fail rather than go out unsigned. The account terms are castLabs'.
+2. **A code-signing certificate**, if wanted, so Windows stops warning
+   (an OV or EV certificate from a certificate authority, or Azure Trusted
+   Signing). Not set up; electron-builder signs when `CSC_LINK` and
+   `CSC_KEY_PASSWORD` are given, and the VMP step already runs after it.
+3. Whether Windows' media controls should list Crumpet Browser (page
+   titles shown there) or stay off as built.
+4. Merging `remote-seeking` first, then this branch.
 
 ## 2026-12-20: a first Android version, on the branch `feature/android` (not released, not pushed)
 

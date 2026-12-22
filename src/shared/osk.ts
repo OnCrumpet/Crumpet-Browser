@@ -4,7 +4,8 @@
 import type { Direction } from './actions';
 
 /** What a key does: types its character, or one of the keyboard's own jobs. */
-export type OskKind = 'char' | 'space' | 'backspace' | 'submit' | 'shift' | 'symbols' | 'letters' | 'left' | 'right';
+export type OskKind =
+  'char' | 'space' | 'backspace' | 'submit' | 'shift' | 'symbols' | 'letters' | 'left' | 'right' | 'hide';
 
 export interface OskKey {
   kind: OskKind;
@@ -12,6 +13,8 @@ export interface OskKey {
   label: string;
   /** What a char key types. */
   text?: string;
+  /** What the key is called, where the word on it is a short one. */
+  name?: string;
   /** Width in columns; the grid is OSK_COLUMNS wide. */
   span: number;
 }
@@ -23,8 +26,11 @@ export type OskPage = 'lower' | 'upper' | 'symbols';
 
 const chars = (s: string): OskKey[] => [...s].map((c) => ({ kind: 'char', label: c, text: c, span: 1 }));
 const SPACE: OskKey = { kind: 'space', label: 'space', text: ' ', span: 2 };
-const DELETE: OskKey = { kind: 'backspace', label: 'delete', span: 2 };
+const DELETE: OskKey = { kind: 'backspace', label: 'del', name: 'delete', span: 1 };
 const SUBMIT: OskKey = { kind: 'submit', label: 'enter', span: 2 };
+// Puts the keyboard away, as Back does: last in the corner, on every face
+// (DECISIONS.md, 2026-12-22).
+const HIDE: OskKey = { kind: 'hide', label: 'hide', name: 'hide keyboard', span: 1 };
 // These move the cursor in the field being typed into, one place a press: the
 // only way to put right a letter in the middle, or to bring the cursor back
 // when a site has moved it (DECISIONS.md, 2026-11-22).
@@ -49,6 +55,7 @@ const letters = (shift: boolean): readonly (readonly OskKey[])[] => {
       SPACE,
       DELETE,
       SUBMIT,
+      HIDE,
     ],
   ];
 };
@@ -59,7 +66,7 @@ const SYMBOLS: readonly (readonly OskKey[])[] = [
   chars('!@#$%^&*()'),
   chars('-_=+[]{}\\|'),
   chars(';:\'",.<>/?'),
-  [{ kind: 'letters', label: 'abc', span: 1 }, ...chars('`~'), ...CURSOR, { ...SPACE, span: 1 }, DELETE, SUBMIT],
+  [{ kind: 'letters', label: 'abc', span: 1 }, ...chars('`~'), ...CURSOR, { ...SPACE, span: 1 }, DELETE, SUBMIT, HIDE],
 ];
 
 export const OSK_PAGES: Readonly<Record<OskPage, readonly (readonly OskKey[])[]>> = {
@@ -113,6 +120,14 @@ export class OskModel {
     const want = kind === 'shift' ? 'shift' : kind === 'symbols' ? 'letters' : 'symbols';
     const i = row.findIndex((k) => k.kind === want);
     this.index = i === -1 ? 0 : i;
+    return true;
+  }
+
+  /** Puts the highlight on the key a mouse has clicked. Returns false when there is no such key on this face. */
+  pointAt(row: number, index: number): boolean {
+    if (!this.rows[row]?.[index]) return false;
+    this.row = row;
+    this.index = index;
     return true;
   }
 

@@ -10,7 +10,7 @@ export default async function run() {
     'ad blocking',
     {
       url: `${site.origin}/ads.html`,
-      args: [`--filters=${site.origin}/filters.txt`, `--catalogue=${site.origin}/catalogue/index.json`, mapHost],
+      args: [`--filters=${site.origin}/filters.txt`, `--catalogue=${site.origin}/catalogue/index-v2.json`, mapHost],
     },
     async (app) => {
       const page = await app.page(site.origin);
@@ -228,7 +228,7 @@ export default async function run() {
       {
         url: `http://profile.test:${port}/ads.html`,
         config,
-        args: [`--filters=${site.origin}/filters.txt`, `--catalogue=${site.origin}/catalogue/index.json`, mapHost],
+        args: [`--filters=${site.origin}/filters.txt`, `--catalogue=${site.origin}/catalogue/index-v2.json`, mapHost],
       },
       async (app) => {
         const page = await app.page('http://profile.test');

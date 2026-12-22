@@ -109,6 +109,7 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
           profileOff: false,
           app: null,
           canAddToAppList: false,
+          appListName: '',
         }
       : null,
     downloads: [],

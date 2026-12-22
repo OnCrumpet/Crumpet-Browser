@@ -2,7 +2,17 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, root, sleep, until } from '../harness.mjs';
-import { site, scenario, siteMenu, fixtureProfile, sayYes, mapHost, port } from './setup.mjs';
+import {
+  site,
+  scenario,
+  siteMenu,
+  fixtureProfile,
+  keptProfile,
+  sayYes,
+  mapHost,
+  port,
+  versionedAsks,
+} from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
@@ -466,7 +476,7 @@ export default async function run() {
     'the reviewed catalogue, and a profile someone gave you',
     {
       url: profiled,
-      args: [mapHost, `--catalogue=${site.origin}/catalogue/index.json`],
+      args: [mapHost, `--catalogue=${site.origin}/catalogue/index-v2.json`],
       seed: (data) => {
         // What a USB stick or the import folder would hold: the same profile under another name and version.
         mkdirSync(join(data, 'import'), { recursive: true });
@@ -579,6 +589,70 @@ export default async function run() {
       await chrome.press('Escape', 400);
       for (let i = 0; i < 6 && (await chrome.focused()) !== 'menu-home'; i++) await chrome.press('ArrowUp');
       await chrome.press('Enter', 600);
+    },
+  );
+
+  // docs/VERSIONING.md: a profile this version cannot read is skipped alone,
+  // the copy from before is kept, and Settings says which sites a later
+  // version supports better.
+  await scenario(
+    'the versioned catalogue skips what it cannot read and keeps the copy from before',
+    {
+      url: profiled,
+      args: [mapHost, `--catalogue=${site.origin}/versioned/index-v2.json`],
+      seed: (data) => {
+        mkdirSync(join(data, 'catalogue/profiles/kept.test'), { recursive: true });
+        writeFileSync(join(data, 'catalogue/profiles/kept.test/profile.json'), keptProfile);
+      },
+    },
+    async (app) => {
+      const page = await app.page('http://profile.test');
+      const chrome = await app.chrome();
+      const log = await until(
+        () => app.log,
+        (text) => /catalogue: \d+ profile\(s\)/.test(text),
+        100,
+      );
+      check(
+        'the good profile is fetched and the one in a later format keeps the copy from before',
+        /catalogue: 2 profile\(s\) \(1 kept from before\), 0 verified site\(s\)/.test(log ?? ''),
+        true,
+      );
+      check(
+        'each refusal is said alone',
+        [
+          /kept\.test\/profile\.json is not a usable profile \(the profile is in format 2.*keeping the copy from before/.test(
+            app.log,
+          ),
+          /broken\.test\/profile\.json is not a usable profile .*; left out/.test(app.log),
+        ],
+        [true, true],
+      );
+      check(
+        'an entry for later versions only is not even fetched',
+        versionedAsks.includes('/versioned/profiles/later.test/profile.json'),
+        false,
+      );
+      check(
+        'what is on disk',
+        [
+          existsSync(join(app.userData, 'catalogue/profiles/profile.test/profile.json')),
+          JSON.parse(readFileSync(join(app.userData, 'catalogue/profiles/kept.test/profile.json'), 'utf8')).version,
+          existsSync(join(app.userData, 'catalogue/profiles/broken.test')),
+        ],
+        [true, '1.0.0', false],
+      );
+      // The profiles were read again after the fetch; Settings says what a later version does better.
+      await page.press('ContextMenu', 500);
+      for (const id of ['menu-settings', 'settings-profiles']) {
+        for (let i = 0; i < 24 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        await chrome.press('Enter', 500);
+      }
+      check(
+        'Settings says a newer version supports those sites better',
+        await chrome.evaluate('document.getElementById("set-better-in-newer")?.textContent ?? ""'),
+        'A newer version of Crumpet Browser supports these sites better: Kept Site, Later Site.',
+      );
     },
   );
 

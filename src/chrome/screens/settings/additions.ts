@@ -11,6 +11,7 @@ export function profilesPage(st: Settings, s: ChromeState): Node[] {
   const items: Node[] = [
     heading('Profiles and apps', 'layers'),
     note(`${st.profiles === 1 ? '1 profile' : `${st.profiles} profiles`} on this machine.`),
+    ...betterInNewer(st.betterInNewer),
     flip(
       'set-catalogue',
       'Look for reviewed profiles every day',
@@ -32,6 +33,18 @@ export function profilesPage(st: Settings, s: ChromeState): Node[] {
   );
   items.push(back());
   return items;
+}
+
+/**
+ * The catalogue has a profile for these sites that only a later version can
+ * use (docs/VERSIONING.md). Said in Settings only: it is not worth a notice.
+ */
+function betterInNewer(names: readonly string[]): Node[] {
+  if (!names.length) return [];
+  const which = names.length === 1 ? `this site better: ${names[0]}` : `these sites better: ${names.join(', ')}`;
+  return [
+    el('p', { id: 'set-better-in-newer', cls: 'where', text: `A newer version of ${PRODUCT.name} supports ${which}.` }),
+  ];
 }
 
 /** Extensions: the way to the store, the ones installed, and whether newer versions are looked for. */
@@ -93,6 +106,13 @@ export function extensionsPage(st: Settings): Node[] {
 /** New versions: the version running, and whether newer ones are installed, announced or not looked for. */
 export function updatesPage(st: Settings, s: ChromeState): Node[] {
   const u = st.update;
+  if (u.withSystem)
+    return [
+      heading('New versions', 'update'),
+      el('p', { cls: 'lead', text: `This is version ${s.version}.` }),
+      note(u.howTo),
+      back(),
+    ];
   const words = {
     install: u.canInstall ? 'installed by themselves' : 'looked for, and you are told',
     tell: 'looked for, and you are told',

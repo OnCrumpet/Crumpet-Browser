@@ -4,6 +4,11 @@
 // started from, in one step, and is used from the next start. The copy it
 // replaces is kept beside it as `<name>.old`, so a new version that will not
 // start can be undone by hand.
+//
+// On Windows the package is the installer. Checked the same way, it is kept
+// in the data folder and run when Crumpet Browser closes (or, if it never
+// closed, at the next start, once), after its SHA-256 has been read from the
+// disk again: what runs is what was checked.
 import { createHash } from 'node:crypto';
 import {
   accessSync,
@@ -22,7 +27,15 @@ import {
 } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { isNewer, packageFor, parseRelease, parseUpdateState, updateDue, type UpdateState } from '../shared/update';
+import {
+  isNewer,
+  packageFor,
+  parseRelease,
+  parseUpdateState,
+  updateDue,
+  type PackageKind,
+  type UpdateState,
+} from '../shared/update';
 import { readJson, writeJson } from './store';
 
 export interface UpdaterDeps {
@@ -33,8 +46,15 @@ export interface UpdaterDeps {
   hosts: readonly string[];
   /** Where update.json is kept. */
   folder: string;
-  /** The AppImage this copy was started from, when it was started from one. */
+  /**
+   * The AppImage this copy was started from, when it was started from one;
+   * on Windows, where the checked installer is kept until it is run.
+   */
   target: string | null;
+  /** "installer" on Windows (default "appimage"). */
+  kind?: PackageKind;
+  /** Windows: the folder the installer installed this copy in, when it did (shared/update.ts, WINDOWS_UNINSTALLER). */
+  installedIn?: string | null;
   arch: string;
   fetchJson: (url: string) => Promise<unknown>;
   /** Fetches a file to `to`, giving up past `maxBytes`, and returns its size and SHA-256 in hex. */
@@ -160,10 +180,23 @@ export class Updater {
     return parseUpdateState(readJson(this.file));
   }
 
-  /** True when this copy can replace itself: it is an AppImage in a folder that can be written to. */
+  /**
+   * True when this copy can replace itself: it is an AppImage in a folder
+   * that can be written to, or on Windows it was put where it is by the
+   * installer, in a folder of the person's own.
+   */
   canInstall(): boolean {
     const { target } = this.deps;
     if (!target) return false;
+    if (this.deps.kind === 'installer') {
+      if (!this.deps.installedIn) return false;
+      try {
+        accessSync(this.deps.installedIn, constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    }
     try {
       if (!statSync(target).isFile()) return false;
       accessSync(dirname(target), constants.W_OK);
@@ -171,6 +204,44 @@ export class Updater {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Windows: the checked installer waiting to be run, when there is one for
+   * a version newer than this, and it is still the file that was checked
+   * (read from the disk again now). Anything else waiting there (an
+   * installer already run, one changed since) is removed, and null comes
+   * back.
+   */
+  async staged(): Promise<{ file: string; version: string } | null> {
+    const { deps } = this;
+    if (deps.kind !== 'installer' || !deps.target) return null;
+    const state = this.state;
+    const waiting = state.staged;
+    const drop = (why: string | null): null => {
+      rmSync(deps.target as string, { force: true });
+      if (state.staged || (state.installed && !isNewer(state.installed, deps.current))) {
+        const next = { ...state };
+        delete next.staged;
+        if (next.installed && !isNewer(next.installed, deps.current)) delete next.installed;
+        writeJson(this.file, next);
+      }
+      if (why) deps.note(`update: the installer kept for the next version is not run (${why})`);
+      return null;
+    };
+    if (!waiting || !isNewer(waiting.version, deps.current)) return drop(null);
+    try {
+      const { sha256 } = await fileDigest(deps.target);
+      if (sha256 !== waiting.sha256) return drop('it is not the file that was checked');
+    } catch {
+      return drop('it is not there');
+    }
+    return { file: deps.target, version: waiting.version };
+  }
+
+  /** Windows: notes that the installer for `version` was run at a start, so it is not run at every start if it fails. */
+  ranAtStart(version: string): void {
+    writeJson(this.file, { ...this.state, ranAtStart: version });
   }
 
   /**
@@ -194,7 +265,8 @@ export class Updater {
       }
       if (before.installed === release.version) return next;
       next.available = release.version;
-      const asset = packageFor(release, deps.arch);
+      const installer = deps.kind === 'installer';
+      const asset = packageFor(release, deps.arch, deps.kind);
       if (!install || !this.canInstall() || !asset) {
         deps.note(`update: version ${release.version} is out; not installed here`);
         return next;
@@ -209,6 +281,7 @@ export class Updater {
       const part = partOf(target);
       try {
         mkdirSync(deps.folder, { recursive: true });
+        mkdirSync(dirname(target), { recursive: true });
         // Whatever is there by that name goes first: the download makes a new file of its own, and
         // fails rather than write into one that appears meanwhile (a file or link another user left).
         rmSync(part, { force: true });
@@ -219,6 +292,16 @@ export class Updater {
           if (seen.size !== asset.size || seen.sha256 !== asset.sha256)
             throw new Error('the package that arrived is not the one the release describes');
         await deps.prove({ name: asset.name, sha256: kept.sha256 }, release.version);
+        if (installer) {
+          // Kept, checked, until Crumpet Browser closes; then run (runStaged).
+          renameSync(part, target);
+          next.staged = { version: release.version, sha256: kept.sha256 };
+          next.installed = release.version;
+          delete next.available;
+          delete next.ranAtStart;
+          deps.note(`update: version ${release.version} is ready; it is installed when Crumpet Browser closes`);
+          return next;
+        }
         chmodSync(part, 0o755);
         if (!keepOld(target)) deps.note('update: the copy in use could not be kept as .old; replacing it all the same');
         renameSync(part, target);

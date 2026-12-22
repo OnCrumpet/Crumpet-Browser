@@ -143,3 +143,39 @@ describe('Back with the keyboard up', () => {
     ]);
   });
 });
+
+describe('the "hide" key', () => {
+  /** From "a", where the highlight starts, down to the bottom row and along to its last key; then OK. */
+  const pressHide = (layer: ReturnType<typeof start>['layer']): void => {
+    for (let i = 0; i < 4; i++) layer.dispatch({ type: 'move', dir: 'down' });
+    for (let i = 0; i < 9; i++) layer.dispatch({ type: 'move', dir: 'right' });
+    layer.dispatch({ type: 'select' });
+  };
+
+  it('puts the keyboard away and leaves the cursor in the field', () => {
+    const { layer, since } = start('<input id="name" type="text" value="a">');
+    const field = document.getElementById('name')!;
+    layer.typeIn(field);
+    pressHide(layer);
+    expect(since()).toEqual([{ kind: 'keyboard', up: false }]);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('does what Back does in an empty search box', () => {
+    const { layer, since } = start('<input id="q" type="search">');
+    const field = document.getElementById('q')!;
+    layer.typeIn(field);
+    layer.dispatch({ type: 'back' });
+    const byBack = since();
+    layer.typeIn(field);
+    pressHide(layer);
+    expect(since()).toEqual(byBack);
+  });
+
+  it('gives a frame its keys back', () => {
+    const { layer, since } = start('<iframe id="f"></iframe>');
+    layer.frameField({ hint: '', top: 0, bottom: 20 });
+    pressHide(layer);
+    expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
+  });
+});

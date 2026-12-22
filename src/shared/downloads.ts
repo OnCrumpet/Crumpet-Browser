@@ -56,6 +56,90 @@ export function progressText(received: number, total: number): string {
   return received > 0 ? `${sizeText(received)} so far` : 'starting';
 }
 
+/** How long is left, roughly: "about 2 min left". Empty when there is nothing to go by. */
+export function timeLeftText(bytesLeft: number, bytesPerSecond: number): string {
+  if (!(bytesLeft > 0) || !(bytesPerSecond > 0)) return '';
+  const seconds = bytesLeft / bytesPerSecond;
+  if (seconds < 60) return 'less than a minute left';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `about ${minutes} min left`;
+  const hours = Math.round(minutes / 60);
+  // Slower than two days is a stalled download, not an estimate.
+  return hours <= 48 ? `about ${hours} ${hours === 1 ? 'hour' : 'hours'} left` : '';
+}
+
+/** One file under way, in numbers. `total` is 0 when the site did not say how big it is. */
+export interface UnderWay {
+  name: string;
+  received: number;
+  total: number;
+  bytesPerSecond: number;
+  /** All of it has come, and it is being put in the downloads folder. */
+  saving: boolean;
+}
+
+/** How far a file has got, 0 to 1, or null when that is not known. */
+export const shareOf = (received: number, total: number): number | null =>
+  total > 0 ? Math.min(1, Math.max(0, received / total)) : null;
+
+/** What the list and the card say of a file under way: "42% of 1.4 GB, about 2 min left". */
+export function underWayText(d: UnderWay): string {
+  const far = progressText(d.received, d.total);
+  if (d.saving) return `Saving, ${far}`;
+  const left = timeLeftText(d.total - d.received, d.bytesPerSecond);
+  return left ? `${far}, ${left}` : far;
+}
+
+/** What is drawn over a page while files arrive: a card for a few seconds, then a line along the bottom. */
+export interface DownloadGlance {
+  title: string;
+  text: string;
+  /** How far along, 0 to 1. Null when a site did not say how big its file is. */
+  share: number | null;
+  /** The card with words, or only the line. */
+  card: boolean;
+}
+
+/** Every file under way as one: itself when it is the only one, else how far they have got together. */
+export function glanceOf(files: readonly UnderWay[], card: boolean): DownloadGlance | null {
+  const [first] = files;
+  if (!first) return null;
+  if (files.length === 1)
+    return { title: first.name, text: underWayText(first), share: shareOf(first.received, first.total), card };
+  const sum = (of: (d: UnderWay) => number): number => files.reduce((n, d) => n + of(d), 0);
+  const all: UnderWay = {
+    name: `${files.length} downloads`,
+    received: sum((d) => d.received),
+    // One of unknown size makes the whole unknown.
+    total: files.every((d) => d.total > 0) ? sum((d) => d.total) : 0,
+    bytesPerSecond: sum((d) => d.bytesPerSecond),
+    saving: files.every((d) => d.saving),
+  };
+  return { title: all.name, text: underWayText(all), share: shareOf(all.received, all.total), card };
+}
+
+/** Said by saveFile when the folder is one a Flatpak keeps in memory and forgets when it closes. */
+export const NOT_KEPT = 'ENOTKEPT';
+
+/** Why a file could not be put in the downloads folder, to follow "because". From the error's code. */
+export function whyNotSaved(code: string | undefined): string {
+  switch (code) {
+    case 'ENOSPC':
+    case 'EDQUOT':
+      return 'there is not enough room there';
+    case 'EACCES':
+    case 'EPERM':
+    case 'EROFS':
+      return 'Crumpet Browser may not write there';
+    case 'EFBIG':
+      return 'the disk does not take files that big';
+    case NOT_KEPT:
+      return 'the Flatpak has no access to that folder';
+    default:
+      return 'the folder cannot be used';
+  }
+}
+
 /** A file saved in an earlier run: its name as saved, and when. */
 export interface PastDownload {
   name: string;

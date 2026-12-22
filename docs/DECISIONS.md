@@ -7,6 +7,11 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
+- [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
+- [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
+- [2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader](#2026-12-20-versioned-profiles-an-index-per-format-a-range-of-versions-per-entry-a-tolerant-reader)
+- [2026-12-20: Crumpet Browser on Windows](#2026-12-20-crumpet-browser-on-windows)
 - [2026-12-20: the first Android version, on GeckoView](#2026-12-20-the-first-android-version-on-geckoview)
 - [2026-12-20: the Linux test round's fixes: the desktop's keyboard kept away, KDE Wallet, controllers in the Flatpak, YouTube's TV seek, and the rest](#2026-12-20-the-linux-test-rounds-fixes-the-desktops-keyboard-kept-away-kde-wallet-controllers-in-the-flatpak-youtubes-tv-seek-and-the-rest)
 - [2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser](#2026-12-19-seeking-with-the-remote-is-shown-at-once-and-asked-of-the-site-once-the-desktops-media-keys-come-to-crumpet-browser)
@@ -112,6 +117,245 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
+
+**The Crumpet OS plan (2026-12-22)** builds Crumpet Browser into the system's
+read-only image, to be updated and rolled back with it, and has the browser
+leave updating itself to the system. The details are the agent's choices.
+
+- **Which copy:** the one whose program is under `/usr` on a system whose
+  os-release has `ID=crumpetos`. An AppImage or a Flatpak the person added there
+  updates as it does anywhere.
+- **It does not ask GitHub for new versions at all**, rather than ask and only
+  tell: the person could do nothing with the answer. One background request
+  fewer (rule 12). Settings says that it is updated with the system, and does
+  not offer the choice.
+- **Rule 14 then rests on Crumpet OS:** it has to release a new image promptly
+  for each new engine, since this copy cannot be newer than its image.
+
+## 2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar
+
+**Andrew, 2026-12-22:** a download "should download to the downloads folder",
+and "we also need to add a download progress bar". He approved the proposal
+the same day ("Go ahead and do that"). The details below are the agent's
+choices, and assumptions where he has not said otherwise.
+
+- **The Flatpak may write to the Downloads folder**
+  (`--filesystem=xdg-download:create`). Without it the engine named the home
+  folder as the place, and that is one in memory inside a Flatpak: the file
+  was "saved" and gone when the browser closed. Least privilege (rule 13) is
+  weakened by this one folder; the rest of the home folder stays closed.
+- **A folder in memory is refused in a Flatpak**, for a person who has taken
+  the permission away or chosen a folder the Flatpak was not given. Saying
+  "Saved" there was untrue.
+- **The file is copied in the background** (`main/save-file.ts`). In a
+  Flatpak a rename from Crumpet Browser's own folder to Downloads is always
+  refused as one between disks, even with the permission, and the copy that
+  followed ran on the main thread: 3 GB stopped the browser for about 26
+  seconds. The copy has a hidden name until it is whole.
+- **A file that cannot be saved is kept until the browser closes**, with the
+  reason, and Downloads offers to try again. It was deleted before.
+- **The bar:** a card in the corner for five seconds when a download starts
+  and when it is saved, a line along the bottom between those, and a bar for
+  each in Downloads. Not over a video that fills the screen. The card
+  replaces the messages "Downloading" and "Saved".
+- **Closing the browser while a file is being saved gives the file up**, as
+  closing it during the download already did.
+
+## 2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys
+
+Andrew: "there should be a button on the keyboard to make the keyboard go
+away". Shown a picture of it, and told that a mouse's click on the keyboard
+went to the page behind, he chose "Hide key, and all keys clickable".
+
+- **"hide" is the last key of the bottom row on every face**, in the corner
+  (the agent's proposal, in the picture Andrew chose from). "delete" is one
+  column wide instead of two to make the room, and reads "del".
+- **It does what Back does with the keyboard up** (2026-12-14, below), by the
+  same code: the keyboard goes, the cursor stays in the field, and an empty
+  search box is told Escape. OK held on it is one press: its repeats would
+  have pressed the field and brought the keyboard back. The same now holds
+  for "enter".
+- **A click on a key presses it, and the page hears nothing of it**
+  (assumption). Measured on 0.5.1 before the change: the click landed on the
+  page under the keyboard, the field lost the cursor, and the keyboard
+  stayed. The layer takes the click on the window before the page does, so a
+  site that closes its search box on a click beside it does not close it. A
+  click beside the keys, on the keyboard's edge, does nothing. A click made
+  up by a page's script is not a person's and types nothing.
+- **Not done:** holding the mouse button on "del" does not repeat, and a key
+  does not light up as the mouse passes over it: an idle mouse nobody can
+  see would light one for someone using a remote.
+
+## 2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader
+
+Andrew, 2026-12-20, of the scheme below: "Go ahead". The whole of it is
+written in `docs/VERSIONING.md`; this entry is why, and which details the
+agent chose.
+
+**Why.** YouTube's profile 1.3.0 (`player.seek: "preview"`, the entry
+below) is refused by 0.4.4's validator. A refused profile was left out and
+the fresh copy replaced the catalogue on disk whole, so every 0.4.4 would
+have lost YouTube's profile and its TV interface; the tar.gz and the
+Flatpak do not update themselves, so that would go on after 0.5.0. The
+index could not say "needs version X".
+
+**What Andrew approved:**
+
+| Part | What |
+|---|---|
+| A range per entry | `"app": ">=0.5.1"` (npm's syntax; without it, every version). Several entries of one profile side by side, ranges not overlapping; a copy takes the newest whose range includes its own version |
+| A file per format | `index-v2.json`, read from 0.5.1. `index.json` stays, with only what 0.4.4 and 0.5.0 read; the next format gets `index-v3.json` |
+| A tolerant reader (0.5.1) | A profile it cannot read is skipped alone; the last good copy of each is kept; unknown optional keys are ignored; only a change in meaning raises `"longboard"` |
+| Checking | The profiles repository checks both indexes with the real validator of every supported release, taken at its tag, and a script runs the same locally |
+| Support window | The newest two minor versions get updates; an index no supported release reads is frozen |
+| Settings | "A newer version of Crumpet Browser supports this site better" when an entry exists for later versions only |
+
+**What the agent chose** (assumptions until Andrew says otherwise):
+
+| Question | Choice | Why |
+|---|---|---|
+| Which reads are tolerant | Only reviewed profiles from the catalogue (fetching and loading them). The person's own, imported ones, the editor and the profiles repository's check stay strict | Hard rule 7 says the validator rejects unknown keys. A reviewed profile was checked by its own CI against the newest format, so what an older copy does not know is something newer, not something smuggled; an imported file has had no such review. This reads "unknown optional keys are ignored" as amending rule 7 for reviewed catalogue profiles only. **Andrew, 2026-12-20, chose to reword rule 7 that way; CLAUDE.md now says so** |
+| Which keys are optional | Everything but `longboard`, the identity fields, `match` and `evidence`; inside `match` and `evidence` an unknown key still refuses | Ignoring a key in `match` could widen the pages a profile is for; `evidence` is what shows it is real. Left out means never used: the profile is rebuilt from the keys the version knows, so nothing new reaches the layer or the identity (rule 3's words stay fixed in `useragent.ts`) |
+| An unreadable value of an optional key | Left out, like an unknown key | It is the case that started this: `"preview"` in a reader that knows only `"keys"` and `"video"` |
+| Last good copy | Kept when the new file cannot be fetched, fails its checksum, is refused, or is in a later format, and when the index lists the profile for later versions only. Removed only when the index no longer lists the profile | The index is still how maintainers withdraw a profile |
+| A profile that could not be fetched | The day is not counted as checked, so the next hourly look tries again | A network fault is not a reason to wait a day |
+| Side-by-side files in the profiles repository | `profile.json` and `profile-from-<version>.json` in the site's folder, ranges worked out from the names | Ranges cannot overlap by construction; the outline beside them serves all. `index.json` needs `profiles/<folder>/profile.json` (0.5.0's path check), so `profile.json` is the file older versions read |
+| Which releases are checked | Those in `releases.json`: today `v0.4.4`, `v0.5.0` and `main`; 0.5.1 to be added when tagged. Each release's own `DEFAULT_INDEX_URL` says which index it reads | The brief named those three; a release says for itself what it reads, so the list cannot drift from the code |
+| Check before 0.5.1 | The release check fails while no checked release reads `index-v2.json` | So `versioned-index` cannot be merged before a release that reads it exists |
+| Where Settings says it | One line on Profiles and apps, with the sites' names | Cheap (a range check per entry, at the fetch) and out of the way |
+
+**YouTube 1.3.0** (the next entry's "must not be merged before a release
+that knows them") goes into `index-v2.json` only, as
+`profiles/youtube.com/profile-from-0.5.1.json`; `index.json` keeps 1.2.0.
+Publishing it is merging the profiles repository's `versioned-index`, which
+waits for 0.5.1: before that no copy reads `index-v2.json`.
+
+## 2026-12-20: Crumpet Browser on Windows
+
+Andrew, 2026-12-20: "Lets get crumpet browser with windows and android
+support too for android / google tvs, windows htpcs and handhelds, etc".
+This entry is the Windows part: the same Electron app, for computers kept
+by a TV and for Windows handhelds, driven by a remote, a controller, a
+keyboard or touch. Every choice below is the agent's, an assumption until
+Andrew says otherwise, unless it says it is his.
+
+**Packages.** An installer (electron-builder's NSIS, one click, for the
+person alone, no administrator: `Crumpet-Browser-Setup-<arch>.exe`) and a
+zip (`Crumpet-Browser-Windows-<arch>.zip`), for x64 and arm64: castLabs
+publishes both Windows engines for 45.5.0+wvcus [Sourced: the release's own
+list of files]. A `windows` job in "Build packages" and in "Release" builds
+each on a Windows runner of its own processor (`windows-latest`,
+`windows-11-arm`) after `npm run check`; the release attaches both files and
+lists them in `SHA256SUMS.txt`, so the build attestation covers them as it
+covers the Linux files. **The jobs have not run**: nothing was pushed.
+
+**Protected video (Hard rule 2 untouched).** On Windows castLabs' engine gets
+the unmodified Widevine CDM through the component updater, as on Linux
+[Measured 2026-12-20: `WidevineCdm/4.10.3112.0/_platform_specific/win_x64/
+widevinecdm.dll` in the data folder after the first start]. Services that
+use Widevine's stricter levels play only for a program castLabs' Verified
+Media Path signature vouches for, and on Windows that is the VMP signature
+on the package [Sourced: castLabs' wiki, "EVS"]. It needs an account with
+castLabs' signing service, which is Andrew's to open. Built so: a hook
+(`scripts/vmp-sign.cjs`, electron-builder's `afterSign`, after any code
+signing as the wiki says Windows needs) signs with castLabs' own tool
+(`castlabs-evs` 1.3.4, Apache-2.0, a build tool, not shipped) when
+`EVS_ACCOUNT_NAME` and `EVS_PASSWD` are in the environment, and verifies the
+signature; without them it says so and the package is built unsigned. CI
+gives the two secrets to the packaging step only, not to npm's install
+scripts. `VMP_REQUIRED=1` would make a missing account a failure; it is not
+set. [The signing has never run: there is no account.]
+
+**Code signing.** None: there is no certificate. Seen on Windows 11
+(2026-12-20), a downloaded installer opened from Explorer: "The publisher
+could not be verified" with Publisher "Unknown Publisher", Run or Cancel.
+A download through Edge also meets SmartScreen ("Windows protected your
+PC", More info, Run anyway) until the file has a reputation [Sourced:
+Microsoft's documentation; not seen here, the VM's copy was not
+downloaded by a browser]. A certificate is Andrew's decision and cost.
+
+**Where things are kept.** `%LOCALAPPDATA%\crumpet-browser`, not the roaming
+folder the engine picks: a roaming folder is copied to other computers
+where profiles roam, and kept passwords stay on this machine (Hard rule
+10); the cache has no business roaming. The installer installs to
+`%LOCALAPPDATA%\Programs\crumpet-browser`.
+
+**Kept passwords.** The engine's `safeStorage` on Windows encrypts with a key
+that DPAPI protects for the signed-in Windows user [Measured: `Local State`'s
+`os_crypt.encrypted_key` begins "DPAPI"]. Nothing appears in Windows'
+Credential Manager: the engine does not use it, and Crumpet Browser does
+not add a way of its own. There is no keyring to unlock and no switch in
+Settings for one, as before off Linux. [Saving a password was not tried:
+rule 10, an agent never types one.]
+
+**Media keys.** Measured on Windows 11 with keys and app commands sent by
+script to the window (keybd_event, WM_APPCOMMAND), on video.blender.org in
+full screen, with listeners on the video counting plays, pauses and seeks:
+
+| Key | Engine's media keys on | Off (as built) |
+|---|---|---|
+| ⏯ | one Space to the page, one play or pause | the same |
+| ⏭ / ⏮ | +10 s / −10 s as two of the site's presses | the same |
+| Fast forward / rewind (app commands, never keys on Windows) | +10 s / −10 s with this change [without it they reach no page: Electron hands app commands only to the window's `app-command` event; not measured before the change] | the same |
+| Any, with another program in front | nothing: the page is paused, muted and frozen when the window loses the screen (browser/away.ts) | the same |
+
+With the engine's on, Windows' media controls (Quick Settings) showed an
+entry with the page's own title and no program name, whose buttons could
+not reach a frozen page. **Decided:** the engine's media keys are off on
+Windows as on Linux (`--disable-features=HardwareMediaKeyHandling`); fast
+forward and rewind come from the window's app commands
+(`main/media-controls.ts`, `shared/mpris.ts`). Windows' media controls do
+not list Crumpet Browser. If Andrew wants the entry back, it is one line,
+and it would show page titles.
+
+**Controllers.** The Gamepad API reads XInput pads as the standard mapping
+[Measured: a virtual Xbox 360 pad (ViGEmBus) appeared as "Xbox 360
+Controller (XInput STANDARD GAMEPAD)", mapping "standard"]. Nothing in the
+layer changed. Found: a pad whose driver was installed while Crumpet
+Browser ran was seen only after a restart, and a pad unplugged and plugged
+again within a run was seen but its presses were not, while one that
+stayed connected worked (D-pad moved the highlight, X played). [A
+handheld's built-in controls stay connected; a Bluetooth pad that sleeps
+and wakes may meet the second fault. Not tried with a real pad.] Home and
+the menu do not read controllers at all on any system: the layer, which
+does, runs only in web pages (unchanged, on Linux too).
+
+**Web apps** go in the Start menu, in a folder "Crumpet Browser apps", as
+shortcuts that start Crumpet Browser with `--app=<id>`, with the site's
+picture as an icon file (`shared/ico.ts`) and the program's own
+AppUserModelID, so the app's window is the one its shortcut started. Found
+again for removal by the `--app=` in each shortcut, not by name. The
+screens call the list "the Start menu".
+
+**Updates.** Hard rule 14 holds on Windows too. electron-updater was not
+taken: it trusts a file (`latest.yml`) the release would carry and checks
+no build record (DECISIONS, 2026-12-01). Instead the same updater fetches
+`Crumpet-Browser-Setup-<arch>.exe`, checks its size and SHA-256 against the
+release and its build record against the release workflow, as for an
+AppImage, and keeps it in the data folder. It is read from the disk again
+and run silently (`/S --updated`) when Crumpet Browser closes; one kept
+from a run that never closed (the computer switched off with it open) is
+run at the next start, once (`--force-run` opens it again after). Only a
+copy the installer put in place updates itself (its uninstaller is beside
+it); one from the zip is told. A scripted run never installs anything.
+
+**Open when Windows starts.** A switch in Settings, Search and starting,
+on Windows only, kept as Windows' own login item and set again from the
+setting at every start; only for an installed copy. It opens full screen,
+as every start does.
+
+**Identity (Hard rule 3).** Unchanged code: the user agent is the engine's
+own, which says Windows on Windows, with Crumpet Browser's name at the
+end. The installer's and program's file details say Crumpet Browser and
+"Crumpet Browser contributors" [Measured on the built program].
+
+**Not built, and why:** USB sticks for importing profiles (Windows has no
+folder to look in; drive letters cannot be told removable without native
+code); a Windows on-screen keyboard check (Windows' touch keyboard was not
+looked at); voice (the listening page is the same engine and needs a
+microphone; not tried on Windows).
 
 ## 2026-12-20: the first Android version, on GeckoView
 

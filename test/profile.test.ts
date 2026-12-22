@@ -105,7 +105,8 @@ describe('validateProfile', () => {
   });
 
   it('checks the identity fields', () => {
-    expect(problemsOf(base({ longboard: 2 }))).toMatch(/"longboard" must be 1/);
+    expect(problemsOf(base({ longboard: 2 }))).toMatch(/in format 2/);
+    expect(problemsOf(base({ longboard: '1' }))).toMatch(/"longboard" must be 1/);
     expect(problemsOf(base({ id: 'Bad Id' }))).toMatch(/"id"/);
     expect(problemsOf(base({ name: '  ' }))).toMatch(/"name"/);
     expect(problemsOf(base({ version: 'v1' }))).toMatch(/"version"/);
@@ -593,5 +594,85 @@ describe('a site whose interface for TVs lives at an address of its own', () => 
     expect(validateProfile(base({ view: { carry: ['v'] } })).problems.join()).toContain(
       '"view.carry" needs "view.entry"',
     );
+  });
+});
+
+describe('validateProfile, tolerant (reviewed profiles from the catalogue; docs/VERSIONING.md)', () => {
+  const tolerant = (raw: unknown): ReturnType<typeof validateProfile> => validateProfile(raw, { tolerant: true });
+
+  it('leaves out optional keys and values this version does not know, and uses the rest', () => {
+    const raw = base({
+      player: { container: '.player', seek: 'somewhere-new', rewind: 'MediaRewind' },
+      focus: { include: ['a.card'], wrap: true },
+      later: { anything: 1 },
+      view: { canvas: '1280x720', device: 'a-new-device' },
+    });
+    const { profile, problems, dropped, newerFormat } = tolerant(raw);
+    expect(problems).toEqual([]);
+    expect(newerFormat).toBe(false);
+    expect(profile?.player).toEqual({ container: '.player' });
+    expect(profile?.focus).toEqual({ include: ['a.card'] });
+    expect(profile?.view).toEqual({ canvas: '1280x720' });
+    expect(profile && 'later' in profile).toBe(false);
+    expect(dropped.join(' | ')).toMatch(/"player.seek"/);
+    expect(dropped.join(' | ')).toMatch(/unknown key "rewind" in player/);
+    expect(dropped.join(' | ')).toMatch(/unknown key "wrap" in focus/);
+    expect(dropped.join(' | ')).toMatch(/unknown key "later"/);
+    expect(dropped.join(' | ')).toMatch(/"view.device"/);
+    // The same file is refused whole when read strictly, as the person's own profiles and imports are (Hard rule 7).
+    expect(validateProfile(raw).profile).toBeNull();
+  });
+
+  it('still refuses scripts, a later format, and any problem with a required key', () => {
+    expect(tolerant(base({ scripts: [] })).profile).toBeNull();
+    for (const raw of [
+      base({ id: 'Not An Id' }),
+      base({ version: 'new' }),
+      base({ licence: 'MIT' }),
+      base({ match: { hosts: ['example.com'], query: ['x'] } }),
+      base({ match: 'example.com' }),
+      base({ evidence: { outline: 'outline.txt', more: 1 } }),
+      base({ evidence: undefined }),
+      base({ longboard: 'one' }),
+    ])
+      expect(tolerant(raw).profile, JSON.stringify(raw)).toBeNull();
+  });
+
+  it('says when a profile is in a later format, so the copy from before is kept', () => {
+    const later = tolerant(base({ longboard: 2, somethingNew: {} }));
+    expect(later.profile).toBeNull();
+    expect(later.newerFormat).toBe(true);
+    expect(later.problems[0]).toMatch(/format 2; this version of Crumpet Browser reads 1/);
+    expect(validateProfile(base({ longboard: 0 })).newerFormat).toBe(false);
+  });
+
+  it("reads a reviewed catalogue profile tolerantly in the store, and the person's own strictly", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'longboard-tolerant-'));
+    try {
+      const withNew = JSON.stringify(base({ id: 'with-new', player: { seek: 'somewhere-new' } }));
+      mkdirSync(join(dir, 'catalogue/profiles/example.com'), { recursive: true });
+      writeFileSync(join(dir, 'catalogue/profiles/example.com/profile.json'), withNew);
+      mkdirSync(join(dir, 'local'), { recursive: true });
+      writeFileSync(join(dir, 'local/mine.json'), JSON.stringify(base({ id: 'mine', player: { seek: 'x' } })));
+      writeFileSync(join(dir, 'catalogue/newer.json'), JSON.stringify({ sites: ['Example Video', 7] }));
+      const notes: string[] = [];
+      const store = new ProfileStore(
+        {
+          builtin: join(dir, 'builtin'),
+          catalogue: join(dir, 'catalogue'),
+          local: join(dir, 'local'),
+          imported: join(dir, 'imported'),
+          exports: join(dir, 'exports'),
+          answers: join(dir, 'answers.json'),
+        },
+        (line) => notes.push(line),
+      );
+      expect(store.count).toBe(1);
+      expect(store.choose('https://example.com/')).toMatchObject({ kind: 'use', source: 'catalogue' });
+      expect(notes.join('\n')).toMatch(/mine\.json is not a usable profile/);
+      expect(store.betterInNewer).toEqual(['Example Video']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

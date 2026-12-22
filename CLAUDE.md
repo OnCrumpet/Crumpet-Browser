@@ -66,8 +66,13 @@ The reasoning for each is in `docs/LEGAL-GUARDRAILS.md`.
    descriptions of compatibility are fine, with the non-affiliation notice.
    Site icons shown in the UI come from the site at run time, never the repo.
 7. **Profiles are data.** A profile cannot contain or load code in format
-   version 1. The validator rejects unknown keys. Never add a way for a profile
-   to run script without a recorded decision and a new format version.
+   version 1. The validator rejects unknown keys in a profile the person
+   writes, imports or edits. In a reviewed catalogue profile, unknown optional
+   keys are ignored and never used (the profile is rebuilt from the keys this
+   version knows), so a newer profile does not break an older copy (Andrew,
+   2026-12-20); a key that could carry code, such as `scripts`, is always
+   refused. Never add a way for a profile to run script without a recorded
+   decision and a new format version.
 8. **Selectors come from evidence.** Nothing is added to a reviewed or
    built-in profile without an outline from the live site showing it. Never
    guess a selector from memory. Every site must still work, degraded, with no

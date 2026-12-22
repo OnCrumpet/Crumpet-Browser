@@ -31,10 +31,10 @@ describe('on-screen keyboard layout', () => {
       expect(typed.has(String.fromCharCode(code)), String.fromCharCode(code)).toBe(true);
   });
 
-  it('has space, delete and enter on every face', () => {
+  it('has space, delete, enter and hide on every face', () => {
     for (const rows of pages) {
       const kinds = rows.flat().map((k) => k.kind);
-      for (const kind of ['space', 'backspace', 'submit']) expect(kinds).toContain(kind);
+      for (const kind of ['space', 'backspace', 'submit', 'hide']) expect(kinds).toContain(kind);
     }
   });
 });
@@ -68,7 +68,7 @@ describe('OskModel', () => {
     m.index = 4; // "5", fifth column
     m.move('down');
     expect(m.key.kind).toBe('space');
-    m.index = 6; // "enter", the last two columns
+    m.index = 7; // "hide", the last column
     expect(m.move('down')).toBe(false);
     m.move('up');
     expect(m.key.text).toBe('0');
@@ -92,6 +92,24 @@ describe('OskModel', () => {
     expect(m.key.kind).toBe('left');
     m.move('right');
     expect(m.key.kind).toBe('right');
+  });
+
+  it('has hide as the last key of the bottom row on every face', () => {
+    for (const rows of Object.values(OSK_PAGES)) expect(rows.at(-1)!.at(-1)!.kind).toBe('hide');
+  });
+
+  it('goes to a key a mouse clicked, and to nothing that is not there', () => {
+    const m = new OskModel();
+    expect(m.pointAt(1, 2)).toBe(true);
+    expect(m.key.text).toBe('m');
+    for (const [row, index] of [
+      [9, 0],
+      [0, 10],
+      [-1, 0],
+      [NaN, NaN],
+    ] as const)
+      expect(m.pointAt(row, index)).toBe(false);
+    expect(m.key.text).toBe('m');
   });
 
   it('reports the top edge', () => {

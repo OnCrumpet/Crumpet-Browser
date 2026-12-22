@@ -3,6 +3,7 @@
 // editor's marks. They live in a closed shadow root, so the site's styles
 // cannot affect them and theirs cannot leak out. The styles are a
 // constructed stylesheet, which a page's content security policy does not block.
+import type { DownloadGlance } from '../../shared/downloads';
 import type { OskKey } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
@@ -75,6 +76,19 @@ const CSS = `
 }
 .loading.show i { animation-play-state: running; }
 @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.dl .line, .dl .track { background: #3a4554; overflow: hidden; }
+.dl i { display: block; height: 100%; width: 0; background: #5fd0d8; transition: width 1s linear; }
+.dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: .8vmin; display: none; }
+.dl .card {
+  position: fixed; right: 4vmin; bottom: 5vmin; width: min(60vmin, 92vw); box-sizing: border-box; display: none;
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 2.4vmin/1.35 system-ui, sans-serif;
+  padding: 2.2vmin 3vmin 2.6vmin; border-radius: 2.4vmin; box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6);
+}
+.dl .title { font-size: 2.8vmin; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl .text { color: #b7bfcb; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dl .track { height: .9vmin; margin-top: 1.5vmin; border-radius: .45vmin; }
+.dl.show .line, .dl.show.words .card { display: block; }
+.dl.show.words .line, .dl.unknown .track, .dl.unknown.show .line { display: none; }
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
   --key: min(7.4vmin, calc((100vw - 2vw - 12.5vmin) / 10));
@@ -83,7 +97,7 @@ const CSS = `
   padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
 }
-.osk.show { display: grid; }
+.osk.show { display: grid; pointer-events: auto; }
 .osk.top { bottom: auto; top: 4vmin; }
 .osk .key {
   height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
@@ -92,7 +106,7 @@ const CSS = `
 .osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * .33)); font-weight: 600; background: #1d242e; color: #b7bfcb; }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
 .osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vmin rgba(255,255,255,.3); transform: scale(1.06); }
-@media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i, .dl i { animation: none !important; transition: none !important; } }
 `;
 
 /** How long the ring is followed frame by frame after it was last seen to move. */
@@ -109,7 +123,9 @@ export class Overlay {
   private readonly marksEl: HTMLElement;
   private readonly loadingEl: HTMLElement;
   private readonly seekEl: HTMLElement;
+  private readonly dlEl: HTMLElement;
   private readonly host: HTMLElement;
+  private readonly root: ShadowRoot;
   private target: Element | null = null;
   private toastTimer: number | undefined;
   private raf = 0;
@@ -152,9 +168,20 @@ export class Overlay {
     this.loadingEl.className = 'loading';
     this.loadingEl.append(doc.createElement('i'));
     this.seekEl = this.buildSeek(SVG);
-    root.append(this.marksEl, this.ring, this.loadingEl, this.seekEl, this.toastEl, this.oskEl, this.pointerEl);
+    this.dlEl = this.buildDownloading();
+    root.append(
+      this.marksEl,
+      this.ring,
+      this.loadingEl,
+      this.dlEl,
+      this.seekEl,
+      this.toastEl,
+      this.oskEl,
+      this.pointerEl,
+    );
     doc.documentElement.append(host);
     this.host = host;
+    this.root = root;
     // Anything that scrolls may be carrying the target (a row, a list); the
     // page's own scrolling needs nothing, since the ring scrolls with it.
     doc.addEventListener(
@@ -314,6 +341,10 @@ export class Overlay {
       row.forEach((key, i) => {
         const el = this.doc.createElement('div');
         el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
+        el.dataset.row = String(r);
+        el.dataset.index = String(i);
+        el.setAttribute('role', 'button');
+        if (key.name) el.setAttribute('aria-label', key.name);
         el.style.gridColumn = `span ${key.span}`;
         el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : key.label;
         keys.push(el);
@@ -322,6 +353,13 @@ export class Overlay {
     this.oskEl.replaceChildren(...keys);
     this.oskEl.classList.toggle('top', dock === 'top');
     this.oskEl.classList.add('show');
+  }
+
+  /** Which key of the on-screen keyboard is drawn at a place in the view, or null (between two keys, or beside them). */
+  keyAt(x: number, y: number): { row: number; index: number } | null {
+    const at = this.root.elementFromPoint(x, y);
+    const key = at instanceof HTMLElement ? at.closest<HTMLElement>('.osk .key') : null;
+    return key ? { row: Number(key.dataset.row), index: Number(key.dataset.index) } : null;
   }
 
   /**
@@ -407,6 +445,41 @@ export class Overlay {
     (track!.firstElementChild as HTMLElement).style.width = share;
     (track!.lastElementChild as HTMLElement).style.left = share;
     this.seekEl.classList.add('show');
+  }
+
+  private buildDownloading(): HTMLElement {
+    const make = (cls: string, ...inside: HTMLElement[]): HTMLElement => {
+      const el = this.doc.createElement('div');
+      el.className = cls;
+      el.append(...inside);
+      return el;
+    };
+    const bar = (cls: string): HTMLElement => {
+      const el = make(cls, this.doc.createElement('i'));
+      el.setAttribute('role', 'progressbar');
+      el.setAttribute('aria-valuemin', '0');
+      el.setAttribute('aria-valuemax', '100');
+      return el;
+    };
+    return make('dl', bar('line'), make('card', make('title'), make('text'), bar('track')));
+  }
+
+  /** How far downloads have got: the card in the corner, or only the line along the bottom. Null takes both away. */
+  downloading(glance: DownloadGlance | null): void {
+    const classes = this.dlEl.classList;
+    classes.toggle('show', glance !== null);
+    if (!glance) return;
+    classes.toggle('words', glance.card);
+    classes.toggle('unknown', glance.share === null);
+    this.dlEl.querySelector('.title')!.textContent = glance.title;
+    this.dlEl.querySelector('.text')!.textContent = glance.text;
+    const percent = Math.floor((glance.share ?? 0) * 100);
+    for (const bar of this.dlEl.querySelectorAll<HTMLElement>('[role=progressbar]')) {
+      bar.setAttribute('aria-label', glance.title);
+      bar.setAttribute('aria-valuenow', String(percent));
+      bar.setAttribute('aria-valuetext', glance.text);
+      (bar.firstElementChild as HTMLElement).style.width = `${percent}%`;
+    }
   }
 
   /** Shows a short message at the bottom of the screen for `ms` milliseconds. */

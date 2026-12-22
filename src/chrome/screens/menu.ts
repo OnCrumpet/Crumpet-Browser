@@ -265,7 +265,7 @@ export function menuPanel(s: ChromeState): Node[] {
       }),
     );
   if ((s.downloads.length > 0 || s.pastDownloads.length > 0) && has('downloads')) {
-    const going = s.downloads.filter((d) => d.state === 'going').length;
+    const going = s.downloads.filter((d) => d.state === 'going' || d.state === 'saving').length;
     items.push(
       row('menu-downloads', 'Downloads', act('downloads'), {
         icon: 'download',

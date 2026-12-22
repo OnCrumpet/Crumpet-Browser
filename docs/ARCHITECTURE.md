@@ -274,15 +274,25 @@ layer.
 
 ## 8. Portability **[Decision, 2026-11-18]**
 
-Linux only, on Intel/AMD and ARM (CI builds and tests both), built so other
-systems can follow:
+Linux and, from 2026-12-20, Windows, each on Intel/AMD and ARM (CI builds
+both; the Linux packages are also tested end to end in CI, the Windows ones
+by hand on a Lab VM). Built so other systems can follow:
 
 - most OS-specific code sits behind `src/platform/` (paths, launcher
   entries, packaging hooks); keeping the screen awake and two checks for the
   desktop's on-screen keyboard are still in `src/main/browser/`;
 - no Linux-only assumptions in the layer or the chrome views;
 - packaging config kept per target;
-- CI builds one target now; the matrix is where others get added.
+- CI builds a `linux` and a `windows` job, each a matrix of processors.
+
+What Windows does differently, all from `src/platform/` or with a
+`process.platform` test beside the Linux code it stands for: data in the
+local, not roaming, settings folder; web apps as Start menu shortcuts;
+the engine's own entry in Windows' media controls (no MPRIS), with fast
+forward and rewind taken from the window's app commands; kept passwords
+under the engine's DPAPI key (no desktop keyring to ask for); updates by
+running the next installer at close (`main/update.ts`); a login item for
+"Open when Windows starts".
 
 castLabs already ships the other targets, including Linux arm64 [Sourced].
 Whether protected video actually plays on each is unverified.

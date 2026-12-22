@@ -4,7 +4,8 @@
 // browser/ (ARCHITECTURE.md section 2.1).
 import { existsSync, readlinkSync, renameSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { dirname, join } from 'node:path';
 import * as electron from 'electron';
 import { app, nativeTheme, protocol, safeStorage, session } from 'electron';
 import { blockingMode, DEFAULT_FILTER_LISTS, effectiveVerified, parseVerified } from '../shared/adblock';
@@ -31,14 +32,17 @@ import {
   packagingOf,
   updateMode,
   updateWords,
+  WINDOWS_UNINSTALLER,
   WORKFLOW_ISSUER,
+  installerArgs,
   type UpdateState,
 } from '../shared/update';
 import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
-import { engineMediaKeysOff, startMediaControls } from './media-controls';
+import { dataFolder, osRelease } from '../platform';
+import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
 import { appRequestAlone } from './app-requests';
@@ -83,7 +87,7 @@ const argv = process.argv.slice(1);
 // it (shared/takeover.ts). (A run told where to keep its data, as the tests
 // are, is left to it; a Flatpak has a settings folder to itself.)
 if (!argv.some((a) => a.startsWith('--user-data-dir'))) {
-  const kept = join(app.getPath('appData'), PRODUCT.packageName);
+  const kept = dataFolder(app.getPath('appData'));
   if (!existsSync(kept)) {
     const before = FORMER.folders.map((name) => join(app.getPath('appData'), name)).find((p) => existsSync(p));
     try {
@@ -95,6 +99,11 @@ if (!argv.some((a) => a.startsWith('--user-data-dir'))) {
   }
   app.setPath('userData', kept);
 }
+// On Windows, the name the installer's shortcuts carry (electron-builder
+// gives them the appId): Windows then knows the window, its taskbar button,
+// its notices and its entry in the media controls as the program in the
+// Start menu, by its name and picture.
+if (process.platform === 'win32') app.setAppUserModelId(PRODUCT.appId);
 const flag = (name: string): boolean => argv.includes(`--${name}`);
 const options = {
   dev: flag('dev'),
@@ -281,6 +290,11 @@ async function main(): Promise<void> {
   });
 
   const data = app.getPath('userData');
+  // Windows: the folder of a copy that the installer installed (beside it, its uninstaller); null for one from the zip.
+  const installedIn =
+    process.platform === 'win32' && app.isPackaged && existsSync(join(dirname(process.execPath), WINDOWS_UNINSTALLER))
+      ? dirname(process.execPath)
+      : null;
   const profiles = new ProfileStore({
     builtin: join(app.getAppPath(), 'profiles'),
     catalogue: join(data, 'catalogue'),
@@ -386,7 +400,14 @@ async function main(): Promise<void> {
   const fetchCatalogue = async (force: boolean): Promise<boolean> => {
     if (options.automation && !value('catalogue')) return false;
     const changed = await refreshCatalogue(
-      { folder: join(data, 'catalogue'), indexUrl, now: () => Date.now(), note, fetchBytes },
+      {
+        folder: join(data, 'catalogue'),
+        indexUrl,
+        appVersion: app.getVersion(),
+        now: () => Date.now(),
+        note,
+        fetchBytes,
+      },
       force,
     );
     if (!changed) return false;
@@ -406,23 +427,43 @@ async function main(): Promise<void> {
     Object.assign(config, parsed);
     startsOff = effectiveVerified(reviewed, config.adBlockingStartsOff, config.adBlockingStartsOn);
     nativeTheme.themeSource = config.theme ?? 'system';
+    keepLoginItem();
     // Switched on in Settings: the lists are wanted now, not at the next start.
     void readyHarmful();
     void readyFilters();
   };
   // The look sites are asked for (their dark or light one), when the person chose.
   nativeTheme.themeSource = config.theme ?? 'system';
+  // Windows: opening at sign-in is Windows' own login item, kept the same as
+  // the setting at every start and every change. Only an installed copy:
+  // one from the zip may be moved or deleted, and would leave a login item
+  // pointing at nothing. Never from a scripted run, which would change the
+  // test machine's sign-in.
+  const keepLoginItem = (): void => {
+    if (!installedIn || options.automation) return;
+    app.setLoginItemSettings({ openAtLogin: config.openAtLogin === true, path: process.execPath, args: [] });
+  };
+  keepLoginItem();
 
   // New versions (shared/update.ts). `--updates=` points a scripted run at a release feed of its own.
   const feed = value('updates') ?? RELEASE_FEED;
+  const packaging = packagingOf(process.env, process.platform, {
+    program: process.execPath,
+    osRelease: osRelease(),
+  });
   const updater = new Updater({
     current: app.getVersion(),
     feed,
     // Packages come from GitHub's release pages; a scripted run may also use the made-up host it points at.
     hosts: value('updates') ? ['github.com', new URL(feed).host] : ['github.com'],
     folder: data,
-    // An AppImage says where its file is; no other kind of package can replace itself.
-    target: process.env['APPIMAGE'] || null,
+    // An AppImage says where its file is. On Windows a copy the installer put
+    // in place is updated by the next installer, kept here until it runs.
+    target:
+      process.env['APPIMAGE'] ||
+      (installedIn ? join(data, 'update', `Crumpet-Browser-Setup-${process.arch}.exe`) : null),
+    kind: installedIn ? 'installer' : 'appimage',
+    installedIn,
     arch: process.arch,
     fetchJson: async (url) => JSON.parse((await fetchBytes(url, 2_000_000)).toString('utf8')) as unknown,
     download: async (url, to, maxBytes) => {
@@ -459,6 +500,36 @@ async function main(): Promise<void> {
     now: () => Date.now(),
     note,
   });
+
+  // Windows: an installer that was checked and kept while Crumpet Browser ran
+  // is run once it has closed, silently, and leaves it closed. One kept
+  // from a run that never closed (the computer was switched off with
+  // Crumpet Browser open, as a TV's often is) is run now, once, and opens
+  // it again when it is done. A scripted run never installs anything.
+  const runInstaller = (found: { file: string; version: string }, reopen: boolean): void => {
+    note(`update: running the installer for version ${found.version}${reopen ? ', then opening again' : ''}`);
+    spawn(found.file, installerArgs(reopen), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  };
+  if (process.platform === 'win32' && !options.automation) {
+    const found = await updater.staged();
+    if (found && updater.state.ranAtStart !== found.version) {
+      updater.ranAtStart(found.version);
+      runInstaller(found, true);
+      app.quit();
+      return;
+    }
+    let ran = false;
+    app.on('will-quit', (event) => {
+      if (ran) return;
+      ran = true;
+      event.preventDefault();
+      void updater
+        .staged()
+        .then((waiting) => waiting && runInstaller(waiting, false))
+        .catch(() => undefined)
+        .finally(() => app.quit());
+    });
+  }
 
   const startAsk = handBackFrom(argv, options.automation);
   // A media key the desktop took for itself is pressed in the page in front, as the key would be there.
@@ -510,7 +581,8 @@ async function main(): Promise<void> {
         words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),
         mode: updateMode(config.updates),
         canInstall: updater.canInstall(),
-        howTo: howToUpdate(packagingOf(process.env), updater.canInstall()),
+        withSystem: packaging === 'system',
+        howTo: howToUpdate(packaging, updater.canInstall()),
       }),
       lookForUpdate: () => lookForUpdate(true),
     },
@@ -532,6 +604,8 @@ async function main(): Promise<void> {
   ).unref();
 
   const { win } = browser;
+  // Windows sends a remote's fast forward and rewind to the window as commands, not keys (main/media-controls.ts).
+  windowMediaCommands(win, (what) => browser.mediaAsk(what));
   // (Started for this alone: it closes again once the person has answered.)
   if (startAsk) void componentsReady.then(() => browser.handBack({ ...startAsk, alone: true }));
   // Started again while already running (an entry in the TV's app list was
@@ -582,6 +656,8 @@ async function main(): Promise<void> {
   // whether a day has passed. A scripted run looks only when pointed at a
   // release feed of its own.
   const lookForUpdate = (force = false): Promise<UpdateState> => {
+    // Part of the system's image: its updates bring the newer version.
+    if (packaging === 'system') return Promise.resolve(updater.state);
     const mode = updateMode(config.updates);
     if (mode === 'off' || (options.automation && !value('updates'))) return Promise.resolve(updater.state);
     return updater.check(mode === 'install', force);

@@ -8,19 +8,95 @@ import { fail, failureCount, launch, root, serveFixtures, sleep } from '../harne
 // A made-up catalogue: an index and the one profile it lists, with the
 // profile's real checksum, and a second entry whose checksum is wrong.
 export const fixtureProfile = readFileSync(join(root, 'test/fixtures/profiles/profile-test.json'));
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const catalogueIndex = JSON.stringify({
-  'longboard-index': 1,
+  'longboard-index': 2,
   profiles: [
     {
       id: 'fixture-site',
       version: '1.0.0',
       path: 'profiles/profile.test/profile.json',
-      sha256: createHash('sha256').update(fixtureProfile).digest('hex'),
+      sha256: sha256(fixtureProfile),
     },
     { id: 'tampered', version: '1.0.0', path: 'profiles/tampered.test/profile.json', sha256: '0'.repeat(64) },
   ],
   verifiedSites: ['profile.test'],
 });
+
+// A second made-up catalogue, for the versioned index (docs/VERSIONING.md):
+// the good profile; one whose new version is in a later format, of which the
+// app already has an older copy; one it cannot read at all; and one with an
+// entry only for a later version of Crumpet Browser.
+const fixtureJson = JSON.parse(fixtureProfile.toString());
+/** The profile the app is seeded with, as from an earlier fetch of the catalogue. */
+export const keptProfile = JSON.stringify({
+  ...fixtureJson,
+  id: 'kept-site',
+  name: 'Kept Site',
+  match: { hosts: ['kept.test'] },
+});
+const laterFormat = JSON.stringify({
+  ...fixtureJson,
+  longboard: 2,
+  id: 'kept-site',
+  name: 'Kept Site',
+  version: '2.0.0',
+  match: { hosts: ['kept.test'] },
+});
+const unreadable = JSON.stringify({ ...fixtureJson, id: 'broken-site', match: { hosts: ['Not A Host'] } });
+const forLater = JSON.stringify({
+  ...fixtureJson,
+  id: 'later-site',
+  name: 'Later Site',
+  match: { hosts: ['later.test'] },
+});
+const versionedIndex = JSON.stringify({
+  'longboard-index': 2,
+  profiles: [
+    {
+      id: 'fixture-site',
+      name: 'Fixture Site',
+      version: '1.0.0',
+      app: '>=0.1.0',
+      path: 'profiles/profile.test/profile.json',
+      sha256: sha256(fixtureProfile),
+    },
+    {
+      id: 'kept-site',
+      name: 'Kept Site',
+      version: '2.0.0',
+      app: '>=0.1.0',
+      path: 'profiles/kept.test/profile.json',
+      sha256: sha256(laterFormat),
+    },
+    {
+      id: 'broken-site',
+      name: 'Broken Site',
+      version: '1.0.0',
+      app: '>=0.1.0',
+      path: 'profiles/broken.test/profile.json',
+      sha256: sha256(unreadable),
+    },
+    {
+      id: 'later-site',
+      name: 'Later Site',
+      version: '1.0.0',
+      app: '>=99.0.0',
+      path: 'profiles/later.test/profile.json',
+      sha256: sha256(forLater),
+    },
+  ],
+  verifiedSites: [],
+});
+const versioned = {
+  '/versioned/index-v2.json': versionedIndex,
+  '/versioned/profiles/profile.test/profile.json': fixtureProfile,
+  '/versioned/profiles/kept.test/profile.json': laterFormat,
+  '/versioned/profiles/broken.test/profile.json': unreadable,
+  '/versioned/profiles/later.test/profile.json': forLater,
+};
+/** What the app asked of the versioned catalogue. */
+export const versionedAsks = [];
 
 /** A small plain-coloured PNG made here, to stand for a site's own icon. */
 function pngSquare(size, [r, g, b]) {
@@ -90,7 +166,16 @@ export const site = await serveFixtures({
   '/agent': (req, res) =>
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(req.headers['user-agent'] ?? '')),
   '/favicon.ico': (_req, res) => res.writeHead(200, { 'content-type': 'image/png' }).end(siteIcon),
-  '/catalogue/index.json': (_req, res) =>
+  ...Object.fromEntries(
+    Object.entries(versioned).map(([path, body]) => [
+      path,
+      (_req, res) => {
+        versionedAsks.push(path);
+        res.writeHead(200, { 'content-type': 'application/json' }).end(body);
+      },
+    ]),
+  ),
+  '/catalogue/index-v2.json': (_req, res) =>
     res.writeHead(200, { 'content-type': 'application/json' }).end(catalogueIndex),
   '/catalogue/profiles/profile.test/profile.json': (_req, res) =>
     res.writeHead(200, { 'content-type': 'application/json' }).end(fixtureProfile),

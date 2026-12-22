@@ -1,9 +1,30 @@
 // Everything that differs between operating systems goes through here, so the
 // rest of the app has no Linux-only assumptions (ARCHITECTURE.md section 8).
-// Linux is the only system so far.
+// Linux and Windows so far.
+import { shell } from 'electron';
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
+import { PRODUCT } from '../shared/product';
+
+/**
+ * The folder everything of Crumpet Browser's is kept in: settings, sign-ins,
+ * kept passwords, the engine's cache. On Linux the desktop's settings folder
+ * (`appData`). On Windows the local one, not the roaming one the engine
+ * would pick: a roaming folder is copied to other computers on a network
+ * that roams profiles, and kept passwords stay on this machine (Hard rule
+ * 10); the engine's cache, hundreds of megabytes, has no business roaming
+ * either, which is why Chrome keeps its own there too.
+ */
+export function dataFolder(
+  appData: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+): string {
+  // The given system's own way of joining, so the answer is the same on whichever system it is worked out.
+  if (platform === 'win32') return win32.join(env['LOCALAPPDATA'] || appData, PRODUCT.packageName);
+  return posix.join(appData, PRODUCT.packageName);
+}
 
 /** Folders where a USB stick or card shows up when it is plugged in. Missing ones are skipped. */
 export function removableFolders(): string[] {
@@ -65,9 +86,118 @@ export function launcherFolder(
   platform: string = process.platform,
 ): string | null {
   if (platform !== 'linux') return null;
-  const home = env['HOME'] ? join(env['HOME'], '.local', 'share') : '';
+  const home = env['HOME'] ? posix.join(env['HOME'], '.local', 'share') : '';
   const data = flatpakId(env) ? env['HOST_XDG_DATA_HOME'] || home : env['XDG_DATA_HOME'] || home;
-  return data ? join(data, 'applications') : null;
+  return data ? posix.join(data, 'applications') : null;
+}
+
+/**
+ * Where Windows' Start menu keeps this user's entries for Crumpet Browser's
+ * web apps: a folder of their own in the Start menu's programs, so they
+ * are found by searching for the app's name, are listed together under
+ * "All", and are never mixed up with another program's. Null elsewhere.
+ */
+export function startMenuFolder(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+): string | null {
+  if (platform !== 'win32' || !env['APPDATA']) return null;
+  return win32.join(env['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name} apps`);
+}
+
+/** Whether this system has an app list Crumpet Browser can add a web app to. */
+export function hasAppList(): boolean {
+  return launcherFolder() !== null || startMenuFolder() !== null;
+}
+
+/** What the system's app list is called, on screen. */
+export function appListName(platform: string = process.platform): string {
+  return platform === 'win32' ? 'the Start menu' : "the TV's app list";
+}
+
+/**
+ * A file name Windows takes for a shortcut called `name`: what it shows in
+ * the Start menu. Characters Windows refuses in a name are left out, and
+ * the few names it keeps for devices get a mark after them.
+ */
+export function shortcutFileName(name: string): string {
+  const plain =
+    name
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+      .replace(/[. ]+$/, '')
+      .trim()
+      .slice(0, 80) || 'Web app';
+  return `${/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(plain) ? `${plain}_` : plain}.lnk`;
+}
+
+/** One argument of a Windows command line, quoted the way programs started from it read it back. */
+export function windowsArg(arg: string): string {
+  if (arg && !/[\s"]/.test(arg)) return arg;
+  return `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+}
+
+/** The shortcuts in the Start menu's folder that open the app `id`, by their paths. */
+function shortcutsOf(folder: string, id: string): string[] {
+  const out: string[] = [];
+  try {
+    for (const name of readdirSync(folder)) {
+      if (!name.toLowerCase().endsWith('.lnk')) continue;
+      const path = join(folder, name);
+      try {
+        if (shell.readShortcutLink(path).args?.split(' ').includes(`--app=${id}`)) out.push(path);
+      } catch {
+        // not a shortcut Windows can read
+      }
+    }
+  } catch {
+    // no folder yet
+  }
+  return out;
+}
+
+/**
+ * Puts a web app in Windows' Start menu: a shortcut that starts this copy
+ * of Crumpet Browser with `--app=<id>`, under the app's name, with its
+ * picture (an .ico file) or Crumpet Browser's own. A shortcut the app had
+ * under another name goes first. False when it could not be written.
+ */
+export function writeShortcut(
+  item: { id: string; name: string; site: string },
+  command: readonly string[],
+  icon: string | null,
+): boolean {
+  const folder = startMenuFolder();
+  if (!folder || !command[0]) return false;
+  try {
+    mkdirSync(folder, { recursive: true });
+    const path = join(folder, shortcutFileName(item.name));
+    for (const old of shortcutsOf(folder, item.id)) if (old !== path) unlinkSync(old);
+    // "create" makes the shortcut or writes over it; "replace" only writes over one that is there, and fails otherwise.
+    return shell.writeShortcutLink(path, 'create', {
+      target: command[0],
+      args: [...command.slice(1), `--app=${item.id}`].map(windowsArg).join(' '),
+      description: `Opens ${item.site} in ${PRODUCT.name}`,
+      icon: icon ?? command[0],
+      iconIndex: 0,
+      // The same as the program's own, so the app's window is the one its shortcut started.
+      appUserModelId: PRODUCT.appId,
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** Takes a web app out of the Start menu. One that is not there is not an error. */
+export function removeShortcut(id: string): void {
+  const folder = startMenuFolder();
+  if (!folder) return;
+  for (const path of shortcutsOf(folder, id)) {
+    try {
+      unlinkSync(path);
+    } catch {
+      // gone already
+    }
+  }
 }
 
 /** Puts an entry in the app list. Returns false when it could not be written. */
@@ -122,4 +252,13 @@ export function launchCommand(
   if (flatpak) return ['flatpak', 'run', flatpak];
   if (env['APPIMAGE']) return [env['APPIMAGE']];
   return packaged ? [execPath] : [execPath, appPath];
+}
+
+/** What a Linux system says it is (os-release), or nothing where there is no such file. */
+export function osRelease(file = '/etc/os-release'): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
 }

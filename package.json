@@ -1,6 +1,6 @@
 {
   "name": "crumpet-browser",
-  "version": "0.4.4",
+  "version": "0.5.2",
   "description": "A web browser for the TV, driven by a remote or game controller.",
   "private": true,
   "license": "GPL-3.0-only",
@@ -15,6 +15,7 @@
     "start": "npm run build && electron . --dev",
     "e2e": "npm run build && node test/e2e/run.mjs",
     "dist": "npm run build && electron-builder --linux",
+    "dist:win": "npm run build && electron-builder --win",
     "tv": "npm run build && electron .",
     "scorecard": "npm run build && node test/scorecard/run.mjs",
     "lint": "eslint .",
@@ -58,6 +59,24 @@
       "icon": "assets/icon.png",
       "syncDesktopName": true
     },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "Crumpet-Browser-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "artifactName": "Crumpet-Browser-Setup-${arch}.${ext}",
+      "shortcutName": "Crumpet Browser",
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "scripts/installer.nsh"
+    },
     "directories": {
       "output": "release"
     },
@@ -76,6 +95,7 @@
         "--device=all",
         "--filesystem=/run/udev:ro",
         "--filesystem=xdg-data/applications:create",
+        "--filesystem=xdg-download:create",
         "--talk-name=org.freedesktop.ScreenSaver",
         "--talk-name=org.freedesktop.PowerManagement",
         "--talk-name=org.kde.kwalletd6",
@@ -94,7 +114,8 @@
       "enableNodeCliInspectArguments": false,
       "onlyLoadAppFromAsar": true,
       "grantFileProtocolExtraPrivileges": false
-    }
+    },
+    "afterSign": "scripts/vmp-sign.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

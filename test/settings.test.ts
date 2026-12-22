@@ -28,6 +28,11 @@ describe('changing a setting', () => {
     expect(changeSetting(undefined, 'adBlocking', 'everywhere')).toEqual({ adBlocking: 'everywhere' });
     expect(changeSetting('not a file', 'pageSize', 1.25)).toEqual({ pageSize: 1.25 });
   });
+  it('opens at sign-in only when asked, and only with true or false', () => {
+    expect(changeSetting(file, 'openAtLogin', true)).toEqual({ ...file, openAtLogin: true });
+    expect(changeSetting({ ...file, openAtLogin: true }, 'openAtLogin', null)).toEqual(file);
+    expect(changeSetting(file, 'openAtLogin', 'yes')).toBeNull();
+  });
   it('puts a setting back to the usual with null', () => {
     expect(changeSetting(file, 'search', null)).toEqual({ keys: { F9: 'menu' }, somethingNewer: 1 });
   });

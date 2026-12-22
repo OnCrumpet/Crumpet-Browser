@@ -185,14 +185,16 @@ export function createPermissions(core: Core): PermissionsPart {
       // The list is of this run only, and not endless: the oldest finished ones go first.
       while (core.downloads.length > core.MAX_LISTED) {
         let old = core.downloads.length - 1;
-        while (old >= 0 && core.downloads[old]?.state === 'going') old -= 1;
+        while (old >= 0 && ['going', 'saving'].includes(core.downloads[old]!.state)) old -= 1;
         if (old < 0) break;
-        core.downloads.splice(old, 1);
+        // One that could not be saved is let go with its line in the list.
+        for (const gone of core.downloads.splice(old, 1))
+          if (gone.state === 'unsaved') rmSync(gone.temp, { force: true });
       }
-      if (d.arrived) core.keep(d);
+      if (d.arrived) void core.keep(d);
       else {
         d.state = 'going';
-        core.notify(`Downloading ${d.name}`);
+        core.showDownloads(true);
       }
       return;
     }

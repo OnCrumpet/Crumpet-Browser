@@ -39,11 +39,11 @@ export function addAppPanel(s: ChromeState): Node[] {
     items.push(
       row(
         'app-launcher',
-        "Also in the TV's app list",
+        `Also in ${s.page.appListName}`,
         flip(() => (ui.draft.launcher = !ui.draft.launcher)),
         {
           on: ui.draft.launcher,
-          say: ui.draft.launcher ? "Also in the TV's app list: yes" : "Also in the TV's app list: no",
+          say: `Also in ${s.page.appListName}: ${ui.draft.launcher ? 'yes' : 'no'}`,
         },
       ),
     );
