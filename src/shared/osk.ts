@@ -222,11 +222,13 @@ export function waylandImeOff(q: { platform: string; enableGiven: boolean; disab
 
 /**
  * Whether a press on a text field by this kind of pointer brings Crumpet
- * Browser's keyboard up. A mouse's click does (an air-mouse remote's, too);
- * a finger's or a pen's does not: on a phone or a tablet the system's own
- * keyboard comes up for those, and two keyboards would cover the page.
+ * Browser's keyboard up. A mouse's click does (an air-mouse remote's, too).
+ * A finger's or a pen's does not where the system has a keyboard of its own
+ * for those (`fingerKeyboard`: Android), since two keyboards would cover the
+ * page; on the desktop it does, as nothing else would come up.
  * `pointerType` is the PointerEvent's; empty when no pointer event came first.
  */
-export function pressBringsKeyboard(pointerType: string): boolean {
+export function pressBringsKeyboard(pointerType: string, fingerKeyboard: boolean): boolean {
+  if (!fingerKeyboard) return true;
   return pointerType !== 'touch' && pointerType !== 'pen';
 }

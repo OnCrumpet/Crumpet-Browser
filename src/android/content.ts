@@ -40,7 +40,7 @@ const start = (): void => {
   if (!port) return;
   const layer = startLayer({
     doc: document,
-    options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true },
+    options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true },
     rules: rulesFromUntrusted(null, document),
     send: (msg) => {
       if (msg.kind === 'typeText') typeInto(document, msg.text);

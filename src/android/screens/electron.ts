@@ -13,7 +13,7 @@ let handler: (channel: string, msg: unknown) => void = () => undefined;
 
 /** What the screens are told as they start. The first state follows once the shell has it. */
 const boot: BootData = {
-  options: { dev: false, automation: false, surface: 'chrome', keys: {}, escapeByTime: true },
+  options: { dev: false, automation: false, surface: 'chrome', keys: {}, escapeByTime: true, fingerKeyboard: true },
   profile: null,
 };
 

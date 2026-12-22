@@ -316,6 +316,12 @@ async function attach(target) {
         await cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       await sleep(wait);
     },
+    /** Presses a place in the view as a finger does. */
+    tap: async ({ x, y }, wait = 300) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(wait);
+    },
     /** Where the on-screen pointer is drawn (page pixels), or null when pointer mode is off. */
     pointerAt,
     overlay,

@@ -249,11 +249,17 @@ describe("the desktop's input method on Wayland", () => {
 
 describe('pressBringsKeyboard', () => {
   it('brings the keyboard up for a mouse, an air mouse included, and when no pointer event came first', () => {
-    expect(pressBringsKeyboard('mouse')).toBe(true);
-    expect(pressBringsKeyboard('')).toBe(true);
+    for (const fingerKeyboard of [true, false]) {
+      expect(pressBringsKeyboard('mouse', fingerKeyboard)).toBe(true);
+      expect(pressBringsKeyboard('', fingerKeyboard)).toBe(true);
+    }
   });
-  it("leaves a finger's or a pen's press to the system's own keyboard", () => {
-    expect(pressBringsKeyboard('touch')).toBe(false);
-    expect(pressBringsKeyboard('pen')).toBe(false);
+  it("leaves a finger's or a pen's press to the system's own keyboard, where it has one for them", () => {
+    expect(pressBringsKeyboard('touch', true)).toBe(false);
+    expect(pressBringsKeyboard('pen', true)).toBe(false);
+  });
+  it('brings the keyboard up for a finger or a pen on the desktop, where nothing else would', () => {
+    expect(pressBringsKeyboard('touch', false)).toBe(true);
+    expect(pressBringsKeyboard('pen', false)).toBe(true);
   });
 });
