@@ -73,7 +73,12 @@ export function createBrowser(deps: BrowserDeps): Browser {
     core.phone.stop();
     core.voice.close();
     // A half-fetched file is of no use to anyone.
-    for (const d of core.downloads) if (d.state === 'going') d.item.cancel();
+    for (const d of core.downloads) {
+      if (d.state === 'going') d.item.cancel();
+      if (d.state !== 'saving') continue;
+      d.stop?.abort();
+      if (d.part) rmSync(d.part, { force: true });
+    }
     rmSync(core.waitingDir, { recursive: true, force: true });
     clearInterval(core.pointer.timer);
     clearTimeout(core.retryTimer);

@@ -203,6 +203,21 @@ export function heading(text: string, pic?: IconName): HTMLElement {
 /** A line of explanation between rows. */
 export const note = (text: string, cls = ''): HTMLElement => el('p', { cls: `where${cls ? ` ${cls}` : ''}`, text });
 
+/** How far something has got, 0 to 1, as a bar. `text` says the same in words. */
+export function progressBar(name: string, text: string, share: number): HTMLElement {
+  const percent = Math.floor(share * 100);
+  const done = el('i');
+  done.style.width = `${percent}%`;
+  const bar = el('div', { cls: 'bar' }, [done]);
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', name);
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(percent));
+  bar.setAttribute('aria-valuetext', text);
+  return bar;
+}
+
 /** The site's own icon, as the site served it; the first letter of its name when it gave none. */
 export function badge(pic: string | null, name: string): HTMLElement {
   if (!pic) return el('span', { cls: 'mono', text: name.slice(0, 1) || '?' });

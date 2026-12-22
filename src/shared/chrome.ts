@@ -98,7 +98,14 @@ export interface ChromeState {
     appListName: string;
   } | null;
   /** The downloads agreed to in this run, newest first. `progress` says how far one under way has got. */
-  downloads: Array<{ id: number; name: string; state: 'going' | 'saved' | 'cancelled' | 'failed'; progress: string }>;
+  downloads: Array<{
+    id: number;
+    name: string;
+    state: 'going' | 'saving' | 'saved' | 'unsaved' | 'cancelled' | 'failed';
+    progress: string;
+    /** The same as a share of the whole, 0 to 1. Null when that is not known. */
+    share: number | null;
+  }>;
   /** The names of files saved in earlier runs, newest first. */
   pastDownloads: string[];
   /** The profile editor, while it is in use. */
@@ -342,6 +349,8 @@ export type ChromeMessage =
   | { kind: 'openApp'; id: string }
   /** Stop a download that is under way. */
   | { kind: 'cancelDownload'; id: number }
+  /** Try again to put a file that came in the downloads folder, which would not take it before. */
+  | { kind: 'saveDownload'; id: number }
   /** A change made on the Settings screen: a setting by its config.json name; null puts it back to the usual. */
   | { kind: 'setting'; name: string; value: unknown }
   /** The list of sites where ad blocking starts off: add a typed site, or press an entry. */

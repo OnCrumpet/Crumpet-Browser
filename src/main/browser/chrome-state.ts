@@ -13,7 +13,7 @@ import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
 import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
-import { sizeText, progressText } from '../../shared/downloads';
+import { shareOf, sizeText, underWayText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
 import { appListName, hasAppList, removableFolders } from '../../platform';
 import { appFor } from '../../shared/apps';
@@ -294,7 +294,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       id: d.id,
       name: d.name,
       state: d.state === 'asking' ? ('going' as const) : d.state,
-      progress: d.state === 'going' ? progressText(d.item.getReceivedBytes(), d.item.getTotalBytes()) : '',
+      ...((now) => ({
+        progress: now ? underWayText(now) : '',
+        share: now ? shareOf(now.received, now.total) : null,
+      }))(core.underWay(d)),
     })),
     pastDownloads: core.pastDownloads().map((d) => d.name),
     edit: !core.edit

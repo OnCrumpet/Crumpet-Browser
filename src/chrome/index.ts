@@ -9,6 +9,7 @@
 // This file listens to the shell and starts the layer. Each screen is drawn
 // by a function in ./screens; how they look is in chrome.html; the parts
 // they are built from (rows, switches, icons) are in ./parts.
+import type { DownloadGlance } from '../shared/downloads';
 import { ipcRenderer } from 'electron';
 
 import { startLayer } from '../layer/index';
@@ -109,6 +110,7 @@ ipcRenderer.on('longboard:type-address', () => {
 ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
   if (typeof id === 'number') ui.layer?.phoneText(id);
 });
+ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => ui.layer?.downloading(glance));
 ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
   if (typeof text === 'string') ui.layer?.notice(text.slice(0, 200));
 });

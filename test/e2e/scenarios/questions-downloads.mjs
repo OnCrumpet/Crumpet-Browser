@@ -1,5 +1,5 @@
 // Questions a site makes Crumpet Browser ask, and downloads.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site, sayYes, siteMenu, asks } from './setup.mjs';
@@ -163,11 +163,11 @@ export default async function run() {
     check(
       '"Download" saves it and says so',
       await until(
-        () => page.toastText(),
-        (t) => /^Saved/.test(t ?? ''),
+        () => page.downloadText(),
+        (t) => /Saved/.test(t ?? ''),
         60,
       ),
-      `Saved x.bin in ${folder}`,
+      `x.bin Saved in ${folder}`,
     );
     check(
       'the file is there, whole, and the page did not go anywhere',
@@ -235,13 +235,24 @@ export default async function run() {
     await asked();
     await sayYes(chrome, 300);
     check(
-      'a slow download says it has started',
+      'a slow download shows a card with its name and how far it has got',
+      /^slow\.bin \d+% of 195 KB/.test(
+        await until(
+          () => page.downloadText(),
+          (t) => /^slow\.bin/.test(t ?? ''),
+          60,
+        ),
+      ),
+      true,
+    );
+    check(
+      'which folds into a line after a few seconds',
       await until(
-        () => page.toastText(),
-        (t) => /^Downloading/.test(t ?? ''),
+        () => page.downloadText(),
+        (t) => t === 'line',
         60,
       ),
-      'Downloading slow.bin',
+      'line',
     );
     await page.press('ContextMenu', 500);
     check(
@@ -257,10 +268,17 @@ export default async function run() {
       chrome.evaluate('[...document.querySelectorAll("#panel .where")].map((p) => p.ariaLabel ?? p.textContent)');
     check(
       'the list shows how far it has got, and the earlier ones',
-      ((l) => [/^slow\.bin: \d+% of 195 KB$/.test(l[0]), ...l.slice(1)])(
+      ((l) => [/^slow\.bin: \d+% of 195 KB(, .* left)?$/.test(l[0]), ...l.slice(1)])(
         await until(lines, (l) => /^slow\.bin: [1-9]\d?% of/.test(l[0] ?? ''), 40),
       ),
       [true, 'made.bin: Saved', 'x.bin: Saved'],
+    );
+    check(
+      'with a bar that says the same to a screen reader',
+      await chrome.evaluate(
+        '((b) => [b?.ariaLabel, b?.ariaValueNow, b?.firstElementChild.style.width])(document.querySelector("#panel [role=progressbar]"))',
+      ),
+      ['slow.bin', '50', '50%'],
     );
     check('nothing is in the downloads folder until it is whole', existsSync(join(folder, 'slow.bin')), false);
     asks.slow.pop().end('r'.repeat(100000));
@@ -297,6 +315,42 @@ export default async function run() {
       ['slow (2).bin: Cancelled', false, []],
     );
     asks.slow.pop()?.destroy();
+    await chrome.press('Escape', 500);
+
+    // A folder that will not take the file: the file is kept, and can be saved once the folder is right.
+    rmSync(folder, { recursive: true });
+    writeFileSync(folder, 'in the way');
+    await page.evaluate('location.href = "/file.bin"; 0');
+    await asked();
+    await sayYes(chrome, 300);
+    check(
+      'a file that cannot be saved says why',
+      await until(
+        () => page.toastText(),
+        (t) => /not saved/.test(t ?? ''),
+        60,
+      ),
+      'x.bin is not saved: the folder cannot be used. Menu, Downloads can try again',
+    );
+    rmSync(folder);
+    await page.press('ContextMenu', 500);
+    for (let i = 0; i < 16 && (await chrome.focused()) !== 'menu-downloads'; i++) await chrome.press('ArrowDown');
+    await chrome.press('Enter', 500);
+    check(
+      'the list offers to try again',
+      [(await lines())[0], await chrome.focused()],
+      ['x.bin: Not saved', 'dl-save-7'],
+    );
+    await chrome.press('Enter', 500);
+    check(
+      'and it is saved, without asking the site again',
+      [
+        (await until(lines, (l) => l[0] === 'x.bin: Saved', 40))[0],
+        existsSync(join(folder, 'x.bin')) && readFileSync(join(folder, 'x.bin'), 'utf8'),
+        asks.file,
+      ],
+      ['x.bin: Saved', 'data', 4],
+    );
   });
 
   await scenario(

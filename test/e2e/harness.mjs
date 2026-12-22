@@ -288,6 +288,15 @@ async function attach(target) {
         const all = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(all).join(' '));
         return all(node).replace(/\s+/g, ' ').trim();
       }),
+    /** The downloads drawn over the page: the card's words, 'line' when only the line shows, or null. */
+    downloadText: () =>
+      overlay(({ cls, node }) => {
+        if (!/(^| )dl( |$)/.test(cls)) return undefined;
+        if (!/\bshow\b/.test(cls)) return null;
+        if (!/\bwords\b/.test(cls)) return 'line';
+        const all = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(all).join(' '));
+        return all(node).replace(/\s+/g, ' ').trim();
+      }),
     toastText: () => overlay(({ cls, text }) => (/\btoast\b/.test(cls) && /\bshow\b/.test(cls) ? text() : undefined)),
     keyboardShown: async () =>
       (await overlay(({ cls }) => (/\bosk\b/.test(cls) ? /\bshow\b/.test(cls) : undefined))) === true,

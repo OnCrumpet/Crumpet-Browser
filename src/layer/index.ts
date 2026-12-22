@@ -147,6 +147,8 @@ export function startLayer(deps: LayerDeps): Layer {
     },
     notice: (text) => core.overlay.toast(text, 6000),
     loading: (on) => core.overlay.loading(on),
+    downloading: (glance) =>
+      core.overlay.downloading(core.doc.fullscreenElement || (core.inPlayer() && playingNow()) ? null : glance),
     frameField: core.frameField,
     frameIn: core.frameIn,
     frameExit: core.frameExit,
