@@ -1,6 +1,7 @@
 // The layer is one object, built from the parts in this folder. Each part's
 // file says what it adds; this file puts those together as one type, and
 // holds what every part may need: what the layer is started with, and a few constants.
+import type { DownloadGlance } from '../../shared/downloads';
 import type { Action, BridgeMessage, EditView, LayerOptions, PointerSpot } from '../../shared/actions';
 import type { SiteRules } from '../profile/rules';
 import type { PagePart } from './page';
@@ -98,6 +99,8 @@ export interface Layer {
   phoneText: (id: number) => void;
   /** Shows or hides the line that says a page is arriving. */
   loading: (on: boolean) => void;
+  /** Draws how far downloads have got, or takes it away with `null`. Not drawn over a video that fills the screen. */
+  downloading: (glance: DownloadGlance | null) => void;
   /** The app's window stopped being the one in front: pause what is playing. */
   away: () => void;
   /** Everything the highlight can go to on this page now. For the referee (diagnostics/referee.ts). */

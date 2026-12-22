@@ -3,6 +3,7 @@
 // frame the highlight is sent into, and passes the shell's messages to it.
 // Nothing is exposed to the page (Hard rule 13): no API is put in the page's
 // world, so site scripts cannot call into the app.
+import type { DownloadGlance } from '../shared/downloads';
 import { contextBridge, ipcRenderer } from 'electron';
 import { Referee } from '../layer/diagnostics/referee';
 import { installPurchaseGuard } from '../layer/guard/purchase-guard';
@@ -304,6 +305,7 @@ const start = (): void => {
         fillLogin(document, login.user, login.password);
     });
   }
+  ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => layer.downloading(glance));
   // A page is arriving: this one until it has all come, or the one that will replace it.
   ipcRenderer.on('longboard:loading', (_event, on: unknown) => layer.loading(on === true));
   if (document.readyState !== 'complete' && /^https?:$/.test(location.protocol)) {

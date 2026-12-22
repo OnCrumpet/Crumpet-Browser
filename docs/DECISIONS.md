@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
 - [2026-12-20: versioned profiles: an index per format, a range of versions per entry, a tolerant reader](#2026-12-20-versioned-profiles-an-index-per-format-a-range-of-versions-per-entry-a-tolerant-reader)
 - [2026-12-20: Crumpet Browser on Windows](#2026-12-20-crumpet-browser-on-windows)
@@ -114,6 +115,35 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar
+
+**Andrew, 2026-12-22:** a download "should download to the downloads folder",
+and "we also need to add a download progress bar". He approved the proposal
+the same day ("Go ahead and do that"). The details below are the agent's
+choices, and assumptions where he has not said otherwise.
+
+- **The Flatpak may write to the Downloads folder**
+  (`--filesystem=xdg-download:create`). Without it the engine named the home
+  folder as the place, and that is one in memory inside a Flatpak: the file
+  was "saved" and gone when the browser closed. Least privilege (rule 13) is
+  weakened by this one folder; the rest of the home folder stays closed.
+- **A folder in memory is refused in a Flatpak**, for a person who has taken
+  the permission away or chosen a folder the Flatpak was not given. Saying
+  "Saved" there was untrue.
+- **The file is copied in the background** (`main/save-file.ts`). In a
+  Flatpak a rename from Crumpet Browser's own folder to Downloads is always
+  refused as one between disks, even with the permission, and the copy that
+  followed ran on the main thread: 3 GB stopped the browser for about 26
+  seconds. The copy has a hidden name until it is whole.
+- **A file that cannot be saved is kept until the browser closes**, with the
+  reason, and Downloads offers to try again. It was deleted before.
+- **The bar:** a card in the corner for five seconds when a download starts
+  and when it is saved, a line along the bottom between those, and a bar for
+  each in Downloads. Not over a video that fills the screen. The card
+  replaces the messages "Downloading" and "Saved".
+- **Closing the browser while a file is being saved gives the file up**, as
+  closing it during the download already did.
 
 ## 2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys
 

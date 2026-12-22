@@ -50,6 +50,36 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-22: downloads reach Downloads, with a progress bar (not released)
+
+Andrew: a tar.gz "crashed, and didnt download the item" on his Fedora
+Kinoite N97; and "We also need to add a download progress bar". Reasons and
+the agent's choices are in DECISIONS, 2026-12-22.
+
+**Found in the released 0.5.1 Flatpak (Kinoite and Bigscreen VM):** it had no
+access to Downloads, so a file it called saved was in memory only and gone
+when it closed; and saving a 3 GB file froze the browser for about 11
+seconds, then failed and deleted it. No crash of the program was ever
+reproduced. That the freeze is what Andrew saw, and that he runs the
+Flatpak, are guesses.
+
+**Changed:** the Flatpak may write to Downloads; saving no longer blocks the
+browser; a file that cannot be saved is kept until the browser closes, with
+the reason and a way to try again; a card when a download starts and when it
+is saved, a thin line in between, and a bar in Menu, Downloads.
+
+**Verified:** `npm run check`; the end-to-end suite from source under Xvfb,
+no failures (skipped there: desktop media controls, the GNOME and KWallet
+keyrings, the window-name check). A Flatpak built from this branch on that
+VM: 400 MB and 3 GB files arrived whole in Downloads, with no wait longer
+than 0.04 seconds; with the permission taken away, it said the file was not
+saved and offered to try again; the card, line, bar and list seen.
+
+**Not verified:** Andrew's N97; the instant copy on btrfs (the VM is ext4);
+trying again in the Flatpak after a failed save (end-to-end from source
+only); the line hiding over a full-screen video; closing during a save;
+Windows; ARM.
+
 ## 2026-12-22: a hide key on the on-screen keyboard, and its keys clicked with a mouse (not released)
 
 Asked for by Andrew; DECISIONS, 2026-12-22. "hide" is the last key of the

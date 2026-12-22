@@ -298,7 +298,14 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         break;
       case 'cancelDownload': {
         const d = core.downloads.find((x) => x.id === msg.id);
-        if (core.panel === 'downloads' && d?.state === 'going') d.item.cancel();
+        if (core.panel !== 'downloads') break;
+        if (d?.state === 'going') d.item.cancel();
+        else if (d?.state === 'saving') d.stop?.abort();
+        break;
+      }
+      case 'saveDownload': {
+        const d = core.downloads.find((x) => x.id === msg.id);
+        if (core.panel === 'downloads' && d?.state === 'unsaved') void core.keep(d);
         break;
       }
       case 'removeRecent':

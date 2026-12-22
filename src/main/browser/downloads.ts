@@ -1,9 +1,19 @@
 // Downloads: asked about first, held aside until whole, then moved into place.
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { siteName } from '../../shared/address';
-import { addPastDownload, parsePastDownloads, uniqueName, type PastDownload } from '../../shared/downloads';
+import {
+  addPastDownload,
+  glanceOf,
+  parsePastDownloads,
+  uniqueName,
+  whyNotSaved,
+  type DownloadGlance,
+  type PastDownload,
+  type UnderWay,
+} from '../../shared/downloads';
+import { saveFile } from '../save-file';
 import { readJson, writeJson } from '../store';
 import type { Core } from './core';
 import type { Download } from './types';
@@ -11,12 +21,16 @@ import type { Download } from './types';
 /** What this part adds to the browser for the other parts to use. */
 export interface DownloadsPart {
   /** Puts a finished download where the person will look for it. */
-  keep: (d: Download) => void;
+  keep: (d: Download) => Promise<void>;
+  /** How far a download has got, or null when it is not under way. */
+  underWay: (d: Download) => UnderWay | null;
+  /** Draws how far the downloads have got over what is in front; with `card`, in words for a few seconds. */
+  showDownloads: (card?: boolean) => void;
   /** Files saved in earlier runs, newest first. Mutable: `forgetPastDownloads` empties it. */
   pastDownloads: () => readonly PastDownload[];
   /** Forgets the files saved in earlier runs (the files themselves stay where they are). */
   forgetPastDownloads: () => void;
-  /** Redraws the downloads list once a second while it is open and something is arriving. */
+  /** Redraws, once a second, the downloads list while it is open and what is drawn over the page. */
   downloadsTick: NodeJS.Timeout;
 }
 
@@ -43,32 +57,89 @@ export function createDownloads(core: Core): DownloadsPart {
     rmSync(pastFile, { force: true });
   };
   if (core.config.history === false) rmSync(pastFile, { force: true });
-  const keep = (d: Download): void => {
+  /** How far one has got, or null when it is not under way. */
+  const underWay = (d: Download): UnderWay | null =>
+    d.state === 'going'
+      ? {
+          name: d.name,
+          received: d.item.getReceivedBytes(),
+          total: d.item.getTotalBytes(),
+          bytesPerSecond: d.item.getCurrentBytesPerSecond(),
+          saving: false,
+        }
+      : d.state === 'saving'
+        ? { name: d.name, received: d.copied, total: d.size, bytesPerSecond: 0, saving: true }
+        : null;
+  // The card with words is up for a few seconds when a download starts and
+  // when it is saved; between those only the line along the bottom shows.
+  const CARD_MS = 5000;
+  let cardUntil = 0;
+  let saved: DownloadGlance | null = null;
+  /** The view that was last given something to draw, so it can be told to stop when another comes in front. */
+  let drawnOn: Electron.WebContents | null = null;
+  const showDownloads = (card = false): void => {
+    if (core.win.isDestroyed()) return;
+    const now = Date.now();
+    if (card) {
+      cardUntil = now + CARD_MS;
+      saved = null;
+    }
+    const files = core.downloads.map(underWay).filter((d) => d !== null);
+    const glance = saved && now < cardUntil ? saved : glanceOf(files, now < cardUntil);
+    // On the website, or on Home. Not in the menu beside a website: its list has bars of its own.
+    const view = core.surface === 'page' ? core.page : core.chrome;
+    if (drawnOn && drawnOn !== view && !drawnOn.isDestroyed()) drawnOn.send('longboard:downloading', null);
+    if (!view.isDestroyed() && (glance || drawnOn)) view.send('longboard:downloading', glance);
+    drawnOn = glance ? view : null;
+  };
+  /** Names being saved now: a second file of the same name must not take one before the first is there. */
+  const taking = new Set<string>();
+  const keep = async (d: Download): Promise<void> => {
+    const folder = core.downloadsDir();
+    const name = uniqueName(d.name, (n) => taken(n) || taking.has(n));
+    const stop = new AbortController();
+    taking.add(name);
+    Object.assign(d, { name, state: 'saving', copied: 0, part: null, stop });
+    core.refreshChrome();
     try {
-      mkdirSync(core.downloadsDir(), { recursive: true });
-      const name = uniqueName(d.name, taken);
-      const to = join(core.downloadsDir(), name);
-      try {
-        renameSync(d.temp, to);
-      } catch {
-        // The downloads folder is on another disk.
-        copyFileSync(d.temp, to);
-        rmSync(d.temp, { force: true });
-      }
-      d.name = name;
+      d.size = statSync(d.temp).size;
+      d.name = await saveFile({
+        from: d.temp,
+        folder,
+        // Something else may have put a file of that name there meanwhile.
+        name: () => uniqueName(name, taken),
+        flatpak: !!process.env['FLATPAK_ID'],
+        signal: stop.signal,
+        onPart: (path) => (d.part = path),
+        onProgress: (copied) => (d.copied = copied),
+      });
       d.state = 'saved';
       if (core.config.history !== false && !d.private) {
         // Written down for the next run; this run's list already has it.
-        written = addPastDownload(written, name, Date.now());
+        written = addPastDownload(written, d.name, Date.now());
         writeJson(pastFile, { saved: written });
       }
-      core.notify(`Saved ${name} in ${core.downloadsDir()}`);
+      showDownloads(true);
+      saved = { title: d.name, text: `Saved in ${folder}`, share: 1, card: true };
     } catch (err) {
-      console.error(`[longboard] the downloads folder cannot be used: ${String(err).slice(0, 160)}`);
-      rmSync(d.temp, { force: true });
-      d.state = 'failed';
-      core.notify(`${d.name} could not be saved: the downloads folder cannot be used`);
+      if (stop.signal.aborted) {
+        rmSync(d.temp, { force: true });
+        d.state = 'cancelled';
+        if (!core.win.isDestroyed()) core.notify(`The download of ${d.name} was cancelled`);
+      } else {
+        const code = (err as NodeJS.ErrnoException).code;
+        console.error(`[longboard] a download could not be saved: ${String(err).slice(0, 160)}`);
+        // Kept, so that nothing has to be fetched again: Downloads in the menu can try once more.
+        d.state = 'unsaved';
+        core.notify(`${d.name} is not saved: ${whyNotSaved(code)}. Menu, Downloads can try again`);
+      }
+    } finally {
+      taking.delete(name);
+      d.part = null;
+      d.stop = null;
     }
+    if (core.win.isDestroyed()) return;
+    showDownloads();
     if (core.panel === 'menu' || core.panel === 'downloads') core.refreshChrome();
   };
   core.eachSession((web) =>
@@ -103,6 +174,10 @@ export function createDownloads(core: Core): DownloadsPart {
         state: 'asking',
         agreed: false,
         arrived: false,
+        size: 0,
+        copied: 0,
+        part: null,
+        stop: null,
       };
       item.once('done', (_e, state) => {
         if (state === 'completed' && !d.agreed) {
@@ -111,7 +186,7 @@ export function createDownloads(core: Core): DownloadsPart {
           return;
         }
         if (state === 'completed') {
-          keep(d);
+          void keep(d);
           return;
         }
         rmSync(temp, { force: true });
@@ -134,9 +209,10 @@ export function createDownloads(core: Core): DownloadsPart {
       core.layout();
     }),
   );
-  // The list on screen shows how far each download has got.
+  // The list on screen and the line over the page show how far each download has got.
   const downloadsTick = setInterval(() => {
-    if (core.panel === 'downloads' && core.downloads.some((d) => d.state === 'going')) core.refreshChrome();
+    if (core.panel === 'downloads' && core.downloads.some((d) => underWay(d))) core.refreshChrome();
+    showDownloads();
   }, 1000);
-  return { keep, pastDownloads, forgetPastDownloads, downloadsTick };
+  return { keep, underWay, showDownloads, pastDownloads, forgetPastDownloads, downloadsTick };
 }
