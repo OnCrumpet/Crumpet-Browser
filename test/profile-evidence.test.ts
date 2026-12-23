@@ -122,6 +122,12 @@ describe('the built-in profile is backed by outlines', () => {
     expect(playing.querySelector('[data-testid="draper-player"] video')?.closest(sel)).toBeNull();
   });
 
+  it('starting place: the play button of a title, and nothing on the home page', () => {
+    const found = [...fromOutline('detail-before-play').querySelectorAll(adapter.initial!)];
+    expect(found.map((el) => el.getAttribute('data-automation-id'))).toEqual(['dp-atf-play-button']);
+    expect(fromOutline('home-carousels').querySelector(adapter.initial!)).toBeNull();
+  });
+
   it('purchase controls: the upsell link is guarded and the play button is not', () => {
     const dom = fromOutline('detail-before-play');
     document.body.replaceChildren(dom);

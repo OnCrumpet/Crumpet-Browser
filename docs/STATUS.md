@@ -50,6 +50,19 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-23: a film's page starts on Play (not released)
+
+Andrew: on Prime Video the highlight does not start on Resume or Play. Cause
+and choices are in DECISIONS, 2026-12-23. The Prime Video profile (1.1.0) names
+the play button, here and in the catalogue.
+
+**Verified:** unit tests; end to end on an invented film site, with and without
+a profile; on live Prime Video signed out, that the first Down on a film's page
+no longer goes to a "Related" card, and, with the trailer button standing in for
+Play, that the highlight goes there by itself about a second after OK.
+**Not verified:** the real Play and Resume buttons, which only a signed-in viewer
+gets; with a remote; other services.
+
 ## 2026-12-22: part of Crumpet OS (not released)
 
 Built into the image of Crumpet OS, Crumpet Browser no longer looks for new

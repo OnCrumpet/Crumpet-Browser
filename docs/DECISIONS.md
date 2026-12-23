@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
@@ -116,6 +117,20 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
+
+Andrew: "Also on prime the cursor doesnt start on resume or play even though it
+should when you select a movie". The choices below are the agent's.
+
+| Question | Choice | Why |
+|---|---|---|
+| Where the highlight goes after a site changes page in place | Not to what lies where it was on the old page. The first key starts as on a page just loaded | Measured on Prime Video, signed out, 2026-12-23: a film opened from a row changes the address without loading; the first Down went to a card under "Related", past the film's own buttons |
+| What counts as another page | The path of the address changes. Not the query or the part after "#" | Filters and tabs change those, and there the old place is the right one |
+| Something both pages have (the site's menu) | Keeps the highlight | It is still what the person was on |
+| After Back | The next key carries on from where the highlight was on that page | It is the card that was opened |
+| Showing the highlight before any key | Only where a profile names the place (`focus.initial`), within 12 seconds, and not after a key, for a mouse, over a pop-up, in a player or while typing | Without a profile the place would be a guess, and a ring that comes up on every page is in the way of reading |
+| Prime Video's place | `dp-atf-play-button` | In the outline of 2026-11-13, signed in. That Resume is the same button is a guess until seen signed in |
 
 ## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
 

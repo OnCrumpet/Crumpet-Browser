@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a film site that never loads a page</title>
+<!-- An invented film site that goes from its list to a film's page by
+     changing the address and drawing itself again, Play a little later than
+     the rest, as such sites do. A film's page has a card where the list had
+     the film that was opened. It imitates no real site. -->
+<style>
+  body { margin: 0; background: #101418; color: #eee; font: 16px/1.5 system-ui, sans-serif; }
+  nav { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: #222; }
+  main a, main button { position: absolute; display: block; background: #2a3440; color: #eee; }
+  .card { width: 200px; height: 110px; top: 300px; }
+  #logo { left: 40px; top: 70px; width: 400px; height: 40px; }
+  #play { left: 40px; top: 200px; width: 200px; height: 50px; }
+</style>
+</head>
+<body>
+<nav><a href="/films" id="menu">Films</a></nav>
+<main></main>
+<script>
+  const main = document.querySelector('main');
+  const card = (id, i, to) => `<a class="card" id="${id}" href="/${to}" style="left:${40 + i * 220}px">${id}</a>`;
+  function draw() {
+    if (location.pathname.startsWith('/film/')) {
+      main.innerHTML = `<a id="logo" href="/films">The studio</a>${['r1', 'r2', 'r3'].map((id, i) => card(id, i, `film/${id}`)).join('')}`;
+      setTimeout(() => {
+        document.getElementById('logo')?.insertAdjacentHTML('afterend', '<button id="play">Resume</button>');
+      }, 700);
+    } else main.innerHTML = ['f1', 'f2', 'f3'].map((id, i) => card(id, i, `film/${id}`)).join('');
+  }
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link) return;
+    e.preventDefault();
+    history.pushState(null, '', link.getAttribute('href'));
+    setTimeout(draw, 300);
+  });
+  addEventListener('popstate', draw);
+  draw();
+</script>
+</body>
+</html>

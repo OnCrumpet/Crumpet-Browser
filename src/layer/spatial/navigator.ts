@@ -247,6 +247,60 @@ export class SpatialNavigator {
     return box;
   }
 
+  /**
+   * What had the highlight when the site went to another of its pages
+   * without loading one, and what it was called. Null once the highlight has
+   * been put somewhere on the new page. `back`: where to carry on from
+   * instead, on a page gone back to.
+   */
+  private leftBehind: { el: Element; called: string; back: Rect | null } | null = null;
+
+  /** What tells one control from another when the page draws them again. */
+  private called(el: Element): string {
+    const words = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ');
+    return `${el.tagName} ${el.getAttribute('href') ?? ''} ${words}`;
+  }
+
+  /**
+   * The site has gone to another of its pages in place. Where the highlight
+   * was says nothing about the new page. (Seen on Prime Video: OK on a film
+   * in a row, and the first Down on the film's page went to a card under
+   * "Related" that lay where the film's card had been, past the Play button.)
+   * `back`: where the highlight was on that page the last time, if it was
+   * there before: the next move carries on from there. Returns where it was
+   * on the page now left, to be given back in the same way.
+   */
+  pageChanged(back: Rect | null = null): Rect | null {
+    const held = this.focused;
+    const was = this.lastBox;
+    this.leftBehind = held ? { el: held, called: this.called(held), back } : null;
+    this.arrival = null;
+    this.fleeting = null;
+    if (!held) this.lastBox = back;
+    return was;
+  }
+
+  /**
+   * After pageChanged: takes the highlight off what is gone, hidden, or now
+   * something else in the same element. What both pages share (the site's
+   * menu) keeps it.
+   */
+  private dropLeftBehind(): void {
+    const left = this.leftBehind;
+    const view = this.doc.defaultView;
+    if (!left || !view) return;
+    if (left.el.isConnected && isLaidOut(left.el, view) && this.called(left.el) === left.called) return;
+    this.leftBehind = null;
+    this.clear();
+    this.lastBox = left.back;
+  }
+
+  /** True when nothing on the page has the highlight, as when a page has just come up. */
+  nowhere(): boolean {
+    this.dropLeftBehind();
+    return !this.focused;
+  }
+
   /** The control now standing where the highlight was, if the page put one there. */
   private standIn(box: Rect, all: readonly Element[]): Element | null {
     const x = (box.left + box.right) / 2;
@@ -741,6 +795,7 @@ export class SpatialNavigator {
     // time itself, and that must not make a held key look like single presses.
     this.rapid = !straight && Date.now() - this.lastMoveAt < RAPID_MS;
     this.straight = straight;
+    this.dropLeftBehind();
     // First among what is near the screen, which is quick; the whole page
     // only when nothing near lies that way.
     const before = this.focused;
@@ -1285,6 +1340,7 @@ export class SpatialNavigator {
     this.zoomed?.removeAttribute(ZOOM_ATTR);
     this.zoomed = null;
     this.current = el;
+    this.leftBehind = null;
     const view = this.doc.defaultView;
     const row = view ? rowOf(el, view) : null;
     if (row) this.rowMemory.set(row, el);

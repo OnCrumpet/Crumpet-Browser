@@ -2,7 +2,7 @@
   "longboard": 1,
   "id": "primevideo",
   "name": "Prime Video",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "authors": ["AndrewGBest"],
   "licence": "CC0-1.0",
   "match": {
@@ -12,6 +12,7 @@
     "canvas": "960x540"
   },
   "focus": {
+    "initial": "[data-testid=\"dp-atf-play-button\"]",
     "scrollPrevious": ["button[data-testid=\"left-arrow\"]"],
     "scrollNext": ["button[data-testid=\"right-arrow\"]"]
   },

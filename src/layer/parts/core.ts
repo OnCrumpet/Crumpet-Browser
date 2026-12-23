@@ -15,6 +15,7 @@ import type { BackPart } from './back';
 import type { SearchPart } from './search';
 import type { DispatchPart } from './dispatch';
 import type { InputPart } from './input';
+import type { ArrivingPart } from './arriving';
 import type { ScrubPart } from './scrub';
 
 /** What a layer is started with. */
@@ -135,4 +136,5 @@ export type LayerCore = { deps: LayerDeps } & PagePart &
   BackPart &
   SearchPart &
   DispatchPart &
-  InputPart;
+  InputPart &
+  ArrivingPart;
