@@ -1,7 +1,7 @@
 // Moving round a page with the arrows.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, root, sleep } from '../harness.mjs';
+import { check, root, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
@@ -9,6 +9,13 @@ export default async function run() {
   await scenario('a page driven with the arrows', { url: `${site.origin}/home.html` }, async (app) => {
     const page = await app.page(site.origin);
     const { evaluate, press, focused } = page;
+    // The first start of a run is the slowest, and a page not yet shown hears
+    // no keys: on a build machine the first two presses were lost (2026-12-23).
+    await until(
+      () => evaluate('document.visibilityState'),
+      (state) => state === 'visible',
+      200,
+    );
     await sleep(800);
     check('layer overlay is present', await evaluate('!!document.querySelector("longboard-overlay")'), true);
     check(
