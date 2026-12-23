@@ -8,6 +8,7 @@ re-argue it without new information.
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
+- [2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle](#2026-12-22-the-on-screen-keyboard-keeps-off-a-field-in-a-frame-inside-a-frame-and-off-one-in-the-middle)
 - [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
@@ -131,6 +132,27 @@ should when you select a movie". The choices below are the agent's.
 | After Back | The next key carries on from where the highlight was on that page | It is the card that was opened |
 | Showing the highlight before any key | Only where a profile names the place (`focus.initial`), within 12 seconds, and not after a key, for a mouse, over a pop-up, in a player or while typing | Without a profile the place would be a guess, and a ring that comes up on every page is in the way of reading |
 | Prime Video's place | `dp-atf-play-button` | In the outline of 2026-11-13, signed in. Seen signed in on 2026-12-23: Play and Resume are the same button, one to a page |
+
+## 2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle
+
+Andrew, with a photo of tv.apple.com's password step: "Keyboard is covering
+login on apple tv". The details are the agent's choices.
+
+- **Where a field is, is asked frame by frame.** That sign-in is a frame of the
+  page's own, and the password form a frame from Apple's sign-in site inside
+  it (looked at on the live site, signed out). The keyboard added only the
+  outer frame's place to the field's, took the field to be higher up than it
+  was, and sat on it. Each frame between now says where the one inside it is.
+  Only two numbers pass: never what is in the field (rules 10 and 12).
+- **The place is looked at again** 0.3, 0.9 and 2 seconds after the cursor
+  arrives, as a form may still be sliding. Only a keyboard that is up moves.
+- **A keyboard that would cover part of a field is drawn a little smaller**,
+  never under 85% of its size. A field across the middle of the screen has no
+  room for all of it on either side: the same prompt's email field was partly
+  covered at the bottom and would have been at the top. Moving the page was
+  the other way; it cannot be done for a prompt that does not scroll.
+- **A field too tall to keep clear of** (a large message box) leaves the
+  keyboard at its full size, as before.
 
 ## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
 

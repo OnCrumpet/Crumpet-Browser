@@ -152,6 +152,7 @@ export function startLayer(deps: LayerDeps): Layer {
     downloading: (glance) =>
       core.overlay.downloading(core.doc.fullscreenElement || (core.inPlayer() && playingNow()) ? null : glance),
     frameField: core.frameField,
+    frameFieldMoved: core.frameFieldMoved,
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,

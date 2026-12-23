@@ -65,6 +65,16 @@ opens on Resume and one not started on Play (one of each).
 **Not verified:** a series, a rental page, and Back, signed in; with a real remote;
 other services.
 
+## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
+
+Andrew's photo: on tv.apple.com's password step the on-screen keyboard was
+drawn over the field. Cause and choices are in DECISIONS, 2026-12-22.
+**Verified:** on an invented page of the same shape, where the released code
+covers the field and this does not; on the live site, signed out, the email
+step, which was partly covered and is not now. **Not verified:** the password
+step on the live site, which needs a real account (Hard rule 10), and any of
+it at a TV.
+
 ## 2026-12-22: part of Crumpet OS (not released)
 
 Built into the image of Crumpet OS, Crumpet Browser no longer looks for new

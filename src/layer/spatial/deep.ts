@@ -90,3 +90,18 @@ export function deepActiveElement(doc: Document): Element | null {
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
 }
+
+/**
+ * A place in the frame that has the cursor, in the coordinates of the page
+ * that holds the frame (`doc`). As it was given when no frame of `doc` has it.
+ */
+export function throughFrame(doc: Document, at: { top: number; bottom: number }): { top: number; bottom: number } {
+  const frame = deepActiveElement(doc);
+  if (frame?.localName !== 'iframe') return at;
+  const el = frame as HTMLIFrameElement;
+  const box = el.getBoundingClientRect();
+  // A frame drawn larger or smaller than it is laid out: so is what is in it.
+  const scale = el.offsetHeight > 0 ? box.height / el.offsetHeight : 1;
+  const out = (y: number): number => box.top + (el.clientTop + y) * scale;
+  return { top: out(at.top), bottom: out(at.bottom) };
+}
