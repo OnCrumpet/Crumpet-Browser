@@ -132,8 +132,15 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
         reveal?: unknown;
         player?: unknown;
         click?: unknown;
+        phone?: unknown;
+        takes?: unknown;
       };
       if (event.sender !== core.page || core.active() !== core.page) return;
+      // Whether a text field in the frame takes the text held from a phone or from speech.
+      if (typeof said.phone === 'number') {
+        core.heldAnswer(event.sender, frame, said.phone, said.takes === true);
+        return;
+      }
       // The highlight inside frames: asked in, taken or not, and out again.
       if (said.enter === true) {
         askIntoFrame(frame, said.stay === true);
@@ -223,7 +230,8 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
       // A scripted run never types a password or a one-time code (Hard rule 10): no keyboard for such a field.
       const open = said.field === 'in' && !(core.options.automation && said.secret === true);
       if (open) {
-        if (!core.frameField) core.frameField = { pointer: core.pointerOn };
+        if (!core.frameField) core.frameField = { pointer: core.pointerOn || core.pointerAfter };
+        core.pointerAfter = false;
         core.attach();
         const hint = typeof said.hint === 'string' ? said.hint.slice(0, 10) : '';
         inPage(frame, at, (now) => {

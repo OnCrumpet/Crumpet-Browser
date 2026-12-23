@@ -35,13 +35,13 @@ export class PhoneTyping {
 
   /**
    * `script` is the file with the phone page's script. `take` is given each
-   * message that was sealed with this run's key. `changed` is called when a
-   * phone first gets through.
+   * message that was sealed with this run's key. `here` is called when a
+   * phone's page has opened, and with true the first time one gets through.
    */
   constructor(
     private readonly script: string,
     private readonly take: (message: PhoneMessage) => void,
-    private readonly changed: () => void,
+    private readonly here: (first: boolean) => void,
   ) {}
 
   get on(): boolean {
@@ -127,10 +127,9 @@ export class PhoneTyping {
         }
         this.lastN = opened.n;
         res.writeHead(204, SECURITY).end();
-        if (!this.heard) {
-          this.heard = true;
-          this.changed();
-        }
+        const first = !this.heard;
+        this.heard = true;
+        if (first || opened.message.t === 'hello') this.here(first);
         if (opened.message.t !== 'hello') this.take(opened.message);
       });
     } else res.writeHead(404, SECURITY).end();

@@ -9,6 +9,7 @@ import { Passwords } from '../passwords';
 import { PhoneTyping } from '../phone';
 import { Voice } from '../voice';
 import { resolveAddress } from '../../shared/address';
+import { cdpKey, playerKeyInfo } from '../../shared/player-keys';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -23,7 +24,21 @@ export interface TextEntryPart {
   /** The sign-in just typed in a view, or null when there is none or it has been held too long. */
   typedNow: (wc: WebContents) => { place: string; user: string; password: string } | null;
   /** Text from a phone or from speech, held until the layer in front says whether a text field has the cursor. */
-  phoneHeld: { id: number; text: string; to: WebContents; at: number; from: 'phone' | 'voice' } | null;
+  phoneHeld: {
+    id: number;
+    text: string;
+    to: WebContents;
+    /** The frame that was asked: the one with the cursor, which may be inside the page. */
+    frame: Electron.WebFrameMain;
+    at: number;
+    from: 'phone' | 'voice';
+  } | null;
+  /** A layer says whether a text field there has the cursor for the text held: it is typed, or the person is told. */
+  heldAnswer: (wc: WebContents, frame: Electron.WebFrameMain, id: number, takes: boolean) => void;
+  /** Turns typing from a phone on and shows the code to scan. `from`: the view whose on-screen keyboard asked, or null for the menu. `again`: bring that keyboard up again afterwards, for a field in a frame that a click went to. */
+  showPhone: (from: WebContents | null, again?: boolean) => void;
+  /** Puts that panel away, and goes back to the field when the keyboard asked for it. */
+  closePhone: () => void;
   /** Typing from a phone (main/phone.ts): off until the person turns it on from the menu. */
   phone: PhoneTyping;
   /** Speech, recognised on this machine (main/voice.ts). */
@@ -70,13 +85,89 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   // cursor is, or pressed as a button of the remote would be.
   let phoneCount = 0;
   core.phoneHeld = null;
+  /** The frame inside the page that has the cursor, when one has: a sign-in form is often a frame. Null for the page itself. */
+  const innerFrame = (wc: WebContents): Electron.WebFrameMain | null => {
+    const frame = wc === core.page ? wc.focusedFrame : null;
+    return frame && !frame.isDestroyed() && frame.parent ? frame : null;
+  };
+  // Neither insertText nor Electron's key events reach a frame from another
+  // site; the DevTools input channel does (layer-messages.ts, typeText). One
+  // thing at a time: the channel is let go after each.
+  let sending: Promise<void> = Promise.resolve();
+  const throughChannel = (send: (command: Electron.Debugger['sendCommand']) => Promise<unknown>): Promise<void> =>
+    (sending = sending.then(async () => {
+      if (core.page.isDestroyed()) return;
+      core.attach();
+      if (!core.attached) return;
+      const { debugger: channel } = core.page;
+      await send(channel.sendCommand.bind(channel)).catch(() => undefined);
+      if (!core.pointerOn) core.detach();
+    }));
+  const heldAnswer = (wc: WebContents, frame: Electron.WebFrameMain, id: number, takes: boolean): void => {
+    const held = core.phoneHeld;
+    if (!held || held.id !== id || held.to !== wc) return;
+    // By its numbers: the engine may hand out another object for the same frame.
+    if (held.frame.processId !== frame.processId || held.frame.routingId !== frame.routingId) return;
+    core.phoneHeld = null;
+    if (!takes) {
+      // Said with no text field selected: it is where to go, or what to search for.
+      if (held.from === 'voice') openTyped(held.text);
+      else core.notify('Choose a text field on the TV first, then send again');
+      return;
+    }
+    if (Date.now() - held.at > 3000) return;
+    if (!frame.parent) {
+      void wc.insertText(held.text);
+      return;
+    }
+    void throughChannel((command) => command('Input.insertText', { text: held.text })).then(() => {
+      // The phone is the keyboard now, so the on-screen one goes away, as it does for a field of the page's own.
+      if (core.frameField && !core.page.isDestroyed()) core.page.send('longboard:frame-field', null);
+    });
+  };
+  /** The view whose on-screen keyboard opened the panel with the code, the panel it was over, and the frame whose field is to have the keyboard again. */
+  let phoneFor: {
+    wc: WebContents;
+    panel: Core['panel'];
+    field: { frame: Electron.WebFrameMain; pointer: boolean } | null;
+  } | null = null;
+  const showPhone = (from: WebContents | null, again = false): void => {
+    const over = core.panel;
+    // Looked at now: once the panel is in front the page's frames no longer have the cursor.
+    const frame = from && again ? innerFrame(from) : null;
+    const field = frame ? { frame, pointer: core.frameField?.pointer === true } : null;
+    // `--phone-at=` is for a scripted run on a machine with no network: this machine's own address.
+    void phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
+      if (core.win.isDestroyed()) return;
+      if (!ok) {
+        core.notify('Typing from a phone needs this machine to be on your home network');
+        return;
+      }
+      phoneFor = from ? { wc: from, panel: over, field } : null;
+      core.panel = 'phone';
+      core.layout();
+    });
+  };
+  const closePhone = (): void => {
+    const back = phoneFor;
+    phoneFor = null;
+    core.panel = back?.panel ?? null;
+    core.layout();
+    // A website's field still has the cursor. Crumpet Browser's own address field was drawn over, and is opened again.
+    if (back && back.wc === core.chrome && !core.chrome.isDestroyed()) core.chrome.send('longboard:type-address');
+    if (back?.field && !back.field.frame.isDestroyed()) {
+      core.pointerAfter = back.field.pointer;
+      back.field.frame.send('longboard:field-again');
+    }
+  };
   /** Holds text from a phone or from speech, and asks the layer in front whether a text field has the cursor for it. */
   const typeHeld = (text: string, from: 'phone' | 'voice'): void => {
     const front = core.active();
     if (front.isDestroyed()) return;
     const id = ++phoneCount;
-    core.phoneHeld = { id, text: text.replace(/[\u0000-\u001f\u007f]+/g, ' '), to: front, at: Date.now(), from };
-    front.send('longboard:phone-text', id);
+    const frame = innerFrame(front) ?? front.mainFrame;
+    core.phoneHeld = { id, text: text.replace(/[\u0000-\u001f\u007f]+/g, ' '), to: front, frame, at: Date.now(), from };
+    frame.send('longboard:phone-text', id);
   };
   const PHONE_BUTTONS = {
     up: 'Up',
@@ -89,10 +180,31 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     delete: 'Backspace',
     playPause: 'MediaPlayPause',
   } as const;
+  /** A phone's button while a frame inside the page has the cursor. */
+  const pressInFrame = (button: keyof typeof PHONE_BUTTONS): void => {
+    const name = button === 'ok' ? 'enter' : button === 'delete' ? 'backspace' : button === 'back' ? 'close' : button;
+    const key = cdpKey(playerKeyInfo(name));
+    if (!key) return;
+    // Enter and Delete are for the field, whatever the keyboard or the pointer would do with such a key.
+    if (button === 'enter' || button === 'delete') {
+      if (core.pointerOn) core.ownKeys.push({ to: core.page, key: key.key, until: Date.now() + 1000 });
+      else if (core.frameField) core.sentKeys.push({ key: key.key, until: Date.now() + 1000 });
+    }
+    void throughChannel(async (command) => {
+      await command('Input.dispatchKeyEvent', { type: key.text ? 'keyDown' : 'rawKeyDown', ...key });
+      await command('Input.dispatchKeyEvent', { type: 'keyUp', ...key, text: undefined });
+    });
+  };
   const phone = new PhoneTyping(
     join(__dirname, 'phone.js'),
     (message) => {
       if (core.win.isDestroyed()) return;
+      // Sent with the code still showing: the panel goes, and the text follows once the field has the keys again.
+      if (core.panel === 'phone' && message.t === 'text') {
+        closePhone();
+        setTimeout(() => !core.win.isDestroyed() && typeHeld(message.v, 'phone'), 400);
+        return;
+      }
       const front = core.active();
       if (front.isDestroyed()) return;
       // The text stays here. The layer is only asked whether a text field has the cursor, and answers by number.
@@ -101,15 +213,23 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       else if (message.t === 'key') {
         // The name came over the network: one that is not on the list is no key at all.
         if (!Object.hasOwn(PHONE_BUTTONS, message.v)) return;
-        const keyCode = PHONE_BUTTONS[message.v as keyof typeof PHONE_BUTTONS];
+        const button = message.v as keyof typeof PHONE_BUTTONS;
+        if (innerFrame(front)) {
+          pressInFrame(button);
+          return;
+        }
+        const keyCode = PHONE_BUTTONS[button];
         front.sendInputEvent({ type: 'keyDown', keyCode });
         if (keyCode === 'Return') front.sendInputEvent({ type: 'char', keyCode: '\r' });
         front.sendInputEvent({ type: 'keyUp', keyCode });
       }
     },
-    () => {
+    (first) => {
       if (core.win.isDestroyed()) return;
-      core.refreshChrome();
+      // Opened from the keyboard, the code has done its work: back to the field, with nothing to press on the TV.
+      if (core.panel === 'phone' && phoneFor) closePhone();
+      else if (first) core.refreshChrome();
+      else return;
       core.notify('A phone is connected');
     },
   );
@@ -171,5 +291,19 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       Array.from({ length: size }, (_c, col) => (code.isDark(row, col) ? '1' : '0')).join(''),
     );
   };
-  return { passwords, loginsOn, loginForms, typed, typedNow, phone, voice, openTyped, speak, codeFor };
+  return {
+    passwords,
+    loginsOn,
+    loginForms,
+    typed,
+    typedNow,
+    phone,
+    heldAnswer,
+    showPhone,
+    closePhone,
+    voice,
+    openTyped,
+    speak,
+    codeFor,
+  };
 }

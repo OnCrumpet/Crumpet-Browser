@@ -156,6 +156,7 @@ export function createInput(core: LayerCore): InputPart {
         core.frameTyping ||
         core.frameInside ||
         core.frameAsked ||
+        active === core.frameHeld ||
         !(active instanceof HTMLIFrameElement)
       )
         return;

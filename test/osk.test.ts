@@ -3,6 +3,7 @@ import {
   isSecretField,
   OSK_COLUMNS,
   OSK_PAGES,
+  OSK_PAGES_PHONE,
   OSK_HEIGHT,
   OSK_MARGIN,
   OSK_SMALLEST,
@@ -14,7 +15,7 @@ import {
 } from '../src/shared/osk';
 
 describe('on-screen keyboard layout', () => {
-  const pages = Object.values(OSK_PAGES);
+  const pages = [...Object.values(OSK_PAGES), ...Object.values(OSK_PAGES_PHONE)];
 
   it('fills every row exactly, on every face', () => {
     for (const rows of pages) for (const row of rows) expect(row.reduce((n, k) => n + k.span, 0)).toBe(OSK_COLUMNS);
@@ -99,6 +100,27 @@ describe('OskModel', () => {
 
   it('has hide as the last key of the bottom row on every face', () => {
     for (const rows of Object.values(OSK_PAGES)) expect(rows.at(-1)!.at(-1)!.kind).toBe('hide');
+  });
+
+  it('has a phone key on the letter faces only for a field it is for, and nothing else moves', () => {
+    const kinds = (m: OskModel): string[] => m.rows[4]!.map((k) => k.kind);
+    const m = new OskModel();
+    expect(kinds(m)).not.toContain('phone');
+    m.phone = true;
+    for (const page of ['lower', 'upper'] as const) {
+      m.page = page;
+      expect(kinds(m).indexOf('phone')).toBe(kinds(m).indexOf('space') + 1);
+    }
+    m.page = 'symbols';
+    expect(kinds(m)).not.toContain('phone');
+    m.reset();
+    m.row = 3;
+    m.index = 5; // "6", sixth column
+    m.move('down');
+    expect(m.key.kind).toBe('phone');
+    m.index = 0;
+    m.switchPage();
+    expect(m.key.kind).toBe('shift');
   });
 
   it('goes to a key a mouse clicked, and to nothing that is not there', () => {

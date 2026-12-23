@@ -58,6 +58,14 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   /** Keeps the keyboard off the field, so what is typed can be seen. */
   const placeFor = (field: { top: number; bottom: number }): OskPlace =>
     oskPlace(field, core.doc.defaultView?.innerHeight ?? 0);
+  /**
+   * Whether the keyboard has its "phone" key: for a website's fields, and for
+   * the address field of Crumpet Browser's own screens, which comes back after
+   * the code has been shown. Its other fields go with their panel, and the
+   * screen that asks for the keyring's password has no phone typing.
+   */
+  const takesPhone = (field: Element): boolean =>
+    core.options.surface === 'page' || field.id === 'address' || field.id === 'menu-address';
   const openOsk = (field: Element): void => {
     // A finger just pressed (a button of Crumpet Browser's own that puts the
     // cursor in a field, as Home's does): the system's keyboard comes up for
@@ -71,6 +79,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     // The keyboard needs the arrows; the pointer gives them up.
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
     if (!core.oskOpen) osk.reset();
+    osk.phone = takesPhone(field);
     // The key says what it does: the page's own word for it when it gives
     // one (the standard enterkeyhint attribute), "search" in a search field.
     const hint = (field.getAttribute('enterkeyhint') ?? '').toLowerCase();
@@ -102,9 +111,11 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     }
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
     if (!core.oskOpen) osk.reset();
+    osk.phone = true;
     oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(field.hint) ? field.hint : 'enter';
     place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;
+    core.frameHeld = null;
     if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
     core.oskOpen = true;
     drawOsk();
@@ -117,9 +128,19 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     drawOsk();
   };
   const pressOsk = (): void => {
+    core.frameHeld = null;
     if (osk.key.kind === 'hide') {
       // Exactly what Back does with the keyboard up, the empty search box included.
       core.shellBack();
+      return;
+    }
+    if (osk.key.kind === 'phone') {
+      // The shell opens the panel, and this view, no longer in front, puts the keyboard away.
+      // A field in a frame that a click went to, with no highlight in the frame: the cursor is left there
+      // (input.ts would take it back), and the keyboard comes up for it again afterwards, so the keys are never lost.
+      const at = core.doc.activeElement;
+      if (core.frameTyping && !core.frameInside && at instanceof HTMLIFrameElement) core.frameHeld = at;
+      core.send({ kind: 'phone', again: core.frameHeld !== null });
       return;
     }
     // The field may have changed under the keyboard since it was opened: the

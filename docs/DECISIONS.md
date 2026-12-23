@@ -9,6 +9,7 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
+- [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
 - [2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle](#2026-12-22-the-on-screen-keyboard-keeps-off-a-field-in-a-frame-inside-a-frame-and-off-one-in-the-middle)
 - [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
@@ -187,6 +188,39 @@ sites; with it on the page's body nothing moved on either, and Crumpet Browser
 said so. What takes the cursor from the player in ordinary use was not found.
 
 **Not tried:** Andrew's TV or remote; an advertisement on a live site.
+
+## 2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key
+
+Andrew, at tv.apple.com's sign-in: "should we add a qr code so people can type
+on their phones?" There was one, nine presses down the menu, and it did not
+work there. He chose "Fix it and add the phone key". The details are the
+agent's choices.
+
+- **The frame with the cursor is asked, not only the page.** Text from a phone
+  was refused with "Choose a text field on the TV first" for any field in a
+  frame (measured on 0.5.2 with the live site's email field, signed out). The
+  engine says which frame has the cursor (Electron's `focusedFrame`), and that
+  one is asked. The text still never passes through a page: only the held
+  text's number does. Speech goes the same way, so it is typed into a field in
+  a frame where it was searched for before.
+- **Text and the phone's buttons go to a frame through the DevTools input
+  channel**, as the on-screen keyboard's letters do. Enter and Delete are for
+  the field, even with the on-screen keyboard up or the pointer on.
+- **The "phone" key takes half of space on the two letter faces.** The symbols
+  fill their bottom row, so it is not there. It is shown only where the text
+  can arrive: a website's fields and the address field. Not on the screen that
+  asks for the keyring's password.
+- **Opened from that key, the code goes away once the phone's page is open**,
+  and the field has the cursor again. Before, "Done" had to be pressed on the TV
+  first, or the text was refused. Opened from the menu it stays, as before, but
+  text sent while it shows puts it away and is typed.
+- **A field in a frame reached by a click keeps the cursor meanwhile, and gets
+  the keyboard again afterwards.** With no highlight in the frame, the page took
+  the keys back as the code came up, and the text was refused (seen on the live
+  site). The keyboard comes back so the remote always has something to move, and
+  the pointer comes back when the keyboard goes, as it does after Back.
+- **An OK still held is not passed on to a screen that has just opened.** Its
+  repeats arrived there as new presses, and chose "Done".
 
 ## 2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle
 

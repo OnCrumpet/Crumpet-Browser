@@ -5,7 +5,7 @@ import type { Direction } from './actions';
 
 /** What a key does: types its character, or one of the keyboard's own jobs. */
 export type OskKind =
-  'char' | 'space' | 'backspace' | 'submit' | 'shift' | 'symbols' | 'letters' | 'left' | 'right' | 'hide';
+  'char' | 'space' | 'backspace' | 'submit' | 'shift' | 'symbols' | 'letters' | 'left' | 'right' | 'phone' | 'hide';
 
 export interface OskKey {
   kind: OskKind;
@@ -31,6 +31,9 @@ const SUBMIT: OskKey = { kind: 'submit', label: 'enter', span: 2 };
 // Puts the keyboard away, as Back does: last in the corner, on every face
 // (DECISIONS.md, 2026-12-22).
 const HIDE: OskKey = { kind: 'hide', label: 'hide', name: 'hide keyboard', span: 1 };
+// Opens the code to scan for typing from a phone. On the letter faces only:
+// the symbols fill their bottom row (DECISIONS.md, 2026-12-22).
+const PHONE: OskKey = { kind: 'phone', label: 'phone', name: 'type from a phone', span: 1 };
 // These move the cursor in the field being typed into, one place a press: the
 // only way to put right a letter in the middle, or to bring the cursor back
 // when a site has moved it (DECISIONS.md, 2026-11-22).
@@ -41,7 +44,7 @@ const CURSOR: OskKey[] = [
 
 // Letters are in alphabetical order (see DECISIONS.md). The third row ends
 // with what an email address needs, so signing in does not need the symbols face.
-const letters = (shift: boolean): readonly (readonly OskKey[])[] => {
+const letters = (shift: boolean, phone: boolean): readonly (readonly OskKey[])[] => {
   const c = (s: string): OskKey[] => chars(shift ? s.toUpperCase() : s);
   return [
     c('abcdefghij'),
@@ -52,7 +55,7 @@ const letters = (shift: boolean): readonly (readonly OskKey[])[] => {
       { kind: 'shift', label: shift ? 'SHIFT' : 'shift', span: 1 },
       { kind: 'symbols', label: '!#?', span: 1 },
       ...CURSOR,
-      SPACE,
+      ...(phone ? [{ ...SPACE, span: 1 }, PHONE] : [SPACE]),
       DELETE,
       SUBMIT,
       HIDE,
@@ -69,11 +72,10 @@ const SYMBOLS: readonly (readonly OskKey[])[] = [
   [{ kind: 'letters', label: 'abc', span: 1 }, ...chars('`~'), ...CURSOR, { ...SPACE, span: 1 }, DELETE, SUBMIT, HIDE],
 ];
 
-export const OSK_PAGES: Readonly<Record<OskPage, readonly (readonly OskKey[])[]>> = {
-  lower: letters(false),
-  upper: letters(true),
-  symbols: SYMBOLS,
-};
+type OskPages = Readonly<Record<OskPage, readonly (readonly OskKey[])[]>>;
+export const OSK_PAGES: OskPages = { lower: letters(false, false), upper: letters(true, false), symbols: SYMBOLS };
+/** The same with the "phone" key, for a field that text from a phone can go into. */
+export const OSK_PAGES_PHONE: OskPages = { lower: letters(false, true), upper: letters(true, true), symbols: SYMBOLS };
 
 /** Left edge of each key in a row, in columns. */
 function starts(row: readonly OskKey[]): number[] {
@@ -90,9 +92,11 @@ export class OskModel {
   page: OskPage = 'lower';
   row = 0;
   index = 0;
+  /** Whether there is a "phone" key: only where a phone's text could go into the field. */
+  phone = false;
 
   get rows(): readonly (readonly OskKey[])[] {
-    return OSK_PAGES[this.page];
+    return (this.phone ? OSK_PAGES_PHONE : OSK_PAGES)[this.page];
   }
 
   get key(): OskKey {

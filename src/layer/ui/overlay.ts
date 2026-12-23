@@ -105,6 +105,8 @@ const CSS = `
   font: 500 min(3.5vmin, calc(var(--key) * .47))/7.4vmin system-ui, sans-serif; text-align: center;
 }
 .osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * .33)); font-weight: 600; background: #1d242e; color: #b7bfcb; }
+/* A five-letter word on a key one column wide ("phone"): smaller, or it touches the key's edges. */
+.osk .key.wide.long { font-size: min(2.15vmin, calc(var(--key) * .28)); }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
 .osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vmin rgba(255,255,255,.3); transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i, .dl i { animation: none !important; transition: none !important; } }
@@ -341,7 +343,7 @@ export class Overlay {
     rows.forEach((row, r) =>
       row.forEach((key, i) => {
         const el = this.doc.createElement('div');
-        el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
+        el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${key.span === 1 && key.label.length > 4 ? ' long' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
         el.dataset.row = String(r);
         el.dataset.index = String(i);
         el.setAttribute('role', 'button');
