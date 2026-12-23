@@ -320,6 +320,66 @@ export default async function run() {
   );
 
   await scenario(
+    'a form in a frame inside a frame: the keyboard keeps off the field',
+    { url: `${site.origin}/frame-steps.html` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/frame-steps.html`);
+      const { press } = page;
+      /** Where the second field is on the page, in the view's pixels: the prompt fills the height, and says where the form is in it. */
+      const second = async () => {
+        await page.evaluate("document.getElementById('frame').contentWindow.postMessage('where', '*')");
+        await sleep(200);
+        const form = (await page.evaluate('__frame.messages')).filter((m) => m.form !== undefined).at(-1).form;
+        return { top: form + 56, bottom: form + 112 };
+      };
+      const clear = async () => {
+        const [box, field] = [await page.keyboardBox(), await second()];
+        return !!box && (box.bottom <= field.top || box.top >= field.bottom);
+      };
+      await sleep(1500);
+      for (let i = 0; i < 4; i++) await press('ArrowDown', 900);
+      check(
+        'the arrows reach the second field',
+        (await page.evaluate('__frame.messages')).filter((m) => typeof m === 'string').at(-1),
+        'cursor in second',
+      );
+      await press('Enter', 1000);
+      check('OK brings the keyboard up, clear of the field', [await page.keyboardShown(), await clear()], [true, true]);
+      const side = async () => {
+        const box = await page.keyboardBox();
+        return box.top < (await page.evaluate('innerHeight')) - box.bottom ? 'top' : 'bottom';
+      };
+      check('at the top, the field being in the lower half', await side(), 'top');
+      await press('Enter', 500);
+      check('its keys type into the field', (await page.evaluate('__frame.messages')).includes('second: a'), true);
+      await press('Escape', 600);
+      check('Back puts it away', await page.keyboardShown(), false);
+      await sleep(2200);
+      check('and looking at the field again does not bring it back', await page.keyboardShown(), false);
+    },
+  );
+
+  await scenario(
+    'a form that slides down after its keyboard has come up',
+    { url: `${site.origin}/frame-steps.html?high` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/frame-steps.html?high`);
+      const { press } = page;
+      const half = async () => {
+        const box = await page.keyboardBox();
+        return box && (box.top < (await page.evaluate('innerHeight')) - box.bottom ? 'top' : 'bottom');
+      };
+      await sleep(1500);
+      for (let i = 0; i < 4; i++) await press('ArrowDown', 900);
+      await press('Enter', 250);
+      check('with the field high up, the keyboard is at the bottom', await half(), 'bottom');
+      await page.evaluate("document.getElementById('frame').contentWindow.postMessage('grow', '*')");
+      await sleep(2300);
+      check('once the form has slid down, the keyboard is at the top', await half(), 'top');
+    },
+  );
+
+  await scenario(
     'a dialog the browser draws in front of everything',
     { url: `${site.origin}/modal.html` },
     async (app) => {

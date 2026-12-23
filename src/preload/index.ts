@@ -14,6 +14,7 @@ import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
 import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
 import { correctAudioAnswers } from '../shared/audio-truth';
+import { throughFrame } from '../layer/spatial/deep';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
 
@@ -55,6 +56,7 @@ function watchFrameFields(): (el: Element) => void {
   };
   let pressedAt = 0;
   let told = false;
+  let looks: number[] = [];
   window.addEventListener(
     'mousedown',
     (e) => {
@@ -76,6 +78,20 @@ function watchFrameFields(): (el: Element) => void {
       top: Math.round(box.top),
       bottom: Math.round(box.bottom),
     });
+    // A form often grows or slides as its next field appears, and what it is
+    // in moves with it: said again, so the keyboard can keep off the field.
+    looks.forEach((timer) => window.clearTimeout(timer));
+    looks = [300, 900, 2000].map((wait) =>
+      window.setTimeout(() => {
+        if (!told || document.activeElement !== el) return;
+        const now = el.getBoundingClientRect();
+        ipcRenderer.send('longboard:frame', {
+          field: 'moved',
+          top: Math.round(now.top),
+          bottom: Math.round(now.bottom),
+        });
+      }, wait),
+    );
   };
   window.addEventListener(
     'focusin',
@@ -107,6 +123,12 @@ function watchFrameFields(): (el: Element) => void {
   };
   window.addEventListener('focusout', gone, true);
   window.addEventListener('blur', gone);
+  // A field in a frame inside this one: the shell asks where it is as seen
+  // from here, this frame knowing where the frame that has the cursor is.
+  ipcRenderer.on('longboard:frame-around', (_event, id: unknown, top: unknown, bottom: unknown) => {
+    const at = throughFrame(document, { top: Number(top) || 0, bottom: Number(bottom) || 0 });
+    ipcRenderer.send('longboard:frame', { around: id, top: Math.round(at.top), bottom: Math.round(at.bottom) });
+  });
   return (el) => {
     if (isField(el)) say(el);
   };
@@ -277,6 +299,10 @@ const start = (): void => {
         : null,
     );
   });
+  // The same field, looked at again a moment later.
+  ipcRenderer.on('longboard:frame-field-moved', (_event, top: unknown, bottom: unknown) =>
+    layer.frameFieldMoved({ top: Number(top) || 0, bottom: Number(bottom) || 0 }),
+  );
   // The highlight was asked into a frame, or has come out of one.
   ipcRenderer.on('longboard:frame-in', (_event, state: unknown, player: unknown) => {
     if (state === 'in' || state === 'none' || state === 'lost') layer.frameIn(state, player === true);

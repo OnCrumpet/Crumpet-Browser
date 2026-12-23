@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: the form</title>
+<!-- The frame inside the frame of frame-steps.html: two fields, one joined
+     under the other. -->
+<style>
+  body { margin: 0; padding: 0 4px; font: 16px system-ui, sans-serif; }
+  input { display: block; box-sizing: border-box; width: 100%; height: 56px; padding: 0 12px; border: 1px solid #ccc; background: #555c60; color: #fff; font: inherit; }
+  input::placeholder { color: #ddd; }
+</style>
+</head>
+<body>
+<input id="first" type="text" placeholder="First field" aria-label="First field">
+<input id="second" type="text" placeholder="Second field" aria-label="Second field">
+<script>
+  // Where each field is on the screen is for the tests to work out: only the cursor and what is typed is said.
+  for (const el of document.querySelectorAll('input')) {
+    el.addEventListener('focus', () => top.postMessage(`cursor in ${el.id}`, '*'));
+    el.addEventListener('input', () => top.postMessage(`${el.id}: ${el.value}`, '*'));
+  }
+</script>
+</body>
+</html>

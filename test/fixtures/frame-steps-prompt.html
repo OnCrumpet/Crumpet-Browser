@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: the prompt around the form</title>
+<!-- The first frame of frame-steps.html: words, and the form's own frame
+     under them, back on the page's origin so that every step crosses one. -->
+<style>
+  body { margin: 0; background: #6d7478; color: #fff; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+  h1 { margin: 0; padding: 12vh 0 0; height: 18vh; box-sizing: border-box; font-size: 20px; }
+  iframe { display: block; width: 90%; height: 50vh; margin: 18vh auto 0; border: 3px solid transparent; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<h1>Second step</h1>
+<iframe id="form" title="Form"></iframe>
+<script>
+  // "?high": the form starts near the top.
+  if (new URLSearchParams(location.search).has('high')) document.getElementById('form').style.marginTop = '0';
+  // The words above the form can grow after the cursor has arrived in it, as a prompt's do between two steps.
+  window.addEventListener('message', (e) => {
+    if (e.data === 'grow') document.querySelector('h1').style.height = '40vh';
+    if (e.data === 'where') {
+      const f = document.getElementById('form');
+      parent.postMessage({ form: f.getBoundingClientRect().top + f.clientTop }, '*');
+    }
+  });
+  document.getElementById('form').src = `http://127.0.0.1:${location.port}/frame-steps-form.html`;
+</script>
+</body>
+</html>
