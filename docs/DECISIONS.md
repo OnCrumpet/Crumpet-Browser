@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
@@ -116,6 +117,52 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time
+
+Andrew: "The fast forwarding doesnt work on Netflix", then "Its not doing it
+on prime either or anything its bringing up a fast forward ui but nothing
+happens". This changes how the entry of 2026-12-19 asks the site; what it
+shows, and when, stays.
+
+**Measured** (2026-12-23; a Lab VM with Fedora Kinoite and Plasma Bigscreen,
+the released 0.5.2 Flatpak, keys from a virtual `uinput` keyboard; the
+trailers Netflix and Prime Video play on their public pages, in their own
+players, signed out):
+
+- **Netflix's player heard nothing.** It listens on its own box
+  (`.nf-player-container`, `tabindex="0"`). With nothing focused the key went
+  to the page's body: the indicator showed, and there were no seeks. With
+  the box focused the same key moved it ten seconds.
+- **Netflix loses keys sent while it is moving.** Five presses in one go at
+  the end of a hold moved it 20 seconds, not 50. On Prime Video a hold moved
+  about 30 seconds where one of the same length now moves about 60.
+- **Netflix's progress knob says its value but not that it is a slider** on
+  this player. Left and right on it went to the next button.
+- One click on Netflix's bar goes straight to that place, in one seek.
+- YouTube, signed out through the VPN, stops loading after a jump of a
+  minute and a half however it is asked, also by the page's own script: that
+  is the Lab, not the keys. The stall noted on 2026-12-19 may be the same.
+
+**Decided (the agent's choices, assumptions unless Andrew says otherwise):**
+
+- A skip key goes to the player's own box whenever nothing in it has the
+  page's cursor, not only in a longer page or on a control.
+- More than one press is one ordinary click on the player's own bar. The bar
+  is trusted only when it says a value that is where the video is and, for a
+  knob on a track, is drawn there too, and when it is what a click at that
+  point would reach. The site still decides: a bar that refuses (an
+  advertisement) is not argued with, and the video's place is never set here
+  (Hard rule 5).
+- With no such bar, the keys go one after another, each once the last has
+  landed, until the video is there; two in a row unanswered end it. This is
+  slower than the burst on a site that took one: about two seconds for a
+  hundred seconds in five-second steps.
+- A player that does not answer its key at all has its bar tried before
+  Crumpet Browser says that the video did not move.
+
+**Not tried:** a film with an account on any service; Andrew's TV or remote;
+an advertisement on a live site.
 
 ## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
 

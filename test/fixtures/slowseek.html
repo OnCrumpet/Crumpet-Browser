@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a player that is choosy about its keys</title>
+<!-- A made-up video player for testing. It imitates no real service.
+     It hears the arrow keys only while the page's cursor is in it, and nothing puts the cursor there when it starts. A skip takes it a moment,
+     and keys that come meanwhile are lost. With ?bar it has a progress bar: a thin track with a small knob that says it is a slider, which shows
+     when the pointer moves and goes where it is clicked. With ?bar&refuse a click on the bar and the keys do nothing, as during an advertisement. -->
+<style>
+  body { margin: 0; background: #000; }
+  #player { position: fixed; inset: 0; }
+  #picture { height: 100%; }
+  video { width: 100%; height: 100%; }
+  #strip { position: absolute; left: 60px; right: 200px; bottom: 80px; height: 20px; display: none; }
+  .active #strip { display: block; }
+  #track { position: absolute; left: 0; right: 0; top: 8px; height: 4px; background: #888; }
+  #knob { position: absolute; top: -5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; }
+</style>
+</head>
+<body>
+<div id="player" tabindex="0">
+  <div id="picture"><video id="v" playsinline></video></div>
+</div>
+<script>
+  const state = (window.__seek = { keys: 0, seeks: 0, lost: 0, clicks: 0, at: [] });
+  const video = document.getElementById('v');
+  const player = document.getElementById('player');
+  const refuse = location.search.includes('refuse');
+  // Ten minutes of silence: a WAV file, 8000 samples a second of one byte each.
+  const rate = 8000;
+  const length = rate * 600;
+  const wav = new DataView(new ArrayBuffer(44 + length));
+  const text = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); wav.setUint32(4, 36 + length, true); text(8, 'WAVEfmt ');
+  wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+  wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
+  text(36, 'data'); wav.setUint32(40, length, true);
+  new Uint8Array(wav.buffer, 44).fill(128);
+  video.src = URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
+  video.muted = false;
+  video.play();
+  video.addEventListener('seeking', () => {
+    state.seeks += 1;
+    state.at.push(Math.round(video.currentTime));
+  });
+  let busy = false;
+  const go = (to) => {
+    busy = true;
+    setTimeout(() => {
+      video.currentTime = Math.max(0, Math.min(video.duration - 1, to));
+      busy = false;
+    }, 120);
+  };
+  player.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    state.keys += 1;
+    if (refuse) return;
+    if (busy) return void (state.lost += 1);
+    go(video.currentTime + (e.key === 'ArrowRight' ? 10 : -10));
+  });
+  if (location.search.includes('bar')) {
+    player.insertAdjacentHTML(
+      'beforeend',
+      '<div id="strip"><div id="track"><div id="knob" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0"></div></div></div>',
+    );
+    const knob = document.getElementById('knob');
+    const place = () => {
+      knob.setAttribute('aria-valuemax', String(Math.round(video.duration || 0)));
+      knob.setAttribute('aria-valuenow', String(Math.round(video.currentTime)));
+      knob.style.left = `${(video.currentTime / (video.duration || 1)) * 100}%`;
+    };
+    video.addEventListener('timeupdate', place);
+    video.addEventListener('seeked', place);
+    // On the knob the arrows only slide it: the player does not hear them.
+    knob.addEventListener('keydown', (e) => e.stopPropagation());
+    let hide;
+    player.addEventListener('mousemove', () => {
+      player.classList.add('active');
+      clearTimeout(hide);
+      hide = setTimeout(() => player.classList.remove('active'), 2000);
+    });
+    document.getElementById('strip').addEventListener('click', (e) => {
+      state.clicks += 1;
+      if (refuse) return;
+      const r = document.getElementById('track').getBoundingClientRect();
+      go(((e.clientX - r.left) / r.width) * video.duration);
+    });
+  }
+</script>
+</body>
+</html>

@@ -1,15 +1,21 @@
 // Seeking with the remote while a video is watched: the arrows, fast
 // forward and rewind, and whatever else stands for a skip. The indicator
 // shows where the video is being taken at once; the site is asked to go
-// there with its own keys, a press at once and the rest when the person
-// stops (shared/scrub.ts decides when and how far). The site's player
+// there with its own key at once for a press, and for the rest when the
+// person stops (shared/scrub.ts decides when and how far): by one ordinary
+// click on the player's progress bar, or, where there is none to trust, by
+// its keys one after another, each only once the last has landed, until
+// the video is there. (Sent all at once, most of them were lost: on a film
+// service's player two of five counted, and a video site's stopped playing;
+// DECISIONS, 2026-12-23.) The site's player
 // decides whether a seek is allowed, during an advertisement for example
 // (Hard rule 5), so the video's place is not set here, but read: its
 // place, its length and how far one of its keys goes. The one exception is
 // a site whose profile says its player answers no key and its video holds
 // no advertising (`player.seek: "video"`, DECISIONS 2026-12-19).
 import { Scrub, clock, distance } from '../../shared/scrub';
-import { isSeekBar, tracksPlayback } from '../player';
+import { barPoint, isSeekBar, playerScope, tracksPlayback } from '../player';
+import { deepContains, deepElementFromPoint } from '../spatial/deep';
 import type { LayerCore } from './core';
 
 /** What this part adds for the other parts to use. */
@@ -29,6 +35,15 @@ export interface ScrubPart {
 
 /** How long the site has to answer its own key before it is taken not to have. */
 const ANSWER_MS = 800;
+/** How long a bar that was clicked has to take the video there: a film may have to fetch that part first. */
+const BAR_MS = 1500;
+/** How long the player's bar has to show once the pointer has moved. */
+const BAR_SHOWS_MS = 700;
+/** While a key is held the bar is asked for this often, so that it is there when the key is let go. */
+const BAR_AGAIN_MS = 1500;
+/** Keys sent for one seek at most, and how many in a row may do nothing before the player is taken to refuse. */
+const MOST_KEYS = 60;
+const MOST_UNANSWERED = 2;
 /** How often a seek under way is looked at. */
 const TICK_MS = 50;
 /** How far one key moves a site's preview (`player.seek: "preview"`): ten seconds on the one site that has one. */
@@ -82,13 +97,97 @@ export function createScrub(core: LayerCore): ScrubPart {
       moved = true;
     };
     v.addEventListener('seeking', heard, { once: true });
+    // Its bar is tried before it is given up on: brought up halfway, so that it shows by then.
+    core.view.setTimeout(() => {
+      if (moved === 'waiting' && !journey && !barFor(v, v.currentTime)) showBar();
+    }, ANSWER_MS / 2);
     core.view.setTimeout(() => {
       v.removeEventListener('seeking', heard);
       if (moved !== 'waiting') return;
+      const to = scrub.view()?.target;
+      if (!journey && to !== undefined && barFor(v, to)) {
+        moved = true;
+        void travel(v, to).then(() => {
+          if (Math.abs(v.currentTime - to) > siteStep && !journey) say();
+        });
+        return;
+      }
+      say();
+    }, ANSWER_MS);
+    const say = (): void => {
       moved = false;
       draw();
       core.overlay.toast('The video did not move: its player did not answer the remote here');
-    }, ANSWER_MS);
+    };
+  };
+
+  const pause = (ms: number): Promise<void> => new Promise((done) => core.view.setTimeout(done, ms));
+  /** Waits until `met` is true; false when the time is up first. */
+  const until = async (met: () => boolean, ms: number): Promise<boolean> => {
+    for (const end = Date.now() + ms; !met();) {
+      if (Date.now() >= end) return false;
+      await pause(15);
+    }
+    return true;
+  };
+  /** The journey under way, if any. A new one, a new press, or leaving the video ends the one before. */
+  let journey: { to: number } | null = null;
+  /** A press came while the video was still on its way: it goes on from where it was going, once the presses stop. */
+  let goOn = false;
+  const barFor = (v: HTMLVideoElement, to: number): ReturnType<typeof barPoint> =>
+    barPoint(playerScope(v, core.rules.selectors.playerRoot), v, to);
+  /** When the bar was last asked to show. */
+  let barAskedAt = 0;
+  const showBar = (): void => {
+    barAskedAt = Date.now();
+    core.ignorePointerUntil = Date.now() + 500;
+    core.send({ kind: 'revealControls' });
+  };
+  // One ordinary click on the player's progress bar, where it stands for
+  // `to` seconds. True when the video got there.
+  const byBar = async (v: HTMLVideoElement, to: number, on: () => boolean): Promise<boolean> => {
+    if (!Number.isFinite(v.duration)) return false;
+    let spot = barFor(v, to);
+    if (!spot) {
+      // Asked for already, while the key was held: only what is left of the wait.
+      if (Date.now() - barAskedAt > BAR_AGAIN_MS) showBar();
+      await until(() => !on() || (spot = barFor(v, to)) !== null, barAskedAt + BAR_SHOWS_MS - Date.now());
+    }
+    if (!spot || !on()) return false;
+    // Only where the bar is what a click there would reach.
+    const top = deepElementFromPoint(core.doc, spot.x, spot.y);
+    if (!top) return false;
+    const strip = deepContains(top, spot.bar) && top.getBoundingClientRect().height <= 60;
+    if (!deepContains(spot.bar, top) && !strip) return false;
+    core.ignorePointerUntil = Date.now() + 500;
+    core.send({ kind: 'pictureClick', x: spot.x, y: spot.y });
+    // On a long film a pixel of the bar is several seconds.
+    const pixel = v.duration / Math.max(1, spot.bar.getBoundingClientRect().width);
+    const near = Math.max(siteStep * 0.75, 4, pixel * 3);
+    const there = (): boolean => !v.seeking && Math.abs(v.currentTime - to) <= near;
+    if (await until(() => !on() || there(), BAR_MS)) return true;
+    // Still fetching that part: it is on its way.
+    return v.seeking && Math.abs(v.currentTime - to) <= near;
+  };
+  // Takes the video to `to` seconds and sees that it gets there.
+  const travel = async (v: HTMLVideoElement, to: number): Promise<void> => {
+    const mine = { to };
+    journey = mine;
+    const on = (): boolean => journey === mine && v.isConnected && core.inPlayer() && core.mainVideo() === v;
+    const from = v.currentTime;
+    if (!(await byBar(v, to, on))) {
+      let unanswered = 0;
+      for (let sent = 0; sent < MOST_KEYS && unanswered < MOST_UNANSWERED && on(); sent++) {
+        const left = to - v.currentTime;
+        if (Math.abs(left) < siteStep / 2 || Math.sign(left) !== Math.sign(to - from)) break;
+        const before = v.currentTime;
+        core.seekAtPlayer(left < 0 ? 'seekBack' : 'seekForward');
+        // Playing on is not an answer; a jump is.
+        const jumped = (): boolean => !v.seeking && Math.abs(v.currentTime - before) >= Math.min(2, siteStep / 2);
+        unanswered = (await until(() => !on() || jumped(), ANSWER_MS)) ? 0 : unanswered + 1;
+      }
+    }
+    if (journey === mine) journey = null;
   };
 
   /** How many presses a progress bar has taken without the video moving. */
@@ -109,10 +208,13 @@ export function createScrub(core: LayerCore): ScrubPart {
     const v = core.mainVideo();
     if (!v || !tracksPlayback(f, v)) return;
     let heard = false;
+    const before = v.currentTime;
+    // A seek to where the video already was is no answer: a film service's
+    // bar makes one when it is left (measured 2026-12-23).
     const hear = (): void => {
-      heard = true;
+      if (Math.abs(v.currentTime - before) >= 2) heard = true;
     };
-    v.addEventListener('seeking', hear, { once: true });
+    v.addEventListener('seeking', hear);
     core.view.setTimeout(() => {
       v.removeEventListener('seeking', hear);
       if (heard || core.nav.focused !== f) return;
@@ -156,6 +258,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     const v = core.mainVideo();
     if (!v || !core.inPlayer()) {
       scrub.cancel();
+      journey = null;
       if (previewOpen) playPreviewSoon();
     } else if (core.rules.seekByPreview) {
       // The site's keys move a preview of its own and the video waits;
@@ -179,8 +282,16 @@ export function createScrub(core: LayerCore): ScrubPart {
     } else {
       const by = scrub.take(Date.now(), siteStep);
       const presses = Math.round(Math.abs(by) / siteStep);
-      if (presses > 0 && moved === null) watchAnswer(v);
-      for (let i = 0; i < presses; i++) pressOnce(by < 0 ? 'seekBack' : 'seekForward');
+      const shown = scrub.view();
+      const to = shown?.target;
+      if (shown?.holding && Date.now() - barAskedAt > BAR_AGAIN_MS && !barFor(v, v.currentTime)) showBar();
+      if (presses === 1 && !goOn) {
+        if (moved === null) watchAnswer(v);
+        pressOnce(by < 0 ? 'seekBack' : 'seekForward');
+      } else if (to !== undefined && (presses > 1 || (goOn && scrub.asked))) {
+        goOn = false;
+        void travel(v, to);
+      }
     }
     draw();
     if (!scrub.busy) {
@@ -200,8 +311,11 @@ export function createScrub(core: LayerCore): ScrubPart {
     // A key's own repeats arrive before the seek has begun only when the
     // key was already down: they start it as a press.
     lastSkipAt = Date.now();
-    const began = scrub.press(dir, Date.now(), v.currentTime, v.duration, scrub.busy ? repeat : undefined);
+    const at = journey ? journey.to : v.currentTime;
+    const began = scrub.press(dir, Date.now(), at, v.duration, scrub.busy ? repeat : undefined);
     if (began) {
+      goOn = journey !== null;
+      journey = null;
       bar = onBar ?? null;
       moved = null;
       if (stepFor !== v) {

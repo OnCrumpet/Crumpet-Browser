@@ -8,6 +8,7 @@ import {
   isPlayerActive,
   playControl,
   playerScope,
+  barPoint,
   isSeekBar,
   tracksPlayback,
   playerIsOwnPage,
@@ -632,5 +633,54 @@ describe('where the pointer rests in a player', () => {
   });
   it('is null when every point is covered', () => {
     expect(restingPoint(1000, 500, () => true)).toBeNull();
+  });
+});
+
+describe("barPoint: where to click on a player's own progress bar", () => {
+  const box = (el: Element, x: number, y: number, w: number, h: number): void => {
+    el.getBoundingClientRect = () => new DOMRect(x, y, w, h);
+  };
+  /** A film of 1000 s at 250 s, 1280 wide, with a knob on a track 1000 wide from x = 100. */
+  const film = (knob: { value: number; x: number; label?: string }): { scope: Element; video: HTMLVideoElement } => {
+    document.body.innerHTML = `<div id="p"><video></video><div id="strip"><div id="track"><i id="knob" role="slider"
+      aria-label="${knob.label ?? 'Seek'}" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${knob.value}"></i></div></div></div>`;
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'duration', { value: 1000, configurable: true });
+    Object.defineProperty(video, 'currentTime', { value: 250, configurable: true });
+    box(document.getElementById('p')!, 0, 0, 1280, 720);
+    box(video, 0, 0, 1280, 720);
+    box(document.getElementById('strip')!, 100, 640, 1000, 20);
+    box(document.getElementById('track')!, 100, 649, 1000, 3);
+    box(document.getElementById('knob')!, knob.x - 7, 643, 15, 15);
+    return { scope: document.getElementById('p')!, video };
+  };
+
+  it('goes by the track a small knob stands on', () => {
+    const { scope, video } = film({ value: 250, x: 350 });
+    expect(barPoint(scope, video, 600)).toMatchObject({ x: 700, y: 650.5 });
+    expect(barPoint(scope, video, 5000)?.x).toBe(1100);
+  });
+  it('goes by a knob that says its value but not that it is a slider', () => {
+    const { scope, video } = film({ value: 250, x: 350 });
+    document.getElementById('knob')!.removeAttribute('role');
+    expect(barPoint(scope, video, 600)?.x).toBe(700);
+    expect(tracksPlayback(document.getElementById('knob')!, video)).toBe(true);
+    document.getElementById('knob')!.setAttribute('role', 'progressbar');
+    expect(barPoint(scope, video, 600)).toBeNull();
+  });
+  it('trusts no slider that does not stand for the video', () => {
+    const elsewhere = film({ value: 800, x: 350 });
+    expect(barPoint(elsewhere.scope, elsewhere.video, 600)).toBeNull();
+    const volume = film({ value: 250, x: 350, label: 'Volume' });
+    expect(barPoint(volume.scope, volume.video, 600)).toBeNull();
+  });
+  it('trusts no track the knob is not drawn on where the video is', () => {
+    const { scope, video } = film({ value: 250, x: 900 });
+    expect(barPoint(scope, video, 600)).toBeNull();
+  });
+  it('is nothing for a live picture, which has no length', () => {
+    const { scope, video } = film({ value: 250, x: 350 });
+    Object.defineProperty(video, 'duration', { value: Infinity, configurable: true });
+    expect(barPoint(scope, video, 600)).toBeNull();
   });
 });
