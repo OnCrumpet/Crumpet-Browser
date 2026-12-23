@@ -10,13 +10,13 @@ written: "not released" in an old heading may since have been released
 (the tags say: `git tag`). **Headings up to 0.3.27 run up to a day ahead of
 the calendar in places** (the agent's slip; the commit dates are right).
 
-- **Released:** 0.4.0 (as Crumpet Browser; Longboard until 0.3.46), for Intel/AMD and ARM, as AppImage (updates
-  itself, and from now on only to a file whose build record holds), a
-  Flatpak file and tar.gz, with checksums, a build attestation and the
-  build record attached. Releases are made only at Andrew's word.
-- **Windows (branch `feature/windows`, 2026-12-20, not released):** an
-  installer and a zip for x64 and arm64, tried on a Windows 11 VM (entry
-  below). VMP signing and code signing wait for Andrew's accounts.
+- **Released:** 0.5.3 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
+  Linux as AppImage (updates itself, only to a file whose build record
+  holds), a Flatpak file and tar.gz; on Windows, since 0.5.0, as an
+  installer and a zip. With checksums, a build attestation and the build
+  record attached. Releases are made only at Andrew's word.
+- **Windows:** tried on a Windows 11 VM (entry of 2026-12-20). VMP signing
+  and code signing wait for Andrew's accounts.
 - **Tested by Andrew at his TV with a remote:** general browsing, and a
   number of well-known services signed in. His reports are answered up to
   0.3.33 (Netflix's player, pop-ups, menus and rows, and a remote's fast
@@ -53,7 +53,29 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
-## 2026-12-23: a film's page starts on Play (not released)
+## 2026-12-23: 0.5.3 made ready
+
+What is in it is in `RELEASE-NOTES.md`; the entries below say what each part
+was tried on. The first Android version is in the source and not in the
+release: without a signing key no Android packages are published
+(ANDROID.md).
+
+**Verified:** `npm run check` (1000 unit tests) and the end-to-end suite from
+source, 989 checks, none failed (skipped there: the desktop's media controls
+and the GNOME and KWallet keyrings). On a Kinoite Bigscreen VM, 0.5.3 put over
+the released 0.5.2 Flatpak: it installs and opens, and cookies and site data
+from before are still there. There, signed out, with a virtual remote, on
+trailers: a press of fast forward moved Netflix 10 s and Prime Video 9 s; a
+one-second hold 58 s and 67 s. That Flatpak was put together by hand from the
+released one's wrapper and the new program.
+
+**Seen, and the same in 0.5.2:** a cookie set about four seconds before the
+browser is ended by a signal is lost; one set forty seconds before is kept.
+
+**Not verified:** Andrew's TV and remote; a real phone; Windows and ARM beyond
+what the workflows run; the AppImage updating itself to this version.
+
+## 2026-12-23: a film's page starts on Play (0.5.3)
 
 Andrew: on Prime Video the highlight does not start on Resume or Play. Cause
 and choices are in DECISIONS, 2026-12-23. The Prime Video profile (1.1.0) names
@@ -68,7 +90,7 @@ opens on Resume and one not started on Play (one of each).
 **Not verified:** a series, a rental page, and Back, signed in; with a real remote;
 other services.
 
-## 2026-12-23: fast forward that shows and does not move (not released)
+## 2026-12-23: fast forward that shows and does not move (0.5.3)
 
 What was measured and decided is in DECISIONS, 2026-12-23. Tried live on a
 Kinoite Bigscreen VM with the packaged app, from the released 0.5.2 to this
@@ -91,7 +113,7 @@ where 0.5.2 does not (DECISIONS). That was this change merged with main and
 the pull request for a film's Play button. **Not run:** Andrew's TV and
 remote; an advertisement on a live site.
 
-## 2026-12-23: the "which country" strip on Apple TV (not released)
+## 2026-12-23: the "which country" strip on Apple TV (0.5.3)
 
 Andrew: "Apple tv also has a weird path to getting to the country banner to
 hit language and continue". Seen on the live site signed out, on the US page
@@ -112,7 +134,7 @@ script, arrows and OK only: Down, Down, Right, Right, OK opened the Canadian
 page, and the list's second entry opened the choice of countries. **Not
 verified:** a real remote; the site signed in; other live sites.
 
-## 2026-12-22: typing from a phone reaches sign-ins in frames, and a phone key (not released)
+## 2026-12-22: typing from a phone reaches sign-ins in frames, and a phone key (0.5.3)
 
 Text from a phone was refused in any field inside a frame, tv.apple.com's
 sign-in among them. It arrives now, and the on-screen keyboard has a "phone"
@@ -126,8 +148,9 @@ frame, and on the live site a field clicked with the pointer after its fix.
 another site did not keep the cursor on the live site, and a mouse's click on
 the on-screen keyboard does nothing while the page shows a modal dialog. The
 remote's arrows and OK work in both.
+`site/images/keyboard.png` was taken again for 0.5.3, with the key.
 
-## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
+## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (0.5.3)
 
 Andrew's photo: on tv.apple.com's password step the on-screen keyboard was
 drawn over the field. Cause and choices are in DECISIONS, 2026-12-22.
@@ -172,7 +195,7 @@ address field.
 jobs, and the release job with three systems' packages together; video on
 Android after the merge.
 
-## 2026-12-22: part of Crumpet OS (not released)
+## 2026-12-22: part of Crumpet OS (0.5.3)
 
 Built into the image of Crumpet OS, Crumpet Browser no longer looks for new
 versions of its own, and Settings says that the system's updates bring them.

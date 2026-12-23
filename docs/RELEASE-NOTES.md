@@ -3,6 +3,31 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.5.3:
+
+- **Fast forward and rewind move the video, not only the counter.** On
+  Netflix and Prime Video the skip could show on the screen while the film
+  stayed where it was, or move less than it said. The keys now go to the
+  player itself, and a long press goes to the place it shows.
+
+- **Type from your phone in more sign-ins.** Text from a phone was refused by
+  sign-ins that sit in a frame, such as Apple TV's. It reaches them now, and
+  the on-screen keyboard has a "phone" key that shows the code to scan.
+
+- **The on-screen keyboard no longer covers Apple TV's sign-in.** It keeps
+  clear of a field in a frame inside another, and is drawn a little smaller
+  when a field in the middle of the screen leaves it too little room.
+
+- **On Prime Video, a film's page starts on Play or Resume.** On any site
+  that goes to a new page without loading it, the highlight now starts at
+  the top of that page instead of further down it.
+
+- **Apple TV's "choose your country" strip is reached by a straight path**,
+  and so are other strips and lists on pages that scroll inside a pane.
+
+The Flatpak does not update itself: take the new file from this page and
+install it over the old one. What you have saved and signed in to stays.
+
 New in 0.5.2:
 
 - **Downloads in the Flatpak reach your Downloads folder.** Before, the
