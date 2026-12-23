@@ -65,7 +65,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
    * screen that asks for the keyring's password has no phone typing.
    */
   const takesPhone = (field: Element): boolean =>
-    core.options.surface === 'page' || field.id === 'address' || field.id === 'menu-address';
+    !core.options.noPhone && (core.options.surface === 'page' || field.id === 'address' || field.id === 'menu-address');
   const openOsk = (field: Element): void => {
     // A finger just pressed (a button of Crumpet Browser's own that puts the
     // cursor in a field, as Home's does): the system's keyboard comes up for
@@ -111,7 +111,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     }
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
     if (!core.oskOpen) osk.reset();
-    osk.phone = true;
+    osk.phone = !core.options.noPhone;
     oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(field.hint) ? field.hint : 'enter';
     place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;

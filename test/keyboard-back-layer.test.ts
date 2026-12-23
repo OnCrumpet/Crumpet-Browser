@@ -3,7 +3,7 @@
 // Crumpet Browser's own screens: it puts the keyboard away and does nothing
 // else, whatever else is open and whoever asked for Back.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { BridgeMessage } from '../src/shared/actions';
+import type { BridgeMessage, LayerOptions } from '../src/shared/actions';
 import { startLayer } from '../src/layer/index';
 import { genericRules } from '../src/layer/profile/rules';
 
@@ -19,13 +19,13 @@ beforeAll(() => {
 });
 
 /** A layer on a page made of `html`; `hooks` as one of Crumpet Browser's own screens has them. */
-function start(html: string, screen = false) {
+function start(html: string, screen = false, options: Partial<LayerOptions> = {}) {
   document.body.innerHTML = html;
   const sent: BridgeMessage[] = [];
   const back = vi.fn(() => true);
   const layer = startLayer({
     doc: document,
-    options: { dev: false, automation: true },
+    options: { dev: false, automation: true, ...options },
     rules: { ...genericRules(), generic: !screen },
     send: (m) => sent.push(m),
     ...(screen ? { hooks: { back } } : {}),
@@ -177,5 +177,37 @@ describe('the "hide" key', () => {
     layer.frameField({ hint: '', top: 0, bottom: 20 });
     pressHide(layer);
     expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
+  });
+});
+
+describe('the "phone" key', () => {
+  /** Along the whole bottom row, with OK on every key but the last ("hide"): what was said to the shell. */
+  const pressAll = (layer: ReturnType<typeof start>['layer'], sent: BridgeMessage[]): string[] => {
+    for (let i = 0; i < 4; i++) layer.dispatch({ type: 'move', dir: 'down' });
+    // Past shift and symbols, which change the row.
+    for (let i = 0; i < 2; i++) layer.dispatch({ type: 'move', dir: 'right' });
+    for (let i = 0; i < 6; i++) {
+      layer.dispatch({ type: 'select' });
+      layer.dispatch({ type: 'move', dir: 'right' });
+    }
+    return kinds(sent);
+  };
+
+  it('is there for a field on a website and for one in a frame', () => {
+    const page = start('<input id="name" type="text">', false, { surface: 'page' });
+    page.layer.typeIn(document.getElementById('name')!);
+    expect(pressAll(page.layer, page.sent)).toContain('phone');
+    const frame = start('<iframe id="f"></iframe>', false, { surface: 'page' });
+    frame.layer.frameField({ hint: '', top: 0, bottom: 20 });
+    expect(pressAll(frame.layer, frame.sent)).toContain('phone');
+  });
+
+  it('is not there where the shell has no typing from a phone (Android)', () => {
+    const page = start('<input id="name" type="text">', false, { surface: 'page', noPhone: true });
+    page.layer.typeIn(document.getElementById('name')!);
+    expect(pressAll(page.layer, page.sent)).not.toContain('phone');
+    const frame = start('<iframe id="f"></iframe>', false, { surface: 'page', noPhone: true });
+    frame.layer.frameField({ hint: '', top: 0, bottom: 20 });
+    expect(pressAll(frame.layer, frame.sent)).not.toContain('phone');
   });
 });

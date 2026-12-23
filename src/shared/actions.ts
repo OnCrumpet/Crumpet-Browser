@@ -117,6 +117,8 @@ export interface LayerOptions {
   escapeByTime?: boolean;
   /** The system brings up a keyboard of its own under a finger, so Crumpet Browser's stays down for one. The Android shell's. */
   fingerKeyboard?: boolean;
+  /** The shell has no typing from a phone, so the on-screen keyboard has no key for it. The Android shell's. */
+  noPhone?: boolean;
 }
 
 /** Where the on-screen pointer is, in the page's CSS pixels; null when pointer mode is off. */
