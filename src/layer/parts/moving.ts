@@ -7,6 +7,7 @@ import { TopEdge } from '../input/top-edge';
 import { pageVideo, passedOver, playerScope } from '../player';
 import { isSidewaysSlider, press } from '../spatial/controls';
 import { deepActiveElement, deepContains } from '../spatial/deep';
+import { MENU_ENTRY, openMenuOf } from '../spatial/dialogs';
 import { edgeControl, rowArrow } from '../spatial/scrolling';
 import { clipRowOf, cutOffSideways, isPinned, isVisible } from '../spatial/visibility';
 import type { LayerCore } from './core';
@@ -345,6 +346,12 @@ export function createMoving(
       }
     }
     if (!hit) {
+      // At either end of an open menu nothing happens: a pane behind it is
+      // not scrolled, nor the highlight taken out of the menu to it.
+      if (from?.matches(MENU_ENTRY) && openMenuOf(from, core.doc)) {
+        core.overlay.feedback(dir);
+        return;
+      }
       // Nothing to move to: scroll, and take up whatever comes into view.
       // Sideways only inside something that scrolls sideways itself; a page
       // a little wider than the screen must not slide about under the arrows.

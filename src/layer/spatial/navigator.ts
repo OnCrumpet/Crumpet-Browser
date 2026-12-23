@@ -16,7 +16,7 @@ import {
   ZOOM_ATTR,
   zoomTarget,
 } from './controls';
-import { uncovered } from './covered';
+import { uncovered, underBar } from './covered';
 import { composedParent, deepClosest, deepContains, deepQueryAll } from './deep';
 import { MENU_ENTRY, openMenuOf, pinnedNotices } from './dialogs';
 import { aligned, pickInitial, pickNext, type Rect } from './geometry';
@@ -470,7 +470,9 @@ export class SpatialNavigator {
       const r = el.getBoundingClientRect();
       const spot = [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v / 6)).join(',');
       const held = bySpot.get(spot);
-      if (!held || rank(el) > rank(held)) bySpot.set(spot, el);
+      // An entry of an open menu lying exactly over the button that opened it is what shows there.
+      const over = held && el.matches(MENU_ENTRY) && openMenuOf(el, this.doc)?.trigger === held;
+      if (!held || over || rank(el) > rank(held)) bySpot.set(spot, el);
     }
     const kept = new Set(bySpot.values());
     // Last, the covered rule: nothing that lies wholly under a banner, a
@@ -900,6 +902,8 @@ export class SpatialNavigator {
 
   /** Pinned notices, and strips beside a scrolling pane, the highlight has already been taken to once. */
   private offered = new WeakSet<Element>();
+  /** The strip beside a pane the highlight was last taken to, which way, and what in the pane it came from. */
+  private aside: { strip: Element; dir: Direction; from: Element } | null = null;
 
   /** One attempt at a move among `all`. Null when nothing lies in that direction. */
   private step(dir: Direction, all: Element[]): boolean | null {
@@ -1020,6 +1024,21 @@ export class SpatialNavigator {
       );
       if (whole.length < others.length && pickNext(mine, whole.map(toRect), dir) !== -1) others = whole;
     }
+    // From the button of an open menu that is drawn over that button, up and
+    // down go into the menu, to the entry it has chosen or its first: by
+    // their boxes the entries are not above or below the button. (Seen on a
+    // film service: of the two entries of its country list only the one that
+    // stuck out over the button could be reached.)
+    const own = dir === 'up' || dir === 'down' ? openMenuOf(from, this.doc) : null;
+    if (own?.trigger === from) {
+      const m = own.menu.getBoundingClientRect();
+      const b = from.getBoundingClientRect();
+      const entries = others.filter((el) => deepContains(own.menu, el));
+      if (entries.length && m.top < b.bottom - 2 && m.bottom > b.top + 2 && m.left < b.right && m.right > b.left) {
+        const chosen = entries.find((el) => el.matches('[aria-selected="true"], [aria-checked="true"]'));
+        return this.focus(chosen ?? entries[pickInitial(entries.map(toRect))] ?? null);
+      }
+    }
     // Up and down inside a menu stay in the menu while it has an entry that
     // way. Seen on Steamboat's service: the player's menus lie over its control
     // row, and the row's buttons were nearer than the next entry.
@@ -1062,12 +1081,27 @@ export class SpatialNavigator {
         else if (home.group.axis === 'horizontal') return null;
       }
     }
+    // The same key again, out of a strip offered on the way past, carries on
+    // with the pane from where it was left. (Seen on a film service: past its
+    // "which country" strip Down either did nothing or landed several rows
+    // further down, on whatever hidden card it had looked at last.)
+    if (view && this.aside && this.aside.dir === dir && deepContains(this.aside.strip, from)) {
+      const { strip, from: left } = this.aside;
+      const inside = others.filter((el) => deepContains(strip, el));
+      if (pickNext(toRect(from), inside.map(toRect), dir) === -1 && left.isConnected && isLaidOut(left, view)) {
+        this.aside = null;
+        this.focus(left, { scroll: false });
+        return this.step(dir, all);
+      }
+    }
     // Something scrolled out of sight in a pane of its own is where its box
     // says only for someone inside that pane. From outside, it is not there.
     // (Seen on a music site: below the last link of a side column, Down chose
     // a card hidden further down a list higher up the column; showing it
     // scrolled that list, and the highlight ended above where it began.)
-    for (let n = 0; view && n < 12; n++) {
+    // Sideways there can be many: every slide of a banner scrolled out of sight.
+    const looks = dir === 'up' || dir === 'down' ? 12 : 60;
+    for (let n = 0; view && n < looks; n++) {
       const j = pickNext(toRect(from), others.map(toRect), dir);
       const pick = j === -1 ? null : others[j];
       if (!pick || !clippedAwayFrom(pick, from, view, dir === 'up' || dir === 'down')) break;
@@ -1162,7 +1196,10 @@ export class SpatialNavigator {
         outside = up;
       }
       const firstTime = !!outside && !this.offered.has(outside) && isOnScreen(target, view);
-      if (firstTime && outside) this.offered.add(outside);
+      if (firstTime && outside) {
+        this.offered.add(outside);
+        this.aside = { strip: outside, dir, from };
+      }
       // The same when what is next in the pane is still out of sight below
       // (or above) its edge, and something outside the pane is in view that
       // way: that is what the eye would go to next, so it is offered first, once.
@@ -1171,7 +1208,11 @@ export class SpatialNavigator {
         const t = target.getBoundingClientRect();
         const unseen =
           dir === 'down' ? t.top >= Math.min(p.bottom, view.innerHeight) - 1 : t.bottom <= Math.max(p.top, 0) + 1;
-        if (unseen) {
+        // Or once the pane has been moved off its start: what is next in it
+        // may show from then on, press after press, with the strip in view
+        // all the while. (Seen on that film service: seven presses to the
+        // strip, past two rows, though it lay straight below the first button.)
+        if (unseen || (dir === 'down' && pane.scrollTop > 0)) {
           const beside = all.filter((el) => {
             if (el === from || deepContains(pane, el) || !isOnScreen(el, view) || !isVisible(el, view)) return false;
             const r = el.getBoundingClientRect();
@@ -1187,6 +1228,7 @@ export class SpatialNavigator {
           }
           if (pick && strip && !this.offered.has(strip)) {
             this.offered.add(strip);
+            this.aside = { strip, dir, from };
             return this.focus(pick);
           }
         }
@@ -1305,7 +1347,8 @@ export class SpatialNavigator {
         r.bottom <= view.innerHeight &&
         r.left >= 0 &&
         r.right <= view.innerWidth &&
-        (!pane || shownIn(el, pane, view) >= 0.99)
+        (!pane || shownIn(el, pane, view) >= 0.99) &&
+        !underBar(el, view)
       );
     });
     // A pane shorter than its cards may show none of them whole: then what is mostly in view.
@@ -1383,7 +1426,7 @@ export class SpatialNavigator {
     } else if (view && bottom <= view.innerHeight) {
       // Only this: a second scroll request would replace it and stop short of the top.
       view.scrollTo({ top: 0, behavior: this.rapid ? 'instant' : 'smooth' });
-      scrollWithinList(shown, view);
+      scrollWithinList(shown, view, underBar(shown, view));
     } else {
       // With a key held, a smooth scroll is restarted by every repeat and never arrives.
       const before = view ? { top: view.scrollY, left: view.scrollX } : null;

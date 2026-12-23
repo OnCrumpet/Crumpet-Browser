@@ -116,12 +116,20 @@ export function paneWithMore(el: Element, doc: Document, view: Window, dir: 'up'
  * that list has it out of sight. Only that list moves. Seen on Steamboat's service:
  * the player's subtitle menu is a list taller than its box, and entries past
  * the box could be focused but not seen.
+ *
+ * Looked for as far up as the other searches here go. (Seen on a film
+ * service: its page is a pane fifteen boxes above the banner's button. It
+ * was looked for twelve up, the button stayed below the pane's edge, and the
+ * ring was drawn round nothing, over the "which country" strip under it.)
+ *
+ * `under`: it is in the pane but a bar pinned there lies over it, which
+ * counts as out of sight too.
  */
-export function scrollWithinList(el: Element, view: Window): void {
+export function scrollWithinList(el: Element, view: Window, under = false): void {
   const body = el.ownerDocument.body;
   for (
     let node = composedParent(el), i = 0;
-    node && node !== body && node !== el.ownerDocument.documentElement && i < 12;
+    node && node !== body && node !== el.ownerDocument.documentElement && i < 40;
     node = composedParent(node), i++
   ) {
     if (node.scrollHeight <= node.clientHeight + 8) continue;
@@ -129,7 +137,8 @@ export function scrollWithinList(el: Element, view: Window): void {
     if (overflow !== 'auto' && overflow !== 'scroll') continue;
     const box = node.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    if (r.top < box.top || r.bottom > box.bottom) node.scrollTop += (r.top + r.bottom) / 2 - (box.top + box.bottom) / 2;
+    if (under || r.top < box.top || r.bottom > box.bottom)
+      node.scrollTop += (r.top + r.bottom) / 2 - (box.top + box.bottom) / 2;
     return;
   }
 }
