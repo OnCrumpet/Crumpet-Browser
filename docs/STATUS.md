@@ -50,7 +50,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
-## 2026-12-23: fast forward that shows and does not move (not released, not pushed)
+## 2026-12-23: fast forward that shows and does not move (not released)
 
 What was measured and decided is in DECISIONS, 2026-12-23. Tried live on a
 Kinoite Bigscreen VM with the packaged app, from the released 0.5.2 to this
@@ -69,6 +69,16 @@ six parts (953 checks): pass. The keyring scenarios were skipped (no keyring
 here). One older check now waits 2.5 s, not 1 s, for a hold to land on a
 player with no bar. **Not run:** a film with an account; Andrew's TV and
 remote; an advertisement on a live site.
+
+## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
+
+Andrew's photo: on tv.apple.com's password step the on-screen keyboard was
+drawn over the field. Cause and choices are in DECISIONS, 2026-12-22.
+**Verified:** on an invented page of the same shape, where the released code
+covers the field and this does not; on the live site, signed out, the email
+step, which was partly covered and is not now. **Not verified:** the password
+step on the live site, which needs a real account (Hard rule 10), and any of
+it at a TV.
 
 ## 2026-12-22: part of Crumpet OS (not released)
 

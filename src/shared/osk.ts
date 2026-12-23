@@ -183,27 +183,47 @@ export function isSecretField(type: string | null, autocomplete: string | null, 
 }
 
 /**
- * The share of the screen's height the keyboard takes, margin included: five
- * rows of 7.2vh keys, four 1vh gaps, 2.2vh padding twice, 4vh from the edge
- * (the overlay's stylesheet). Keep the two in step.
+ * The keyboard's own height as a share of the screen's: five rows of 7.4
+ * keys, four gaps of 0.9, padding of 2.2 twice, in hundredths (the overlay's
+ * stylesheet). Keep the two in step.
  */
-export const OSK_HEIGHT = 0.484;
+export const OSK_HEIGHT = 0.45;
+/** What is left free between the keyboard and the edge of the screen. */
+export const OSK_MARGIN = 0.04;
+/** What is left free between the keyboard and the field, for the ring round it. */
+const OSK_GAP = 0.01;
+/** The smallest the keyboard is drawn to keep off a field, as a share of its full size. */
+export const OSK_SMALLEST = 0.85;
+
+/** Where the keyboard is drawn: at which edge of the screen, and how large (1 is full size). */
+export interface OskPlace {
+  side: 'top' | 'bottom';
+  scale: number;
+}
 
 /**
- * Which edge of the screen the keyboard sits at so that it does not cover the
- * field being typed into: the bottom, unless it would cover more of the field
- * there than at the top. On the sign-in page of Steamboat's service the field is in the
- * lower half and a keyboard at the bottom hid it completely.
+ * Where the keyboard goes so that it does not cover the field being typed
+ * into: the bottom, unless there is only room for it at the top. On the
+ * sign-in page of Steamboat's service the field is in the lower half and a
+ * keyboard at the bottom hid it completely. With a field across the middle
+ * there is no room for all of it at either edge: it is drawn a little
+ * smaller, at the edge with more room. (Seen on tv.apple.com's email field,
+ * from 44% to 54% of the way down.)
  */
-export function oskDock(field: { top: number; bottom: number }, viewportHeight: number): 'top' | 'bottom' {
-  if (!(viewportHeight > 0)) return 'bottom';
+export function oskPlace(field: { top: number; bottom: number }, viewportHeight: number): OskPlace {
+  if (!(viewportHeight > 0)) return { side: 'bottom', scale: 1 };
+  const top = Math.max(0, Math.min(viewportHeight, field.top)) / viewportHeight;
+  const bottom = Math.max(0, Math.min(viewportHeight, field.bottom)) / viewportHeight;
   // A field that is off screen is covered by neither.
-  const top = Math.max(0, Math.min(viewportHeight, field.top));
-  const bottom = Math.max(0, Math.min(viewportHeight, field.bottom));
-  const band = OSK_HEIGHT * viewportHeight;
-  const coveredAtBottom = Math.max(0, bottom - Math.max(top, viewportHeight - band));
-  const coveredAtTop = Math.max(0, Math.min(bottom, band) - top);
-  return coveredAtBottom > coveredAtTop ? 'top' : 'bottom';
+  if (bottom <= top) return { side: 'bottom', scale: 1 };
+  const fits = (room: number): number => Math.min(1, (room - OSK_MARGIN - OSK_GAP) / OSK_HEIGHT);
+  const below = fits(1 - bottom);
+  const above = fits(top);
+  const side = above > below ? 'top' : 'bottom';
+  const scale = Math.max(above, below);
+  // A field too tall to be kept clear of (a large box for a message): some
+  // of it is covered whatever is done, so the keys stay their full size.
+  return { side, scale: scale < OSK_SMALLEST ? 1 : scale };
 }
 
 /**

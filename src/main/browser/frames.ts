@@ -81,12 +81,43 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
     }, 60);
     askTimer = setTimeout(() => frameAnswered(false), 700);
   };
+  // Where a text field in a frame is on the page. A frame knows only where
+  // the field is in itself, and the page only where its own frames are. For a
+  // form in a frame inside a frame (tv.apple.com's password step, 2026-12-22)
+  // the ones between are asked, from the inside out; without that the
+  // keyboard took the field to be higher up than it was, and covered it.
+  type Place = { top: number; bottom: number };
+  /** The frame being asked now, and what to do with its answer. */
+  let asked: { id: number; of: Electron.WebFrameMain; answer: (at: Place) => void; timer: NodeJS.Timeout } | null =
+    null;
+  let askCount = 0;
+  const forget = (): void => {
+    if (asked) clearTimeout(asked.timer);
+    asked = null;
+  };
+  /** Says where `at` in `frame` is in the outermost frame that holds it, which the page's own layer can place. */
+  const inPage = (frame: Electron.WebFrameMain, at: Place, then: (at: Place) => void): void => {
+    forget();
+    const holder = frame.isDestroyed() ? null : frame.parent;
+    if (!holder || holder === core.page.mainFrame) {
+      then(at);
+      return;
+    }
+    const go = (now: Place): void => {
+      forget();
+      if (!core.page.isDestroyed()) inPage(holder, now, then);
+    };
+    // One that does not answer is taken to be at the top of what holds it: the keyboard still comes up.
+    asked = { id: ++askCount, of: holder, answer: go, timer: setTimeout(() => go(at), 200) };
+    holder.send('longboard:frame-around', askCount, at.top, at.bottom);
+  };
   const onFrame = (event: Electron.IpcMainEvent, what: unknown): void => {
     const frame = event.senderFrame;
     if (!core.isPageView(event.sender) || !frame || frame === event.sender.mainFrame) return;
     if (what && typeof what === 'object') {
       const said = what as {
         field?: unknown;
+        around?: unknown;
         secret?: unknown;
         hint?: unknown;
         top?: unknown;
@@ -173,16 +204,30 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
         core.setPointer(!core.pointerOn);
         return;
       }
+      if (said.around !== undefined) {
+        if (asked && said.around === asked.id && frame === asked.of)
+          asked.answer({ top: Number(said.top) || 0, bottom: Number(said.bottom) || 0 });
+        return;
+      }
+      const at = { top: Number(said.top) || 0, bottom: Number(said.bottom) || 0 };
+      // The field has the cursor still, and may have moved. Nothing opens for this.
+      if (said.field === 'moved') {
+        if (core.frameField && !asked)
+          inPage(frame, at, (now) => {
+            if (core.frameField) core.page.send('longboard:frame-field-moved', now.top, now.bottom);
+          });
+        return;
+      }
+      forget();
       // A text field inside the frame has the cursor, or has lost it.
       // A scripted run never types a password or a one-time code (Hard rule 10): no keyboard for such a field.
       const open = said.field === 'in' && !(core.options.automation && said.secret === true);
       if (open) {
         if (!core.frameField) core.frameField = { pointer: core.pointerOn };
         core.attach();
-        core.page.send('longboard:frame-field', {
-          hint: typeof said.hint === 'string' ? said.hint.slice(0, 10) : '',
-          top: Number(said.top) || 0,
-          bottom: Number(said.bottom) || 0,
+        const hint = typeof said.hint === 'string' ? said.hint.slice(0, 10) : '';
+        inPage(frame, at, (now) => {
+          if (core.frameField) core.page.send('longboard:frame-field', { hint, ...now });
         });
       } else if (core.frameField) {
         core.frameField = null;
