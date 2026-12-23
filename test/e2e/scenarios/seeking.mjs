@@ -72,7 +72,8 @@ export default async function run() {
     await holding;
     check('while held, the site is asked only the first press', mid.keys - before.keys, 1);
     check('and the indicator runs ahead in minutes', /^\+\d+:\d\d/.test(shown ?? '') ? 'minutes' : shown, 'minutes');
-    await sleep(1000);
+    // This player has no bar to click, so its keys go one after another, each once the last has landed.
+    await sleep(2500);
     after = await state(page);
     check('let go, the video lands more than a minute and a half on', after.t - before.t > 90, true);
     check('without a seek for every step on the way', after.seeks - before.seeks < after.keys - before.keys + 1, true);
@@ -151,6 +152,82 @@ export default async function run() {
     check('the site is asked with its own keys', after.keys - before.keys > 1, true);
     check('and the video stays where the site keeps it', after.seeks - before.seeks, 0);
   });
+
+  // A player that hears its keys only with the page's cursor in it, and loses those sent while it is still moving.
+  await scenario('a player choosy about its keys', { url: `${site.origin}/slowseek.html` }, async (app) => {
+    const page = await app.page(`${site.origin}/slowseek.html`);
+    const playing = (t) => t > 0.5;
+    await until(() => page.evaluate('document.querySelector("video").currentTime'), playing, 50);
+    check('nothing has the cursor to begin with', await page.evaluate('document.activeElement.tagName'), 'BODY');
+    let before = await state(page);
+    await page.press('MediaTrackNext', 1000);
+    let after = await state(page);
+    check('a press reaches the player all the same', [after.keys - before.keys, after.seeks - before.seeks], [1, 1]);
+    before = await state(page);
+    for (let i = 0; i < 6; i++) await page.press('ArrowRight', 90);
+    await sleep(3500);
+    after = await state(page);
+    const by = after.t - before.t;
+    check('six quick presses land a minute on, none of them lost', by > 55 && by < 72 ? 'a minute' : by, 'a minute');
+  });
+
+  await scenario('a player with a bar to click', { url: `${site.origin}/slowseek.html?bar` }, async (app) => {
+    const page = await app.page(`${site.origin}/slowseek.html?bar`);
+    await until(
+      () => page.evaluate('document.querySelector("video").currentTime'),
+      (t) => t > 0.5,
+      50,
+    );
+    let before = await state(page);
+    await page.hold('ArrowRight', 1700);
+    await sleep(1500);
+    let after = await state(page);
+    check('a hold lands more than a minute and a half on', after.t - before.t > 90, true);
+    check(
+      'with one press and one click on the bar',
+      [after.keys - before.keys, after.clicks - before.clicks, after.seeks - before.seeks],
+      [1, 1, 2],
+    );
+    await sleep(1500);
+    // On the knob itself the arrows only slide it.
+    for (let i = 0; i < 4 && (await page.focused()) !== 'knob'; i++) await page.press('ArrowDown', 600);
+    check('the highlight reaches the knob', await page.focused(), 'knob');
+    before = await state(page);
+    await page.press('ArrowLeft', 1500);
+    after = await state(page);
+    check('a press on the knob moves the video too', Math.round((after.t - before.t - 1.5) / 5) * 5, -10);
+    await sleep(1500);
+    before = await state(page);
+    await page.hold('ArrowLeft', 1000);
+    await sleep(250);
+    // Again while the first is still on its way: it goes on from there.
+    await page.press('ArrowRight', 2500);
+    after = await state(page);
+    check('a press while it is on its way does not send it elsewhere', after.t < before.t - 20, true);
+  });
+
+  await scenario(
+    'a player whose bar refuses, as during an advertisement',
+    { url: `${site.origin}/slowseek.html?bar&refuse` },
+    async (app) => {
+      const page = await app.page(`${site.origin}/slowseek.html?bar&refuse`);
+      await until(
+        () => page.evaluate('document.querySelector("video").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      const before = await state(page);
+      await page.hold('ArrowRight', 1200);
+      await sleep(4500);
+      const after = await state(page);
+      check('the video stays where the site keeps it', after.seeks - before.seeks, 0);
+      check(
+        'and it is not asked over and over',
+        after.keys - before.keys < 5 && after.clicks - before.clicks < 3,
+        true,
+      );
+    },
+  );
 
   /** True when the ring is drawn round the video: the highlight is on the picture. */
   const onPicture = async (page) => {
