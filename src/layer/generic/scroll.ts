@@ -60,8 +60,11 @@ export function scrollerFor(
 /**
  * Scrolls by most of a screen in `dir`: what `from` sits in, or failing that
  * whatever is in the middle of the screen (the highlight may be on a bar
- * while the pane beside it is what has more to show). Returns what was
- * scrolled, or null when there was nowhere to scroll.
+ * while the pane beside it is what has more to show). That second only up
+ * and down: a row in the middle of the screen is not what Right on something
+ * else is about. (Seen on a film service: Right from the last button of its
+ * "which country" strip turned the banner above, and the highlight went
+ * there.) Returns what was scrolled, or null when there was nowhere to scroll.
  */
 export function scrollBy(
   doc: Document,
@@ -70,9 +73,9 @@ export function scrollBy(
   instant: boolean,
   within: Element | null = null,
 ): Element | null {
-  const target = scrollerFor(doc, from, dir, within) ?? (from ? scrollerFor(doc, null, dir, within) : null);
-  if (!target) return null;
   const vertical = axisOf(dir) === 'y';
+  const target = scrollerFor(doc, from, dir, within) ?? (from && vertical ? scrollerFor(doc, null, dir, within) : null);
+  if (!target) return null;
   const amount = (forward(dir) ? 1 : -1) * SCROLL_SHARE * (vertical ? target.clientHeight : target.clientWidth);
   target.scrollBy({
     top: vertical ? amount : 0,

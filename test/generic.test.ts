@@ -165,6 +165,24 @@ describe('scrolling when there is nothing to move to', () => {
     scrollable(page, { scrollHeight: 0, clientHeight: 0 });
   });
 
+  it('does not scroll a row elsewhere for left and right pressed on something else', () => {
+    document.body.innerHTML = `<div id="row" style="overflow-x: auto"></div><button id="go">go</button>`;
+    const row = document.getElementById('row')!;
+    Object.defineProperty(row, 'scrollWidth', { value: 3000, configurable: true });
+    Object.defineProperty(row, 'clientWidth', { value: 960, configurable: true });
+    const moved: unknown[] = [];
+    row.scrollBy = ((o: ScrollToOptions) => void moved.push(o)) as typeof row.scrollBy;
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => row;
+    try {
+      expect(scrollBy(document, document.getElementById('go'), 'right', true)).toBeNull();
+      expect(scrollBy(document, row, 'right', true)).toBe(row);
+    } finally {
+      document.elementFromPoint = original;
+    }
+    expect(moved).toHaveLength(1);
+  });
+
   it('scrolls the pane the highlight is in before the page', () => {
     document.body.innerHTML =
       '<div id="pane" style="overflow-y:auto"><a href="#" id="link">x</a></div><div id="fixed" style="overflow-y:hidden"><a href="#" id="other">x</a></div>';
