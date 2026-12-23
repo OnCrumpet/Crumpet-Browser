@@ -162,8 +162,15 @@ players, signed out):
 - A player that does not answer its key at all has its bar tried before
   Crumpet Browser says that the video did not move.
 
-**Not tried:** a film with an account on any service; Andrew's TV or remote;
-an advertisement on a live site.
+**With an account** (the same day, in another session, with Andrew's yes; full
+films, the same kind of VM and virtual remote): with this change a press moved
+Netflix and Prime Video ten seconds either way, and a one-second hold 55 and
+58 seconds. The released 0.5.2 depended on where the cursor was: with the film
+opened by the remote alone the player had it, and a press worked on both
+sites; with it on the page's body nothing moved on either, and Crumpet Browser
+said so. What takes the cursor from the player in ordinary use was not found.
+
+**Not tried:** Andrew's TV or remote; an advertisement on a live site.
 
 ## 2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle
 

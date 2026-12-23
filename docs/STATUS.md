@@ -67,7 +67,10 @@ change, on public trailers, signed out:
 **Run:** `npm run check` (966 unit tests) and the whole of `npm run e2e` in
 six parts (953 checks): pass. The keyring scenarios were skipped (no keyring
 here). One older check now waits 2.5 s, not 1 s, for a hold to land on a
-player with no bar. **Not run:** a film with an account; Andrew's TV and
+player with no bar. **Tried with an account** in another
+session, with Andrew's yes: full films on Netflix and Prime Video move too, also
+where 0.5.2 does not (DECISIONS). That was this change merged with main and
+the pull request for a film's Play button. **Not run:** Andrew's TV and
 remote; an advertisement on a live site.
 
 ## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
