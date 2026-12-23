@@ -4,7 +4,7 @@
 // cannot affect them and theirs cannot leak out. The styles are a
 // constructed stylesheet, which a page's content security policy does not block.
 import type { DownloadGlance } from '../../shared/downloads';
-import type { OskKey } from '../../shared/osk';
+import type { OskKey, OskPlace } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
 
@@ -92,13 +92,14 @@ const CSS = `
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
   --key: min(7.4vmin, calc((100vw - 2vw - 12.5vmin) / 10));
-  position: fixed; left: 50%; bottom: 4vmin; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: 4vmin;
+  transform: translateX(-50%) scale(var(--fit, 1)); transform-origin: 50% 100%;
   display: none; grid-template-columns: repeat(10, var(--key)); gap: .9vmin;
   padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
 }
 .osk.show { display: grid; pointer-events: auto; }
-.osk.top { bottom: auto; top: 4vmin; }
+.osk.top { bottom: auto; top: 4vmin; transform-origin: 50% 0; }
 .osk .key {
   height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
   font: 500 min(3.5vmin, calc(var(--key) * .47))/7.4vmin system-ui, sans-serif; text-align: center;
@@ -330,7 +331,7 @@ export class Overlay {
     rows: readonly (readonly OskKey[])[] | null,
     active?: { row: number; index: number },
     submitLabel?: string,
-    dock: 'top' | 'bottom' = 'bottom',
+    place: OskPlace = { side: 'bottom', scale: 1 },
   ): void {
     if (!rows) {
       this.oskEl.classList.remove('show');
@@ -351,7 +352,8 @@ export class Overlay {
       }),
     );
     this.oskEl.replaceChildren(...keys);
-    this.oskEl.classList.toggle('top', dock === 'top');
+    this.oskEl.classList.toggle('top', place.side === 'top');
+    this.oskEl.style.setProperty('--fit', String(place.scale));
     this.oskEl.classList.add('show');
   }
 

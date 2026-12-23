@@ -277,7 +277,14 @@ async function attach(target) {
       if (!id) return null;
       const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
       const xs = model.border.filter((_, i) => i % 2 === 0);
-      return { left: Math.min(...xs), right: Math.max(...xs), width: await evaluate('innerWidth') };
+      const ys = model.border.filter((_, i) => i % 2 === 1);
+      return {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+        width: await evaluate('innerWidth'),
+      };
     },
     /** What the seek indicator says while it shows, or null. */
     seekText: () =>
