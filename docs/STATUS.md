@@ -50,6 +50,44 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-23: a film's page starts on Play (not released)
+
+Andrew: on Prime Video the highlight does not start on Resume or Play. Cause
+and choices are in DECISIONS, 2026-12-23. The Prime Video profile (1.1.0) names
+the play button, here and in the catalogue.
+
+**Verified:** unit tests; end to end on an invented film site, with and without
+a profile; on live Prime Video signed out, that the first Down on a film's page
+no longer goes to a "Related" card, and, with the trailer button standing in for
+Play, that the highlight goes there by itself about a second after OK.
+Signed in, on a Kinoite Bigscreen VM with a virtual remote: a film already started
+opens on Resume and one not started on Play (one of each).
+**Not verified:** a series, a rental page, and Back, signed in; with a real remote;
+other services.
+
+## 2026-12-23: fast forward that shows and does not move (not released)
+
+What was measured and decided is in DECISIONS, 2026-12-23. Tried live on a
+Kinoite Bigscreen VM with the packaged app, from the released 0.5.2 to this
+change, on public trailers, signed out:
+
+| | 0.5.2 | This change |
+|---|---|---|
+| Netflix's player, fast forward, one press | no seek | +10 s |
+| Netflix's player, a one-second hold | not measured the same way (see DECISIONS) | +58 s |
+| Netflix's knob, Right | went to another button | +10 s |
+| Prime Video's player, one press | +10 s | +10 s |
+| Prime Video's player, a one-second hold | +29 s | +58 s |
+
+**Run:** `npm run check` (966 unit tests) and the whole of `npm run e2e` in
+six parts (953 checks): pass. The keyring scenarios were skipped (no keyring
+here). One older check now waits 2.5 s, not 1 s, for a hold to land on a
+player with no bar. **Tried with an account** in another
+session, with Andrew's yes: full films on Netflix and Prime Video move too, also
+where 0.5.2 does not (DECISIONS). That was this change merged with main and
+the pull request for a film's Play button. **Not run:** Andrew's TV and
+remote; an advertisement on a live site.
+
 ## 2026-12-23: the "which country" strip on Apple TV (not released)
 
 Andrew: "Apple tv also has a weird path to getting to the country banner to

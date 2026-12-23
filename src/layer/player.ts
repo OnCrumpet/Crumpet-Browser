@@ -266,7 +266,10 @@ export function isSeekBar(el: Element, view: Window): boolean {
  */
 export function tracksPlayback(el: Element, video: HTMLVideoElement): boolean {
   const range = el instanceof HTMLInputElement && el.type === 'range';
-  if (el.getAttribute('role') !== 'slider' && !range) return false;
+  // One that says its value and no role is taken for a slider too: the same
+  // film service's knob, on its other player, does (2026-12-23). Not a button.
+  const unnamed = el.hasAttribute('aria-valuenow') && !el.hasAttribute('role') && !el.matches('button, a, input');
+  if (el.getAttribute('role') !== 'slider' && !range && !unnamed) return false;
   if (/volume|sound|loud/i.test(`${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`))
     return false;
   const least = Number(el.getAttribute('aria-valuemin') ?? (range ? el.min : 0)) || 0;
@@ -280,6 +283,42 @@ export function tracksPlayback(el: Element, video: HTMLVideoElement): boolean {
   // second, and on a short clip two seconds would be a fifth of it.
   const near = Math.min(Math.max(0.03, 2 / length), 0.06);
   return Math.abs((now - least) / (most - least) - video.currentTime / length) <= near;
+}
+
+/**
+ * Where to click on the player's own progress bar to go to `target` seconds,
+ * in page pixels; null when the player shows no bar that can be trusted. It
+ * is trusted only when something in the player stands for the video's place
+ * by its value and, where it is a knob on a track, is also drawn at that
+ * place along the track: so a click on it goes where it is meant to, and is
+ * never on a volume control. (Seen on a film service, 2026-12-23: a knob
+ * fifteen pixels wide on a track three pixels high, which says its value
+ * but not that it is a slider.)
+ */
+export function barPoint(
+  scope: Element,
+  video: HTMLVideoElement,
+  target: number,
+): { x: number; y: number; bar: Element } | null {
+  const length = video.duration;
+  if (!Number.isFinite(length) || length <= 0) return null;
+  const least = video.getBoundingClientRect().width * 0.4;
+  const share = Math.min(1, Math.max(0, target / length));
+  for (const el of deepQueryAll(scope, '[role="slider"], input[type="range"], [aria-valuenow]')) {
+    if (!tracksPlayback(el, video)) continue;
+    const knob = el.getBoundingClientRect();
+    if (knob.width <= 0 || knob.height <= 0) continue;
+    const across = (knob.left + knob.right) / 2;
+    for (let bar: Element | null = el, up = 0; bar && scope.contains(bar) && up < 4; bar = bar.parentElement, up++) {
+      const r = bar.getBoundingClientRect();
+      if (r.width < least) continue;
+      if (r.height > 60) break;
+      const drawn = r.left + (video.currentTime / length) * r.width;
+      if (bar !== el && Math.abs(across - drawn) > r.width * 0.03) break;
+      return { x: r.left + share * r.width, y: (r.top + r.bottom) / 2, bar };
+    }
+  }
+  return null;
 }
 
 /**

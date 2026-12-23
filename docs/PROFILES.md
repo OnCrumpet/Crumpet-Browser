@@ -97,7 +97,7 @@ Only `longboard`, the identity fields, `match` and `evidence` are required.
 | `view.carry` | With `view.entry`: the names of query parameters the other interface understands, such as `["v"]`. Their values are copied from the address that was asked for; nothing else of it is kept. Only names shown to work on the live site belong here |
 | `focus.include` | Elements that can take the highlight, added to what Crumpet Browser finds itself |
 | `focus.exclude` | Elements that never take it, nor anything inside them |
-| `focus.initial` | Where the highlight starts on a page |
+| `focus.initial` | Where the highlight starts on a page. It goes there by itself once the element shows, also when the site changes page without loading one; not once a key has been pressed there, nor while text is being typed or a pop-up is open |
 | `focus.groups` | Containers treated as a row (`horizontal`), a column (`vertical`) or a `grid`. Movement along a group stays in it while it has a member that way, and left and right never leave a row. `remember` returns to the member last used when the highlight comes back |
 | `focus.scrollPrevious`, `focus.scrollNext` | A row's own arrows. Never highlighted; pressed for the person when left or right runs out |
 | `player.container` | What the site's player lives in. A video inside it that fills half the screen counts as being watched |

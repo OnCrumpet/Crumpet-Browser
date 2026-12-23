@@ -77,12 +77,11 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
     // On a player in a longer page the page's cursor is wherever the page
     // left it, not on the player: on a PeerTube site it stayed on the
     // site's logo, which took the skip keys and did nothing (2026-12-19).
-    // So the cursor is put on the player for the skip there too.
-    if (
-      !toFocused &&
-      (key === 'seekBack' || key === 'seekForward') &&
-      (core.onPlayerControl() || core.playerInPage())
-    ) {
+    // So the cursor is put on the player for the skip there too. And on a
+    // player that has the whole window: one that hears its keys only while
+    // it has the cursor got none when nothing had it (measured on a film
+    // service's own player, 2026-12-23: the key went to the page's body).
+    if (!toFocused && (key === 'seekBack' || key === 'seekForward')) {
       seekAtPlayer(key);
       return;
     }
@@ -97,17 +96,19 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
   // for a moment (what holds the video and takes the cursor, or failing
   // that nowhere), and back on the control afterwards.
   let restore: { el: HTMLElement; timer: number } | null = null;
+  /** What takes the page's cursor for a video: the video itself when it has the browser's controls, or else what is round it. */
+  const holderOf = (v: HTMLVideoElement | null): HTMLElement | null => {
+    if (v?.controls) return v;
+    for (let n = v?.parentElement ?? null; n && n !== core.doc.body; n = n.parentElement)
+      if (n instanceof HTMLElement && n.hasAttribute('tabindex')) return n;
+    return null;
+  };
   const seekAtPlayer = (key: 'seekBack' | 'seekForward'): void => {
     if (!core.inPlayer()) return;
     const v = core.mainVideo();
     const at = deepActiveElement(core.doc);
-    let holder: HTMLElement | null = null;
-    for (let n = v?.parentElement ?? null; n && n !== core.doc.body; n = n.parentElement)
-      if (n instanceof HTMLElement && n.hasAttribute('tabindex')) {
-        holder = n;
-        break;
-      }
-    if (v?.controls) holder = v;
+    const holder = holderOf(v);
+    if (holder && (!at || at === core.doc.body)) holder.focus({ preventScroll: true });
     if (at instanceof HTMLElement && at !== core.doc.body && at !== holder && at !== v) {
       const back = restore?.el ?? at;
       if (holder) holder.focus({ preventScroll: true });
