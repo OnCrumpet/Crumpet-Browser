@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a prompt in steps, a frame inside a frame</title>
+<!-- A made-up page with a prompt laid over it. The prompt is a frame from
+     another origin (frame-steps-prompt.html), and the form in it is a frame
+     again, some way down it (frame-steps-form.html), as services do whose
+     sign-in form comes from a site of its own. -->
+<style>
+  body { margin: 0; padding: 24px 32px; background: #14161c; color: #eee; font: 16px/1.5 system-ui, sans-serif; }
+  a { color: #9cf; }
+  dialog { width: 82vw; height: 100vh; max-width: none; max-height: none; margin: 0 auto; padding: 0; border: 0; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<a href="#one" id="one">A link under the prompt</a>
+<dialog id="prompt"><iframe id="frame" title="Prompt"></iframe></dialog>
+<script>
+  window.__frame = { messages: [] };
+  window.addEventListener('message', (e) => window.__frame.messages.push(e.data));
+  document.getElementById('frame').src = `http://localhost:${location.port}/frame-steps-prompt.html${location.search}`;
+  document.getElementById('prompt').showModal();
+</script>
+</body>
+</html>

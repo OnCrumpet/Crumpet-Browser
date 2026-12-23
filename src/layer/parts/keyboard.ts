@@ -1,8 +1,8 @@
 // The on-screen keyboard: opening it on a text field, and typing through the shell.
-import { oskDock, OskModel } from '../../shared/osk';
+import { oskPlace, OskModel, type OskPlace } from '../../shared/osk';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { looksLikeSearch } from '../search-field';
-import { deepActiveElement } from '../spatial/deep';
+import { deepActiveElement, throughFrame } from '../spatial/deep';
 import type { LayerCore } from './core';
 import { GENERIC_SEARCH } from './core';
 
@@ -24,6 +24,8 @@ export interface KeyboardPart {
   closeOsk: () => void;
   /** The shell says a click put the cursor in a text field inside a frame (or that it has left). */
   frameField: (field: { hint: string; top: number; bottom: number } | null) => void;
+  /** That field is somewhere else on the screen now: the form has grown or slid since. */
+  frameFieldMoved: (field: { top: number; bottom: number }) => void;
   /** OK on the highlighted key: types it through the shell, or puts the keyboard away. */
   pressOsk: () => void;
   /** A real click at a place on the keyboard (view pixels): the highlight goes to the key there, and it is pressed. */
@@ -41,10 +43,10 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   core.fingerAt = 0;
   /** The word on the keyboard's Enter key. */
   let oskSubmit = 'enter';
-  let oskSide: 'top' | 'bottom' = 'bottom';
+  let place: OskPlace = { side: 'bottom', scale: 1 };
   core.frameTyping = false;
   const drawOsk = (): void =>
-    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, oskSubmit, oskSide);
+    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, oskSubmit, place);
   const isSearchField = (el: Element): boolean => {
     try {
       if (el.matches([...core.rules.selectors.searchInput, ...GENERIC_SEARCH].join(','))) return true;
@@ -53,6 +55,9 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     }
     return looksLikeSearch(el);
   };
+  /** Keeps the keyboard off the field, so what is typed can be seen. */
+  const placeFor = (field: { top: number; bottom: number }): OskPlace =>
+    oskPlace(field, core.doc.defaultView?.innerHeight ?? 0);
   const openOsk = (field: Element): void => {
     // A finger just pressed (a button of Crumpet Browser's own that puts the
     // cursor in a field, as Home's does): the system's keyboard comes up for
@@ -74,9 +79,8 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
       : isSearchField(field)
         ? 'search'
         : 'enter';
-    // Keep the keyboard off the field, so what is typed can be seen.
     const box = field.getBoundingClientRect();
-    oskSide = oskDock({ top: box.top, bottom: box.bottom }, core.doc.defaultView?.innerHeight ?? 0);
+    place = placeFor(box);
     if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
     core.oskOpen = true;
     drawOsk();
@@ -99,16 +103,17 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
     if (!core.oskOpen) osk.reset();
     oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(field.hint) ? field.hint : 'enter';
-    // Where the field is on the screen, as nearly as can be known from here: the frame's place plus the field's place in it.
-    const frame =
-      core.doc.activeElement instanceof HTMLIFrameElement ? core.doc.activeElement.getBoundingClientRect() : null;
-    oskSide = oskDock(
-      { top: (frame?.top ?? 0) + field.top, bottom: (frame?.top ?? 0) + field.bottom },
-      core.doc.defaultView?.innerHeight ?? 0,
-    );
+    place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;
     if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
     core.oskOpen = true;
+    drawOsk();
+  };
+  const frameFieldMoved = (field: { top: number; bottom: number }): void => {
+    if (!core.oskOpen || !core.frameTyping) return;
+    const now = placeFor(throughFrame(core.doc, field));
+    if (now.side === place.side && now.scale === place.scale) return;
+    place = now;
     drawOsk();
   };
   const pressOsk = (): void => {
@@ -148,5 +153,5 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     drawOsk();
     pressOsk();
   };
-  return { osk, drawOsk, isSearchField, openOsk, closeOsk, frameField, pressOsk, clickOsk };
+  return { osk, drawOsk, isSearchField, openOsk, closeOsk, frameField, frameFieldMoved, pressOsk, clickOsk };
 }

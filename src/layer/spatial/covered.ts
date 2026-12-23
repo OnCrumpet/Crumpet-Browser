@@ -123,6 +123,21 @@ export function isCovered(el: Element, view: Window, popups?: Set<Element>): boo
 }
 
 /**
+ * True when the middle of `el` lies under something pinned that `el` is not
+ * in: a bar it has to be scrolled out from under to be seen. (Seen on a film
+ * service: an offer bar pinned over the lower part of the page, and the
+ * ring drawn on it round a heading underneath.)
+ */
+export function underBar(el: Element, view: Window): boolean {
+  const doc = el.ownerDocument;
+  if (typeof doc.elementFromPoint !== 'function' || isPinned(el, view)) return false;
+  const r = el.getBoundingClientRect();
+  const top = deepElementFromPoint(doc, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  if (!top) return false;
+  return !!layerInFront(el, top, Math.max(1, r.width * r.height), view)?.pinned;
+}
+
+/**
  * `list` without what is covered. Should that leave nothing on the screen
  * at all, the page is doing something this rule does not understand (a
  * layer that takes the pointer everywhere and holds nothing to press), and

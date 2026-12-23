@@ -3,7 +3,10 @@ import {
   isSecretField,
   OSK_COLUMNS,
   OSK_PAGES,
-  oskDock,
+  OSK_HEIGHT,
+  OSK_MARGIN,
+  OSK_SMALLEST,
+  oskPlace,
   OskModel,
   typableText,
   waylandImeOff,
@@ -216,23 +219,45 @@ describe('isSecretField', () => {
   });
 });
 
-describe('oskDock', () => {
+describe('oskPlace', () => {
   const vh = 540;
-  it('sits at the bottom when the field is in the upper part of the screen', () => {
-    expect(oskDock({ top: 40, bottom: 80 }, vh)).toBe('bottom');
+  /** What the keyboard covers when drawn there, from and to, in the view's pixels. */
+  const drawn = (field: { top: number; bottom: number }): [number, number] => {
+    const { side, scale } = oskPlace(field, vh);
+    const near = OSK_MARGIN * vh;
+    const far = near + OSK_HEIGHT * scale * vh;
+    return side === 'top' ? [near, far] : [vh - far, vh - near];
+  };
+  it('sits at the bottom, full size, when the field is in the upper part of the screen', () => {
+    expect(oskPlace({ top: 40, bottom: 80 }, vh)).toEqual({ side: 'bottom', scale: 1 });
   });
   it('moves to the top when it would cover the field', () => {
     // The email field of the sign-in page of Steamboat's service, as measured in its shell: 334 to 394 of 541.
-    expect(oskDock({ top: 334, bottom: 394 }, vh)).toBe('top');
-    expect(oskDock({ top: 480, bottom: 530 }, vh)).toBe('top');
+    expect(oskPlace({ top: 334, bottom: 394 }, vh)).toEqual({ side: 'top', scale: 1 });
+    expect(oskPlace({ top: 480, bottom: 530 }, vh)).toEqual({ side: 'top', scale: 1 });
   });
-  it('covers as little as it can of a field in the middle', () => {
-    expect(oskDock({ top: 250, bottom: 300 }, vh)).toBe('top');
-    expect(oskDock({ top: 240, bottom: 290 }, vh)).toBe('bottom');
+  it('takes the side with more room for a field in the middle, a little smaller', () => {
+    expect(oskPlace({ top: 250, bottom: 300 }, vh).side).toBe('top');
+    expect(oskPlace({ top: 240, bottom: 290 }, vh).side).toBe('bottom');
+    // tv.apple.com's email field, as measured: 257 to 313 of 580.
+    const { side, scale } = oskPlace({ top: 257, bottom: 313 }, 580);
+    expect(side).toBe('bottom');
+    expect(scale).toBeGreaterThanOrEqual(OSK_SMALLEST);
+    expect(scale).toBeLessThan(1);
+  });
+  it('never covers a field of an ordinary height, wherever it is', () => {
+    for (let top = 0; top <= vh - 56; top++) {
+      const [from, to] = drawn({ top, bottom: top + 56 });
+      expect(to <= top || from >= top + 56, `a field at ${top}`).toBe(true);
+    }
+  });
+  it('stays full size when a field is too tall to keep clear of', () => {
+    expect(oskPlace({ top: 100, bottom: 420 }, vh)).toEqual({ side: 'bottom', scale: 1 });
+    expect(oskPlace({ top: 140, bottom: 460 }, vh)).toEqual({ side: 'top', scale: 1 });
   });
   it('stays at the bottom when there is nothing to measure', () => {
-    expect(oskDock({ top: 0, bottom: 0 }, 0)).toBe('bottom');
-    expect(oskDock({ top: 2000, bottom: 2040 }, vh)).toBe('bottom');
+    expect(oskPlace({ top: 0, bottom: 0 }, 0)).toEqual({ side: 'bottom', scale: 1 });
+    expect(oskPlace({ top: 2000, bottom: 2040 }, vh)).toEqual({ side: 'bottom', scale: 1 });
   });
 });
 

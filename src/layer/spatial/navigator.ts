@@ -16,7 +16,7 @@ import {
   ZOOM_ATTR,
   zoomTarget,
 } from './controls';
-import { uncovered } from './covered';
+import { uncovered, underBar } from './covered';
 import { composedParent, deepClosest, deepContains, deepQueryAll } from './deep';
 import { MENU_ENTRY, openMenuOf, pinnedNotices } from './dialogs';
 import { aligned, pickInitial, pickNext, type Rect } from './geometry';
@@ -247,6 +247,60 @@ export class SpatialNavigator {
     return box;
   }
 
+  /**
+   * What had the highlight when the site went to another of its pages
+   * without loading one, and what it was called. Null once the highlight has
+   * been put somewhere on the new page. `back`: where to carry on from
+   * instead, on a page gone back to.
+   */
+  private leftBehind: { el: Element; called: string; back: Rect | null } | null = null;
+
+  /** What tells one control from another when the page draws them again. */
+  private called(el: Element): string {
+    const words = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ');
+    return `${el.tagName} ${el.getAttribute('href') ?? ''} ${words}`;
+  }
+
+  /**
+   * The site has gone to another of its pages in place. Where the highlight
+   * was says nothing about the new page. (Seen on Prime Video: OK on a film
+   * in a row, and the first Down on the film's page went to a card under
+   * "Related" that lay where the film's card had been, past the Play button.)
+   * `back`: where the highlight was on that page the last time, if it was
+   * there before: the next move carries on from there. Returns where it was
+   * on the page now left, to be given back in the same way.
+   */
+  pageChanged(back: Rect | null = null): Rect | null {
+    const held = this.focused;
+    const was = this.lastBox;
+    this.leftBehind = held ? { el: held, called: this.called(held), back } : null;
+    this.arrival = null;
+    this.fleeting = null;
+    if (!held) this.lastBox = back;
+    return was;
+  }
+
+  /**
+   * After pageChanged: takes the highlight off what is gone, hidden, or now
+   * something else in the same element. What both pages share (the site's
+   * menu) keeps it.
+   */
+  private dropLeftBehind(): void {
+    const left = this.leftBehind;
+    const view = this.doc.defaultView;
+    if (!left || !view) return;
+    if (left.el.isConnected && isLaidOut(left.el, view) && this.called(left.el) === left.called) return;
+    this.leftBehind = null;
+    this.clear();
+    this.lastBox = left.back;
+  }
+
+  /** True when nothing on the page has the highlight, as when a page has just come up. */
+  nowhere(): boolean {
+    this.dropLeftBehind();
+    return !this.focused;
+  }
+
   /** The control now standing where the highlight was, if the page put one there. */
   private standIn(box: Rect, all: readonly Element[]): Element | null {
     const x = (box.left + box.right) / 2;
@@ -416,7 +470,9 @@ export class SpatialNavigator {
       const r = el.getBoundingClientRect();
       const spot = [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v / 6)).join(',');
       const held = bySpot.get(spot);
-      if (!held || rank(el) > rank(held)) bySpot.set(spot, el);
+      // An entry of an open menu lying exactly over the button that opened it is what shows there.
+      const over = held && el.matches(MENU_ENTRY) && openMenuOf(el, this.doc)?.trigger === held;
+      if (!held || over || rank(el) > rank(held)) bySpot.set(spot, el);
     }
     const kept = new Set(bySpot.values());
     // Last, the covered rule: nothing that lies wholly under a banner, a
@@ -741,6 +797,7 @@ export class SpatialNavigator {
     // time itself, and that must not make a held key look like single presses.
     this.rapid = !straight && Date.now() - this.lastMoveAt < RAPID_MS;
     this.straight = straight;
+    this.dropLeftBehind();
     // First among what is near the screen, which is quick; the whole page
     // only when nothing near lies that way.
     const before = this.focused;
@@ -845,6 +902,8 @@ export class SpatialNavigator {
 
   /** Pinned notices, and strips beside a scrolling pane, the highlight has already been taken to once. */
   private offered = new WeakSet<Element>();
+  /** The strip beside a pane the highlight was last taken to, which way, and what in the pane it came from. */
+  private aside: { strip: Element; dir: Direction; from: Element } | null = null;
 
   /** One attempt at a move among `all`. Null when nothing lies in that direction. */
   private step(dir: Direction, all: Element[]): boolean | null {
@@ -965,6 +1024,21 @@ export class SpatialNavigator {
       );
       if (whole.length < others.length && pickNext(mine, whole.map(toRect), dir) !== -1) others = whole;
     }
+    // From the button of an open menu that is drawn over that button, up and
+    // down go into the menu, to the entry it has chosen or its first: by
+    // their boxes the entries are not above or below the button. (Seen on a
+    // film service: of the two entries of its country list only the one that
+    // stuck out over the button could be reached.)
+    const own = dir === 'up' || dir === 'down' ? openMenuOf(from, this.doc) : null;
+    if (own?.trigger === from) {
+      const m = own.menu.getBoundingClientRect();
+      const b = from.getBoundingClientRect();
+      const entries = others.filter((el) => deepContains(own.menu, el));
+      if (entries.length && m.top < b.bottom - 2 && m.bottom > b.top + 2 && m.left < b.right && m.right > b.left) {
+        const chosen = entries.find((el) => el.matches('[aria-selected="true"], [aria-checked="true"]'));
+        return this.focus(chosen ?? entries[pickInitial(entries.map(toRect))] ?? null);
+      }
+    }
     // Up and down inside a menu stay in the menu while it has an entry that
     // way. Seen on Steamboat's service: the player's menus lie over its control
     // row, and the row's buttons were nearer than the next entry.
@@ -1007,12 +1081,27 @@ export class SpatialNavigator {
         else if (home.group.axis === 'horizontal') return null;
       }
     }
+    // The same key again, out of a strip offered on the way past, carries on
+    // with the pane from where it was left. (Seen on a film service: past its
+    // "which country" strip Down either did nothing or landed several rows
+    // further down, on whatever hidden card it had looked at last.)
+    if (view && this.aside && this.aside.dir === dir && deepContains(this.aside.strip, from)) {
+      const { strip, from: left } = this.aside;
+      const inside = others.filter((el) => deepContains(strip, el));
+      if (pickNext(toRect(from), inside.map(toRect), dir) === -1 && left.isConnected && isLaidOut(left, view)) {
+        this.aside = null;
+        this.focus(left, { scroll: false });
+        return this.step(dir, all);
+      }
+    }
     // Something scrolled out of sight in a pane of its own is where its box
     // says only for someone inside that pane. From outside, it is not there.
     // (Seen on a music site: below the last link of a side column, Down chose
     // a card hidden further down a list higher up the column; showing it
     // scrolled that list, and the highlight ended above where it began.)
-    for (let n = 0; view && n < 12; n++) {
+    // Sideways there can be many: every slide of a banner scrolled out of sight.
+    const looks = dir === 'up' || dir === 'down' ? 12 : 60;
+    for (let n = 0; view && n < looks; n++) {
       const j = pickNext(toRect(from), others.map(toRect), dir);
       const pick = j === -1 ? null : others[j];
       if (!pick || !clippedAwayFrom(pick, from, view, dir === 'up' || dir === 'down')) break;
@@ -1107,7 +1196,10 @@ export class SpatialNavigator {
         outside = up;
       }
       const firstTime = !!outside && !this.offered.has(outside) && isOnScreen(target, view);
-      if (firstTime && outside) this.offered.add(outside);
+      if (firstTime && outside) {
+        this.offered.add(outside);
+        this.aside = { strip: outside, dir, from };
+      }
       // The same when what is next in the pane is still out of sight below
       // (or above) its edge, and something outside the pane is in view that
       // way: that is what the eye would go to next, so it is offered first, once.
@@ -1116,7 +1208,11 @@ export class SpatialNavigator {
         const t = target.getBoundingClientRect();
         const unseen =
           dir === 'down' ? t.top >= Math.min(p.bottom, view.innerHeight) - 1 : t.bottom <= Math.max(p.top, 0) + 1;
-        if (unseen) {
+        // Or once the pane has been moved off its start: what is next in it
+        // may show from then on, press after press, with the strip in view
+        // all the while. (Seen on that film service: seven presses to the
+        // strip, past two rows, though it lay straight below the first button.)
+        if (unseen || (dir === 'down' && pane.scrollTop > 0)) {
           const beside = all.filter((el) => {
             if (el === from || deepContains(pane, el) || !isOnScreen(el, view) || !isVisible(el, view)) return false;
             const r = el.getBoundingClientRect();
@@ -1132,6 +1228,7 @@ export class SpatialNavigator {
           }
           if (pick && strip && !this.offered.has(strip)) {
             this.offered.add(strip);
+            this.aside = { strip, dir, from };
             return this.focus(pick);
           }
         }
@@ -1250,7 +1347,8 @@ export class SpatialNavigator {
         r.bottom <= view.innerHeight &&
         r.left >= 0 &&
         r.right <= view.innerWidth &&
-        (!pane || shownIn(el, pane, view) >= 0.99)
+        (!pane || shownIn(el, pane, view) >= 0.99) &&
+        !underBar(el, view)
       );
     });
     // A pane shorter than its cards may show none of them whole: then what is mostly in view.
@@ -1285,6 +1383,7 @@ export class SpatialNavigator {
     this.zoomed?.removeAttribute(ZOOM_ATTR);
     this.zoomed = null;
     this.current = el;
+    this.leftBehind = null;
     const view = this.doc.defaultView;
     const row = view ? rowOf(el, view) : null;
     if (row) this.rowMemory.set(row, el);
@@ -1327,7 +1426,7 @@ export class SpatialNavigator {
     } else if (view && bottom <= view.innerHeight) {
       // Only this: a second scroll request would replace it and stop short of the top.
       view.scrollTo({ top: 0, behavior: this.rapid ? 'instant' : 'smooth' });
-      scrollWithinList(shown, view);
+      scrollWithinList(shown, view, underBar(shown, view));
     } else {
       // With a key held, a smooth scroll is restarted by every repeat and never arrives.
       const before = view ? { top: view.scrollY, left: view.scrollX } : null;

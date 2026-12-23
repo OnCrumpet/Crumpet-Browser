@@ -53,6 +53,75 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-23: a film's page starts on Play (not released)
+
+Andrew: on Prime Video the highlight does not start on Resume or Play. Cause
+and choices are in DECISIONS, 2026-12-23. The Prime Video profile (1.1.0) names
+the play button, here and in the catalogue.
+
+**Verified:** unit tests; end to end on an invented film site, with and without
+a profile; on live Prime Video signed out, that the first Down on a film's page
+no longer goes to a "Related" card, and, with the trailer button standing in for
+Play, that the highlight goes there by itself about a second after OK.
+Signed in, on a Kinoite Bigscreen VM with a virtual remote: a film already started
+opens on Resume and one not started on Play (one of each).
+**Not verified:** a series, a rental page, and Back, signed in; with a real remote;
+other services.
+
+## 2026-12-23: fast forward that shows and does not move (not released)
+
+What was measured and decided is in DECISIONS, 2026-12-23. Tried live on a
+Kinoite Bigscreen VM with the packaged app, from the released 0.5.2 to this
+change, on public trailers, signed out:
+
+| | 0.5.2 | This change |
+|---|---|---|
+| Netflix's player, fast forward, one press | no seek | +10 s |
+| Netflix's player, a one-second hold | not measured the same way (see DECISIONS) | +58 s |
+| Netflix's knob, Right | went to another button | +10 s |
+| Prime Video's player, one press | +10 s | +10 s |
+| Prime Video's player, a one-second hold | +29 s | +58 s |
+
+**Run:** `npm run check` (966 unit tests) and the whole of `npm run e2e` in
+six parts (953 checks): pass. The keyring scenarios were skipped (no keyring
+here). One older check now waits 2.5 s, not 1 s, for a hold to land on a
+player with no bar. **Tried with an account** in another
+session, with Andrew's yes: full films on Netflix and Prime Video move too, also
+where 0.5.2 does not (DECISIONS). That was this change merged with main and
+the pull request for a film's Play button. **Not run:** Andrew's TV and
+remote; an advertisement on a live site.
+
+## 2026-12-23: the "which country" strip on Apple TV (not released)
+
+Andrew: "Apple tv also has a weird path to getting to the country banner to
+hit language and continue". Seen on the live site signed out, on the US page
+from an address in Canada. The page scrolls in a pane and the strip lies under it.
+
+| Seen | Cause | Now |
+|---|---|---|
+| Down, first press: the ring round nothing, over the strip | The banner's button lay below the pane's edge, and the pane was looked for only twelve boxes up; it is fifteen | Looked for forty up, as elsewhere. What a pinned bar in the pane covers is brought out from under it too |
+| Right from the strip's X: back to that hidden button | What a pane cuts off above or below still counted as in the row | Left and right go only to what shows level with where the highlight is |
+| Right from Continue: the banner above turned and took the highlight | With nothing to its right, whatever row was in the middle of the screen was scrolled | Only up and down do that |
+| Down from the strip: several rows further down | The last hidden card looked at was taken | It carries on with the page from where it was left |
+| "Select a country or region" in the strip's list could not be reached | The open list is drawn over its own button, and that entry lay exactly on it | Up and down from such a button go into its list, and the entry is there |
+
+The strip is also offered as soon as the pane has moved off its start, still
+once. **Changes elsewhere:** any site whose page scrolls in a pane, and any
+list drawn over its own button. **Verified:** unit tests; the live site by
+script, arrows and OK only: Down, Down, Right, Right, OK opened the Canadian
+page, and the list's second entry opened the choice of countries. **Not
+verified:** a real remote; the site signed in; other live sites.
+
+## 2026-12-22: the keyboard no longer covers a sign-in in a frame inside a frame (not released)
+
+Andrew's photo: on tv.apple.com's password step the on-screen keyboard was
+drawn over the field. Cause and choices are in DECISIONS, 2026-12-22.
+**Verified:** on an invented page of the same shape, where the released code
+covers the field and this does not; on the live site, signed out, the email
+step, which was partly covered and is not now. **Not verified:** the password
+step on the live site, which needs a real account (Hard rule 10), and any of
+it at a TV.
+
 ## 2026-12-22: main (0.5.2) brought into the Android version (not released)
 
 `feature/android` was 27 commits behind and conflicted in seven files. Both

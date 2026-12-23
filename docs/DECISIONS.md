@@ -7,6 +7,9 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
+- [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
+- [2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle](#2026-12-22-the-on-screen-keyboard-keeps-off-a-field-in-a-frame-inside-a-frame-and-off-one-in-the-middle)
 - [2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system](#2026-12-22-on-crumpet-os-the-copy-in-the-systems-image-is-updated-with-the-system)
 - [2026-12-22: downloads in the Flatpak, saved in the background, with a progress bar](#2026-12-22-downloads-in-the-flatpak-saved-in-the-background-with-a-progress-bar)
 - [2026-12-22: the on-screen keyboard has a hide key, and a mouse can press its keys](#2026-12-22-the-on-screen-keyboard-has-a-hide-key-and-a-mouse-can-press-its-keys)
@@ -117,6 +120,94 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
+
+Andrew: "Also on prime the cursor doesnt start on resume or play even though it
+should when you select a movie". The choices below are the agent's.
+
+| Question | Choice | Why |
+|---|---|---|
+| Where the highlight goes after a site changes page in place | Not to what lies where it was on the old page. The first key starts as on a page just loaded | Measured on Prime Video, signed out, 2026-12-23: a film opened from a row changes the address without loading; the first Down went to a card under "Related", past the film's own buttons |
+| What counts as another page | The path of the address changes. Not the query or the part after "#" | Filters and tabs change those, and there the old place is the right one |
+| Something both pages have (the site's menu) | Keeps the highlight | It is still what the person was on |
+| After Back | The next key carries on from where the highlight was on that page | It is the card that was opened |
+| Showing the highlight before any key | Only where a profile names the place (`focus.initial`), within 12 seconds, and not after a key, for a mouse, over a pop-up, in a player or while typing | Without a profile the place would be a guess, and a ring that comes up on every page is in the way of reading |
+| Prime Video's place | `dp-atf-play-button` | In the outline of 2026-11-13, signed in. Seen signed in on 2026-12-23: Play and Resume are the same button, one to a page |
+
+## 2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time
+
+Andrew: "The fast forwarding doesnt work on Netflix", then "Its not doing it
+on prime either or anything its bringing up a fast forward ui but nothing
+happens". This changes how the entry of 2026-12-19 asks the site; what it
+shows, and when, stays.
+
+**Measured** (2026-12-23; a Lab VM with Fedora Kinoite and Plasma Bigscreen,
+the released 0.5.2 Flatpak, keys from a virtual `uinput` keyboard; the
+trailers Netflix and Prime Video play on their public pages, in their own
+players, signed out):
+
+- **Netflix's player heard nothing.** It listens on its own box
+  (`.nf-player-container`, `tabindex="0"`). With nothing focused the key went
+  to the page's body: the indicator showed, and there were no seeks. With
+  the box focused the same key moved it ten seconds.
+- **Netflix loses keys sent while it is moving.** Five presses in one go at
+  the end of a hold moved it 20 seconds, not 50. On Prime Video a hold moved
+  about 30 seconds where one of the same length now moves about 60.
+- **Netflix's progress knob says its value but not that it is a slider** on
+  this player. Left and right on it went to the next button.
+- One click on Netflix's bar goes straight to that place, in one seek.
+- YouTube, signed out through the VPN, stops loading after a jump of a
+  minute and a half however it is asked, also by the page's own script: that
+  is the Lab, not the keys. The stall noted on 2026-12-19 may be the same.
+
+**Decided (the agent's choices, assumptions unless Andrew says otherwise):**
+
+- A skip key goes to the player's own box whenever nothing in it has the
+  page's cursor, not only in a longer page or on a control.
+- More than one press is one ordinary click on the player's own bar. The bar
+  is trusted only when it says a value that is where the video is and, for a
+  knob on a track, is drawn there too, and when it is what a click at that
+  point would reach. The site still decides: a bar that refuses (an
+  advertisement) is not argued with, and the video's place is never set here
+  (Hard rule 5).
+- With no such bar, the keys go one after another, each once the last has
+  landed, until the video is there; two in a row unanswered end it. This is
+  slower than the burst on a site that took one: about two seconds for a
+  hundred seconds in five-second steps.
+- A player that does not answer its key at all has its bar tried before
+  Crumpet Browser says that the video did not move.
+
+**With an account** (the same day, in another session, with Andrew's yes; full
+films, the same kind of VM and virtual remote): with this change a press moved
+Netflix and Prime Video ten seconds either way, and a one-second hold 55 and
+58 seconds. The released 0.5.2 depended on where the cursor was: with the film
+opened by the remote alone the player had it, and a press worked on both
+sites; with it on the page's body nothing moved on either, and Crumpet Browser
+said so. What takes the cursor from the player in ordinary use was not found.
+
+**Not tried:** Andrew's TV or remote; an advertisement on a live site.
+
+## 2026-12-22: the on-screen keyboard keeps off a field in a frame inside a frame, and off one in the middle
+
+Andrew, with a photo of tv.apple.com's password step: "Keyboard is covering
+login on apple tv". The details are the agent's choices.
+
+- **Where a field is, is asked frame by frame.** That sign-in is a frame of the
+  page's own, and the password form a frame from Apple's sign-in site inside
+  it (looked at on the live site, signed out). The keyboard added only the
+  outer frame's place to the field's, took the field to be higher up than it
+  was, and sat on it. Each frame between now says where the one inside it is.
+  Only two numbers pass: never what is in the field (rules 10 and 12).
+- **The place is looked at again** 0.3, 0.9 and 2 seconds after the cursor
+  arrives, as a form may still be sliding. Only a keyboard that is up moves.
+- **A keyboard that would cover part of a field is drawn a little smaller**,
+  never under 85% of its size. A field across the middle of the screen has no
+  room for all of it on either side: the same prompt's email field was partly
+  covered at the bottom and would have been at the top. Moving the page was
+  the other way; it cannot be done for a prompt that does not scroll.
+- **A field too tall to keep clear of** (a large message box) leaves the
+  keyboard at its full size, as before.
 
 ## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
 

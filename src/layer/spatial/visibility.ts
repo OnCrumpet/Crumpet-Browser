@@ -132,9 +132,20 @@ export function outOfReach(el: Element, view: Window): boolean {
   return above;
 }
 
-/** True when `el` lies wholly outside the box of something that clips it, along the way pressed, and `from` is not inside that same thing. */
+/**
+ * True when `el` lies wholly outside the box of something that clips it,
+ * along the way pressed, and `from` is not inside that same thing. For left
+ * and right also when what is left of it above and below is not level with
+ * `from`: it is then in no row with it that anyone can see. (Seen on a film
+ * service: Right from the X of its "which country" strip went to a button of
+ * the page scrolled out of sight behind the strip, or to a card of which
+ * only the top edge showed above it, and not to the strip's own list.)
+ */
 export function clippedAwayFrom(el: Element, from: Element, view: Window, vertical: boolean): boolean {
   const r = el.getBoundingClientRect();
+  const level = from.getBoundingClientRect();
+  let top = r.top;
+  let bottom = r.bottom;
   for (let node = composedParent(el), i = 0; node && i < 40; node = composedParent(node), i++) {
     if (deepContains(node, from)) return false;
     const style = view.getComputedStyle(node);
@@ -143,6 +154,10 @@ export function clippedAwayFrom(el: Element, from: Element, view: Window, vertic
     if (box.width < 1 || box.height < 1) continue;
     // Along the way pressed only: a row scrolled sideways is still entered from above, at what it shows.
     if (vertical ? r.bottom <= box.top || r.top >= box.bottom : r.right <= box.left || r.left >= box.right) return true;
+    if (vertical || style.overflowY === 'visible') continue;
+    top = Math.max(top, box.top);
+    bottom = Math.min(bottom, box.bottom);
+    if (bottom <= top || bottom <= level.top || top >= level.bottom) return true;
   }
   return false;
 }

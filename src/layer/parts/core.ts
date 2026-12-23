@@ -15,6 +15,7 @@ import type { BackPart } from './back';
 import type { SearchPart } from './search';
 import type { DispatchPart } from './dispatch';
 import type { InputPart } from './input';
+import type { ArrivingPart } from './arriving';
 import type { ScrubPart } from './scrub';
 
 /** What a layer is started with. */
@@ -93,6 +94,8 @@ export interface Layer {
   takeHighlight: (stay: boolean) => boolean;
   /** A text field inside an embedded frame has the cursor after a click (`null`: no longer). */
   frameField: (field: { hint: string; top: number; bottom: number } | null) => void;
+  /** That field is somewhere else on the screen now. */
+  frameFieldMoved: (field: { top: number; bottom: number }) => void;
   /** Show a short message from the shell, for example that a navigation was refused. */
   notice: (text: string) => void;
   /** Text has come from a phone or from speech: says back (by the number given) whether there is a text field with the cursor for it. The shell holds the text and types it. */
@@ -135,4 +138,5 @@ export type LayerCore = { deps: LayerDeps } & PagePart &
   BackPart &
   SearchPart &
   DispatchPart &
-  InputPart;
+  InputPart &
+  ArrivingPart;

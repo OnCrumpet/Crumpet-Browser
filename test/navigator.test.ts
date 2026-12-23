@@ -1545,6 +1545,88 @@ describe('what a site has shut away or keeps in a pane of its own', () => {
   });
 });
 
+describe('a strip under a page that is a pane', () => {
+  // Shape seen on a film service: the page scrolls in a pane, and a "which country" strip lies under it.
+  const at = (id: string): Element => document.getElementById(id)!;
+  const deep = (inside: string, n: number): string => (n === 0 ? inside : `<div>${deep(inside, n - 1)}</div>`);
+  const button = (id: string, box: string): string => `<button id="${id}" data-rect="${box}">${id}</button>`;
+  let pane: Element;
+  beforeEach(() => {
+    Object.defineProperty(window, 'innerWidth', { value: 960, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 540, configurable: true });
+    const hidden = Array.from({ length: 20 }, (_, i) => button(`slide${i}`, `${60 + i * 5},472,195,36`)).join('');
+    document.body.innerHTML = `
+      <div id="pane" data-rect="0,50,960,415" style="overflow-x: hidden; overflow-y: auto">
+        ${button('top', '40,100,195,36')}
+        ${deep(button('main', '40,472,195,36'), 15)}
+        ${hidden}
+        ${button('edge', '300,459,178,267')}
+        ${button('next', '40,700,195,36')}
+      </div>
+      <div id="strip" data-rect="0,467,960,73">
+        ${button('close', '23,492,19,19')}
+        <button id="list" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" data-rect="605,486,200,32">A</button>
+        ${button('go', '827,486,125,32')}
+      </div>`;
+    pane = at('pane');
+    Object.defineProperty(pane, 'scrollHeight', { value: 4500, configurable: true });
+    Object.defineProperty(pane, 'clientHeight', { value: 415, configurable: true });
+    Object.defineProperty(pane, 'scrollTop', { value: 0, writable: true, configurable: true });
+    pane.scrollBy = () => undefined;
+  });
+
+  it('brings what is below the edge of the pane into view, however deep it sits', () => {
+    const nav = new SpatialNavigator(document);
+    nav.focus(at('main'));
+    expect(pane.scrollTop).toBe((472 + 508) / 2 - (50 + 465) / 2);
+  });
+
+  it('keeps left and right among what shows in the strip', () => {
+    const nav = new SpatialNavigator(document);
+    nav.focus(at('close'));
+    nav.move('right');
+    expect(nav.focused?.id).toBe('list');
+    nav.move('right');
+    expect(nav.focused?.id).toBe('go');
+    expect(nav.move('right')).toBe(false);
+    nav.move('left');
+    nav.move('left');
+    expect(nav.focused?.id).toBe('close');
+  });
+
+  it('carries on with the pane from where it was left when the strip is passed', () => {
+    document.querySelectorAll('[id^="slide"], #edge').forEach((el) => el.remove());
+    at('main').setAttribute('data-rect', '40,400,195,36');
+    const nav = new SpatialNavigator(document);
+    nav.focus(at('main'));
+    nav.move('down');
+    expect(nav.focused?.id).toBe('close');
+    nav.move('right');
+    nav.move('down');
+    expect(['main', 'next']).toContain(nav.focused?.id);
+  });
+
+  it('goes into an open menu drawn over its own button, and reaches the entry lying on the button', () => {
+    at('list').setAttribute('aria-expanded', 'true');
+    at('strip').insertAdjacentHTML(
+      'beforeend',
+      `<ul id="menu" role="menu" data-rect="605,453,200,66">
+        <li id="a" role="menuitem" tabindex="0" aria-selected="true" data-rect="605,453,200,33">A</li>
+        <li id="b" role="menuitem" tabindex="0" aria-selected="false" data-rect="605,486,200,32">Another</li>
+      </ul>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(at('list'));
+    nav.move('down');
+    expect(nav.focused?.id).toBe('a');
+    nav.move('down');
+    expect(nav.focused?.id).toBe('b');
+    expect(nav.move('down')).toBe(false);
+    nav.move('up');
+    expect(nav.focused?.id).toBe('a');
+  });
+});
+
 describe('a row that hides what overflows and is moved by its own arrows', () => {
   const card = (id: string, x: number): string => `<a href="#" id="${id}" data-rect="${x},100,220,120">x</a>`;
   beforeEach(() => {
