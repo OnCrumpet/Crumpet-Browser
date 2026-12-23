@@ -169,7 +169,16 @@ export const OWN_ESCAPE_LOCATION = 3;
 export class InjectedKeys {
   private pending: Array<{ domKey: string; until: number }> = [];
 
-  constructor(private readonly windowMs = 1000) {}
+  /**
+   * `escapeByTime`: Escape is told by time like any other key, for a shell
+   * that cannot press its own on the number pad and where a person's Back
+   * never arrives as Escape (Android keeps Back for the app, so the race
+   * above cannot happen there).
+   */
+  constructor(
+    private readonly windowMs = 1000,
+    private readonly escapeByTime = false,
+  ) {}
 
   expect(domKey: string, now: number): void {
     this.pending = this.pending.filter((p) => p.until > now);
@@ -183,7 +192,7 @@ export class InjectedKeys {
    */
   consume(domKey: string, now: number, location = 0): boolean {
     this.pending = this.pending.filter((p) => p.until > now);
-    if (domKey === 'Escape') {
+    if (domKey === 'Escape' && !this.escapeByTime) {
       if (location !== OWN_ESCAPE_LOCATION) return false;
       const own = this.pending.findIndex((p) => p.domKey === 'Escape');
       if (own >= 0) this.pending.splice(own, 1);

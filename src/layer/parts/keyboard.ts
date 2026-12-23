@@ -11,6 +11,8 @@ export interface KeyboardPart {
   /** The keyboard's keys, and which one is highlighted. */
   osk: OskModel;
   oskOpen: boolean;
+  /** When a finger last pressed: the system's own keyboard is the one for that (shared/osk.ts, pressBringsKeyboard). */
+  fingerAt: number;
   /** The keyboard is up for a text field inside an embedded frame: the frame has the cursor, and the shell hands the keys over. */
   frameTyping: boolean;
   /** Draws the keyboard as it now is, or takes it off the screen when it is closed. */
@@ -30,11 +32,15 @@ export interface KeyboardPart {
   clickOsk: (x: number, y: number) => void;
 }
 
-export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 'frameTyping'> {
+/** How long after a finger's press Crumpet Browser's keyboard stays down. */
+const FINGER_MS = 1500;
+
+export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 'frameTyping' | 'fingerAt'> {
   // The keyboard types through the shell, as a real keyboard would: the
   // page gets ordinary key presses and never a value set from here.
   const osk = new OskModel();
   core.oskOpen = false;
+  core.fingerAt = 0;
   /** The word on the keyboard's Enter key. */
   let oskSubmit = 'enter';
   let place: OskPlace = { side: 'bottom', scale: 1 };
@@ -59,8 +65,12 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
    * screen that asks for the keyring's password has no phone typing.
    */
   const takesPhone = (field: Element): boolean =>
-    core.options.surface === 'page' || field.id === 'address' || field.id === 'menu-address';
+    !core.options.noPhone && (core.options.surface === 'page' || field.id === 'address' || field.id === 'menu-address');
   const openOsk = (field: Element): void => {
+    // A finger just pressed (a button of Crumpet Browser's own that puts the
+    // cursor in a field, as Home's does): the system's keyboard comes up for
+    // the field, and a second keyboard would cover the page.
+    if (Date.now() - core.fingerAt < FINGER_MS) return;
     // Inside a frame the keyboard is the page's: the shell is told of the field.
     if (core.frame) {
       core.frame.field(field);
@@ -101,7 +111,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     }
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
     if (!core.oskOpen) osk.reset();
-    osk.phone = true;
+    osk.phone = !core.options.noPhone;
     oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(field.hint) ? field.hint : 'enter';
     place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;

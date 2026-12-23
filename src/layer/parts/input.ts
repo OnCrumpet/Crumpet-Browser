@@ -1,6 +1,7 @@
 // Listening to the page: keys, focus and the mouse. Every key pressed comes
 // to onKey first, which decides whether it is Crumpet Browser's or the site's.
 import { HeldBack } from '../../shared/keyboard-back';
+import { pressBringsKeyboard } from '../../shared/osk';
 import { isNativePlayerKey } from '../../shared/player-keys';
 import { keyToAction, ownRemoteKey } from '../input/keys';
 import { deepActiveElement } from '../spatial/deep';
@@ -209,8 +210,20 @@ export function createInput(core: LayerCore): InputPart {
     if (e.type === 'click' && e instanceof MouseEvent) core.clickOsk(e.clientX, e.clientY);
   };
   for (const type of KEYBOARD_MOUSE) core.view.addEventListener(type, onKeyboardMouse, true);
+  /** The kind of pointer behind the mouse events that follow: a finger's tap arrives as a click too. */
+  let pointerType = '';
+  const bringsKeyboard = (): boolean => pressBringsKeyboard(pointerType, core.options.fingerKeyboard === true);
+  core.view.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!e.isTrusted) return;
+      pointerType = e.pointerType;
+      if (!bringsKeyboard()) core.fingerAt = Date.now();
+    },
+    { capture: true, passive: true },
+  );
   const onMouseDown = (e: MouseEvent): void => {
-    if (e.isTrusted) core.lastPressAt = Date.now();
+    if (e.isTrusted && bringsKeyboard()) core.lastPressAt = Date.now();
   };
   core.view.addEventListener('mousedown', onMouseDown, true);
   // A click on the text field that already has the cursor brings the
@@ -219,7 +232,7 @@ export function createInput(core: LayerCore): InputPart {
   // clicks it again. Not once a real keyboard has typed in it. (A field in
   // a frame is the frame's preload's to tell: preload/index.ts.)
   const onMouseUp = (e: MouseEvent): void => {
-    if (!e.isTrusted || core.oskOpen || core.frame) return;
+    if (!e.isTrusted || core.oskOpen || core.frame || !bringsKeyboard()) return;
     const el = deepActiveElement(core.doc);
     if (!el || !isTextEntry(el) || el.closest(HOST_TAG) || core.typedInto === el) return;
     if (!(e.target instanceof Node) || !(el === e.target || el.contains(e.target) || e.composedPath().includes(el)))

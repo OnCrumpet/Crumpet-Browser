@@ -159,6 +159,7 @@ necessary, not sufficient.
 | `src/extension/` | What extensions' own pages and workers are given |
 | `src/keyring/` | The screen that asks for the desktop keyring's password before the browser opens |
 | `src/platform/` | Per-OS code |
+| `src/android/`, `android/` | The Android shell: its TypeScript, and the Kotlin app on GeckoView (docs/ANDROID.md) |
 | `src/shared/` | Types and the profile schema |
 | `profiles/` | Built-in profiles and the template |
 | `test/` | Unit tests, invented fixtures, end-to-end harness |

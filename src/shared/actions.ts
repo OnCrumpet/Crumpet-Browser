@@ -113,6 +113,12 @@ export interface LayerOptions {
   logins?: boolean;
   /** Gamepad button mappings from the user's config file. */
   buttons?: Record<string, ActionName>;
+  /** The shell's own Escape is known by time, not by the number pad (shared/player-keys.ts, InjectedKeys). The Android shell's. */
+  escapeByTime?: boolean;
+  /** The system brings up a keyboard of its own under a finger, so Crumpet Browser's stays down for one. The Android shell's. */
+  fingerKeyboard?: boolean;
+  /** The shell has no typing from a phone, so the on-screen keyboard has no key for it. The Android shell's. */
+  noPhone?: boolean;
 }
 
 /** Where the on-screen pointer is, in the page's CSS pixels; null when pointer mode is off. */

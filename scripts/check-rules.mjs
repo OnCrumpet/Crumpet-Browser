@@ -32,7 +32,7 @@ const BANNED_EXT = new Set([
 // Rule 10: nothing captured from a session.
 const BANNED_NAMES = /(^|\/)(cookies?(\.txt|\.json|\.sqlite)?|Login Data|Local State|spike-report\.json)$/i;
 
-const TEXT_EXT = new Set(['.ts', '.mjs', '.js', '.json', '.css', '.html', '.yml', '.yaml']);
+const TEXT_EXT = new Set(['.ts', '.mjs', '.js', '.json', '.css', '.html', '.yml', '.yaml', '.kt', '.kts', '.xml']);
 const SELF = 'scripts/check-rules.mjs';
 // Rule 3: the one module that may word an identity or set one on a view. It
 // holds the honest identity and the two measured exceptions.
@@ -98,6 +98,22 @@ for (const file of files) {
     const m = pattern.exec(own);
     if (m) fail(rule, file, `${why} (matched "${m[0]}")`);
   }
+}
+
+// Rule 3 on Android: the engine's own user agent with Crumpet Browser's name
+// at the end, worded in one file (ANDROID_IDENTITY) and set from it only.
+// GeckoView's desktop mode is never used: it says the device is a desktop.
+const ANDROID_IDENTITY = 'android/app/src/main/java/io/github/oncrumpet/browser/Identity.kt';
+for (const file of files) {
+  if (!file.startsWith('android/') || extname(file) !== '.kt') continue;
+  const text = readFileSync(file, 'utf8');
+  if (/USER_AGENT_MODE_DESKTOP|userAgentMode\(/.test(text))
+    fail(3, file, "uses the engine's desktop identity, which says the device is a desktop");
+  for (const m of text.matchAll(/userAgentOverride\(([^)]*)/g))
+    if (file !== ANDROID_IDENTITY && !m[1].startsWith('Identity.userAgent('))
+      fail(3, file, `sets a user agent that is not ${ANDROID_IDENTITY}'s`);
+  if (file !== ANDROID_IDENTITY && /getDefaultUserAgent/.test(text))
+    fail(3, file, `words an identity outside ${ANDROID_IDENTITY}`);
 }
 
 // Rule 5: requests are refused in one module only, and that module

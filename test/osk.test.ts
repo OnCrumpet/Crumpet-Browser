@@ -11,6 +11,7 @@ import {
   OskModel,
   typableText,
   waylandImeOff,
+  pressBringsKeyboard,
 } from '../src/shared/osk';
 
 describe('on-screen keyboard layout', () => {
@@ -290,5 +291,22 @@ describe("the desktop's input method on Wayland", () => {
     expect(waylandImeOff({ platform: 'linux', enableGiven: true, disableGiven: false })).toBe(false);
     expect(waylandImeOff({ platform: 'linux', enableGiven: false, disableGiven: true })).toBe(false);
     expect(waylandImeOff({ platform: 'win32', enableGiven: false, disableGiven: false })).toBe(false);
+  });
+});
+
+describe('pressBringsKeyboard', () => {
+  it('brings the keyboard up for a mouse, an air mouse included, and when no pointer event came first', () => {
+    for (const fingerKeyboard of [true, false]) {
+      expect(pressBringsKeyboard('mouse', fingerKeyboard)).toBe(true);
+      expect(pressBringsKeyboard('', fingerKeyboard)).toBe(true);
+    }
+  });
+  it("leaves a finger's or a pen's press to the system's own keyboard, where it has one for them", () => {
+    expect(pressBringsKeyboard('touch', true)).toBe(false);
+    expect(pressBringsKeyboard('pen', true)).toBe(false);
+  });
+  it('brings the keyboard up for a finger or a pen on the desktop, where nothing else would', () => {
+    expect(pressBringsKeyboard('touch', false)).toBe(true);
+    expect(pressBringsKeyboard('pen', false)).toBe(true);
   });
 });

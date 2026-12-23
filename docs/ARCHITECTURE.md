@@ -297,6 +297,12 @@ running the next installer at close (`main/update.ts`); a login item for
 castLabs already ships the other targets, including Linux arm64 [Sourced].
 Whether protected video actually plays on each is unverified.
 
+**Android (2026-12-20)** is a second shell, not a target of this one:
+`android/` is a Kotlin app on Mozilla's GeckoView, which runs the layer as
+a content script of a built-in extension and Crumpet Browser's own screens
+(`src/chrome/`, unchanged) as one of its pages, with a small shell of its
+own in `src/android/`. docs/ANDROID.md has the whole of it.
+
 ## 9. Layout of the repository
 
 | Path | What |
@@ -312,6 +318,8 @@ Whether protected video actually plays on each is unverified.
 | `src/main/media-controls.ts` | The desktop's media controls (MPRIS, Linux): the player a desktop sends a remote's media keys to when it takes them for itself; each call is pressed in the page as its key (`shared/mpris.ts` answers, `main/dbus.ts` carries) |
 | `src/keyring/` | The screen that asks for the desktop keyring's password before the browser opens (`main/keyring-ask.ts` shows it, `main/keyring-unlock.ts` talks to the keyring over the session bus with `main/dbus.ts`) |
 | `src/platform/` | Per-OS code |
+| `src/android/` | The Android shell's TypeScript: the layer's content script, and the shell beside Crumpet Browser's own screens (docs/ANDROID.md) |
+| `android/` | The Android app (Kotlin, GeckoView); `npm run build:android` puts the TypeScript into its assets |
 | `src/shared/` | Types and the profile schema |
 | `profiles/` | Built-in profiles and the template |
 | `test/` | Unit tests, invented fixture pages, end-to-end harness |

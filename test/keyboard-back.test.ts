@@ -219,6 +219,16 @@ describe("the shell's own Escape, which Back sends an empty search box", () => {
     expect(keys.consume('Escape', 30, 0)).toBe(false);
   });
 
+  it('on a shell that tells its own Escape by time (Android), it is known by time like any other key', () => {
+    const keys = new InjectedKeys(1000, true);
+    keys.expect('Escape', 0);
+    expect(keys.consume('Escape', 300, 0)).toBe(true);
+    // Once only, and not once its time is up.
+    expect(keys.consume('Escape', 310, 0)).toBe(false);
+    keys.expect('Escape', 1000);
+    expect(keys.consume('Escape', 2500, 0)).toBe(false);
+  });
+
   it('other keys are still known by time', () => {
     const keys = new InjectedKeys();
     keys.expect('ArrowDown', 0);

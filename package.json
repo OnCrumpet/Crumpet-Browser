@@ -7,10 +7,11 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/notices.mjs",
+    "build:android": "node scripts/build-android.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build && node scripts/check-rules.mjs",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build && npm run build:android && node scripts/check-rules.mjs",
     "start": "npm run build && electron . --dev",
     "e2e": "npm run build && node test/e2e/run.mjs",
     "dist": "npm run build && electron-builder --linux",

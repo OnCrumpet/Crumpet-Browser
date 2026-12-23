@@ -30,6 +30,9 @@ the calendar in places** (the agent's slip; the commit dates are right).
   against the source and against the package; the unit tests (each entry
   below gives the counts of its day). The 68-site survey was last run at
   0.3.27.
+- **Android** (2026-12-20, brought up to 0.5.2 on 2026-12-22, not released): a
+  first version on GeckoView, tried on the Lab's Google TV, Android TV,
+  phone and tablet emulators; never on a real device (entry below).
 - **Never tested by anyone:** an ARM TV box; Kinoite with Plasma
   Bigscreen after 0.3.18; the Steam hand-back signed in; anybody's TV but
   Andrew's; a remote's fast forward and rewind on his TV.
@@ -133,6 +136,41 @@ covers the field and this does not; on the live site, signed out, the email
 step, which was partly covered and is not now. **Not verified:** the password
 step on the live site, which needs a real account (Hard rule 10), and any of
 it at a TV.
+
+## 2026-12-22: main (0.5.2) brought into the Android version (not released)
+
+`feature/android` was 27 commits behind and conflicted in seven files. Both
+sides are kept. Android now has the on-screen keyboard's hide key and keys
+that a mouse can press; downloads, versioned profiles and the rest of 0.5.0
+to 0.5.2 need parts Android does not have yet (the entry of 2026-12-20
+lists them).
+
+**Found and fixed:**
+
+- The rule that a finger's press leaves Crumpet Browser's keyboard down was
+  in the shared layer, so a touch screen on Linux or Windows would have had
+  no keyboard at all. Only Android keeps to it now
+  (`LayerOptions.fingerKeyboard`); an end-to-end scenario holds the desktop
+  to it.
+- On a TV the menu beside a website was drawn at half size, with its
+  highlight in the wrong place, and on a phone held upright so were Home and
+  the menu. The half size was made for a phone before main measured the
+  screens by their shorter side (c1bd4b7, 2026-12-19); it is gone, and the
+  sizes and the highlight are right on both.
+
+**Verified:** `npm run check` (975 unit tests); the end-to-end suite from
+source under Xvfb, 943 checks, none failed (skipped there: the GNOME and
+KWallet keyrings); the Kotlin unit tests and the debug packages built. On
+the Lab's Android TV 16 emulator: an address typed by clicking the keys with
+a mouse; the hide key by the remote and by a finger; typing with the remote
+on Wikipedia; the menu beside a page, Back out of it, and Back to Home.
+On its Android 16 phone emulator: Home and the menu upright, the menu beside
+a page on its side, and the system's keyboard, alone, for a finger on the
+address field.
+
+**Not verified:** any real device; the ARM packages; the workflows' Android
+jobs, and the release job with three systems' packages together; video on
+Android after the merge.
 
 ## 2026-12-22: part of Crumpet OS (not released)
 
@@ -284,6 +322,78 @@ accounts); voice; the phone page.
 3. Whether Windows' media controls should list Crumpet Browser (page
    titles shown there) or stay off as built.
 4. Merging `remote-seeking` first, then this branch.
+
+## 2026-12-20: a first Android version, on the branch `feature/android` (not released, not pushed)
+
+Andrew asked for Crumpet Browser on Android TVs and boxes, handhelds and
+phones. Built as planned on 2026-11-19: a second shell in `android/` on
+GeckoView, sharing the layer and Crumpet Browser's own screens (DECISIONS,
+2026-12-20; docs/ANDROID.md).
+
+**In it:** Home (address field, recent sites, kept pages, carry on where
+you were), typing an address with the remote on the on-screen keyboard,
+the highlight on any site in generic mode, Back (keyboard first, then the
+page's history, then Home; from Home with nothing behind, out of the app),
+the menu beside the page (Home, Back, Forward, Reload or Stop, keep this
+page on Home, About, Quit), the media keys and the arrows on a video
+through the same seek indicator as the desktop, a controller, an air
+mouse, touch.
+
+**Not in it yet:** Settings, tabs, history, downloads, profiles (every
+site is in generic mode), ad blocking, pointer mode, frames' own layers,
+saved sign-ins, reader view, find, speech, typing from a phone, the
+picture-size answers of `video-truth.ts`, `--automation` and its purchase
+guard, the update check, asking the person for a site's permission (all
+refused), site icons on Home.
+
+**Tested** (2026-12-20, the Lab's emulator images, software drawing, keys
+sent with `adb shell input keyevent` as a remote's arrive; signed out,
+never signed in to Google; pictures in
+`/persist/claude/test-runs/2026-12-20-browser-android/` on the Lab):
+
+| | Google TV (Android 16) | Android TV (Android 16) | Phone (Android 16) | Tablet (Android 17) | Fire TV stand-in (Android TV 11, 32-bit x86) |
+|---|---|---|---|---|---|
+| Installs | yes (x86_64) | yes | yes | yes | no: `INSTALL_FAILED_NO_MATCHING_ABIS`, as expected (no 32-bit x86 GeckoView); a real Fire TV stick is ARM |
+| On the launcher | no launcher without a Google account (setup screen); started by adb | banner in Apps, started from it with the remote | (not looked at) | (not looked at) | - |
+| Home | yes | yes | yes, after the fixes | yes | - |
+| Address typed on the on-screen keyboard with the remote | yes (youtube.com) | yes (wikipedia.org) | system keyboard by touch, yes (archive.org) | - | - |
+| Highlight on Wikipedia, YouTube, video.blender.org | yes (phone pages, the honest result) | yes | touch instead: scrolling, tapping links | touch: yes | - |
+| Seek indicator with fast forward and rewind on video.blender.org | yes: "+1:30" and "-1:00", the site seeked | - | - | the emulator failed to play the video ("Failed to play video") | - |
+| Back (keyboard, page history, Home) | yes, after the fix | yes | yes (system Back) | yes | - |
+| Menu (Menu key, Up twice, the touch button) | yes, beside the live page | yes | yes, by the button; full width upright | yes, beside the page | - |
+| Turning the screen | - | - | yes, page kept | yes | - |
+| YouTube video playing | not reached (search and results only) | - | - | - | - |
+
+**Found and fixed on the way:** Back closed the app on Android 13 and
+later (the system's own Back now goes to a callback); the on-screen
+keyboard went away after one letter (text is now typed with insertText);
+the menu's address field emptied while typed in (the screens are drawn
+again only when they change); the emulators' graphics stalled for good
+with two engine views on screen (a test-only setting, docs/ANDROID.md);
+on the phone, the page lay under the status bar, there was no way to the
+menu by touch (a menu button now), the system keyboard stayed up after an
+address opened, Crumpet Browser's keyboard came up under the system's,
+and the screens were twice too big upright (drawn at half size there).
+
+**Seen and not fixed:** on a phone held upright the highlight's ring on
+Home is drawn a little off its button (the half-size drawing; the layer
+measures without it). The tablet image could not play the video on
+video.blender.org ("Failed to play video"; the Google TV image could).
+On video.blender.org ⏯ scrolled the page instead
+of pausing (the layer pressed Space with the page, not the player, having
+the cursor; not compared with the desktop). Sites that go by the user
+agent send their phone pages (Wikipedia, YouTube): the honest result of
+GeckoView's identity, as decided.
+
+**Not tested:** any real device (TV, box, Fire TV stick, handheld, phone);
+protected video on a certified device (none in the Lab has Widevine's
+hardware level; no service was signed in to); a real controller (only
+the key codes are unit-tested); the ARM packages (the emulators run
+`x86_64`); a release signed with a real key; CI's two new jobs (committed,
+not run).
+
+**Checks:** `npm run check` passed (61 files, 902 tests); the Kotlin
+unit tests passed (`gradle testDebugUnitTest`).
 
 ## 2026-12-20: the Linux test round's bugs fixed, on `remote-seeking` (not released, not pushed)
 

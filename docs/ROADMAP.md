@@ -48,7 +48,7 @@ Then, as they are asked for:
   for players.
 - More reviewed profiles, written from outlines by the people who use the
   sites.
-- An Android TV version (researched in `RESEARCH-ANDROID.md`, not started).
+- The Android version (`ANDROID.md`): a first one is built, not released; what it lacks is in `STATUS.md`, 2026-12-20.
 - Reviewed scripts in profiles (format version 2), only with a recorded
   decision (Hard rule 7).
 - Speech in languages other than English.

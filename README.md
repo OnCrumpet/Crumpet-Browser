@@ -253,7 +253,9 @@ Compared with a mainstream browser, today:
 - Ad blocking refuses requests that a public filter list names. It does not
   hide the gaps ads leave and does nothing about adverts inside a video.
 - USB, serial and screen capture are refused to every site.
-- Linux and Windows. An Android TV version is researched, not built.
+- Linux and Windows, and a first Android version (TVs, boxes, handhelds,
+  phones; built from source, see [docs/ANDROID.md](docs/ANDROID.md)) that does
+  much less: no Settings, tabs, profiles or ad blocking there yet.
 - On Windows, services that ask for a vouched-for player (Netflix and
   others) may refuse to play until the Windows build carries castLabs' VMP
   signature, which needs an account of the project's own

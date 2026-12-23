@@ -128,6 +128,29 @@ export default async function run() {
     },
   );
 
+  await scenario(
+    'a finger on a text field, and on the keyboard',
+    { url: `${site.origin}/form.html`, args: ['--zoom=1'] },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, tap } = page;
+      await sleep(800);
+      const field = await evaluate(`(() => {
+        const r = document.getElementById('name').getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      await tap(field, 500);
+      check(
+        'a finger on a field brings the keyboard up, as a click does',
+        [await page.keyboardShown(), await evaluate('document.activeElement?.id')],
+        [true, 'name'],
+      );
+      const key = await page.keyboardKey('c');
+      if (key) await tap(key);
+      check('and a finger on its keys types', await evaluate('document.getElementById("name").value'), 'c');
+    },
+  );
+
   await scenario('the keyboard clicked with a mouse, on Home', {}, async (app) => {
     const chrome = await app.chrome();
     await until(
