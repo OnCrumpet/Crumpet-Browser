@@ -50,6 +50,27 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-23: the "which country" strip on Apple TV (not released)
+
+Andrew: "Apple tv also has a weird path to getting to the country banner to
+hit language and continue". Seen on the live site signed out, on the US page
+from an address in Canada. The page scrolls in a pane and the strip lies under it.
+
+| Seen | Cause | Now |
+|---|---|---|
+| Down, first press: the ring round nothing, over the strip | The banner's button lay below the pane's edge, and the pane was looked for only twelve boxes up; it is fifteen | Looked for forty up, as elsewhere. What a pinned bar in the pane covers is brought out from under it too |
+| Right from the strip's X: back to that hidden button | What a pane cuts off above or below still counted as in the row | Left and right go only to what shows level with where the highlight is |
+| Right from Continue: the banner above turned and took the highlight | With nothing to its right, whatever row was in the middle of the screen was scrolled | Only up and down do that |
+| Down from the strip: several rows further down | The last hidden card looked at was taken | It carries on with the page from where it was left |
+| "Select a country or region" in the strip's list could not be reached | The open list is drawn over its own button, and that entry lay exactly on it | Up and down from such a button go into its list, and the entry is there |
+
+The strip is also offered as soon as the pane has moved off its start, still
+once. **Changes elsewhere:** any site whose page scrolls in a pane, and any
+list drawn over its own button. **Verified:** unit tests; the live site by
+script, arrows and OK only: Down, Down, Right, Right, OK opened the Canadian
+page, and the list's second entry opened the choice of countries. **Not
+verified:** a real remote; the site signed in; other live sites.
+
 ## 2026-12-22: typing from a phone reaches sign-ins in frames, and a phone key (not released)
 
 Text from a phone was refused in any field inside a frame, tv.apple.com's
