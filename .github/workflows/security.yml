@@ -1,0 +1,85 @@
+name: Security
+
+# Every day, the libraries that ship in Crumpet Browser are held against npm's list of
+# known security problems. The dependency review does that for what a pull request
+# adds; a problem that becomes known later would otherwise go unseen in a quiet week.
+# Build tools are left out, as in `npm audit --omit=dev`: Dependabot follows those. The
+# engine is not on this list at all: it is updated by hand (CLAUDE.md, rule 14).
+# One issue says what was found: it is brought up to date while it is open, and closed
+# once nothing is found any more.
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+  # A change to this file tries the check itself; only the daily run writes an issue.
+  pull_request:
+    paths: [.github/workflows/security.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.audit.outputs.ids }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # Reads package-lock.json alone: nothing is installed or run.
+      - name: Ask npm
+        id: audit
+        run: |
+          set -euo pipefail
+          npm audit --omit=dev --package-lock-only --json > audit.json || true
+          # An answer without this is an error, not a clean bill: stop here, shown red.
+          jq -e '.metadata.vulnerabilities' audit.json > /dev/null || { cat audit.json; exit 1; }
+          jq -r '.vulnerabilities[].via[] | objects | "\(.severity)  \(.name)  \(.title)  \(.url)"' audit.json | sort -u
+          ids=$(jq -r '[.vulnerabilities[].via[] | objects | .url | capture("(?<id>GHSA-[0-9a-z-]+)").id] | unique | join(" ")' audit.json)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
+  # Only this job may write, and only issues.
+  report:
+    needs: advisories
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Say what was found
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IDS: ${{ needs.advisories.outputs.ids }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="A dependency has a known security problem"
+          open=$(gh issue list --state open --author "app/github-actions" --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -z "$IDS" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "The daily check finds nothing any more ($RUN)."
+            fi
+            exit 0
+          fi
+          {
+            echo "The daily check of the libraries Crumpet Browser ships found:"
+            echo
+            for id in $IDS; do echo "- [$id](https://github.com/advisories/$id)"; done
+            echo
+            echo "Which library each one is in is in [the log]($RUN)."
+          } > report.md
+          if [ -z "$open" ]; then
+            gh issue create --title "$title" --body-file report.md
+          else
+            gh issue view "$open" --json body --jq .body > before.md
+            # Said again only when something new was found, not every day.
+            if [ "$(grep -o 'GHSA-[0-9a-z-]*' before.md | sort -u)" != "$(grep -o 'GHSA-[0-9a-z-]*' report.md | sort -u)" ]; then
+              gh issue edit "$open" --body-file report.md
+              gh issue comment "$open" --body "What the daily check finds has changed: the list above is up to date."
+            fi
+          fi
