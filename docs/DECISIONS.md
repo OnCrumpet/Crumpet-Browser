@@ -130,7 +130,7 @@ should when you select a movie". The choices below are the agent's.
 | Something both pages have (the site's menu) | Keeps the highlight | It is still what the person was on |
 | After Back | The next key carries on from where the highlight was on that page | It is the card that was opened |
 | Showing the highlight before any key | Only where a profile names the place (`focus.initial`), within 12 seconds, and not after a key, for a mouse, over a pop-up, in a player or while typing | Without a profile the place would be a guess, and a ring that comes up on every page is in the way of reading |
-| Prime Video's place | `dp-atf-play-button` | In the outline of 2026-11-13, signed in. That Resume is the same button is a guess until seen signed in |
+| Prime Video's place | `dp-atf-play-button` | In the outline of 2026-11-13, signed in. Seen signed in on 2026-12-23: Play and Resume are the same button, one to a page |
 
 ## 2026-12-22: on Crumpet OS, the copy in the system's image is updated with the system
 

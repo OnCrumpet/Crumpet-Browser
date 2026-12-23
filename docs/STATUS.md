@@ -60,8 +60,10 @@ the play button, here and in the catalogue.
 a profile; on live Prime Video signed out, that the first Down on a film's page
 no longer goes to a "Related" card, and, with the trailer button standing in for
 Play, that the highlight goes there by itself about a second after OK.
-**Not verified:** the real Play and Resume buttons, which only a signed-in viewer
-gets; with a remote; other services.
+Signed in, on a Kinoite Bigscreen VM with a virtual remote: a film already started
+opens on Resume and one not started on Play (one of each).
+**Not verified:** a series, a rental page, and Back, signed in; with a real remote;
+other services.
 
 ## 2026-12-22: part of Crumpet OS (not released)
 
