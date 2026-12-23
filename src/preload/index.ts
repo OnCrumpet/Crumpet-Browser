@@ -8,13 +8,14 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { Referee } from '../layer/diagnostics/referee';
 import { installPurchaseGuard } from '../layer/guard/purchase-guard';
 import { startLayer, type Layer } from '../layer/index';
+import { isTextEntry } from '../layer/parts/core';
 import { fillLogin, watchLogins } from '../layer/logins';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
 import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
 import { correctAudioAnswers } from '../shared/audio-truth';
-import { throughFrame } from '../layer/spatial/deep';
+import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
 
@@ -36,6 +37,10 @@ function guardFrame(): void {
   document.addEventListener('DOMContentLoaded', say, { once: true });
   window.addEventListener('load', say, { once: true });
 }
+
+/** A password or a one-time code, by what the field says of itself (shared/osk.ts). */
+const isSecretElement = (el: Element): boolean =>
+  isSecretField(el.getAttribute('type'), el.getAttribute('autocomplete'), `${el.getAttribute('name') ?? ''} ${el.id}`);
 
 /**
  * Also done in every frame: saying when a click (pointer mode's, or a
@@ -69,11 +74,7 @@ function watchFrameFields(): (el: Element) => void {
     told = true;
     ipcRenderer.send('longboard:frame', {
       field: 'in',
-      secret: isSecretField(
-        el.getAttribute('type'),
-        el.getAttribute('autocomplete'),
-        `${el.getAttribute('name') ?? ''} ${el.id}`,
-      ),
+      secret: isSecretElement(el),
       hint: (el.getAttribute('enterkeyhint') ?? '').toLowerCase().slice(0, 10),
       top: Math.round(box.top),
       bottom: Math.round(box.bottom),
@@ -112,6 +113,11 @@ function watchFrameFields(): (el: Element) => void {
     },
     true,
   );
+  // Back from the code for a phone: the keyboard comes up again for the field that has the cursor.
+  ipcRenderer.on('longboard:field-again', () => {
+    const el = deepActiveElement(document);
+    if (isField(el)) say(el);
+  });
   const gone = (): void => {
     if (!told) return;
     // The cursor may be on its way to the next field: wait and see.
@@ -165,6 +171,9 @@ function frameLayer(sayField: (el: Element) => void): void {
           else if (msg.kind === 'playerKey') tell({ playerKey: msg.key });
           else if (msg.kind === 'revealControls') tell({ reveal: true });
           else if (msg.kind === 'pictureClick') tell({ click: true });
+          // Text from a phone or from speech: whether a field in here has the cursor for it.
+          else if (msg.kind === 'phoneOk' || msg.kind === 'phoneNo')
+            tell({ phone: msg.id, takes: msg.kind === 'phoneOk' });
         },
         frame: {
           exit: (how) => tell({ exit: how }),
@@ -177,6 +186,21 @@ function frameLayer(sayField: (el: Element) => void): void {
     if (!document.hasFocus() || document.activeElement instanceof HTMLIFrameElement) return;
     const taken = begin().takeHighlight(stay === true);
     tell({ entered: taken, player: taken && begin().framePlayer() });
+  });
+  // Text has come from a phone or from speech, and this frame has the cursor.
+  // The text itself stays in the shell. A field reached with the pointer has
+  // no layer round it, and needs none for this.
+  ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
+    if (typeof id !== 'number') return;
+    if (layer) {
+      layer.phoneText(id);
+      return;
+    }
+    const into = deepActiveElement(document);
+    const takes = isTextEntry(into);
+    // A scripted run never types a password or a one-time code (Hard rule 10).
+    if (into && takes && process.argv.includes('--longboard-automation') && isSecretElement(into)) return;
+    tell({ phone: id, takes });
   });
   ipcRenderer.on('longboard:frame-out', () => layer?.dropHighlight());
   ipcRenderer.on('longboard:front', (_event, on: unknown) => {

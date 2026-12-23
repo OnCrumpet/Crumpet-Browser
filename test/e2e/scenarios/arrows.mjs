@@ -84,13 +84,13 @@ export default async function run() {
     for (let i = 0; i < 3; i++) await press('ArrowDown'); // bottom row: the symbols key, under "l"
     for (let i = 0; i < 3; i++) await press('ArrowRight'); // past the two cursor keys
     await press('Enter'); // "space"
-    await press('ArrowRight');
+    for (let i = 0; i < 2; i++) await press('ArrowRight'); // past "phone"
     await press('Enter'); // "delete"
     await press('Enter');
     await sleep(300);
     check('space and delete work', await evaluate('document.getElementById("search").value'), 'a');
     // Capitals and symbols: shift then "a", then the symbols face and "@".
-    for (let i = 0; i < 5; i++) await press('ArrowLeft');
+    for (let i = 0; i < 6; i++) await press('ArrowLeft');
     await press('Enter'); // shift
     for (let i = 0; i < 4; i++) await press('ArrowUp');
     await press('ArrowRight');

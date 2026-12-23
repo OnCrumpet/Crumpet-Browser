@@ -56,6 +56,8 @@ export type BridgeMessage =
   | { kind: 'phoneOk'; id: number }
   /** No text field has the cursor for it. */
   | { kind: 'phoneNo'; id: number }
+  /** The on-screen keyboard's "phone" key was pressed: show the code to scan. */
+  | { kind: 'phone'; again: boolean }
   /** The button given the job of "Speak" was pressed (a controller's; a keyboard's or remote's the shell hears itself). */
   | { kind: 'voice' }
   /** Go back one page; the shell goes Home when there is no page to go back to. */

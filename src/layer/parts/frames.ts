@@ -13,6 +13,8 @@ export interface FramesPart {
   frameInside: HTMLIFrameElement | null;
   /** A frame the highlight has been asked into, until the shell says whether anything in it took it. */
   frameAsked: HTMLIFrameElement | null;
+  /** A frame that keeps the cursor while the code for a phone is shown, though the keyboard for its field is away. */
+  frameHeld: HTMLIFrameElement | null;
   /**
    * Into a frame: it is given the cursor, and the shell tells the layer
    * inside it to take the highlight. `stay`: carry on where it was.
@@ -26,9 +28,10 @@ export interface FramesPart {
   frameExit: (how: Direction | 'back') => void;
 }
 
-export function createFrames(core: LayerCore): Omit<FramesPart, 'frameInside' | 'frameAsked'> {
+export function createFrames(core: LayerCore): Omit<FramesPart, 'frameInside' | 'frameAsked' | 'frameHeld'> {
   core.frameInside = null;
   core.frameAsked = null;
+  core.frameHeld = null;
   /** The frame now asked into was come to by an arrow (`enterFrame`, `quiet`). */
   let quietAsk = false;
   const enterFrame = (el: HTMLIFrameElement, stay: boolean, quiet = false): void => {

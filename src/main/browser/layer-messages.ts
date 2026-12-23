@@ -229,22 +229,13 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       case 'voice':
         core.speak();
         break;
-      case 'phoneNo': {
-        const held = core.phoneHeld;
-        if (!held || held.id !== msg.id || held.to !== wc) break;
-        core.phoneHeld = null;
-        // Said with no text field selected: it is where to go, or what to search for.
-        if (held.from === 'voice') core.openTyped(held.text);
-        else core.notify('Choose a text field on the TV first, then send again');
+      case 'phone':
+        if (wc === core.active()) core.showPhone(wc, msg.again === true);
         break;
-      }
-      case 'phoneOk': {
-        const held = core.phoneHeld;
-        if (!held || held.id !== msg.id || held.to !== wc || Date.now() - held.at > 3000) break;
-        core.phoneHeld = null;
-        void wc.insertText(held.text);
+      case 'phoneNo':
+      case 'phoneOk':
+        core.heldAnswer(wc, wc.mainFrame, msg.id, msg.kind === 'phoneOk');
         break;
-      }
       case 'loginSeen': {
         const at = event.senderFrame?.url ?? '';
         if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !loginPlace(at)) break;

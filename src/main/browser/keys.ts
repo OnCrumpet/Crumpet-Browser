@@ -16,6 +16,8 @@ import { isNotice } from './core';
 export interface KeysPart {
   /** Set while the on-screen keyboard is up for a text field inside a frame. `pointer`: pointer mode was on when it opened. */
   frameField: { pointer: boolean } | null;
+  /** The keyboard is about to come up again for a field that pointer mode was in: the pointer comes back after it. */
+  pointerAfter: boolean;
   /** Keys the shell has just sent for that keyboard, which are let through to the frame. */
   sentKeys: { key: string; until: number }[];
   /** Opens or closes the menu, or the editor's panel while a profile is being edited. Not while a question is up. */
@@ -28,7 +30,7 @@ export interface KeysPart {
   keyboardUp: WeakSet<WebContents>;
 }
 
-export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> {
+export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'pointerAfter' | 'awayAt'> {
   // A Back that has put the keyboard away for a field in a frame is one
   // press. While it is held its repeats, and its release, do nothing: not in
   // the frame, which has the keys again, and not in pointer mode, which is
@@ -57,6 +59,7 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
   // has the keyboard. Keys the shell itself sends for that keyboard (Enter,
   // backspace) are let through, as is anything typed on a real keyboard.
   core.frameField = null;
+  core.pointerAfter = false;
   const sentKeys: { key: string; until: number }[] = [];
   core.eachPage((wc) =>
     wc.on('before-input-event', (event, input) => {
@@ -139,6 +142,9 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'awayAt'> 
       setImmediate(() => {
         if (core.chrome.isDestroyed() || core.active() !== core.chrome) return;
         core.chrome.focus();
+        // An OK still held from what opened that screen is not a press there: passed on, its
+        // repeats would arrive as presses of their own and choose what the screen opens on.
+        if (input.isAutoRepeat && keyCode === 'Enter') return;
         if (keyCode && (input.type === 'keyDown' || input.type === 'keyUp'))
           core.chrome.sendInputEvent({ type: input.type, keyCode });
       });
