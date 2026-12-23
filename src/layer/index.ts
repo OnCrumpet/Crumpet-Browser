@@ -7,6 +7,7 @@
 import { elementAt, matchesOf, pickChain } from './edit/selector';
 import { installPurchaseGuard, isSpendControl } from './guard/purchase-guard';
 import { startPolling } from './input/gamepad';
+import { createArriving } from './parts/arriving';
 import { createBack } from './parts/back';
 import type { Layer, LayerCore, LayerDeps } from './parts/core';
 import { isTextEntry } from './parts/core';
@@ -46,6 +47,7 @@ export function startLayer(deps: LayerDeps): Layer {
   Object.assign(core, createSearch(core));
   Object.assign(core, createDispatch(core));
   Object.assign(core, createInput(core));
+  Object.assign(core, createArriving(core));
 
   /** What the shell has said: this view is the one in front, or is behind another. */
   let toldFront: boolean | undefined;

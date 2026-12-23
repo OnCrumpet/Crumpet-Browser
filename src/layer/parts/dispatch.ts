@@ -68,6 +68,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
     else core.back();
   };
   const dispatch = (a: Action): void => {
+    core.stopArriving();
     if (!core.inPlayer()) {
       core.browseUrl = core.view.location.href;
       core.playerMenuSeen = false;

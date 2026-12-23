@@ -388,8 +388,11 @@ export default async function run() {
         await evaluate('[Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)]'),
         [1152, 648],
       );
-      await press('ArrowDown');
-      check('the highlight starts where the profile says', await focused(), 'a3');
+      check(
+        'the highlight starts where the profile says, with no key pressed',
+        await until(focused, (id) => id === 'a3'),
+        'a3',
+      );
       await press('Enter');
       check('a tile only the profile knows about can be pressed', await evaluate('__t.clicks'), ['a3']);
       await press('ArrowRight');
@@ -514,8 +517,7 @@ export default async function run() {
       await page.press('ContextMenu', 500);
       for (let i = 0; i < 6 && (await chrome.focused()) !== 'menu-reload'; i++) await chrome.press('ArrowDown');
       await chrome.press('Enter', 1200);
-      await page.press('ArrowDown');
-      check('a reviewed profile is used without asking', await page.focused(), 'a3');
+      check('a reviewed profile is used without asking', await until(page.focused, (id) => id === 'a3'), 'a3');
       await page.press('ContextMenu', 500);
       await siteMenu(chrome);
       check(
@@ -655,6 +657,62 @@ export default async function run() {
       );
     },
   );
+
+  // A film site goes from its list to a film without loading a page. The
+  // highlight used to carry on from the old card's place on the new page.
+  const films = `http://films.test:${port}/filmsite.html`;
+  const filmsHost = '--host-resolver-rules=MAP films.test 127.0.0.1';
+  const openSecond = async (page) => {
+    await page.press('ArrowDown');
+    await page.press('ArrowRight');
+    check('the second film is chosen in the list', await page.focused(), 'f2');
+    await page.press('Enter', 500);
+  };
+  await scenario(
+    "a film's page starts on its play button",
+    {
+      url: films,
+      args: [filmsHost],
+      seed: (data) => {
+        mkdirSync(join(data, 'profiles'), { recursive: true });
+        writeFileSync(
+          join(data, 'profiles/films.json'),
+          JSON.stringify({
+            longboard: 1,
+            id: 'made-up-films',
+            name: 'Made-up films',
+            version: '1.0.0',
+            authors: ['crumpet-tests'],
+            licence: 'CC0-1.0',
+            match: { hosts: ['films.test'] },
+            focus: { initial: '#play' },
+            evidence: { outline: 'outline.txt' },
+          }),
+        );
+      },
+    },
+    async (app) => {
+      const page = await app.page('http://films.test');
+      await sleep(800);
+      await openSecond(page);
+      check('with no key pressed, Resume gets the highlight', await until(page.focused, (id) => id === 'play'), 'play');
+      check('and the ring is drawn', (await page.ringBox()) !== null, true);
+      await page.press('Escape', 1500);
+      check('back in the list nothing moves by itself', await page.focused(), null);
+      await page.press('ArrowRight');
+      check('and the next key carries on from the film that was opened', await page.focused(), 'f3');
+    },
+  );
+  await scenario("a film's page on a site with no profile", { url: films, args: [filmsHost] }, async (app) => {
+    const page = await app.page('http://films.test');
+    await sleep(800);
+    await openSecond(page);
+    await sleep(1500);
+    await page.press('ArrowDown');
+    check('the first key goes to the top of the page, not to the card lower down', await page.focused(), 'logo');
+    await page.press('ArrowDown');
+    check('and the next to Resume', await page.focused(), 'play');
+  });
 
   await scenario('the profile editor', { url: profiled, args: [mapHost] }, async (app) => {
     const page = await app.page('http://profile.test');

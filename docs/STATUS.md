@@ -50,6 +50,21 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-23: a film's page starts on Play (not released)
+
+Andrew: on Prime Video the highlight does not start on Resume or Play. Cause
+and choices are in DECISIONS, 2026-12-23. The Prime Video profile (1.1.0) names
+the play button, here and in the catalogue.
+
+**Verified:** unit tests; end to end on an invented film site, with and without
+a profile; on live Prime Video signed out, that the first Down on a film's page
+no longer goes to a "Related" card, and, with the trailer button standing in for
+Play, that the highlight goes there by itself about a second after OK.
+Signed in, on a Kinoite Bigscreen VM with a virtual remote: a film already started
+opens on Resume and one not started on Play (one of each).
+**Not verified:** a series, a rental page, and Back, signed in; with a real remote;
+other services.
+
 ## 2026-12-23: fast forward that shows and does not move (not released)
 
 What was measured and decided is in DECISIONS, 2026-12-23. Tried live on a
