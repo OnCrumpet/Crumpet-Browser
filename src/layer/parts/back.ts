@@ -78,6 +78,8 @@ export function createBack(
     const closer = core.visibleMatch(core.rules.selectors.dismiss);
     if (closer) {
       press(closer);
+      // The page's own start comes next, not what lies nearest to where the notice was.
+      if (core.nav.focused === closer) core.nav.clear();
       return;
     }
     if (core.openToggle) {
