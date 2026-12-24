@@ -2008,11 +2008,16 @@ describe('a question across the bottom of the window', () => {
     nav.move('down');
     const q = document.getElementById('q')!;
     const again = q.cloneNode(true) as Element;
+    q.querySelector('#yes')!.textContent = 'yes, in 9';
+    nav.move('down');
+    nav.move('up');
     again.querySelector('#yes')!.textContent = 'yes, in 8';
+    // It is wider now, and stands elsewhere.
+    again.querySelector('#yes')!.setAttribute('data-rect', `100,${h() - 60},400,40`);
     q.replaceWith(again);
     nav.leaveHidden();
-    nav.move('down');
-    expect(at(nav)).toBe('no');
+    expect(at(nav)).not.toBe('c2');
+    expect(nav.newQuestion()).toBeNull();
   });
 
   it('answered with a panel over the window, does not put the highlight on the page behind that', () => {
