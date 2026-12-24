@@ -1,13 +1,16 @@
 // New versions of Crumpet Browser, and extensions.
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { check, root, serveFixtures, sleep, until } from '../harness.mjs';
+import { dirname, join } from 'node:path';
+import { appCommand, check, root, serveFixtures, sleep, until } from '../harness.mjs';
 import { scenario, site, newPackage, siteMenu } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  // An AppImage tells the program it starts where its file is, and in which folder that program is. Both have to
+  // hold for a copy to take the file for its own (src/platform, ownAppImage), so the folder named is the real one.
   const oldPackage = (data) => ({
+    APPDIR: dirname(appCommand[0]),
     APPIMAGE:
       (mkdirSync(join(data, 'pkg'), { recursive: true }),
       writeFileSync(join(data, 'pkg', 'Crumpet Browser.AppImage'), 'the old package'),
@@ -107,8 +110,128 @@ export default async function run() {
       check('and the log says why', /could not be installed .*not the one the release describes/.test(app.log), true);
     },
   );
+  await scenario(
+    'started from another program that is an AppImage, its file is left alone',
+    {
+      args: [`--updates=${site.origin}/releases/latest`],
+      env: (data) => ({ ...oldPackage(data), APPDIR: join(data, 'the other program') }),
+    },
+    async (app) => {
+      await app.chrome();
+      const state = await until(
+        () =>
+          existsSync(join(app.userData, 'update.json'))
+            ? JSON.parse(readFileSync(join(app.userData, 'update.json'), 'utf8'))
+            : {},
+        (s) => s.checkedAt,
+        60,
+      );
+      await sleep(500);
+      check(
+        "a new version is only told of, and the other program's file is as it was",
+        [
+          state.available,
+          state.why,
+          readFileSync(join(app.userData, 'pkg', 'Crumpet Browser.AppImage'), 'utf8'),
+          readdirSync(join(app.userData, 'pkg')),
+        ],
+        ['99.0.0', 'cannot', 'the old package', ['Crumpet Browser.AppImage']],
+      );
+    },
+  );
+  await scenario(
+    'a look for new versions that did not work',
+    { args: [`--updates=${site.origin}/releases/nothing-here`] },
+    async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id) => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        return chrome.focused();
+      };
+      await until(
+        () => existsSync(join(app.userData, 'update.json')),
+        (there) => there,
+        60,
+      );
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'go',
+      );
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-settings');
+      await chrome.press('Enter', 400);
+      await reach('settings-updates');
+      await chrome.press('Enter', 400);
+      const said = await chrome.evaluate('document.getElementById("panel")?.textContent ?? ""');
+      check(
+        'is said in Settings as what it is, not as being up to date',
+        [said.includes('The last look for a new version did not work'), said.includes('Up to date')],
+        [true, false],
+      );
+    },
+  );
 
   // A store extension is known by a key in its manifest, and its name in the store is made from that key.
+  await scenario(
+    'started from another program that is an AppImage, its file is left alone',
+    {
+      args: [`--updates=${site.origin}/releases/latest`],
+      env: (data) => ({ ...oldPackage(data), APPDIR: join(data, 'the other program') }),
+    },
+    async (app) => {
+      await app.chrome();
+      const state = await until(
+        () =>
+          existsSync(join(app.userData, 'update.json'))
+            ? JSON.parse(readFileSync(join(app.userData, 'update.json'), 'utf8'))
+            : {},
+        (s) => s.checkedAt,
+        60,
+      );
+      await sleep(500);
+      check(
+        "a new version is only told of, and the other program's file is as it was",
+        [
+          state.available,
+          state.why,
+          readFileSync(join(app.userData, 'pkg', 'Crumpet Browser.AppImage'), 'utf8'),
+          readdirSync(join(app.userData, 'pkg')),
+        ],
+        ['99.0.0', 'cannot', 'the old package', ['Crumpet Browser.AppImage']],
+      );
+    },
+  );
+  await scenario(
+    'a look for new versions that did not work',
+    { args: [`--updates=${site.origin}/releases/nothing-here`] },
+    async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id) => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        return chrome.focused();
+      };
+      await until(
+        () => existsSync(join(app.userData, 'update.json')),
+        (there) => there,
+        60,
+      );
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'go',
+      );
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-settings');
+      await chrome.press('Enter', 400);
+      await reach('settings-updates');
+      await chrome.press('Enter', 400);
+      const said = await chrome.evaluate('document.getElementById("panel")?.textContent ?? ""');
+      check(
+        'is said in Settings as what it is, not as being up to date',
+        [said.includes('The last look for a new version did not work'), said.includes('Up to date')],
+        [true, false],
+      );
+    },
+  );
   // A key is made up here for the made-up extension.
   const fixtureKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({
     type: 'spki',

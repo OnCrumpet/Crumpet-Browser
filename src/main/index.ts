@@ -517,17 +517,31 @@ async function main(): Promise<void> {
   // from a run that never closed (the computer was switched off with
   // Crumpet Browser open, as a TV's often is) is run now, once, and opens
   // it again when it is done. A scripted run never installs anything.
-  const runInstaller = (found: { file: string; version: string }, reopen: boolean): void => {
+  // False when Windows would not start it: a program guarding the computer
+  // may refuse, or have taken the file away in this very moment.
+  const runInstaller = (found: { file: string; version: string }, reopen: boolean): Promise<boolean> => {
     note(`update: running the installer for version ${found.version}${reopen ? ', then opening again' : ''}`);
-    spawn(found.file, installerArgs(reopen), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return new Promise<void>((resolve, reject) => {
+      const child = spawn(found.file, installerArgs(reopen), { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('spawn', resolve).once('error', reject);
+      child.unref();
+    }).then(
+      () => true,
+      (err) => {
+        note(`update: the installer could not be started (${String(err).slice(0, 160)})`);
+        updater.couldNotRun(found.version);
+        return false;
+      },
+    );
   };
   if (process.platform === 'win32' && !options.automation) {
     const found = await updater.staged();
     if (found && updater.state.ranAtStart !== found.version) {
       updater.ranAtStart(found.version);
-      runInstaller(found, true);
-      app.quit();
-      return;
+      if (await runInstaller(found, true)) {
+        app.quit();
+        return;
+      }
     }
     let ran = false;
     app.on('will-quit', (event) => {
@@ -590,7 +604,10 @@ async function main(): Promise<void> {
       reset: () => saveConfig(resetSettings(configNow())),
       refreshCatalogue: () => fetchCatalogue(true),
       update: () => ({
-        words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),
+        words: updateWords(app.getVersion(), updater.state, updateMode(config.updates), {
+          canInstall: updater.canInstall(),
+          passedOver: updater.passedOver,
+        }),
         mode: updateMode(config.updates),
         canInstall: updater.canInstall(),
         withSystem: packaging === 'system',
