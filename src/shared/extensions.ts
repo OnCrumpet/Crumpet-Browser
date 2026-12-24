@@ -45,7 +45,8 @@ const ownPage = (value: unknown): string | null => {
   return page && !page.includes('..') && !/^[a-z][a-z0-9+.-]*:/i.test(page) ? page : null;
 };
 
-const ALL_SITES = /^(<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*|file:\/\/\/\*)$/;
+/** True for a pattern that names no site: every site then, whatever path or port follows, since access goes by the site. */
+const allSites = (pattern: string): boolean => pattern === 'file:///*' || readSitePattern(pattern)?.host === '';
 
 /** What an extension's manifest says about it, in the form Crumpet Browser shows. */
 export interface ExtensionFacts {
@@ -72,11 +73,11 @@ export function extensionFacts(manifest: unknown): ExtensionFacts {
   const scripts = Array.isArray(m['content_scripts'])
     ? m['content_scripts'].flatMap((c) => list((c as Record<string, unknown> | null)?.['matches']))
     : [];
-  const everywhere = [...hosts, ...scripts].some((h) => ALL_SITES.test(h));
+  const everywhere = [...hosts, ...scripts].some(allSites);
   const sites = [
     ...new Set(
       [...hosts, ...scripts]
-        .filter((h) => !ALL_SITES.test(h))
+        .filter((h) => !allSites(h))
         .map((h) =>
           h
             .replace(/^[^:]+:\/\//, '')

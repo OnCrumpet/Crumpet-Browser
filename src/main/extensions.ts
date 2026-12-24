@@ -19,6 +19,7 @@ import { loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store
 import {
   extensionFacts,
   extensionName,
+  extensionOfPage,
   isExtensionId,
   isNewer,
   mayUse,
@@ -128,6 +129,12 @@ interface RuleBook {
   onlyThere: boolean;
 }
 const NO_RULES = new RuleList([]);
+/** One page or worker that asked to hear of something, as the library keeps it. */
+interface Listening {
+  type: string;
+  extensionId: string;
+  host?: Electron.WebContents;
+}
 
 /** How long after the installed extensions are loaded Crumpet Browser still counts as starting. */
 const STARTING_MS = 20_000;
@@ -200,11 +207,24 @@ export class Extensions {
       this.unguarded = true;
       return;
     }
-    const allowedUrl = (event: ExtEvent, url: unknown): boolean =>
-      typeof url !== 'string' ||
-      url === '' ||
-      url.startsWith(`chrome-extension://${event.extension?.id ?? '-'}/`) ||
-      this.hooks.allowed(url);
+    // The library's own toolbar for programs that have one: it answers whoever asks, naming no extension, tells
+    // of every extension's button and presses any of them. Crumpet Browser lists the buttons itself (buttons()).
+    for (const name of ['getState', 'activate', 'addObserver', 'removeObserver'])
+      handlers.delete(`browserAction.${name}`);
+    // The address as the library will read it: whole, or from the extension's own folder. Another extension's
+    // pages are not open to it, as in Chrome.
+    const allowedUrl = (event: ExtEvent, url: unknown): boolean => {
+      if (url === undefined || url === null || url === '') return true;
+      if (typeof url !== 'string') return false;
+      const own = `chrome-extension://${event.extension?.id ?? '-'}/`;
+      let whole;
+      try {
+        whole = new URL(url, own).href;
+      } catch {
+        return false;
+      }
+      return whole.startsWith(own) || (!extensionOfPage(whole) && this.hooks.allowed(whole));
+    };
     for (const [name, handler] of handlers as Map<string, Handler>) {
       const needs = permissionFor(name);
       if (!needs && !ownPagesOnly(name)) continue;
@@ -269,6 +289,16 @@ export class Extensions {
         return withoutPages(await original(event, ...args), sees);
       };
     }
+    // What a button shows can be set for one tab, by its number; the library would take any word for one.
+    for (const [name, handler] of handlers as Map<string, Handler>) {
+      if (!name.startsWith('browserAction.')) continue;
+      const original = handler.callback;
+      handler.callback = (event: ExtEvent, ...args: unknown[]) => {
+        const tab = (args[0] as { tabId?: unknown } | null | undefined)?.tabId;
+        if ((tab ?? null) !== null && !Number.isInteger(tab)) throw new Error('a tab is named by its number');
+        return original(event, ...args);
+      };
+    }
     // A notice an extension puts up. The library hands it to the desktop's notices, which a TV box
     // mostly does not have; so its title and words are also said in Crumpet Browser's own notice.
     const notices = (handlers as Map<string, Handler>).get('notifications.create');
@@ -310,6 +340,7 @@ export class Extensions {
       name: string,
       ...args: unknown[]
     ) => {
+      this.dropStrayListeners(listeners as Map<string, Listening[]>, name);
       // A press of its button or menu entry also carries the tab it was pressed for.
       if (!ownPagesOnly(name) && !name.endsWith('.onClicked')) return send(target, name, ...args);
       const ids = target
@@ -331,6 +362,22 @@ export class Extensions {
         else send(id, name, ...noticeWithoutPages(name, args, this.seenBy(id, manifest)));
       }
     };
+  }
+  /**
+   * A page that asked to hear of something is known to the library by the
+   * view it is in, until that view is gone. The view may show another page by
+   * now, another extension's or a website's: what is said to the one that
+   * asked is not for it.
+   */
+  private dropStrayListeners(listeners: Map<string, Listening[]>, name: string): void {
+    const asked = listeners.get(name);
+    const kept = asked?.filter(
+      ({ type, host, extensionId }) =>
+        type !== 'frame' || (!!host && !host.isDestroyed() && extensionOfPage(host.getURL()) === extensionId),
+    );
+    if (!asked || !kept || kept.length === asked.length) return;
+    if (kept.length) listeners.set(name, kept);
+    else listeners.delete(name);
   }
   /**
    * Every interface, and every notice asked for, is for the extension that
@@ -387,7 +434,9 @@ export class Extensions {
   }
   /** Whether an extension may change the page a tab shows: one of a site it asked for, or the one its button was pressed for. */
   private mayChange(id: string, manifest: unknown, tab: Electron.WebContents): boolean {
-    return this.pressedFor.get(id) === tab.id || onSites(sitesOf(manifest), tab.getURL());
+    const url = tab.getURL();
+    // Pressing its button over another extension's page does not hand that page over.
+    return (this.pressedFor.get(id) === tab.id && !extensionOfPage(url)) || onSites(sitesOf(manifest), url);
   }
   /**
    * For an extension that asked for "activeTab": the tab its button was last

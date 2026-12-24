@@ -57,6 +57,12 @@ describe('what an extension is said to be able to do', () => {
       expect(extensionFacts(m).can[0]).toBe('Read and change every page you open');
     }
   });
+  it('says so too when its pattern names no site but a path or a port: access goes by the site', () => {
+    for (const pattern of ['*://*/story/*', 'https://*:8443/*', 'http://*/'])
+      expect(extensionFacts({ host_permissions: [pattern] }).can, pattern).toEqual([
+        'Read and change every page you open',
+      ]);
+  });
   it('names the sites when it is limited to some', () => {
     expect(extensionFacts({ host_permissions: ['https://*.video.example/*', 'https://news.example/*'] }).can).toEqual([
       'Read and change pages on video.example, news.example',

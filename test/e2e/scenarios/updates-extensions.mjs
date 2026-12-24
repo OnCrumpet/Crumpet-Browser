@@ -197,6 +197,7 @@ export default async function run() {
   });
   const nothing = visitor('Fixture that asks for nothing', {});
   const pressed = visitor('Fixture for the tab in front', { permissions: ['activeTab'] });
+  const sees = visitor('Fixture that sees every tab', { permissions: ['tabs'] });
   const places = await serveFixtures({
     ...Object.fromEntries(
       ['/', '/login', '/elsewhere'].map((path) => [
@@ -235,7 +236,7 @@ export default async function run() {
       url: `${at('other.test')}/`,
       args: ['--host-resolver-rules=MAP *.test 127.0.0.1'],
       seed: (data) => {
-        for (const { id, manifest } of [oneSite, nothing, pressed]) {
+        for (const { id, manifest } of [oneSite, nothing, pressed, sees]) {
           const to = join(data, 'Extensions', id, '1.0.0_0');
           mkdirSync(to, { recursive: true });
           for (const f of ['rules.json', 'panel.html'])
@@ -445,6 +446,56 @@ export default async function run() {
         'until the tab goes to another page',
         [await ask(panel, TABS), (await paint(panel)) === PAINTED],
         [[[null, null]], false],
+      );
+      await shut(panel);
+
+      // Two extensions, one after the other in the same tab: the first asked to hear of every tab.
+      const tabPage = async ({ id }, query) => {
+        const url = `chrome-extension://${id}/panel.html?${query}`;
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true }); void chrome.tabs.update(tab.id, { url: 'panel.html?${query}' });`,
+        );
+        return app.view((u) => u === url, 40);
+      };
+      panel = await openPanel(sees);
+      const first = await tabPage(sees, 'first');
+      check('an address inside its own folder opens as its own page', !!first, true);
+      await ask(first, 'chrome.tabs.onUpdated.addListener(() => undefined);');
+      check(
+        'an extension cannot open a page of another, nor an address wrapped so that it is not looked at',
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true });
+           const to = async (url) => ((await chrome.tabs.update(tab.id, { url })) ? 'opened' : 'refused');
+           return [await to('chrome-extension://${nothing.id}/panel.html'), await to([['data:text/html,made-up']]), await to([['http://other.test/']])];`,
+        ),
+        ['refused', 'refused', 'refused'],
+      );
+      await shut(panel);
+      panel = await openPanel(nothing);
+      const second = await tabPage(nothing, 'second');
+      check(
+        'a page hears nothing of what the extension before it in the tab asked to hear',
+        await ask(
+          second,
+          `const heard = [];
+           chrome.tabs.onUpdated.addListener((_id, change, tab) => heard.push(JSON.stringify([change, tab])));
+           await new Promise((done) => setTimeout(done, 300));
+           document.title = 'A title of its own';
+           await new Promise((done) => setTimeout(done, 500));
+           return [heard.length > 0, heard.filter((h) => h.includes('A title of its own')).length];`,
+        ),
+        [true, 0],
+      );
+      check(
+        'and no page is told of every extension’s button, or presses one, by naming no extension',
+        await ask(
+          panel,
+          `const as = (name, ...args) => electron.invokeExtension('', name, {}, ...args).then((v) => (v === undefined ? 'refused' : 'answered'));
+           return [await as('browserAction.getState'), await as('browserAction.activate', { eventType: 'click', extensionId: '${sees.id}', tabId: -1 })];`,
+        ),
+        ['refused', 'refused'],
       );
       await shut(panel);
     },
