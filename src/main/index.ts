@@ -78,6 +78,15 @@ function running(pid: number): boolean {
   }
 }
 
+// A fault nobody caught is written down and the browser goes on. The engine
+// would do the same behind an error box of its own, with everything waiting
+// until the box is answered: nothing on a remote can do that.
+process.on('uncaughtException', (err) => {
+  console.error(
+    `[longboard] an error was not dealt with: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+  );
+});
+
 // The command line: `--name` is a switch, `--name=value` carries a value.
 const argv = process.argv.slice(1);
 

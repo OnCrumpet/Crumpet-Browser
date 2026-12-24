@@ -54,6 +54,7 @@ import {
 } from '../shared/dnr';
 import { type RequestKind } from './adblock';
 import { openCrx } from './crx';
+import { takeOverNativeMessages } from './native-messages';
 import { entryPath } from './unpack';
 
 /** A manifest value as text; anything that is not text counts as missing. */
@@ -214,6 +215,9 @@ export class Extensions {
       handlers.delete(`browserAction.${name}`);
     // The address as the library will read it: whole, or from the extension's own folder. Another extension's
     // pages are not open to it, as in Chrome.
+    const runtime = (this.api as unknown as { api?: { runtime?: { hostMap?: unknown } } }).api?.runtime;
+    if (!takeOverNativeMessages(handlers as Map<string, Handler>, runtime?.hostMap, this.hooks.note))
+      this.hooks.note('extensions: programs on this machine cannot be reached with this version of the library');
     const allowedUrl = (event: ExtEvent, url: unknown): boolean => {
       if (url === undefined || url === null || url === '') return true;
       if (typeof url !== 'string') return false;
@@ -419,6 +423,8 @@ export class Extensions {
     ] as const)
       router[key] = (listener: Listener, id: string, name: string) => {
         if (listener.type === 'frame' && !speaks(id, listener.host?.getURL())) return;
+        // A page left open after its extension was removed: the library throws for one it does not know.
+        if (key === 'addListener' && !this.session.extensions.getExtension(id)) return;
         (original as (l: Listener, id: string, name: string) => void).call(router, listener, id, name);
       };
     for (const [key, original] of fromWorker)
