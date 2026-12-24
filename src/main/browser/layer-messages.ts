@@ -15,6 +15,7 @@ import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
 import { type Profile } from '../../shared/profile';
 import { hoverPoint } from '../zoom';
+import { watchPads, type PadsHere } from '../../platform/pads';
 import { parseArticle } from '../../shared/reader';
 import { parseIconLinks } from '../../shared/icons';
 import type { Core } from './core';
@@ -29,11 +30,13 @@ export interface LayerMessagesPart {
   viewSize: (wc: WebContents) => [number, number];
   /** Answers a layer as it starts: its options and, for a website, the profile that drives the page. */
   onBoot: (event: Electron.IpcMainEvent) => void;
+  /** Whether there is a game controller to read; null when the system cannot say (platform/pads.ts). */
+  pads: PadsHere;
   /** Acts on what the layer in the page in front, or in Crumpet Browser's own screens, asks for. */
   onMessage: (event: Electron.IpcMainEvent, msg: BridgeMessage) => void;
 }
 
-export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge'> {
+export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge' | 'pads'> {
   core.blocker = undefined;
   core.nudge = false;
   // An ordinary pointer movement across a point of the picture, which is
@@ -98,6 +101,18 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     }),
   );
 
+  // Every view is told when a controller comes or goes, and every frame in
+  // it: a frame the highlight has been in reads controllers too.
+  const watch = watchPads((here) => {
+    core.pads = here;
+    for (const wc of [core.chrome, ...[...core.views.values()].map((v) => v.webContents)]) {
+      // This comes from the system at any moment, a view on its way out included. (Its contents are then gone from it.)
+      if (!wc || wc.isDestroyed()) continue;
+      for (const f of wc.mainFrame.framesInSubtree) if (!f.isDestroyed()) f.send('longboard:pads', here);
+    }
+  });
+  core.pads = watch.here;
+  core.win.on('closed', watch.stop);
   const onBoot = (event: Electron.IpcMainEvent): void => {
     const wc = event.sender;
     const top = event.senderFrame === wc.mainFrame;
@@ -113,6 +128,8 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       surface: wc === core.chrome ? 'chrome' : 'page',
       keys: core.config.keys,
       buttons: core.config.buttons ?? {},
+      // Left out when it cannot be said: the layer then looks for itself.
+      ...(core.pads === null ? {} : { pads: core.pads }),
       logins: wc !== core.chrome && core.loginsOn() && !core.isPrivate(place),
     };
     const boot: BootData & { state?: ChromeState } = { options: layerOptions, profile: null };

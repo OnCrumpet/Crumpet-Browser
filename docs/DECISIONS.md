@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -121,6 +122,38 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: game controllers are asked about only while the system has one (Linux)
+
+**Measured** (the coordinating agent, an Ubuntu Lab VM, a trial of this
+change): once a page has asked the engine about controllers, or listens for
+one to be connected, the engine reads them 250 times a second on a thread of
+its own, with or without a controller, 1.2 % of a processor for as long as the
+page is in view. Every view of Crumpet Browser asked once a second. With the
+change, 13 wake-ups a second with no controller; a virtual controller plugged
+in while it ran was read and moved the highlight; back to 13 once it was taken
+out.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- The shell looks at `/dev/input`, which has a `jsN` entry for each
+  controller, and watches it (`src/platform/pads.ts`). The views are told; while there
+  is none they neither ask nor listen. The engine goes by the same entries: it
+  numbers a controller by its `jsN` and drops one that has none
+  ([its source](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/device/gamepad/gamepad_platform_data_fetcher_linux.cc),
+  read 2026-12-24). It leaves Nintendo's controllers to other code, which has not
+  been read; those have a `jsN` too where the kernel has a driver for them (a
+  guess, not tried).
+- "Cannot say" is an answer of its own, and the views then look for
+  themselves as before: on Windows, where `/dev/input` is missing or cannot be
+  read or watched, and once the folder is taken away while the browser runs.
+- Other things than controllers can have a `jsN` (some motion sensors do). The
+  browser then does what it did before.
+- The Flatpak has `--device=all`, which carries the machine's own `/dev/input`
+  into the sandbox. Nothing is added to what it may reach. Watching the folder
+  from inside the sandbox has not been tried.
+- A website that asks about controllers itself still sets the engine's reading
+  going. That is the site's.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 
