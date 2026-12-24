@@ -53,6 +53,14 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-24: no crash when all processes are ended at once (not released)
+
+- **Fixed:** see DECISIONS of the same day. A new end-to-end scenario ("every
+  process ended at once") fails on the released 0.5.3 and passes with the
+  change, seven times of seven, on Linux on an Intel/AMD machine.
+- **Unverified:** the change on ARM, where the crash was first seen, and at the end of a real
+  desktop session.
+
 ## 2026-12-23: 0.5.3 made ready
 
 What is in it is in `RELEASE-NOTES.md`; the entries below say what each part
