@@ -9,7 +9,7 @@ import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
 import type { Core } from './core';
-import { PANEL_WIDTH } from './core';
+import { PANEL_WIDTH } from '../../shared/chrome';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayoutPart {

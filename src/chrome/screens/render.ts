@@ -1,4 +1,5 @@
 // Draws whichever screen the state calls for.
+import { sizeUnit, type ChromeState } from '../../shared/chrome';
 import { el } from '../parts';
 import { home } from './home';
 import { menuPanel } from './menu';
@@ -45,6 +46,14 @@ export function render(): void {
     cursor.focus({ preventScroll: true });
 }
 
+/** Whether these screens are a strip beside a website, and so what their sizes are given in. */
+function asStrip(strip: boolean, s: ChromeState): void {
+  document.body.classList.toggle('strip', strip);
+  const unit = sizeUnit(strip, s.stripShare);
+  document.documentElement.style.setProperty('--u', unit);
+  ui.layer?.unit(unit);
+}
+
 function draw(): void {
   const s = ui.state;
   if (!s) return;
@@ -53,7 +62,7 @@ function draw(): void {
   ui.focusNext = null;
   // A site arriving in place of another: the whole window, with its name and a moving line, and nothing to choose.
   if (s.cover !== null && s.surface === 'page' && !s.panel) {
-    document.body.classList.remove('strip');
+    asStrip(false, s);
     drawnPanel = null;
     const name = el('p', { id: 'cover-site' });
     name.textContent = s.cover;
@@ -65,7 +74,7 @@ function draw(): void {
   }
   const reader = s.panel === 'reader';
   const strip = s.surface === 'page' && !reader;
-  document.body.classList.toggle('strip', strip);
+  asStrip(strip, s);
   const parts: Node[] = [];
   // Behind a website the view is only as wide as the panel; Home is not drawn.
   if (!strip && !reader) parts.push(home(s));

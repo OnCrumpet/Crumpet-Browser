@@ -108,6 +108,8 @@ export interface Layer {
   downloading: (glance: DownloadGlance | null) => void;
   /** The app's window stopped being the one in front: pause what is playing. */
   away: () => void;
+  /** What the layer's own drawings are sized in: Crumpet Browser's screens say, when their view is only part of the window. */
+  unit: (css: string) => void;
   /** Everything the highlight can go to on this page now. For the referee (diagnostics/referee.ts). */
   candidates: () => Element[];
   /** Puts the highlight on the first control inside `container`. */

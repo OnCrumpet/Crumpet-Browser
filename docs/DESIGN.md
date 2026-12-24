@@ -442,7 +442,7 @@ numbers are in `docs/RESEARCH-BROWSERS.md`, part 1.
 | Rule | What Crumpet Browser does | Why |
 |---|---|---|
 | Safe area | 5% of the screen kept clear at every edge of Home; backgrounds run to the edge | Android TV and Fire TV both say 5% [Sourced] |
-| Sizes | Everything in `vh`, so it is the same share of any screen | A TV is always 16:9; the panel must look the same over Home and beside a site |
+| Sizes | Everything in hundredths of the window's shorter side (`--u` in `chrome.html`), so it is the same share of any screen | The panel must look the same over Home and beside a site, where its view is narrower than the window, so the view's own `vmin` will not do (`sizeUnit` in `src/shared/chrome.ts`) |
 | Text | Body 2.9vh (31 px at 1080 lines), second-line text 2.4vh (26 px), labels 2.2vh (24 px); nothing smaller | Fire TV: body at least 28 px at 1080p. tvOS: 29 pt body, 23 pt smallest [Sourced] |
 | Colour | Dark, cool and not saturated: near-black blue-greys, one accent, amber for warnings, red only for what removes. The accent is Crumpet's Sea salt (from 0.4.1; it was Longboard's sea green): `#5fd0d8` on dark, with `#054e54` for words on it (5.2:1), `#09848f` for a switch that is on and for the icon's tile, `#066870` under white words (6.5:1) | Android TV: build from dark themes. Fire TV: less saturated, cool colours [Sourced] |
 | Contrast | Body text on a row is 14:1, second-line text 8.4:1, the dimmest label 6:1, the highlighted row's words 17:1 | WCAG 2.2 asks 4.5:1 for text, 3:1 for large text and for the focus indicator [Sourced]. The ratios were worked out from the colour values with WCAG's formula, not measured on a screen |

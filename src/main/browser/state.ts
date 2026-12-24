@@ -18,7 +18,8 @@ import { type DownloadedExtension } from '../extensions';
 import { blockingOn } from '../../shared/adblock';
 import { parseHistory, type Visit } from '../../shared/history';
 import type { Core } from './core';
-import { isNotice, PANEL_WIDTH } from './core';
+import { PANEL_WIDTH } from '../../shared/chrome';
+import { isNotice } from './core';
 import type { Download } from './types';
 
 /** What this part adds to the browser for the other parts to use. */

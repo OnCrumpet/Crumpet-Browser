@@ -295,6 +295,7 @@ export function startLayer(deps: LayerDeps): Layer {
       return 'no';
     },
     typeIn: core.typeIn,
+    unit: (css) => core.overlay.unit(css),
     candidates: () => core.nav.candidates(),
     focusFirstIn: (container) => core.nav.focusFirstIn(container),
     focus: (el, how) => core.nav.focus(el, how),

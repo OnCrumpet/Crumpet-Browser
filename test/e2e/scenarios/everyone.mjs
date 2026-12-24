@@ -2,7 +2,7 @@
 // or who listen to a screen reader: every word can be brought on screen, and
 // what is on screen is said.
 import { check, sleep, until } from '../harness.mjs';
-import { scenario } from './setup.mjs';
+import { scenario, site } from './setup.mjs';
 
 /** Presses an arrow until `id` has the highlight. */
 const reach = async (view, id, key = 'ArrowDown', most = 40) => {
@@ -56,4 +56,35 @@ export default async function everyone() {
       }
     }
   });
+
+  for (const [width, height] of [
+    [1920, 1080],
+    [1280, 720],
+  ])
+    await scenario(
+      `the panel beside a website, at ${width} by ${height}`,
+      { url: `${site.origin}/home.html`, width, height },
+      async (app) => {
+        const page = await app.page(site.origin);
+        const chrome = await app.chrome();
+        await sleep(1000);
+        const size = () =>
+          chrome.evaluate(
+            '[...document.querySelectorAll("#panel .label, #panel .sub, #panel h1")].map((e) => Math.round((parseFloat(getComputedStyle(e).fontSize) / innerHeight) * 1000) / 10).filter((v, i, all) => all.indexOf(v) === i).sort()',
+          );
+        await page.press('ContextMenu', 600);
+        const beside = await size();
+        await reach(chrome, 'menu-home');
+        await chrome.press('Enter', 600);
+        await chrome.press('ContextMenu', 600);
+        check(
+          'its words are the size DESIGN.md gives, as they are over Home',
+          [beside, await size()],
+          [
+            [2.4, 2.9, 3.7],
+            [2.4, 2.9, 3.7],
+          ],
+        );
+      },
+    );
 }

@@ -10,7 +10,7 @@ import { loginPlace } from '../../shared/passwords';
 import { usesKeyring } from '../../shared/keyring';
 import { HAND_BACKS } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
-import { type ChromeState } from '../../shared/chrome';
+import { PANEL_WIDTH, type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
 import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
 import { shareOf, sizeText, underWayText } from '../../shared/downloads';
@@ -88,6 +88,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     surface: core.surface,
     panel: core.panel,
     cover: core.surface === 'page' && !core.panel ? core.covering : null,
+    stripShare: PANEL_WIDTH,
     version: app.getVersion(),
     unsandboxed: app.commandLine.hasSwitch('no-sandbox'),
     home: {

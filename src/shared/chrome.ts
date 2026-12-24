@@ -21,6 +21,9 @@ export type Panel =
   | 'pin'
   | 'phone';
 
+/** Share of the window's width the menu panel takes over a website. */
+export const PANEL_WIDTH = 0.38;
+
 /** Everything Crumpet Browser's own screens are told to draw. The shell sends it whole after each change. */
 export interface ChromeState {
   /** What fills the window behind any panel. */
@@ -28,6 +31,8 @@ export interface ChromeState {
   panel: Panel | null;
   /** A site is arriving in place of another: its name, while the whole window is covered so the site being left is not seen. Null otherwise. */
   cover: string | null;
+  /** The share of the window's width a panel beside a website has: PANEL_WIDTH, or 1 where it lies over the page. */
+  stripShare: number;
   version: string;
   /**
    * True when the engine runs without its sandbox (`--no-sandbox`). The
@@ -457,6 +462,16 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   'save',
   'discard',
 ];
+
+/**
+ * What sizes on Crumpet Browser's own screens are given in, as CSS: a
+ * hundredth of the window's shorter side. Beside a website the view is as
+ * high as the window and only `share` of its width, so its own shorter side
+ * says nothing: words there were two thirds of the size they have over Home.
+ */
+export function sizeUnit(strip: boolean, share: number): string {
+  return strip ? `min(1vh, ${Math.round(1e4 / share) / 1e4}vw)` : '1vmin';
+}
 
 /** True when the shell drawing these screens carries out this menu entry. */
 export function offers(s: ChromeState, action: MenuAction): boolean {

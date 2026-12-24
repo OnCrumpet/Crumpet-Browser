@@ -15,6 +15,8 @@ const CSS = `
 :host {
   all: initial; position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible;
   pointer-events: none; z-index: 2147483647;
+  /* What sizes are given in, as on Crumpet Browser's own screens (chrome.html). */
+  --u: 1vmin;
 }
 .ring {
   position: absolute; box-sizing: border-box; border: 4px solid #fff; border-radius: 10px;
@@ -26,14 +28,14 @@ const CSS = `
 .ring.bump-up { animation: bump-up .18s ease-out; }
 .ring.bump-down { animation: bump-down .18s ease-out; }
 .ring.pulse { animation: pulse .16s ease-out; }
-@keyframes bump-left { 50% { transform: translateX(-1.4vmin); } }
-@keyframes bump-right { 50% { transform: translateX(1.4vmin); } }
-@keyframes bump-up { 50% { transform: translateY(-1.4vmin); } }
-@keyframes bump-down { 50% { transform: translateY(1.4vmin); } }
+@keyframes bump-left { 50% { transform: translateX(calc(-1.4 * var(--u))); } }
+@keyframes bump-right { 50% { transform: translateX(calc(1.4 * var(--u))); } }
+@keyframes bump-up { 50% { transform: translateY(calc(-1.4 * var(--u))); } }
+@keyframes bump-down { 50% { transform: translateY(calc(1.4 * var(--u))); } }
 @keyframes pulse { 50% { transform: scale(.96); } }
 .pointer {
-  position: fixed; left: 0; top: 0; width: 4.4vmin; height: 4.4vmin; display: none;
-  filter: drop-shadow(0 .3vmin .5vmin rgba(0,0,0,.7));
+  position: fixed; left: 0; top: 0; width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); display: none;
+  filter: drop-shadow(0 calc(0.3 * var(--u)) calc(0.5 * var(--u)) rgba(0,0,0,.7));
 }
 .pointer.show { display: block; }
 .pointer path { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
@@ -44,71 +46,71 @@ const CSS = `
 .mark.row { border-color: #5dade2; }
 .mark.player { border-color: #f4d03f; }
 .toast {
-  position: fixed; left: 50%; bottom: 7vmin; transform: translate(-50%, 1.2vmin);
-  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 3vmin/1.3 system-ui, sans-serif;
-  padding: 1.8vmin 3.2vmin; border-radius: 10vmin; max-width: 80vw; text-align: center; opacity: 0;
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
+  position: fixed; left: 50%; bottom: calc(7 * var(--u)); transform: translate(-50%, calc(1.2 * var(--u)));
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 calc(3 * var(--u))/1.3 system-ui, sans-serif;
+  padding: calc(1.8 * var(--u)) calc(3.2 * var(--u)); border-radius: calc(10 * var(--u)); max-width: 80vw; text-align: center; opacity: 0;
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .seek {
-  position: fixed; left: 50%; top: 9vmin; transform: translateX(-50%); min-width: 34vmin;
-  background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 2.6vmin/1.3 system-ui, sans-serif;
-  padding: 2vmin 3.4vmin 2.2vmin; border-radius: 2.4vmin; text-align: center; opacity: 0;
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .12s;
+  position: fixed; left: 50%; top: calc(9 * var(--u)); transform: translateX(-50%); min-width: calc(34 * var(--u));
+  background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 calc(2.6 * var(--u))/1.3 system-ui, sans-serif;
+  padding: calc(2 * var(--u)) calc(3.4 * var(--u)) calc(2.2 * var(--u)); border-radius: calc(2.4 * var(--u)); text-align: center; opacity: 0;
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6); transition: opacity .12s;
 }
 .seek.show { opacity: 1; }
-.seek .by { display: flex; align-items: center; justify-content: center; gap: 1.4vmin; font: 700 6vmin/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.seek .by svg { width: 5vmin; height: 5vmin; fill: #5fd0d8; }
+.seek .by { display: flex; align-items: center; justify-content: center; gap: calc(1.4 * var(--u)); font: 700 calc(6 * var(--u))/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.seek .by svg { width: calc(5 * var(--u)); height: calc(5 * var(--u)); fill: #5fd0d8; }
 .seek .by svg.back { transform: scaleX(-1); }
-.seek .at { margin-top: .6vmin; color: #b7bfcb; font-variant-numeric: tabular-nums; }
-.seek .track { position: relative; height: .8vmin; margin-top: 1.4vmin; border-radius: .4vmin; background: #3a4554; }
-.seek .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: .4vmin; background: #5fd0d8; }
-.seek .track b { position: absolute; top: 50%; width: 2.2vmin; height: 2.2vmin; margin: -1.1vmin 0 0 -1.1vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(0,0,0,.6); }
+.seek .at { margin-top: calc(0.6 * var(--u)); color: #b7bfcb; font-variant-numeric: tabular-nums; }
+.seek .track { position: relative; height: calc(0.8 * var(--u)); margin-top: calc(1.4 * var(--u)); border-radius: calc(0.4 * var(--u)); background: #3a4554; }
+.seek .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(0.4 * var(--u)); background: #5fd0d8; }
+.seek .track b { position: absolute; top: 50%; width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); margin: calc(-1.1 * var(--u)) 0 0 calc(-1.1 * var(--u)); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(0.3 * var(--u)) rgba(0,0,0,.6); }
 .seek .track.none, .seek .at.none { display: none; }
 .loading {
-  position: fixed; left: 0; top: 0; width: 100vw; height: .7vmin; overflow: hidden;
-  opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 .3vmin rgba(0,0,0,.7));
+  position: fixed; left: 0; top: 0; width: 100vw; height: calc(0.7 * var(--u)); overflow: hidden;
+  opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 calc(0.3 * var(--u)) rgba(0,0,0,.7));
 }
 .loading.show { opacity: 1; transition-delay: .25s; }
 .loading i {
-  position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 1vmin; background: #5fd0d8;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: calc(1 * var(--u)); background: #5fd0d8;
   animation: loading 1.15s ease-in-out infinite; animation-play-state: paused;
 }
 .loading.show i { animation-play-state: running; }
 @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .dl .line, .dl .track { background: #3a4554; overflow: hidden; }
 .dl i { display: block; height: 100%; width: 0; background: #5fd0d8; transition: width 1s linear; }
-.dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: .8vmin; display: none; }
+.dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: calc(0.8 * var(--u)); display: none; }
 .dl .card {
-  position: fixed; right: 4vmin; bottom: 5vmin; width: min(60vmin, 92vw); box-sizing: border-box; display: none;
-  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 2.4vmin/1.35 system-ui, sans-serif;
-  padding: 2.2vmin 3vmin 2.6vmin; border-radius: 2.4vmin; box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6);
+  position: fixed; right: calc(4 * var(--u)); bottom: calc(5 * var(--u)); width: min(calc(60 * var(--u)), 92vw); box-sizing: border-box; display: none;
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 calc(2.4 * var(--u))/1.35 system-ui, sans-serif;
+  padding: calc(2.2 * var(--u)) calc(3 * var(--u)) calc(2.6 * var(--u)); border-radius: calc(2.4 * var(--u)); box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6);
 }
-.dl .title { font-size: 2.8vmin; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl .title { font-size: calc(2.8 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl .text { color: #b7bfcb; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dl .track { height: .9vmin; margin-top: 1.5vmin; border-radius: .45vmin; }
+.dl .track { height: calc(0.9 * var(--u)); margin-top: calc(1.5 * var(--u)); border-radius: calc(0.45 * var(--u)); }
 .dl.show .line, .dl.show.words .card { display: block; }
 .dl.show.words .line, .dl.unknown .track, .dl.unknown.show .line { display: none; }
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
-  --key: min(7.4vmin, calc((100vw - 2vw - 12.5vmin) / 10));
-  position: fixed; left: 50%; bottom: 4vmin;
+  --key: min(calc(7.4 * var(--u)), calc((100vw - 2vw - calc(12.5 * var(--u))) / 10));
+  position: fixed; left: 50%; bottom: calc(4 * var(--u));
   transform: translateX(-50%) scale(var(--fit, 1)); transform-origin: 50% 100%;
-  display: none; grid-template-columns: repeat(10, var(--key)); gap: .9vmin;
-  padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
+  display: none; grid-template-columns: repeat(10, var(--key)); gap: calc(0.9 * var(--u));
+  padding: calc(2.2 * var(--u)); border-radius: calc(2.6 * var(--u)); background: rgba(20,25,32,.98);
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.7);
 }
 .osk.show { display: grid; pointer-events: auto; }
-.osk.top { bottom: auto; top: 4vmin; transform-origin: 50% 0; }
+.osk.top { bottom: auto; top: calc(4 * var(--u)); transform-origin: 50% 0; }
 .osk .key {
-  height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
-  font: 500 min(3.5vmin, calc(var(--key) * .47))/7.4vmin system-ui, sans-serif; text-align: center;
+  height: calc(7.4 * var(--u)); border-radius: calc(1.3 * var(--u)); background: #283140; color: #f1f3f6;
+  font: 500 min(calc(3.5 * var(--u)), calc(var(--key) * .47))/calc(7.4 * var(--u)) system-ui, sans-serif; text-align: center;
 }
-.osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * .33)); font-weight: 600; background: #1d242e; color: #b7bfcb; }
+.osk .key.wide { font-size: min(calc(2.6 * var(--u)), calc(var(--key) * .33)); font-weight: 600; background: #1d242e; color: #b7bfcb; }
 /* A five-letter word on a key one column wide ("phone"): smaller, or it touches the key's edges. */
-.osk .key.wide.long { font-size: min(2.15vmin, calc(var(--key) * .28)); }
+.osk .key.wide.long { font-size: min(calc(2.15 * var(--u)), calc(var(--key) * .28)); }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
-.osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vmin rgba(255,255,255,.3); transform: scale(1.06); }
+.osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 calc(0.45 * var(--u)) rgba(255,255,255,.3); transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i, .dl i { animation: none !important; transition: none !important; } }
 `;
 
@@ -223,6 +225,11 @@ export class Overlay {
         }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
       }
     }
+  }
+
+  /** What sizes are given in, in the stylesheet's words: for a view that is only part of the window (sizeUnit in shared/chrome.ts). */
+  unit(css: string): void {
+    this.host.style.setProperty('--u', css);
   }
 
   /** Puts the overlay back in front of whatever else is in the browser's top layer. */
