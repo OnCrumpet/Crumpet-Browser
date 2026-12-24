@@ -14,6 +14,8 @@ import {
   signInCode,
   signInCodeInAnswer,
   atDone,
+  atSignIn,
+  hasCode,
   standInAt,
   STEAM,
   steamAccount,
@@ -155,6 +157,13 @@ describe('a sign-in asked for by another program', () => {
       atDone('https://www.epicgames.com/id/login?redirectUrl=https://www.epicgames.com/id/api/redirect', EPIC),
     ).toBe(false);
     expect(signInCode(`${done}&code=0123456789abcdef0123456789abcdef`, EPIC)).toBeNull();
+    // Such a page has a code whatever its address says; GOG's only where the address does.
+    expect(hasCode(done, EPIC)).toBe(true);
+    expect(hasCode('https://embed.gog.com/on_login_success?origin=client&code=Abcdefgh-1', GOG)).toBe(true);
+    expect(hasCode('https://embed.gog.com/on_login_success?origin=client', GOG)).toBe(false);
+    expect(atSignIn('https://www.epicgames.com/id/login?lang=de', EPIC)).toBe(true);
+    expect(atSignIn('https://www.epicgames.com/id/logout', EPIC)).toBe(false);
+    expect(atSignIn('no address', EPIC)).toBe(false);
     const code = '0123456789abcdef0123456789abcdef';
     expect(signInCodeInAnswer(JSON.stringify({ redirectUrl: 'x', authorizationCode: code, sid: null }))).toEqual({
       code,
