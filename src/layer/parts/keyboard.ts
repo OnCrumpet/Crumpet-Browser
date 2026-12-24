@@ -1,5 +1,5 @@
 // The on-screen keyboard: opening it on a text field, and typing through the shell.
-import { oskPlace, OskModel, type OskPlace } from '../../shared/osk';
+import { oskPlace, oskSays, OskModel, type OskPage, type OskPlace } from '../../shared/osk';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { looksLikeSearch } from '../search-field';
 import { deepActiveElement, throughFrame } from '../spatial/deep';
@@ -45,8 +45,15 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   let oskSubmit = 'enter';
   let place: OskPlace = { side: 'bottom', scale: 1 };
   core.frameTyping = false;
-  const drawOsk = (): void =>
+  /** The face the keyboard had when it was last drawn; null while it is away. */
+  let faceSaid: OskPage | null = null;
+  const drawOsk = (): void => {
     core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, oskSubmit, place);
+    // The cursor stays in the field, so a screen reader hears nothing of the
+    // highlight unless it is told (DECISIONS.md, 2026-12-24).
+    core.overlay.say(core.oskOpen ? oskSays(osk.key, osk.page, faceSaid, oskSubmit) : '');
+    faceSaid = core.oskOpen ? osk.page : null;
+  };
   const isSearchField = (el: Element): boolean => {
     try {
       if (el.matches([...core.rules.selectors.searchInput, ...GENERIC_SEARCH].join(','))) return true;

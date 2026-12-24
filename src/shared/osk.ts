@@ -13,7 +13,7 @@ export interface OskKey {
   label: string;
   /** What a char key types. */
   text?: string;
-  /** What the key is called, where the word on it is a short one. */
+  /** What the key is called, where what is on it is a sign or a short word. */
   name?: string;
   /** Width in columns; the grid is OSK_COLUMNS wide. */
   span: number;
@@ -24,7 +24,48 @@ export const OSK_COLUMNS = 10;
 /** The keyboard has three faces: small letters, capitals, and symbols. */
 export type OskPage = 'lower' | 'upper' | 'symbols';
 
-const chars = (s: string): OskKey[] => [...s].map((c) => ({ kind: 'char', label: c, text: c, span: 1 }));
+/** What each sign is called: many a screen reader says nothing for a dot or a dash by itself. */
+const SIGNS: Readonly<Record<string, string>> = {
+  '!': 'exclamation mark',
+  '@': 'at',
+  '#': 'hash',
+  $: 'dollar',
+  '%': 'percent',
+  '^': 'caret',
+  '&': 'ampersand',
+  '*': 'star',
+  '(': 'opening bracket',
+  ')': 'closing bracket',
+  '-': 'dash',
+  _: 'underscore',
+  '=': 'equals',
+  '+': 'plus',
+  '[': 'opening square bracket',
+  ']': 'closing square bracket',
+  '{': 'opening curly bracket',
+  '}': 'closing curly bracket',
+  '\\': 'backslash',
+  '|': 'vertical bar',
+  ';': 'semicolon',
+  ':': 'colon',
+  "'": 'apostrophe',
+  '"': 'quotation mark',
+  ',': 'comma',
+  '.': 'dot',
+  '<': 'less than',
+  '>': 'greater than',
+  '/': 'slash',
+  '?': 'question mark',
+  '`': 'backtick',
+  '~': 'tilde',
+};
+const nameOf = (c: string): string | undefined => SIGNS[c] ?? (/[A-Z]/.test(c) ? `capital ${c}` : undefined);
+
+const chars = (s: string): OskKey[] =>
+  [...s].map((c) => {
+    const name = nameOf(c);
+    return { kind: 'char', label: c, text: c, span: 1, ...(name ? { name } : {}) };
+  });
 const SPACE: OskKey = { kind: 'space', label: 'space', text: ' ', span: 2 };
 const DELETE: OskKey = { kind: 'backspace', label: 'del', name: 'delete', span: 1 };
 const SUBMIT: OskKey = { kind: 'submit', label: 'enter', span: 2 };
@@ -38,8 +79,8 @@ const PHONE: OskKey = { kind: 'phone', label: 'phone', name: 'type from a phone'
 // only way to put right a letter in the middle, or to bring the cursor back
 // when a site has moved it (DECISIONS.md, 2026-11-22).
 const CURSOR: OskKey[] = [
-  { kind: 'left', label: '\u25C0', span: 1 },
-  { kind: 'right', label: '\u25B6', span: 1 },
+  { kind: 'left', label: '\u25C0', name: 'cursor left', span: 1 },
+  { kind: 'right', label: '\u25B6', name: 'cursor right', span: 1 },
 ];
 
 // Letters are in alphabetical order (see DECISIONS.md). The third row ends
@@ -53,7 +94,7 @@ const letters = (shift: boolean, phone: boolean): readonly (readonly OskKey[])[]
     chars('1234567890'),
     [
       { kind: 'shift', label: shift ? 'SHIFT' : 'shift', span: 1 },
-      { kind: 'symbols', label: '!#?', span: 1 },
+      { kind: 'symbols', label: '!#?', name: 'symbols', span: 1 },
       ...CURSOR,
       ...(phone ? [{ ...SPACE, span: 1 }, PHONE] : [SPACE]),
       DELETE,
@@ -69,7 +110,15 @@ const SYMBOLS: readonly (readonly OskKey[])[] = [
   chars('!@#$%^&*()'),
   chars('-_=+[]{}\\|'),
   chars(';:\'",.<>/?'),
-  [{ kind: 'letters', label: 'abc', span: 1 }, ...chars('`~'), ...CURSOR, { ...SPACE, span: 1 }, DELETE, SUBMIT, HIDE],
+  [
+    { kind: 'letters', label: 'abc', name: 'letters', span: 1 },
+    ...chars('`~'),
+    ...CURSOR,
+    { ...SPACE, span: 1 },
+    DELETE,
+    SUBMIT,
+    HIDE,
+  ],
 ];
 
 type OskPages = Readonly<Record<OskPage, readonly (readonly OskKey[])[]>>;
@@ -85,6 +134,21 @@ function starts(row: readonly OskKey[]): number[] {
     x += k.span;
     return start;
   });
+}
+
+const FACES: Readonly<Record<OskPage, string>> = { lower: 'small letters', upper: 'capitals', symbols: 'symbols' };
+
+/**
+ * What a screen reader is told as the highlight comes to a key: what the key
+ * is called, and first which face the keyboard has, when that is news.
+ * `was` is the face at the last key, null when the keyboard has just come up;
+ * `submit` is the word on the Enter key. Only ever about the keyboard, never
+ * about what is in the field.
+ */
+export function oskSays(key: OskKey, face: OskPage, was: OskPage | null, submit: string): string {
+  const name = key.kind === 'submit' ? submit : (key.name ?? key.label).replace('SHIFT', 'shift');
+  if (was === null) return `On-screen keyboard: ${name}`;
+  return face === was ? name : `${FACES[face]}: ${name}`;
 }
 
 /** Which face is showing and which key has the highlight. */

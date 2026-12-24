@@ -17,6 +17,9 @@ const endShows = (view) =>
   );
 const scrolled = (view) => view.evaluate('document.getElementById("panel").scrollTop');
 
+/** What the layer last told a screen reader. */
+const said = (view) => view.overlay(({ cls, text }) => (cls === 'said' ? text() : undefined));
+
 export default async function everyone() {
   await scenario('every word of the panels over Home, with the arrows', { width: 1280, height: 720 }, async (app) => {
     const chrome = await app.chrome();
@@ -161,5 +164,30 @@ export default async function everyone() {
     check('Down goes to the first link', await on(), 'Try again now');
     await until(words, (t) => t?.includes('Trying again in 10 seconds'), 100);
     check('which is still highlighted after the next try', await until(on, Boolean, 20), 'Try again now');
+  });
+
+  await scenario('what is said while typing with the on-screen keyboard', {}, async (app) => {
+    const chrome = await app.chrome();
+    await sleep(1500);
+    await chrome.evaluate('document.getElementById("go").click(); 0');
+    await sleep(500);
+    check(
+      'that it is there, and on which key',
+      [await chrome.keyboardShown(), await said(chrome)],
+      [true, 'On-screen keyboard: a'],
+    );
+    const keys = () => chrome.overlay(({ cls, node }) => (/(^| )key( |$)/.test(cls) ? node.backendNodeId : undefined));
+    const first = await keys();
+    await chrome.press('ArrowRight', 100);
+    check(
+      'the key the highlight comes to, with the cursor left in the field',
+      [await said(chrome), await chrome.evaluate('document.activeElement?.id'), (await keys()) === first],
+      ['b', 'address', true],
+    );
+    const shift = await chrome.keyboardKey('shift');
+    await chrome.click(shift);
+    check('the capitals, when they come', await said(chrome), 'capitals: shift');
+    await chrome.press('Escape', 300);
+    check('and nothing once it is away', [await chrome.keyboardShown(), await said(chrome)], [false, '']);
   });
 }

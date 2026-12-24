@@ -91,6 +91,8 @@ const CSS = `
 .dl .track { height: calc(0.9 * var(--u)); margin-top: calc(1.5 * var(--u)); border-radius: calc(0.45 * var(--u)); }
 .dl.show .line, .dl.show.words .card { display: block; }
 .dl.show.words .line, .dl.unknown .track, .dl.unknown.show .line { display: none; }
+/* For a screen reader only. */
+.said { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
   --key: min(calc(7.4 * var(--u)), calc((100vw - 2vw - calc(12.5 * var(--u))) / 10));
@@ -132,6 +134,10 @@ export class Overlay {
   private readonly host: HTMLElement;
   private readonly root: ShadowRoot;
   private target: Element | null = null;
+  private readonly saidEl: HTMLElement;
+  /** The keys that are drawn, and what they were drawn from. */
+  private keys: { rows: readonly (readonly OskKey[])[]; submit: string | undefined; els: HTMLElement[][] } | null =
+    null;
   private toastTimer: number | undefined;
   private raf = 0;
   private placed = 'none';
@@ -156,6 +162,9 @@ export class Overlay {
     this.toastEl = doc.createElement('div');
     this.toastEl.className = 'toast';
     this.toastEl.setAttribute('role', 'status');
+    this.saidEl = doc.createElement('div');
+    this.saidEl.className = 'said';
+    this.saidEl.setAttribute('role', 'status');
     this.oskEl = doc.createElement('div');
     this.oskEl.className = 'osk';
     this.oskEl.setAttribute('role', 'group');
@@ -181,6 +190,7 @@ export class Overlay {
       this.dlEl,
       this.seekEl,
       this.toastEl,
+      this.saidEl,
       this.oskEl,
       this.pointerEl,
     );
@@ -346,24 +356,39 @@ export class Overlay {
       this.oskEl.classList.remove('show');
       return;
     }
-    const keys: HTMLElement[] = [];
-    rows.forEach((row, r) =>
-      row.forEach((key, i) => {
-        const el = this.doc.createElement('div');
-        el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${key.span === 1 && key.label.length > 4 ? ' long' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
-        el.dataset.row = String(r);
-        el.dataset.index = String(i);
-        el.setAttribute('role', 'button');
-        if (key.name) el.setAttribute('aria-label', key.name);
-        el.style.gridColumn = `span ${key.span}`;
-        el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : key.label;
-        keys.push(el);
-      }),
+    // The keys stay and only the highlight goes from one to another: made
+    // anew at every press, they were all new to a screen reader each time.
+    if (this.keys?.rows !== rows || this.keys.submit !== submitLabel) {
+      const els = rows.map((row, r) => row.map((key, i) => this.keyFor(key, r, i, submitLabel)));
+      this.keys = { rows, submit: submitLabel, els };
+      this.oskEl.replaceChildren(...els.flat());
+    }
+    this.keys.els.forEach((row, r) =>
+      row.forEach((el, i) => el.classList.toggle('on', active?.row === r && active.index === i)),
     );
-    this.oskEl.replaceChildren(...keys);
     this.oskEl.classList.toggle('top', place.side === 'top');
     this.oskEl.style.setProperty('--fit', String(place.scale));
     this.oskEl.classList.add('show');
+  }
+
+  private keyFor(key: OskKey, row: number, index: number, submitLabel: string | undefined): HTMLElement {
+    const el = this.doc.createElement('div');
+    el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${key.span === 1 && key.label.length > 4 ? ' long' : ''}`;
+    el.dataset.row = String(row);
+    el.dataset.index = String(index);
+    el.setAttribute('role', 'button');
+    if (key.name) el.setAttribute('aria-label', key.name);
+    el.style.gridColumn = `span ${key.span}`;
+    el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : key.label;
+    return el;
+  }
+
+  /**
+   * Tells a screen reader something the screen shows in a way it has no
+   * words for. Nothing is drawn. The empty text takes the last words away.
+   */
+  say(text: string): void {
+    if (this.saidEl.textContent !== text) this.saidEl.textContent = text;
   }
 
   /** Which key of the on-screen keyboard is drawn at a place in the view, or null (between two keys, or beside them). */

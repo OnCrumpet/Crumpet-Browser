@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: the on-screen keyboard says its keys to a screen reader](#2026-12-24-the-on-screen-keyboard-says-its-keys-to-a-screen-reader)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -121,6 +122,29 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: the on-screen keyboard says its keys to a screen reader
+
+The agent's choice (an assumption), from the accessibility check of
+2026-12-24. The review of 2026-12-01 knew of this and left it out as a
+larger change. It is taken up now because it stopped a person who cannot
+see the screen altogether: they could bring the keyboard up with a remote,
+and then heard nothing of which key they were on.
+
+- **What is said:** the name of the highlighted key as the highlight moves,
+  "On-screen keyboard" first when it comes up, and which face it changed to
+  (capitals, symbols). Signs are said as words ("full stop").
+- **How:** in a hidden line of words the engine reads out by itself (a
+  status line). The cursor stays in the field, where it has to be for the
+  site; the keys were not made into places the cursor can go.
+- **What is not said:** what has been typed or what the field holds. In a
+  password field the keys passed over are named, as they are lit up on the
+  screen for anyone in the room. Rule 10 stands: under `--automation` the
+  keyboard stays out of password fields.
+- **Not known:** the words were seen to reach the desktop's accessibility
+  interface on Linux as the highlight moved, but nobody has listened to it
+  with a screen reader, on any system. How a reader mixes it with its own
+  echo of typed letters is not known.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 
@@ -1857,7 +1881,8 @@ The agent's choices (assumptions), with the review's evidence.
 - **A first-run check of the remote, and controller buttons in Settings**:
   features, not fixes; the README and website no longer claim the second.
 - **The on-screen keyboard for a screen reader**: it is drawn inside a
-  closed shadow root in each page; reaching it is a larger change.
+  closed shadow root in each page; reaching it is a larger change. (Done on
+  2026-12-24: the entry of that day.)
 
 ## 2026-12-01: the review's smaller security and rule findings
 

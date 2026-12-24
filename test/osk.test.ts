@@ -8,6 +8,7 @@ import {
   OSK_MARGIN,
   OSK_SMALLEST,
   oskPlace,
+  oskSays,
   OskModel,
   typableText,
   waylandImeOff,
@@ -308,5 +309,35 @@ describe('pressBringsKeyboard', () => {
   it('brings the keyboard up for a finger or a pen on the desktop, where nothing else would', () => {
     expect(pressBringsKeyboard('touch', false)).toBe(true);
     expect(pressBringsKeyboard('pen', false)).toBe(true);
+  });
+});
+
+describe('what a screen reader is told of the keyboard', () => {
+  const osk = new OskModel();
+  it('names the key the highlight comes to, and the face when it changes', () => {
+    osk.reset();
+    expect(oskSays(osk.key, osk.page, null, 'go')).toBe('On-screen keyboard: a');
+    osk.move('right');
+    expect(oskSays(osk.key, osk.page, 'lower', 'go')).toBe('b');
+    osk.pointAt(4, 0);
+    expect(oskSays(osk.key, osk.page, 'lower', 'go')).toBe('shift');
+    osk.switchPage();
+    expect(oskSays(osk.key, osk.page, 'lower', 'go')).toBe('capitals: shift');
+    osk.pointAt(0, 0);
+    expect(oskSays(osk.key, osk.page, 'upper', 'go')).toBe('capital A');
+    osk.pointAt(4, 1);
+    osk.switchPage();
+    expect(oskSays(osk.key, osk.page, 'upper', 'go')).toBe('symbols: letters');
+  });
+  it('says the word on the Enter key', () => {
+    const submit = OSK_PAGES.lower.flat().find((k) => k.kind === 'submit')!;
+    expect(oskSays(submit, 'lower', 'lower', 'search')).toBe('search');
+  });
+  it('has a name of letters for every sign, and a different one for every key of a face', () => {
+    for (const face of [...Object.values(OSK_PAGES), ...Object.values(OSK_PAGES_PHONE)]) {
+      const names = face.flat().map((k) => oskSays(k, 'lower', 'lower', 'enter'));
+      for (const name of names) expect(name).toMatch(/^([a-z0-9]|[a-z ]{2,}|capital [A-Z])$/);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 });
