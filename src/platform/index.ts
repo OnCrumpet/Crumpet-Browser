@@ -2,9 +2,19 @@
 // rest of the app has no Linux-only assumptions (ARCHITECTURE.md section 8).
 // Linux and Windows so far.
 import { shell } from 'electron';
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { access } from 'node:fs/promises';
 import { userInfo } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { dirname, isAbsolute, join, posix, relative, win32 } from 'node:path';
 import { PRODUCT } from '../shared/product';
 import { l } from '../shared/i18n';
 
@@ -51,6 +61,33 @@ export function removableFolders(): string[] {
     }
   }
   return out;
+}
+
+/**
+ * Windows' drives ("C:\", "D:\"), for choosing a folder: each is a tree of
+ * its own, and going up from a folder never leads to another. Nothing
+ * elsewhere. A network drive that is away can take long to say so; one that
+ * has not answered in a moment is left out. [The question itself was not
+ * tried on Windows.]
+ */
+export async function driveRoots(
+  platform: string = process.platform,
+  there: (path: string) => Promise<unknown> = (path) => access(path),
+  waitMs = 1500,
+): Promise<string[]> {
+  if (platform !== 'win32') return [];
+  const roots = [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`);
+  const found = await Promise.all(
+    roots.map((root) => {
+      const late = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), waitMs).unref());
+      const answer = there(root).then(
+        () => true,
+        () => false,
+      );
+      return Promise.race([answer, late]);
+    }),
+  );
+  return roots.filter((_, i) => found[i]);
 }
 
 /**
@@ -236,6 +273,33 @@ export function removeLauncher(fileName: string): void {
   }
 }
 
+/** A path with its links followed; as it is when it cannot be looked up. */
+const real = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+/**
+ * The AppImage this copy is running from, or null when it runs from none. An
+ * AppImage names its file and the folder it is unpacked in to the program it
+ * starts (APPIMAGE and APPDIR), and everything that program starts inherits
+ * both names. Started from an editor that is an AppImage, a copy unpacked
+ * from the tar.gz sees the editor's. So the name counts only when this
+ * program really lies in that folder. (Without a folder named, as when an
+ * AppImage unpacks itself to run, AppRun beside the program tells.)
+ */
+export function ownAppImage(execPath: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const file = env['APPIMAGE'];
+  if (!file || env['FLATPAK_ID']) return null;
+  const folder = env['APPDIR'];
+  if (!folder) return existsSync(join(dirname(execPath), 'AppRun')) ? file : null;
+  const inside = relative(real(folder), real(execPath));
+  return inside && !inside.startsWith('..') && !isAbsolute(inside) ? file : null;
+}
+
 /**
  * How this copy of Crumpet Browser is started, as a command line. A Flatpak is
  * started by Flatpak, by name; an AppImage by its own file, not by the
@@ -251,7 +315,8 @@ export function launchCommand(
   // A Flatpak's own program is a path inside its box that the desktop cannot run; Flatpak starts it by name.
   const flatpak = flatpakId(env);
   if (flatpak) return ['flatpak', 'run', flatpak];
-  if (env['APPIMAGE']) return [env['APPIMAGE']];
+  const appImage = ownAppImage(execPath, env);
+  if (appImage) return [appImage];
   return packaged ? [execPath] : [execPath, appPath];
 }
 

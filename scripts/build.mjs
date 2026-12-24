@@ -107,8 +107,8 @@ await copyFile('src/chrome/chrome.html', 'dist/chrome.html');
 const { texts } = await gather();
 await mkdir('dist/i18n', { recursive: true });
 for (const language of LANGUAGES) {
-  await writeFile(`dist/i18n/${language}.json`, JSON.stringify(tableFor(language, texts, false)));
-  await writeFile(`dist/i18n/${language}.layer.json`, JSON.stringify(tableFor(language, texts, true)));
+  await writeFile(`dist/i18n/${language}.json`, JSON.stringify(tableFor(language, texts)));
+  await writeFile(`dist/i18n/${language}.layer.json`, JSON.stringify(tableFor(language, texts, 'layer')));
 }
 
 // The word list for typing Chinese (main/pinyin.ts reads it).

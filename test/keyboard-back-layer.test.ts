@@ -2,12 +2,23 @@
 // Back with the on-screen keyboard up, in the layer that drives websites and
 // Crumpet Browser's own screens: it puts the keyboard away and does nothing
 // else, whatever else is open and whoever asked for Back.
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeMessage, LayerOptions } from '../src/shared/actions';
 import { startLayer } from '../src/layer/index';
 import { genericRules } from '../src/layer/profile/rules';
 
+// A layer's timers run for as long as its page. Here they are stopped with the
+// tests: one that went off after jsdom had gone failed the run now and then.
+const timers: number[] = [];
+afterAll(() => timers.forEach((t) => window.clearInterval(t)));
+
 beforeAll(() => {
+  const every = window.setInterval.bind(window) as (...args: unknown[]) => number;
+  window.setInterval = ((...args: unknown[]) => {
+    const t = every(...args);
+    timers.push(t);
+    return t;
+  }) as typeof window.setInterval;
   // jsdom lays nothing out: every element is given a box on the screen, so the highlight can go to it.
   Element.prototype.getBoundingClientRect = function (): DOMRect {
     return { left: 10, top: 10, right: 210, bottom: 50, width: 200, height: 40, x: 10, y: 10, toJSON: () => ({}) };
@@ -16,6 +27,14 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
   // No game controller.
   Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
+});
+// The layer looks at the page every so often for as long as it is there. On the real
+// clock it went on looking after the last test, when the made-up page was already gone.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** A layer on a page made of `html`; `hooks` as one of Crumpet Browser's own screens has them. */

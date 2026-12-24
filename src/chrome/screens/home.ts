@@ -2,6 +2,7 @@
 import { siteName } from '../../shared/address';
 import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
+import { type Suggestion } from '../../shared/suggest';
 import { badge, button, el, icon, logo, systemsWords, type IconName, titled } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
@@ -53,10 +54,18 @@ export function addressField(id: string): HTMLInputElement {
   return input;
 }
 
+/** The address field on screen, if there is one: Home's, or the menu's. */
+export const typedIn = (): HTMLElement | null =>
+  document.getElementById('address') ?? document.getElementById('menu-address');
+/** What the suggestions for a field come after: on Home the field has a frame with an icon round it. */
+export const suggestionsAfter = (field: HTMLElement): HTMLElement =>
+  field.id === 'address' ? (field.parentElement ?? field) : field;
+
 /** The suggestions for what is typed in an address field: a few buttons under it, replaced as the typing goes on. */
-export function showSuggestions(list: Array<{ url: string; text: string; search?: boolean }>): void {
-  const field = document.getElementById('address')?.parentElement ?? document.getElementById('menu-address');
-  if (!field) return;
+export function showSuggestions(list: Suggestion[]): void {
+  const input = typedIn();
+  if (!input) return;
+  const field = suggestionsAfter(input);
   let box = document.getElementById('suggestions');
   if (!box) {
     box = el('div', { id: 'suggestions' });
@@ -66,18 +75,25 @@ export function showSuggestions(list: Array<{ url: string; text: string; search?
   const n = list.length;
   ui.layer?.say(n === 0 ? '' : ln(n, '{n} suggestion', '{n} suggestions'));
   box.replaceChildren(
-    ...list.map((sug, i) =>
-      button(
-        `suggest-${i}`,
-        sug.text,
-        () => {
-          ui.typing = false;
-          tell({ kind: 'openSuggestion', url: sug.url });
-        },
-        false,
-        sug.search ? 'search' : 'history',
-      ),
-    ),
+    ...list.map((sug, i) => {
+      const press = (): void => {
+        ui.typing = false;
+        tell({ kind: 'openSuggestion', url: sug.url });
+      };
+      if (!sug.title || !sug.site)
+        return button(`suggest-${i}`, sug.text, press, false, sug.search ? 'search' : 'history');
+      // The page chose its title and may name another site in it. Where it really is stands on a line of its own, whole.
+      const b = button(`suggest-${i}`, '', press);
+      b.append(
+        icon('history'),
+        el('span', { cls: 'text' }, [
+          el('span', { cls: 'label', text: sug.title }),
+          el('span', { cls: 'sub', text: sug.site }),
+        ]),
+      );
+      b.setAttribute('aria-label', sug.text);
+      return b;
+    }),
   );
 }
 

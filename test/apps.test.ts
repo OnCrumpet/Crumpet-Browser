@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   appListName,
@@ -5,6 +8,7 @@ import {
   flatpakId,
   launchCommand,
   launcherFolder,
+  ownAppImage,
   shortcutFileName,
   startMenuFolder,
   tvShell,
@@ -192,6 +196,7 @@ describe("where an app's entry goes, and how it starts Crumpet Browser", () => {
     expect(
       launchCommand('/tmp/.mount_abc/longboard', '/tmp/.mount_abc/resources/app.asar', true, {
         APPIMAGE: '/home/me/Apps/Crumpet-Browser.AppImage',
+        APPDIR: '/tmp/.mount_abc',
       }),
     ).toEqual(['/home/me/Apps/Crumpet-Browser.AppImage']);
     expect(
@@ -206,6 +211,27 @@ describe("where an app's entry goes, and how it starts Crumpet Browser", () => {
         '/icons/video.png',
       ),
     ).toContain('Exec=flatpak run io.example.Browser --app=video\n');
+  });
+
+  // AppImages are Linux's, and so are these paths.
+  it.runIf(process.platform === 'linux')('does not take the AppImage it was started from for its own', () => {
+    // An editor that is an AppImage names itself to everything started in its terminal.
+    const inherited = { APPIMAGE: '/home/me/Editor.AppImage', APPDIR: '/tmp/.mount_Editor' };
+    expect(ownAppImage('/opt/crumpet/crumpet-browser', inherited)).toBeNull();
+    expect(ownAppImage('/tmp/.mount_Editor2/crumpet-browser', inherited)).toBeNull();
+    expect(launchCommand('/opt/crumpet/crumpet-browser', '/opt/crumpet/app.asar', true, inherited)).toEqual([
+      '/opt/crumpet/crumpet-browser',
+    ]);
+    expect(ownAppImage('/tmp/.mount_Editor/usr/bin/x', inherited)).toBe('/home/me/Editor.AppImage');
+    expect(ownAppImage('/tmp/.mount_Editor/x', { ...inherited, FLATPAK_ID: 'io.example.Browser' })).toBeNull();
+    expect(ownAppImage('/tmp/.mount_Editor/x', { APPDIR: '/tmp/.mount_Editor' })).toBeNull();
+  });
+  it.runIf(process.platform === 'linux')('knows its AppImage by AppRun beside it when no folder is named', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'longboard-appdir-'));
+    const env = { APPIMAGE: '/home/me/B.AppImage' };
+    expect(ownAppImage(join(folder, 'crumpet-browser'), env)).toBeNull();
+    writeFileSync(join(folder, 'AppRun'), '');
+    expect(ownAppImage(join(folder, 'crumpet-browser'), env)).toBe('/home/me/B.AppImage');
   });
 
   it('takes no name for a Flatpak that is not a plain one', () => {

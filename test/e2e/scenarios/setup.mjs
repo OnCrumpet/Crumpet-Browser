@@ -184,6 +184,9 @@ export const site = await serveFixtures({
   // A start page that redirects somewhere automation refuses, as a service
   // does for a signed-out visitor.
   '/signed-out': (_req, res) => res.writeHead(302, { location: '/signup/landing?token=SECRET' }).end(),
+  // A site that sends its visitor wherever its address says.
+  '/sent-by-the-site': (req, res) =>
+    res.writeHead(302, { location: new URL(req.url, 'http://x').searchParams.get('to') }).end(),
   // Something a browser would save to disk.
   '/file.bin': (_req, res) => {
     asks.file += 1;

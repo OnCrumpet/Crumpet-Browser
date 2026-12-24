@@ -7,7 +7,10 @@ import {
   storeExtensionId,
   permissionFor,
   mayUse,
-  seesPages,
+  noticeWithoutPages,
+  seesFrames,
+  sitesOf,
+  tabsSeenBy,
   ownPagesOnly,
   withoutPages,
   isNewer,
@@ -53,6 +56,12 @@ describe('what an extension is said to be able to do', () => {
     ]) {
       expect(extensionFacts(m).can[0]).toBe('Read and change every page you open');
     }
+  });
+  it('says so too when its pattern names no site but a path or a port: access goes by the site', () => {
+    for (const pattern of ['*://*/story/*', 'https://*:8443/*', 'http://*/'])
+      expect(extensionFacts({ host_permissions: [pattern] }).can, pattern).toEqual([
+        'Read and change every page you open',
+      ]);
   });
   it('names the sites when it is limited to some', () => {
     expect(extensionFacts({ host_permissions: ['https://*.video.example/*', 'https://news.example/*'] }).can).toEqual([
@@ -130,12 +139,47 @@ describe("what an extension may use of the library's interfaces", () => {
     expect(mayUse(null, 'cookies')).toBe(false);
   });
 
-  it('which pages are open only for one that asked for tabs or for sites', () => {
-    expect(seesPages(none)).toBe(false);
-    expect(seesPages(cookies)).toBe(false);
-    expect(seesPages(tabs)).toBe(true);
-    expect(seesPages(sites)).toBe(true);
-    expect(seesPages({ ...none, permissions: ['<all_urls>'] })).toBe(true);
+  it('a tab only for one that asked for tabs, or for the site the tab shows', () => {
+    const at = (url: string): unknown => ({ id: 3, url });
+    for (const m of [none, cookies, null]) expect(tabsSeenBy(m)(at('https://example.com/'))).toBe(false);
+    expect(tabsSeenBy(tabs)(at('https://bank.example/'))).toBe(true);
+    expect(tabsSeenBy(sites)(at('https://example.com/a'))).toBe(true);
+    for (const url of [
+      'https://bank.example/',
+      'http://example.com/',
+      'https://example.com.bank.example/',
+      '',
+      'about:blank',
+    ])
+      expect(tabsSeenBy(sites)(at(url)), url).toBe(false);
+    expect(tabsSeenBy({ ...none, permissions: ['<all_urls>'] })(at('https://bank.example/'))).toBe(true);
+    // Sites it may ask for later count too: the install prompt names them.
+    expect(
+      tabsSeenBy({ ...none, optional_host_permissions: ['https://bank.example/*'] })(at('https://bank.example/')),
+    ).toBe(true);
+    // Pages it only has a script for are not sites it asked for access to.
+    expect(tabsSeenBy({ ...none, content_scripts: [{ matches: ['<all_urls>'] }] })(at('https://bank.example/'))).toBe(
+      false,
+    );
+  });
+  it('the one tab its button was pressed for, whatever it shows', () => {
+    expect(tabsSeenBy(none, 3)({ id: 3, url: 'https://bank.example/' })).toBe(true);
+    expect(tabsSeenBy(none, 3)({ id: 4, url: 'https://bank.example/' })).toBe(false);
+  });
+  it('gathers the sites asked for, wherever a manifest names them', () => {
+    expect(
+      sitesOf({
+        permissions: ['tabs', 'https://one.example/*'],
+        optional_permissions: ['*://two.example/*'],
+        host_permissions: ['https://three.example/*', 'nonsense'],
+        optional_host_permissions: ['https://four.example/*'],
+        content_scripts: [{ matches: ['https://five.example/*'] }],
+      })
+        .map((p) => p.host)
+        .sort(),
+    ).toEqual(['four.example', 'one.example', 'three.example', 'two.example']);
+    expect(seesFrames(sites)).toBe(true);
+    expect(seesFrames(cookies)).toBe(false);
   });
 
   it("cookies, tabs, windows and frames are for the extension's own pages only", () => {
@@ -157,7 +201,12 @@ describe("what an extension may use of the library's interfaces", () => {
     expect(withoutPages(tab)).toEqual({ id: 3, active: true });
     expect(withoutPages([tab])).toEqual([{ id: 3, active: true }]);
     // The one tab an extension's button was pressed for is left as it is.
-    expect(withoutPages([tab, { ...tab, id: 4 }], 3)).toEqual([tab, { id: 4, active: true }]);
+    expect(
+      withoutPages(
+        [tab, { ...tab, id: 4 }],
+        (t) => (t as { id?: number }).id === 3 || (t as { url?: string }).url === 'x',
+      ),
+    ).toEqual([tab, { id: 4, active: true }]);
     expect(withoutPages({ id: 1, focused: true, tabs: [tab] })).toEqual({
       id: 1,
       focused: true,
@@ -165,6 +214,35 @@ describe("what an extension may use of the library's interfaces", () => {
     });
     expect(withoutPages(7)).toBe(7);
     expect(withoutPages(undefined)).toBeUndefined();
+  });
+
+  it('keeps the tabs of the sites asked for, and not where such a tab is going to next', () => {
+    const sees = tabsSeenBy(sites);
+    const mine = { id: 3, url: 'https://example.com/', title: 'Mine', favIconUrl: 'i', active: true };
+    const other = { id: 4, url: 'https://bank.example/', title: 'My account', active: false };
+    expect(withoutPages({ id: 1, tabs: [mine, other] }, sees)).toEqual({
+      id: 1,
+      tabs: [mine, { id: 4, active: false }],
+    });
+    expect(withoutPages({ ...mine, pendingUrl: 'https://bank.example/' }, sees)).toEqual(mine);
+    expect(withoutPages({ ...mine, pendingUrl: 'https://example.com/2' }, sees)).toMatchObject({
+      pendingUrl: 'https://example.com/2',
+    });
+  });
+
+  it('what changed in a tab is told by the page the tab shows', () => {
+    const sees = tabsSeenBy(sites);
+    const change = { status: 'complete', title: 'My account' };
+    const other = { id: 4, url: 'https://bank.example/', title: 'My account' };
+    expect(noticeWithoutPages('tabs.onUpdated', [4, change, other], sees)).toEqual([
+      4,
+      { status: 'complete' },
+      { id: 4 },
+    ]);
+    const mine = { id: 4, url: 'https://example.com/', title: 'My account' };
+    expect(noticeWithoutPages('tabs.onUpdated', [4, change, mine], sees)).toEqual([4, change, mine]);
+    expect(noticeWithoutPages('browserAction.onClicked', [other], sees)).toEqual([{ id: 4 }]);
+    expect(noticeWithoutPages('tabs.onRemoved', [4, { windowId: 1 }], sees)).toEqual([4, { windowId: 1 }]);
   });
 });
 
@@ -203,5 +281,63 @@ describe('updates', () => {
       'Read and change every page you open',
     ]);
     expect(widerAbilities({ name: 'x' }, { name: 'x' })).toEqual([]);
+  });
+  describe('by the permissions and sites themselves, not the words for them', () => {
+    const five = (last: string): object => ({
+      host_permissions: ['a', 'b', 'c', 'd', last].map((h) => `https://${h}.example/*`),
+    });
+    const scripts = (...matches: string[]): object => ({ content_scripts: [{ matches }] });
+    it.each([
+      ['a fifth site for another', five('e'), five('bank'), ['Read and change pages on bank.example']],
+      [
+        'one tab when pressed, then every tab',
+        { permissions: ['activeTab'] },
+        { permissions: ['tabs'] },
+        ['Use "tabs"'],
+      ],
+      ['one that has no words', {}, { permissions: ['debugger'] }, ['Use "debugger"']],
+      [
+        'part of a site, then all of it',
+        scripts('https://a.example/x/*'),
+        scripts('https://a.example/*'),
+        ['Read and change pages on a.example'],
+      ],
+      [
+        'names under a site',
+        { host_permissions: ['https://a.example/*'] },
+        { host_permissions: ['https://*.a.example/*'] },
+        ['Read and change pages on a.example'],
+      ],
+      [
+        'access where only its scripts ran',
+        scripts('*://*/*'),
+        { ...scripts('*://*/*'), host_permissions: ['<all_urls>'] },
+        ['Have full access to every site'],
+      ],
+    ])('%s', (_what, before, after, adds) => {
+      expect(widerAbilities(before, after)).toEqual(adds);
+    });
+    it.each([
+      ['fewer sites', five('e'), { host_permissions: ['https://b.example/*'] }],
+      [
+        'the same in other words',
+        { host_permissions: ['http://a.example/*', 'https://a.example/*'] },
+        { host_permissions: ['*://a.example/x/*'] },
+      ],
+      [
+        'a script where it had access',
+        { host_permissions: ['*://*.a.example/x/*'] },
+        scripts('https://www.a.example/y'),
+      ],
+      ['room for its own things', {}, { permissions: ['storage', 'alarms'] }],
+      ['an optional one made fixed', { optional_permissions: ['cookies'] }, { permissions: ['cookies'] }],
+      [
+        'rules for fewer sites',
+        { permissions: ['declarativeNetRequest'] },
+        { permissions: ['declarativeNetRequestWithHostAccess'] },
+      ],
+    ])('nothing more: %s', (_what, before, after) => {
+      expect(widerAbilities(before, after)).toEqual([]);
+    });
   });
 });

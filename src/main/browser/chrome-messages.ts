@@ -5,7 +5,7 @@ import { accessSync, constants as fsConstants, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJson } from '../store';
 import { app, ipcMain } from 'electron';
-import { loginPlace } from '../../shared/passwords';
+import { offeredAt } from '../../shared/passwords';
 import { searchUrl, siteKey, siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from '../../shared/chrome';
 import { removeRecent, removeSaved } from '../../shared/home';
@@ -52,6 +52,11 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
   );
   /** True while a change to Home that the PIN was just given for is being made. */
   let pinGiven = false;
+  const noWrongTries = (): void => {
+    core.pinFailures = 0;
+    core.pinNotBefore = 0;
+    rmSync(join(core.dataDir, 'pin-wait.json'), { force: true });
+  };
   /** The half a minute Settings waits for a button. */
   let captureTimer: NodeJS.Timeout | undefined;
   const CAPTURE_MS = 30_000;
@@ -92,6 +97,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           } else {
             core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false);
             core.saveLock();
+            // Wrong tries at the PIN before this one say nothing about it: the right new one is taken at once. (A
+            // PIN is set only where there is none, or after the one there is was given.)
+            noWrongTries();
             core.panel = 'settings';
             core.layout();
             core.notify(l('The PIN is set'));
@@ -111,8 +119,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.notify(core.pinNotBefore > Date.now() ? wrongPin(waitAfter(core.pinFailures)) : l('Wrong PIN'));
           break;
         }
-        core.pinFailures = 0;
-        rmSync(join(core.dataDir, 'pin-wait.json'), { force: true });
+        noWrongTries();
         const then = core.pinFor.then;
         core.panel = null;
         core.pinFor = null;
@@ -227,6 +234,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         break;
       case 'folder':
         if (core.panel !== 'settings') break;
+        if (core.pickAt === null && msg.path !== null) core.lookForDrives();
         if (msg.path === null) core.pickAt = null;
         else if (core.isFolder(msg.path)) core.pickAt = msg.path;
         // The chooser opens on the folder in use; when that is not there yet, on the home folder.
@@ -309,6 +317,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
       case 'settingsAction':
         if (core.panel === 'settings' && SETTINGS_ACTIONS.includes(msg.action)) core.settingsAction(msg.action);
         break;
+      case 'forgetAnswers':
+        if (core.panel === 'settings' && typeof msg.site === 'string') core.forgetAnswersOf(msg.site);
+        break;
       case 'cancelDownload': {
         const d = core.downloads.find((x) => x.id === msg.id);
         if (core.panel !== 'downloads') break;
@@ -383,42 +394,64 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         break;
       case 'fillLogin': {
-        const at = core.surface === 'page' ? core.page.getURL() : '';
         const user = msg.user;
         const to = core.page;
-        if (!core.loginsOn() || typeof user !== 'string' || core.loginForms.get(to) !== at) break;
+        const offered = (): string | null => offeredAt(core.loginForms.get(to), to.getURL());
+        const place = core.surface === 'page' ? offered() : null;
+        if (!core.loginsOn() || typeof user !== 'string' || !place) break;
         core.panel = null;
         core.layout();
-        void core.passwords.reveal(loginPlace(at), user).then((password) => {
-          // Only into the page it was asked for, if that page is still the one there.
-          if (password === null || to.isDestroyed() || to.getURL() !== at) return;
-          to.send('longboard:fill', { user, password });
+        void core.passwords.reveal(place, user).then((password) => {
+          // Only into the site it was asked for, while a page of it with a form is still the one there.
+          if (password === null || to.isDestroyed() || offered() !== place) return;
           core.notify(l("Filled in. Press the site's own button to sign in"));
+          // After those words: the page says so in their place when its form has gone meanwhile.
+          to.send('longboard:fill', { user, password, place });
         });
         break;
       }
-      case 'password':
+      case 'password': {
         if (core.panel !== 'settings') break;
-        if (msg.op === 'removeAll') core.passwords.removeAll();
+        let done = true;
+        if (msg.op === 'removeAll') done = core.passwords.removeAll();
         else if (msg.op === 'remove' && typeof msg.place === 'string' && typeof msg.user === 'string')
-          core.passwords.remove(msg.place, msg.user);
+          done = core.passwords.remove(msg.place, msg.user);
         else if (msg.op === 'offerAgain' && typeof msg.place === 'string')
-          core.passwords.setNever(
+          done = core.passwords.setNever(
             core.passwords.never().find((n) => n.replace(/^https?:\/\//, '') === msg.place) ?? msg.place,
             false,
           );
         core.layout();
+        if (!done) core.notify(l('That could not be written down. Is the disk full?'));
         break;
+      }
       case 'answer':
         // "Never for this site", said to keeping a password.
-        if (msg.allow !== true && msg.never === true && core.pending?.what === 'password')
-          core.passwords.setNever(core.pending.place, true);
+        if (
+          msg.allow !== true &&
+          msg.never === true &&
+          core.pending?.what === 'password' &&
+          !core.passwords.setNever(core.pending.place, true)
+        )
+          core.notify(l('That could not be written down. Is the disk full?'));
         // A yes in the first moments of a question is not counted: a page can
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;
         // Back on the question is "not now": asked again another time.
-        core.answerPrompt(msg.allow === true, msg.remember !== false);
+        if (core.pending?.what === 'login' && msg.allow !== true) core.signInRefused(core.pending.from);
+        core.answerPrompt(msg.allow === true, msg.remember !== false, typeof msg.choice === 'number' ? msg.choice : 0);
         break;
+      case 'login': {
+        // A name and password for the site's plain sign-in: handed to the engine for the request that waits, and kept nowhere.
+        const asked = core.pending;
+        if (core.panel !== 'prompt' || asked?.what !== 'login') break;
+        if (typeof msg.user !== 'string' || typeof msg.password !== 'string') break;
+        core.pending = null;
+        core.panel = null;
+        asked.answer({ user: msg.user.slice(0, 1000), password: msg.password.slice(0, 1000) });
+        core.layout();
+        break;
+      }
       default:
         break;
     }

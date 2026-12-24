@@ -3,19 +3,19 @@
 // file starts with search suggestions for the address field, and also holds
 // the folder chooser's listing and `active`, which says which view has the keys.
 import { readdirSync, statSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { app, net, type WebContents } from 'electron';
 import { voiceModelSize } from '../../shared/voice';
-import { loginPlace } from '../../shared/passwords';
+import { offeredAt } from '../../shared/passwords';
 import { usesKeyring } from '../../shared/keyring';
 import { HAND_BACKS } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
-import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
+import { ASKABLE, answersInWords, describeAsk, sitesAnswered } from '../../shared/permissions';
 import { shareOf, sizeText, underWayText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
-import { appListName, hasAppList, removableFolders } from '../../platform';
+import { appListName, driveRoots, hasAppList, removableFolders } from '../../platform';
 import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
@@ -23,10 +23,11 @@ import { BUTTON_ACTIONS, searchName } from '../../shared/settings';
 import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared/suggest';
 import { startersFor } from '../../shared/starters';
 import { visitLine } from '../../shared/history';
-import { NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
+import { isFullPath, NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
+import { askedBySite } from './site-asks';
 import { isNotice } from './core';
 import { l, ln, uiLanguage } from '../../shared/i18n';
 
@@ -44,6 +45,8 @@ export interface ChromeStatePart {
   closedTabs: string[];
   /** Everything Crumpet Browser's own screens need to draw themselves, as it is now. */
   chromeState: () => ChromeState;
+  /** Looks for the drives the folder chooser offers on Windows, and shows them once they are known. */
+  lookForDrives: () => void;
   /** True for an absolute path to a folder that is there. */
   isFolder: (path: unknown) => path is string;
   /** The view that has the keys: Crumpet Browser's own screens on Home or while a panel is open, else the page. */
@@ -140,24 +143,12 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           profile: ((p) => (p ? `${p.profile.name} (${sourceLabel(p.source)})` : null))(
             core.profileFor(core.page.getURL()),
           ),
-          answers: ((given) => {
-            const said = (which: 'granted' | 'denied'): string =>
-              (Object.keys(given) as Askable[])
-                .filter((n) => given[n] === which)
-                .map((n) => l(ASKABLE[n]))
-                .join(', ');
-            const parts = [
-              said('granted') && l('Allowed to: {things}', { things: said('granted') }),
-              said('denied') && l('Not allowed to: {things}', { things: said('denied') }),
-            ].filter(Boolean);
-            return parts.length ? parts.join('. ') : null;
-          })(core.sites[core.pageSite() ?? '']?.answers ?? {}),
+          answers: answersInWords(core.sites[core.pageSite() ?? '']?.answers),
           secure:
             /^https:/i.test(core.page.getURL()) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(core.page.getURL()),
-          logins:
-            core.loginsOn() && core.loginForms.get(core.page) === core.page.getURL()
-              ? core.passwords.users(loginPlace(core.page.getURL()))
-              : [],
+          logins: core.loginsOn()
+            ? core.passwords.users(offeredAt(core.loginForms.get(core.page), core.page.getURL()))
+            : [],
           keepPassword: core.loginsOn() ? (core.typedNow(core.page)?.user ?? null) : null,
           saved: core.saved.some((p) => p.url === core.page.getURL()),
           extensionButtons: ((place) =>
@@ -173,15 +164,15 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           storeExtension:
             storeExtensionId(core.page.getURL()) !== null &&
             !core.extensions.ids().includes(storeExtensionId(core.page.getURL()) ?? ''),
-          desktop: core.sites[core.pageSite() ?? '']?.desktop === true,
-          profileOff: core.sites[core.pageSite() ?? '']?.profile === false,
+          desktop: core.siteSettings(core.pageSite())?.desktop === true,
+          profileOff: core.siteSettings(core.pageSite())?.profile === false,
           adBlocking: ((key) => {
             if (!key) return null;
             const mode = core.deps.adBlock.mode();
             if (mode === 'off')
               return { on: false, locked: true, note: l('Ad blocking is off everywhere. Settings can turn it on.') };
             const on = core.blockingAt(core.page.getURL());
-            const chosen = typeof core.sites[key]?.adBlocking === 'boolean';
+            const chosen = typeof core.siteSettings(key)?.adBlocking === 'boolean';
             const count = core.refused.get(core.page) ?? 0;
             const note = !core.deps.adBlock.filters()
               ? l('The filter list has not been downloaded yet, so nothing is refused.')
@@ -235,6 +226,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             hardwareDecode: core.config.hardwareDecode === true,
             neverAsk: core.config.neverAsk ?? [],
             askable: NEVER_ASKABLE.map((name) => ({ name, words: l(ASKABLE[name]) })),
+            sitesAnswered: sitesAnswered(core.sites),
             sitesWithChoices: Object.keys(core.sites).length,
             downloads: core.downloadsDir(),
             dataFolder: core.dataDir,
@@ -366,6 +358,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             name: core.pending.profile.name,
             version: core.pending.profile.version,
             hosts: core.pending.profile.match.hosts.slice(0, 6),
+            more: Math.max(0, core.pending.profile.match.hosts.length - 6),
           }
         : core.pending.what === 'extension'
           ? {
@@ -386,30 +379,45 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
               }
             : core.pending.what === 'harmful'
               ? { what: 'harmful', site: siteName(core.pending.url) || l('This site') }
-              : core.pending.what === 'voiceModel'
-                ? { what: 'voiceModel', size: voiceModelSize() }
-                : core.pending.what === 'password'
-                  ? { what: 'password', site: core.pending.place.replace(/^https?:\/\//, ''), user: core.pending.user }
-                  : core.pending.what === 'download'
+              : core.pending.what === 'window' || core.pending.what === 'certificate' || core.pending.what === 'login'
+                ? askedBySite(core.pending)
+                : core.pending.what === 'voiceModel'
+                  ? { what: 'voiceModel', size: voiceModelSize() }
+                  : core.pending.what === 'password'
                     ? {
-                        what: 'download',
-                        site: core.pending.download.site,
-                        name: core.pending.download.name,
-                        size: sizeText(core.pending.download.item.getTotalBytes()),
-                        folder: core.downloadsDir(),
+                        what: 'password',
+                        site: core.pending.place.replace(/^https?:\/\//, ''),
+                        user: core.pending.user,
                       }
-                    : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
+                    : core.pending.what === 'download'
+                      ? {
+                          what: 'download',
+                          site: core.pending.download.site,
+                          name: core.pending.download.name,
+                          size: sizeText(core.pending.download.item.getTotalBytes()),
+                          folder: core.downloadsDir(),
+                        }
+                      : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
   });
 
+  /** Windows' drives, looked for each time the chooser opens. */
+  let drives: string[] = [];
+  const lookForDrives = (): void =>
+    void driveRoots().then((found) => {
+      if (!found.length || core.win.isDestroyed()) return;
+      drives = found;
+      if (core.pickAt !== null) refreshChrome();
+    });
   /** What the folder chooser shows for a folder: the folders in it, the one above, and a few places to start from. */
   const foldersAt = (path: string): NonNullable<NonNullable<ChromeState['settings']>['folders']> => {
-    let inside: string[] = [];
+    let inside: Array<{ name: string; path: string }> = [];
     try {
       inside = readdirSync(path, { withFileTypes: true })
         .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
         .map((d) => d.name)
         .sort((a, b) => a.localeCompare(b))
-        .slice(0, 200);
+        .slice(0, 200)
+        .map((name) => ({ name, path: join(path, name) }));
     } catch {
       // a folder that cannot be read shows as empty
     }
@@ -418,11 +426,12 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       { name: l('Home folder'), path: app.getPath('home') },
       { name: l('Downloads'), path: core.deps.downloads },
       ...removableFolders().map((p) => ({ name: `USB: ${basename(p)}`, path: p })),
+      ...drives.map((p) => ({ name: l('Drive {name}', { name: p }), path: p })),
     ];
     return { path, up: up === path ? null : up, inside, places };
   };
   const isFolder = (path: unknown): path is string => {
-    if (typeof path !== 'string' || !path.startsWith('/') || path.length > 1000) return false;
+    if (!isFullPath(path) || !isAbsolute(path)) return false;
     try {
       return statSync(path).isDirectory();
     } catch {
@@ -434,5 +443,5 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
   const refreshChrome = (): void => {
     if (!core.chrome.isDestroyed()) core.chrome.send('longboard:chrome-state', chromeState());
   };
-  return { searchSuggestions, arriving, closedTabs, chromeState, isFolder, active, refreshChrome };
+  return { searchSuggestions, arriving, closedTabs, chromeState, isFolder, lookForDrives, active, refreshChrome };
 }

@@ -6,11 +6,12 @@
 // window opens with, and tidies up when it closes.
 import type { MediaAsk } from '../shared/mpris';
 import { rmSync } from 'node:fs';
-import { ipcMain } from 'electron';
+import { ipcMain, type WebContents } from 'electron';
 import { DECLINED } from './handback';
+import { unreadableWords } from '../shared/settings';
 import { startingPageUrl } from './navigation';
 import type { Browser, BrowserDeps, Core } from './browser/core';
-import { SCREENS_URL } from './browser/core';
+import { isNotice, SCREENS_URL } from './browser/core';
 import { createShell } from './browser/shell';
 import { createState } from './browser/state';
 import { createLock } from './browser/lock';
@@ -24,6 +25,7 @@ import { createPointerMode } from './browser/pointer-mode';
 import { createKeys } from './browser/keys';
 import { createAway } from './browser/away';
 import { createPermissions } from './browser/permissions';
+import { createSiteAsks } from './browser/site-asks';
 import { createPrivacy } from './browser/privacy';
 import { createDownloads } from './browser/downloads';
 import { createLayerMessages } from './browser/layer-messages';
@@ -55,6 +57,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
   Object.assign(core, createKeys(core));
   Object.assign(core, createAway(core));
   Object.assign(core, createPermissions(core));
+  Object.assign(core, createSiteAsks(core));
   Object.assign(core, createPrivacy(core));
   Object.assign(core, createDownloads(core));
   Object.assign(core, createLayerMessages(core));
@@ -88,6 +91,19 @@ export function createBrowser(deps: BrowserDeps): Browser {
     ipcMain.off('longboard:chrome', core.onChrome);
     ipcMain.off('longboard:frame', core.onFrame);
   });
+
+  // Said once, on the first screen there is to say it on.
+  const unreadable = unreadableWords(core.unreadable);
+  if (unreadable) {
+    let said = false;
+    const say = (wc: WebContents): void => {
+      if (said || wc.isDestroyed() || wc !== core.active() || isNotice(wc.getURL())) return;
+      said = true;
+      core.notify(unreadable);
+    };
+    core.chrome.on('did-finish-load', () => say(core.chrome));
+    core.eachPage((wc) => wc.on('did-finish-load', () => say(wc)));
+  }
 
   core.restoreTabs();
   void core.chrome.loadURL(SCREENS_URL);

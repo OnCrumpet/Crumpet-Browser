@@ -165,6 +165,8 @@ export interface ChromeState {
     /** Kinds of access no site may ask for, and all the kinds there are with their words. */
     neverAsk: string[];
     askable: Array<{ name: string; words: string }>;
+    /** The sites that were given or refused something, and what, in words. */
+    sitesAnswered: Array<{ site: string; words: string }>;
     /** How many sites have settings of their own (answers, size, ad blocking). */
     sitesWithChoices: number;
     downloads: string;
@@ -230,7 +232,8 @@ export interface ChromeState {
     folders: {
       path: string;
       up: string | null;
-      inside: string[];
+      /** The folders in it, each with its full path: only the shell knows how this system writes one. */
+      inside: Array<{ name: string; path: string }>;
       places: Array<{ name: string; path: string }>;
     } | null;
   } | null;
@@ -260,7 +263,7 @@ export interface ChromeState {
     /** A file is about to be downloaded. */
     | { what: 'download'; site: string; name: string; size: string; folder: string }
     /** A profile someone gave the person, which nobody has reviewed: use it? */
-    | { what: 'profile'; name: string; version: string; hosts: string[] }
+    | { what: 'profile'; name: string; version: string; hosts: string[]; /** Sites beyond those named. */ more: number }
     /** An extension fetched from the store: switch it on? `can` is what it will be able to do. */
     | { what: 'extension'; name: string; version: string; can: string[]; cannot: string[] }
     /** Keep the password just typed for this site? */
@@ -280,6 +283,12 @@ export interface ChromeState {
     | { what: 'voiceModel'; size: string }
     /** The address being opened is on a list of harmful sites: open it anyway? */
     | { what: 'harmful'; site: string }
+    /** The page in front (`from`) wants to open another site by itself: open it? */
+    | { what: 'window'; site: string; from: string }
+    /** A site wants a certificate that says who the person is: which, if any? */
+    | { what: 'certificate'; site: string; choices: Array<{ name: string; issuer: string }> }
+    /** A site asks for a name and password and has no page for it. `secure`: they are sent privately. `again`: it did not take the last ones. */
+    | { what: 'login'; site: string; secure: boolean; again: boolean }
     | null;
 }
 
@@ -382,6 +391,8 @@ export type ChromeMessage =
   /** The list of sites where ad blocking starts off: add a typed site, or press an entry. */
   | { kind: 'startsOff'; op: 'add' | 'toggle'; domain: string }
   | { kind: 'settingsAction'; action: SettingsAction }
+  /** Forget what one site was given or refused, from the list in Settings. */
+  | { kind: 'forgetAnswers'; site: string }
   /** Tabs: open a new one, bring one in front, or close one. */
   | { kind: 'tab'; op: 'new' | 'private' | 'switch' | 'close' | 'reopen'; id?: string }
   /** A page kept on Home: open it, or take it off. */
@@ -425,8 +436,11 @@ export type ChromeMessage =
   /**
    * The answer to the question on screen. `remember` false is "not now": the question comes again another time.
    * `never` with a no to keeping a password: do not offer for this site again.
+   * `choice` is which of the things offered was chosen, where there are several.
    */
-  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean }
+  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean; choice?: number }
+  /** What was entered for a site that asks for a name and password without a page of its own. */
+  | { kind: 'login'; user: string; password: string }
   /** Fill the page's sign-in form with a saved sign-in. */
   | { kind: 'fillLogin'; user: string }
   /** From Settings: forget one saved sign-in, offer again at a site, or forget them all. */

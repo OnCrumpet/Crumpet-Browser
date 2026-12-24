@@ -176,6 +176,38 @@ export function looksLikeFilterList(text: string): boolean {
   });
 }
 
+/**
+ * List text with the reasons taken out. A line may say why a site is listed
+ * (`||site.example^$doc,reason=malicious`), for uBlock Origin to show; the
+ * engine used here does not know the word and leaves out the whole line. No
+ * other word it does not know is taken out: those narrow what a line is for.
+ */
+export function withoutReasons(text: string): string {
+  if (!text.includes('reason=')) return text;
+  return text.split('\n').map(withoutReason).join('\n');
+}
+function withoutReason(line: string): string {
+  // The options are what follows the last dollar sign.
+  const at = line.lastIndexOf('$');
+  if (at <= 0 || /^[!#]/.test(line)) return line;
+  const found = /^((?:.*?,)?)reason=(.*)$/i.exec(line.slice(at + 1).trimEnd());
+  if (!found) return line;
+  const [, before = '', rest = ''] = found;
+  // The reason is in quotes, or goes on to the next thing that looks like an option, or to the end of the line.
+  const said = /^(?:"[^"]*"|'[^']*')/.exec(rest)?.[0].length ?? rest.search(/,~?[a-z0-9_-]+(?:[=,]|$)/i);
+  const options = (before + (said < 0 ? '' : rest.slice(said).replace(/^,/, ''))).replace(/,$/, '');
+  return line.slice(0, at) + (options && `$${options}`);
+}
+
+/**
+ * The most of an address that is held against a list of patterns. What a
+ * pattern costs can grow with the cube of the address, and a page chooses how
+ * long its addresses are: without a limit one of them stops the browser. Measured
+ * 2026-12-24 with EasyList, for an address made to be slow: 22 ms at 2,048
+ * characters, 3 ms at 1,024.
+ */
+export const MATCHED_LENGTH = 1024;
+
 /** The addresses in config.json's "filterLists": https only, at most MAX_LISTS. Null when the value is not a usable list of addresses. */
 export function parseFilterLists(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
