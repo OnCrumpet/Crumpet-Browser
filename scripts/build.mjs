@@ -7,6 +7,8 @@ import { build } from 'esbuild';
 const common = {
   bundle: true,
   sourcemap: true,
+  // Less for a small TV box to read at each start. The maps beside the files, which are not packaged, lead back to the source.
+  minify: true,
   logLevel: 'info',
   target: 'es2022',
 };
@@ -20,6 +22,9 @@ await build({
   ...common,
   entryPoints: ['src/main/index.ts'],
   outfile: 'dist/main.js',
+  // An error is told in the terminal by its class's name. (Not for the preloads: they hand functions to a page's world as
+  // text, and this would put a helper into them that is not there.)
+  keepNames: true,
   platform: 'node',
   format: 'cjs',
   // The year this copy was built in, which Crumpet Browser states as its year to a site with an interface for TVs (main/useragent.ts).
@@ -49,7 +54,6 @@ for (const [entry, outfile] of [
 await build({
   ...common,
   sourcemap: false,
-  minify: true,
   entryPoints: ['src/phone/index.ts'],
   outfile: 'dist/phone.js',
   platform: 'browser',

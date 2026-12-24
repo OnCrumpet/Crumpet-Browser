@@ -37,7 +37,6 @@ import {
   installerArgs,
   type UpdateState,
 } from '../shared/update';
-import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
@@ -482,6 +481,8 @@ async function main(): Promise<void> {
       ) as unknown;
       const records = buildRecordsFor(answer, file.name, file.sha256);
       if (!records.length) throw new Error('GitHub has no build record for this file');
+      // Read only now: it is a large part of the program, and is wanted once in a while.
+      const { verify: verifyBuildRecord } = await import('sigstore');
       let why: unknown = null;
       for (const record of records) {
         try {

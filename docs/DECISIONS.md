@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: what is built is made smaller, and the build-record library is read when it is needed](#2026-12-24-what-is-built-is-made-smaller-and-the-build-record-library-is-read-when-it-is-needed)
 - [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
 - [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
@@ -123,6 +124,31 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: what is built is made smaller, and the build-record library is read when it is needed
+
+The program itself goes from 3.1 to 1.8 MB, the layer from 280 to 147 kB,
+Crumpet Browser's own screens from 338 to 188 kB. The engine's first reading of
+the program took 30 ms and not 42 on the machine it was measured on. What that
+is worth on a small TV box has not been measured.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- `minify` for every file `scripts/build.mjs` makes. Licence notes in the
+  libraries' own files are kept by the build tool, and `THIRD-PARTY-NOTICES.md` is
+  written as before. The source is what is in the repository; the maps are made
+  as before and, as before, not packaged.
+- In the program itself classes keep their names, since the build-record
+  library names its errors by them and the terminal shows them. Not in the preloads:
+  they hand functions to a page's world as text (the corrected answers about
+  sound and pictures), and the names would be kept by a helper that is not
+  there. A test makes those two functions small the same way and runs them alone.
+- `sigstore`, which checks a new version's build record, is read into memory only
+  when there is one to check. Checked with the made-smaller library: the real record of
+  0.5.3's AppImage holds, and is refused as 0.5.2's. (With the keys the library
+  carries; fetching the current ones was not possible there. The update inside the
+  app has not been tried with this change.)
+- The Android build is left as it was.
 
 ## 2026-12-24: the navigator reads less of the page, and how late that may make it
 
