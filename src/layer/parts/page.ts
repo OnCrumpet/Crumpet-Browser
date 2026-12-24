@@ -50,6 +50,8 @@ export interface PagePart {
   inPlayer: () => boolean;
   /** The picture of a player in a longer page while the highlight is on it (nothing else highlighted); null otherwise. */
   pictureStop: () => HTMLVideoElement | null;
+  /** True while the big video of a longer page plays with most of its picture on screen. */
+  playsInSight: () => boolean;
   /** Fills the screen with the picture of a player in a longer page: by the player's own full-screen button when it has one. */
   fillWithPicture: () => void;
   /** The pop-up or covering layer in front, when it is pinned to the screen and so does not move with the page. */
@@ -128,13 +130,32 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   };
   const pictureStop = (): HTMLVideoElement | null =>
     !nav.focused && playerInPage() && inPlayer() ? pageVideo(doc) : null;
+  const playsInSight = (): boolean => {
+    const v = playerInPage() ? pageVideo(doc) : null;
+    if (!v || v.paused || v.readyState === 0) return false;
+    const r = v.getBoundingClientRect();
+    return Math.min(r.bottom, view.innerHeight) - Math.max(r.top, 0) >= r.height / 2;
+  };
   // OK on the picture of a player in a longer page. The player's own button
   // when it has one, so the site lays its player out for the whole screen
   // as it does for a click; failing that, the player itself is asked to.
   // Either way it is the page's ordinary full screen, which Back leaves.
+  // A video the site started without sound gets its sound with that: the
+  // person has said this is what they watch. One that has been heard and was
+  // silenced since stays silent: that was the person, or their site's button.
+  const heard = new WeakSet<EventTarget>();
+  for (const type of ['playing', 'volumechange'])
+    doc.addEventListener(
+      type,
+      (e) => {
+        if (e.target instanceof HTMLMediaElement && !e.target.muted) heard.add(e.target);
+      },
+      true,
+    );
   const fillWithPicture = (): void => {
     const v = pageVideo(doc);
     if (!v) return;
+    if (v.muted && !heard.has(v)) v.muted = false;
     const holder = playerScope(v, playerRoots);
     const own = deepQueryAll(holder, 'button, [role="button"]').find(isFullScreenButton);
     if (own) press(own);
@@ -276,6 +297,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     mainVideo,
     inPlayer,
     pictureStop,
+    playsInSight,
     fillWithPicture,
     pinnedLayer,
     scope,

@@ -559,6 +559,79 @@ export default async function run() {
     },
   );
 
+  // Seen on a broadcaster's site (2026-12-24): the episode a person chose
+  // starts without sound, and OK on its picture did nothing.
+  await scenario('a player the site starts without sound', { url: `${site.origin}/mutedplayer.html` }, async (app) => {
+    const page = await app.page(site.origin);
+    const { evaluate, press, focused } = page;
+    const video = () => evaluate('[!!document.fullscreenElement, document.getElementById("v").muted]');
+    await until(
+      () => evaluate('document.getElementById("v").currentTime'),
+      (t) => t > 0.5,
+      50,
+    );
+    await press('Enter', 1500);
+    check('OK on the page just opened fills the screen with it and turns the sound on', await video(), [true, false]);
+    await page.evaluate('location.reload(); 0');
+    await until(
+      () => evaluate('document.getElementById("v").currentTime'),
+      (t) => t > 0.5 && t < 2,
+      50,
+    );
+    await press('ArrowDown', 900);
+    if ((await focused()) === 'start') await press('ArrowDown', 900);
+    check('down stops at the picture, which is still silent', [await focused(), await video()], [null, [false, true]]);
+    await press('Enter', 1500);
+    check('OK fills the screen and turns the sound on', await video(), [true, false]);
+    await press('Enter', 1200);
+    check("there OK is the player's: it pauses", await evaluate('document.getElementById("v").paused'), true);
+    await press('Escape', 1200);
+    await evaluate('document.getElementById("v").muted = true; 0');
+    await press('Enter', 1500);
+    check('silenced afterwards, it stays silent when it fills the screen again', await video(), [true, true]);
+  });
+  await scenario(
+    'a muted video that only dresses the page',
+    { url: `${site.origin}/mutedplayer.html?trailer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      await until(
+        () => evaluate('document.getElementById("v").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      for (let i = 0; i < 3 && (await focused()) !== 'more'; i++) await press('ArrowDown', 700);
+      check('is passed over by the arrows', await focused(), 'more');
+      check(
+        'and is left without sound',
+        await evaluate('[!!document.fullscreenElement, document.getElementById("v").muted]'),
+        [false, true],
+      );
+    },
+  );
+
+  await scenario(
+    'a clip in a feed that plays with its sound',
+    { url: `${site.origin}/mutedplayer.html?clip` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      const paused = () => evaluate('[document.getElementById("v").paused, location.hash]');
+      await until(
+        () => evaluate('document.getElementById("v").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      for (let i = 0; i < 3 && (await focused()) !== 'more'; i++) await press('ArrowDown', 700);
+      check('the arrows go on through the page', await focused(), 'more');
+      await press('MediaPlayPause', 700);
+      check('the pause key pauses it, and presses nothing on the page', await paused(), [true, '']);
+      await press('MediaPlayPause', 700);
+      check('and the next press plays it again', await paused(), [false, '']);
+    },
+  );
+
   // A made-up page shaped like a streaming site's channel page: the page
   // scrolls in a box, the player is a third of the window beside a chat, an
   // empty frame lies over the picture, and the player's controls, which fade
