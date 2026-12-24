@@ -519,6 +519,8 @@ export class SpatialNavigator {
     for (const el of this.hands) {
       if (!el.isConnected) {
         this.hands.delete(el);
+        // Put back by the page later (a list left and come back to), it is looked at again.
+        this.looked.delete(el);
         continue;
       }
       if (root !== this.doc && !deepContains(root as Element, el)) continue;
