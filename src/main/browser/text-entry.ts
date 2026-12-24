@@ -255,6 +255,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       if (core.win.isDestroyed()) return;
       if (e.kind === 'listening') core.notify('Listening. Speak now');
       else if (e.kind === 'working') core.notify('Working out what you said');
+      else if (e.kind === 'stopped') core.notify('Stopped listening');
       else if (e.kind === 'heard') {
         if (e.text) typeHeld(e.text, 'voice');
         else core.notify('Nothing could be made out');
