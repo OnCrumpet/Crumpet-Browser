@@ -695,9 +695,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   });
 
   const NOTICE_GAP_MS = 5000;
-  /** Returns true when `url` may load. A refusal is always logged and shown, never silent. */
-  const allowed = (url: string): boolean => {
-    const reason = mayLeadTo(core.page.getURL(), url) ? blockReason(url, core.navRules()) : 'not-web';
+  /** Returns true when `url` may load. A refusal is always logged and shown, never silent. `byRule`: an extension's rule sends the page there, not the page itself. */
+  const allowed = (url: string, byRule = false): boolean => {
+    const reason = byRule || mayLeadTo(core.page.getURL(), url) ? blockReason(url, core.navRules()) : 'not-web';
     if (!reason) return true;
     // A page can send its visitor on before it has finished arriving, and
     // after a refusal there the engine never says the page is ready. The
@@ -771,7 +771,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         keepFrameFrom(e, url);
         return;
       }
-      if (wc !== core.page || !allowed(url)) e.preventDefault();
+      if (wc !== core.page || !allowed(url, core.extensions.sentByRule(wc, url))) e.preventDefault();
       else byEntry(wc, e, url);
     }),
   );

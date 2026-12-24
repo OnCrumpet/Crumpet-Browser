@@ -255,7 +255,7 @@ export default async function run() {
       seed: (data) => {
         const to = join(data, 'Extensions', redirectId, '1.0.0_0');
         mkdirSync(to, { recursive: true });
-        for (const f of ['rules.json', 'stand-in.txt'])
+        for (const f of ['rules.json', 'stand-in.txt', 'instead.html'])
           copyFileSync(join(root, 'test/fixtures/extension-redirect', f), join(to, f));
         writeFileSync(
           join(to, 'manifest.json'),
@@ -292,6 +292,20 @@ export default async function run() {
           `fetch('/home.html').then((r) => r.status + ' ' + new URL(r.url).pathname, () => 'refused')`,
         ),
         '200 /home.html',
+      );
+      const own = `chrome-extension://${redirectId}/instead.html`;
+      await page.evaluate(`void (location.href = '/sent-by-the-site?to=${encodeURIComponent(own)}')`);
+      check(
+        "a site cannot send its visitor to the extension's page",
+        await app.view((u) => u.startsWith('chrome-extension://'), 20),
+        null,
+      );
+      await page.evaluate("void (location.href = '/page-kept-from-the-person')");
+      const instead = await app.view((u) => u.startsWith('chrome-extension://'), 30);
+      check(
+        'and a page its rule sends to one of its own opens that',
+        instead && [await instead.evaluate('location.href'), await instead.evaluate('document.title')],
+        [own, 'Instead of that page'],
       );
     },
   );

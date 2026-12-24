@@ -641,6 +641,7 @@ export class Extensions {
     method: string,
     from: { address: string | null; origin: string | null; id: number },
   ): boolean | { redirect: string } {
+    if (kind === 'mainFrame') this.pageSentTo.delete(tab);
     if (this.books.size === 0 || tab.session !== this.session) return false;
     const request: RuleRequest = {
       url,
@@ -675,7 +676,21 @@ export class Extensions {
     if (!redirect || this.redirected.has(from.id)) return false;
     this.redirected.add(from.id);
     if (this.redirected.size > 2000) this.redirected.delete(this.redirected.values().next().value ?? from.id);
+    if (kind === 'mainFrame') this.pageSentTo.set(tab, redirect);
     return { redirect };
+  }
+  /** Where a rule has just sent the page a tab was on its way to, until the tab goes there or anywhere else. */
+  private readonly pageSentTo = new WeakMap<Electron.WebContents, string>();
+  /**
+   * True when it is a rule that sends this tab's page to `url`, and not the
+   * website. A website may not lead to an extension's own page
+   * (navigation.ts, mayLeadTo); an extension's rule may, to one of its own,
+   * as those do that keep the person off a site. Asked once for each.
+   */
+  sentByRule(tab: Electron.WebContents, url: string): boolean {
+    const to = this.pageSentTo.get(tab);
+    this.pageSentTo.delete(tab);
+    return to !== undefined && URL.canParse(to) && new URL(to).href === url;
   }
   /** Requests a rule has sent elsewhere once already, by the engine's number for them. */
   private readonly redirected = new Set<number>();
