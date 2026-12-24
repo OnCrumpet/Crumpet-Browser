@@ -12,9 +12,13 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.faketouch" android:required="false" />
 
+    <!-- enableOnBackInvokedCallback: without it Android 13, 14 and 15 drop the
+         app's own answer to Back (MainActivity, backCallback) and close the
+         app. From 16 on it is the default. -->
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/icon"
         android:label="@string/name"
         android:supportsRtl="true"

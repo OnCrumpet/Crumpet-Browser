@@ -413,7 +413,10 @@ never signed in to Google; pictures in
 | YouTube video playing | not reached (search and results only) | - | - | - | - |
 
 **Found and fixed on the way:** Back closed the app on Android 13 and
-later (the system's own Back now goes to a callback); the on-screen
+later (the system's own Back now goes to a callback). **[Corrected
+2026-12-24: that held for Android 16 and 17, the two tried. On 13, 14 and
+15 Back still closed the app, since those versions drop the callback unless
+the manifest asks for it; it does since 2026-12-24.]** Also: the on-screen
 keyboard went away after one letter (text is now typed with insertText);
 the menu's address field emptied while typed in (the screens are drawn
 again only when they change); the emulators' graphics stalled for good
