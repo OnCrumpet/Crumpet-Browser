@@ -277,7 +277,7 @@ describe('small helpers', () => {
     expect(canvasOf(valid({ view: { canvas: '1280x720' } }))).toEqual({ width: 1280, height: 720 });
     expect(canvasOf(valid())).toBeNull();
     expect(canvasOf(null)).toBeNull();
-    expect(exportName(valid())).toBe('example-video.longboard-profile.json');
+    expect(exportName(valid())).toBe('example-video.crumpet-profile.json');
     expect(sourceLabel('catalogue')).toBe('reviewed');
   });
 });
@@ -462,8 +462,8 @@ describe('the profile store', () => {
 
   it('imports only files with the profile file name, asks before use, and remembers the answer', () => {
     const usb = join(dir, 'usb');
-    put(join(usb, 'given.longboard-profile.json'), base({ id: 'given' }));
-    put(join(usb, 'bad.longboard-profile.json'), base({ id: 'bad', scripts: [] }));
+    put(join(usb, 'given.crumpet-profile.json'), base({ id: 'given' }));
+    put(join(usb, 'bad.crumpet-profile.json'), base({ id: 'bad', scripts: [] }));
     put(join(usb, 'notes.json'), base({ id: 'not-a-profile-file' }));
     const store = new ProfileStore(folders(), () => undefined);
     expect(store.importFrom([usb, join(dir, 'missing')])).toEqual(['Example Video']);
@@ -482,16 +482,21 @@ describe('the profile store', () => {
       source: 'imported',
     });
     // Another file under the same name and version, saying something else, was not what was agreed to.
-    put(join(usb, 'given.longboard-profile.json'), base({ id: 'given', focus: { include: ['.something-else'] } }));
+    put(join(usb, 'given.crumpet-profile.json'), base({ id: 'given', focus: { include: ['.something-else'] } }));
     const again = new ProfileStore(folders(), () => undefined);
     again.importFrom([usb]);
     expect(again.choose('https://example.com/').kind).toBe('ask');
   });
 
+  it('still imports a file with the old name in it', () => {
+    put(join(dir, 'usb/given.longboard-profile.json'), base({ id: 'given' }));
+    expect(new ProfileStore(folders(), () => undefined).importFrom([join(dir, 'usb')])).toEqual(['Example Video']);
+  });
+
   it('exports a profile as one file that validates', () => {
     const store = new ProfileStore(folders(), () => undefined);
     const file = store.exportProfile(valid());
-    expect(file).toBe(join(dir, 'exports/example-video.longboard-profile.json'));
+    expect(file).toBe(join(dir, 'exports/example-video.crumpet-profile.json'));
     expect(validateProfile(JSON.parse(readFileSync(file!, 'utf8'))).problems).toEqual([]);
   });
 });

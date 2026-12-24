@@ -8,6 +8,7 @@ import { removableFolders } from '../../platform';
 import { appFor, appPartition } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { PRODUCT } from '../../shared/product';
+import { PROFILE_FILE } from '../../shared/profile';
 import type { Core } from './core';
 import { isNotice } from './core';
 
@@ -142,7 +143,7 @@ export function createMenu(core: Core): MenuPart {
         core.notify(
           taken.length
             ? `Imported: ${taken.join(', ')}. You will be asked before each is used.`
-            : 'No profile files (*.longboard-profile.json) were found',
+            : `No profile files (*${PROFILE_FILE}) were found`,
         );
         break;
       }

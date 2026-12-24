@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: profile files carry the new name](#2026-12-24-profile-files-carry-the-new-name)
 - [2026-12-24: the on-screen keyboard says its keys to a screen reader](#2026-12-24-the-on-screen-keyboard-says-its-keys-to-a-screen-reader)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
@@ -122,6 +123,16 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: profile files carry the new name
+
+The agent's choice (an assumption). A profile saved to a file is now named
+`*.crumpet-profile.json`. On 2026-12-10 `.longboard-profile.json` was kept as
+a name nobody sees; but it is seen: a notice says it when no file is found,
+and it is what stands on the stick. Files with the old name are still taken
+in. The other way does not work: a copy of 0.5.3 or older does not find a
+file saved by a newer one, unless it is renamed. The key inside the file
+(`"longboard": 1`) and the other names listed that day stay.
 
 ## 2026-12-24: the on-screen keyboard says its keys to a screen reader
 
@@ -1025,7 +1036,7 @@ taken over once at start (the agent's addition: it costs four lines and keeps th
 owner's own profile).
 
 Left as they were, being formats or names nobody sees and other files depend on: the
-profile format's key (`"longboard": 1`), `.longboard-profile.json`, the catalogue's
+profile format's key (`"longboard": 1`), `.longboard-profile.json` (changed on 2026-12-24), the catalogue's
 `longboard-index`, the `longboard:` scheme and message names inside the program, the
 `[longboard]` prefix in its log, and `LONGBOARD_APP` in the tests. Older entries of
 this file, STATUS and the release notes keep the name they were written under.
