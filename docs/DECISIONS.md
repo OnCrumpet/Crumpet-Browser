@@ -217,6 +217,10 @@ out.
 - "Cannot say" is an answer of its own, and the views then look for
   themselves as before: on Windows, where `/dev/input` is missing or cannot be
   read or watched, and once the folder is taken away while the browser runs.
+- Once the shell says the last controller has gone, the loop that reads them asks no
+  more, not even once: a question after the listener has been let go of sets the
+  engine reading again for as long as the page is in view (251 wake-ups a second
+  on the Lab VM, 17 with this).
 - Other things than controllers can have a `jsN` (some motion sensors do). The
   browser then does what it did before.
 - The Flatpak has `--device=all`, which carries the machine's own `/dev/input`

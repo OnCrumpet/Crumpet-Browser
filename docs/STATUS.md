@@ -65,10 +65,13 @@ source in six parts, 995 checks, none failed (skipped there: the desktop's media
 controls and the GNOME and KWallet keyrings). The ad blocking scenarios also
 against an unpacked Linux package, where the thread's file is inside the archive.
 
-- **Controllers:** an earlier form of this change, on an Ubuntu Lab VM with a
-  virtual controller: 13 wake-ups a second with none, read and moving the
-  highlight when plugged in while running, 13 again once taken out. This form
-  adds the frames in a page and "cannot say"; in the real app, with a stand-in for
+- **Controllers:** on an Ubuntu Lab VM with a virtual Xbox 360 controller, from
+  source, on a made-up page: 5 wake-ups a second with none; plugged in while
+  running, its cross, stick and A button moved the highlight and pressed what they
+  should (the first press only wakes it: the engine shows a page no controller
+  before one); 17 a second once unplugged; and working again when plugged back in.
+  That run found a fault, since put right: one more question after the controller
+  had gone kept the engine reading for good (251 a second). With a stand-in for
   `/dev/input` and no controller, a page and a frame in it asked the engine 0
   times in four seconds with no entry, once a second with one, 0 again without,
   and once a second after the folder was taken away.
@@ -77,8 +80,7 @@ against an unpacked Linux package, where the thread's file is inside the archive
 - **Build record:** the real record of 0.5.3's AppImage holds when checked with
   the made-smaller library.
 
-**Not verified:** this form with any controller that sends presses, virtual or
-real; a controller in the hand; a Nintendo controller; the Flatpak; a TV box, or
+**Not verified:** a controller in the hand; a Nintendo controller; the Flatpak; a TV box, or
 any machine slower than the test machines; Windows and ARM; real websites; a whole
 update from inside the app; the Android app with the changed navigator (its files
 are built by `npm run check`; the app was not run).

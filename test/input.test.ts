@@ -298,13 +298,14 @@ describe('a game controller that comes, goes and comes back while the browser ru
     w.frameNow();
     expect(done).toEqual(['select']);
 
-    // Taken out: read until the engine says so too, and then not asked about again.
+    // Taken out: not asked about once more, though the engine still has it. (One question
+    // after the listener has gone kept the engine reading for good: 251 wake-ups a second.)
     here = false;
     polling.again();
-    expect([w.reading(), w.hears('gamepadconnected')]).toEqual([true, false]);
-    w.plug(false);
-    w.frameNow();
     const before = w.asked();
+    w.frameNow();
+    expect([w.reading(), w.hears('gamepadconnected')]).toEqual([false, false]);
+    w.plug(false);
     w.look();
     w.fire('focus');
     w.frameNow();

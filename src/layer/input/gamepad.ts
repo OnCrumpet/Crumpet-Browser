@@ -208,7 +208,9 @@ export function startPolling(
   let reported = '';
   const tick = (): void => {
     if (stopped) return;
-    const pads = [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected);
+    // Not asked once the shell says the last one is gone: a single question more, after
+    // `listen` has let go, sets the engine reading again for as long as the page is in view.
+    const pads = mayBe() ? [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected) : [];
     if (pads.length === 0) {
       running = false;
       trackers.clear();
