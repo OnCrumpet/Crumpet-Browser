@@ -363,6 +363,22 @@ export function atDone(url: string, at: Addresses): boolean {
   }
 }
 
+/** Whether a page at this address has a sign-in's code: in the address itself, or in what it shows. */
+export function hasCode(url: string, at: Addresses): boolean {
+  return at.codeIn === 'answer' ? atDone(url, at) : signInCode(url, at) !== null;
+}
+
+/** Whether this is the page signing in starts at, whatever it was told to go on to. */
+export function atSignIn(url: string, at: Addresses): boolean {
+  try {
+    const u = new URL(url);
+    const start = new URL(at.signIn);
+    return u.origin === start.origin && u.pathname === start.pathname;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The one-time code in what Epic's "done" address answers; "nobody" when it
  * says that nobody is signed in; "unreadable" for anything else. [The form is

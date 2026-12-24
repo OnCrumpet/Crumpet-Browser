@@ -9,8 +9,10 @@ import {
   afterAnswer,
   askedMark,
   atDone,
+  atSignIn,
   HAND_BACK_WAIT_MS,
   handBackExpired,
+  hasCode,
   LEAVE_DELAY_MS,
   markAllowedIn,
   secondRequest,
@@ -20,6 +22,7 @@ import {
   signInCodeInAnswer,
   steamStorePage,
   steamWho,
+  type Addresses,
   type HandBack,
 } from '../handback';
 import { type Panel } from '../../shared/chrome';
@@ -57,6 +60,12 @@ export interface HandBackPart {
    * so the program that asked is in front again (afterAnswer in main/handback.ts).
    */
   backToAsker: (ask: HandBack) => void;
+  /**
+   * Whether a page at this address has the code of a sign-in that was asked for, now or
+   * earlier: a store that still knows the person makes a new one whenever its sign-in
+   * page is opened again.
+   */
+  showsCode: (url: string) => boolean;
 }
 
 export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'promptShownAt' | 'shownPanel'> {
@@ -131,12 +140,17 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
    */
   const lookForSignIn = async (wc: WebContents, url: string): Promise<void> => {
     const ask = core.wanted;
-    if (!ask || HAND_BACKS[ask.what].kind !== 'signIn' || !atDone(url, ask.at)) return;
+    if (!ask || HAND_BACKS[ask.what].kind !== 'signIn' || !atDone(url, ask.at)) {
+      // One that nobody waits for any more is not left on screen either.
+      const at = signedInAt.find((one) => hasCode(url, one));
+      if (at) void leave(at, wc);
+      return;
+    }
     const from = wc.session;
     const inAddress = signInCode(url, ask.at);
     if (ask.at.codeIn !== 'answer' && !inAddress) return;
     // First of all, and whatever else is going on: the page with the code is left.
-    const left = leave(ask, wc);
+    const left = leave(ask.at, wc);
     if (lookingFor.has(ask)) return;
     lookingFor.add(ask);
     try {
@@ -153,6 +167,9 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     }
   };
   const lookingFor = new WeakSet<HandBack>();
+  /** Where the sign-ins asked for so far are. */
+  const signedInAt: Addresses[] = [];
+  const showsCode = (url: string): boolean => signedInAt.some((at) => hasCode(url, at));
 
   /** Waits until the person can be asked; false once there is nothing to ask for any more. */
   const free = async (ask: HandBack): Promise<boolean> => {
@@ -165,21 +182,25 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
 
   /**
    * On to the site's front page, and the page with the code out of what Back goes
-   * through. Fulfilled when the front page is there.
+   * through, with those of signing in before it: they would lead straight to a new code.
+   * Fulfilled when the front page is there.
    */
-  const leave = (ask: HandBack, wc: WebContents): Promise<void> => {
+  const leave = (at: Addresses, wc: WebContents): Promise<void> => {
     const there = new Promise<void>((done) => {
       // (Not the promise of loadURL: that one fails with the page that is being left.)
       wc.once('did-navigate', () => {
         const history = wc.navigationHistory;
         const entries = history.getAllEntries();
+        const now = history.getActiveIndex();
+        const start = entries.findIndex((entry, i) => i < now && atSignIn(entry.url, at));
         for (let i = entries.length - 1; i >= 0; i -= 1) {
-          if (i !== history.getActiveIndex() && atDone(entries[i]?.url ?? '', ask.at)) history.removeEntryAtIndex(i);
+          const signingIn = start >= 0 && i >= start && i < now;
+          if (i !== now && (signingIn || hasCode(entries[i]?.url ?? '', at))) history.removeEntryAtIndex(i);
         }
         wc.once('did-finish-load', () => done());
       });
     });
-    void wc.loadURL(ask.at.home).catch(() => undefined);
+    void wc.loadURL(at.home).catch(() => undefined);
     return there;
   };
 
@@ -271,7 +292,7 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
   };
 
   const lookForHandBack = async (wc: WebContents, url: string): Promise<void> => {
-    if (core.wanted && HAND_BACKS[core.wanted.what].kind === 'signIn') {
+    if (showsCode(url) || (core.wanted && HAND_BACKS[core.wanted.what].kind === 'signIn')) {
       await lookForSignIn(wc, url);
       return;
     }
@@ -341,6 +362,7 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     if (held) expire(held);
     ask.askedAt = Date.now();
     core.wanted = ask;
+    if (HAND_BACKS[ask.what].kind === 'signIn' && !signedInAt.includes(ask.at)) signedInAt.push(ask.at);
     setTimeout(() => expire(ask), HAND_BACK_WAIT_MS).unref();
     // Said at once, beside where the answer will go: that this Crumpet Browser knows what
     // was asked for. A program asking an older one for something it does not know
@@ -365,5 +387,5 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       else core.win.minimize();
     }, LEAVE_DELAY_MS);
   };
-  return { dropQuestion, writeHandBack, handBack, backToAsker };
+  return { dropQuestion, writeHandBack, handBack, backToAsker, showsCode };
 }

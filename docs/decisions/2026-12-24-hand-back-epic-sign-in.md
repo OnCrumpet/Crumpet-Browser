@@ -24,7 +24,9 @@ agent's assumption**, and so are these:
   they are asked once they are back, over whatever page is then in front, within the
   same ten minutes. The code is fetched only then, so that it is a fresh one.
 - **The address a sign-in ends at is no page to come back to**: it is kept out of
-  History, and Back passes over it. This goes for GOG's too.
+  History, and Back passes over it and the sign-in pages before it, which would lead
+  to a new code. Reached again after the answer, or after the ten minutes, it is left
+  for the store's front page as before. This goes for GOG's too.
 - **The addresses** are the ones Epic's own launcher and Legendary use, with the
   id of Epic's launcher. Epic publishes no way for other launchers to do this, and
   it can change.
