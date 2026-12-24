@@ -41,7 +41,7 @@ import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
-import { dataFolder, osRelease } from '../platform';
+import { dataFolder, osRelease, ownAppImage } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
@@ -457,10 +457,13 @@ async function main(): Promise<void> {
 
   // New versions (shared/update.ts). `--updates=` points a scripted run at a release feed of its own.
   const feed = value('updates') ?? RELEASE_FEED;
-  const packaging = packagingOf(process.env, process.platform, {
-    program: process.execPath,
-    osRelease: osRelease(),
-  });
+  // Never one that another program named to everything it starts.
+  const appImage = ownAppImage(process.execPath);
+  const packaging = packagingOf(
+    { FLATPAK_ID: process.env['FLATPAK_ID'], APPIMAGE: appImage ?? undefined },
+    process.platform,
+    { program: process.execPath, osRelease: osRelease() },
+  );
   const updater = new Updater({
     current: app.getVersion(),
     feed,
@@ -469,9 +472,7 @@ async function main(): Promise<void> {
     folder: data,
     // An AppImage says where its file is. On Windows a copy the installer put
     // in place is updated by the next installer, kept here until it runs.
-    target:
-      process.env['APPIMAGE'] ||
-      (installedIn ? join(data, 'update', `Crumpet-Browser-Setup-${process.arch}.exe`) : null),
+    target: appImage ?? (installedIn ? join(data, 'update', `Crumpet-Browser-Setup-${process.arch}.exe`) : null),
     kind: installedIn ? 'installer' : 'appimage',
     installedIn,
     arch: process.arch,

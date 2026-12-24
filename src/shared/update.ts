@@ -193,14 +193,15 @@ export type Packaging = 'appimage' | 'flatpak' | 'windows' | 'system' | 'other';
 
 /**
  * From the environment the package starts the program with: Flatpak names
- * its app, an AppImage its own file. On Windows the installer and the zip
+ * its app, an AppImage its own file (checked to be this copy's by
+ * `ownAppImage`, src/platform). On Windows the installer and the zip
  * are told apart by whether the copy can install (its uninstaller is beside it).
  * `here` is the program's own file and the system's os-release: on Crumpet OS
  * the copy under /usr is part of the system's read-only image, which is
  * replaced whole; one the person added is not.
  */
 export function packagingOf(
-  env: { FLATPAK_ID?: string; APPIMAGE?: string },
+  env: { FLATPAK_ID?: string | undefined; APPIMAGE?: string | undefined },
   platform: string,
   here: { program: string; osRelease: string } = { program: '', osRelease: '' },
 ): Packaging {
