@@ -680,19 +680,6 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       });
     }),
   );
-  // Crumpet Browser's own screens are a page too. Without them there is no menu and no Home.
-  let screensGone = 0;
-  core.chrome.on('render-process-gone', (_e, details) => {
-    console.error(`[longboard] Crumpet Browser's own screens stopped: ${details.reason}`);
-    setImmediate(() => {
-      if (windowClosing || core.win.isDestroyed() || core.chrome.isDestroyed() || !core.chrome.isCrashed()) return;
-      // Not over and over, when they cannot run at all.
-      if (Date.now() - screensGone < 5000) return;
-      screensGone = Date.now();
-      void core.chrome.loadURL(SCREENS_URL).catch(() => undefined);
-      core.layout();
-    });
-  });
 
   const NOTICE_GAP_MS = 5000;
   /** Returns true when `url` may load. A refusal is always logged and shown, never silent. `byRule`: an extension's rule sends the page there, not the page itself. */
@@ -806,8 +793,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     // An icon it was drawing is not coming.
     for (const done of [...core.drawing.values()]) done(null);
     setTimeout(() => {
-      if (!core.win.isDestroyed() && !core.chrome.isDestroyed())
-        core.chrome.loadURL(SCREENS_URL).catch(() => undefined);
+      if (windowClosing || core.win.isDestroyed() || core.chrome.isDestroyed()) return;
+      // Once for each time they end: loaded again they would lose what the person has begun to type.
+      if (core.chrome.isCrashed()) core.chrome.loadURL(SCREENS_URL).catch(() => undefined);
     }, wait);
     core.chrome.once('dom-ready', () => core.layout());
   });

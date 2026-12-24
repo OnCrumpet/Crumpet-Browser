@@ -64,6 +64,12 @@ export default async function run() {
       (id) => id === 'go',
     );
     await before.press('ContextMenu', 500);
+    // Each time the screens are put there anew, by the engine's own word.
+    const loads = [];
+    before.cdp.listen((method, params) => {
+      if (method === 'Page.frameNavigated' && !params.frame.parentId) loads.push(params.frame.url);
+    });
+    await before.cdp.send('Page.enable');
     // Never answered: what would answer is what ends.
     before.cdp.send('Page.crash').catch(() => undefined);
     await until(
@@ -86,6 +92,8 @@ export default async function run() {
       ],
       [true, 'string'],
     );
+    // Loaded again, they would lose what the person has begun to type.
+    check('and they were loaded once, not twice', loads.length, 1);
     await chrome.press('Escape', 500);
     check(
       'and they take keys: Back closes the menu',
