@@ -33,6 +33,8 @@ export interface ShellPart {
   sitesFile: string;
   /** Makes the logger `readJson` is given for a file that cannot be read. */
   complain: (file: string) => (why: string) => void;
+  /** The person's own files that were there and could not be read, for the notice at start (shared/settings.ts). */
+  unreadable: string[];
   /** Sites opened lately, newest first, for Home. */
   recents: RecentSite[];
   /** Pages the person asked to keep on Home. */
@@ -91,14 +93,19 @@ export function createShell(
   const homeFile = join(dataDir, 'home.json');
   const sitesFile = join(dataDir, 'sites.json');
   const complain = (file: string) => (why: string) => console.error(`[longboard] ${file} could not be read: ${why}`);
-  const home = readJson(homeFile, complain('home.json'));
+  const unreadable = core.deps.configUnreadable ? ['config.json'] : [];
+  const lost = (file: string) => (why: string) => {
+    complain(file)(why);
+    unreadable.push(file);
+  };
+  const home = readJson(homeFile, lost('home.json'));
   core.recents = parseRecents(home);
   /** Pages the person asked to keep on Home. */
   core.saved = parseSaved(home);
-  const sites: Record<string, SiteSettings> = parseSites(readJson(sitesFile, complain('sites.json')));
+  const sites: Record<string, SiteSettings> = parseSites(readJson(sitesFile, lost('sites.json')));
   const appsFile = join(dataDir, 'apps.json');
   const iconsDir = join(dataDir, 'icons');
-  core.apps = parseApps(readJson(appsFile, complain('apps.json')));
+  core.apps = parseApps(readJson(appsFile, lost('apps.json')));
   const iconData = new Map<string, string | null>();
   const iconOf = (id: string): string | null => {
     if (!iconData.has(id)) {
@@ -233,6 +240,7 @@ export function createShell(
     homeFile,
     sitesFile,
     complain,
+    unreadable,
     sites,
     appsFile,
     iconsDir,

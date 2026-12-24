@@ -141,7 +141,9 @@ export function createState(
   /** History: the pages opened, newest first (shared/history.ts). */
   const historyFile = join(core.dataDir, 'history.json');
   core.visits = parseHistory(readJson(historyFile, core.complain('history.json')));
-  const saveHistory = (): void => writeJson(historyFile, { visits: core.visits });
+  const saveHistory = (): void => {
+    writeJson(historyFile, { visits: core.visits });
+  };
   /** The folder the folder chooser is looking in, while it is open. */
   core.pickAt = null;
   /** The action waiting for a button to be pressed for it, on the Settings screen. */

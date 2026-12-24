@@ -54,20 +54,28 @@ export interface TextEntryPart {
 export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   // Kept only when the person says so, encrypted by the system's keyring;
   // without a keyring nothing is kept. Never in a scripted run.
-  const passwords = new Passwords(join(core.dataDir, 'passwords.json'), {
-    // "basic_text" is Chromium's fallback when the system has no keyring: a fixed key, which keeps nothing safe.
-    available: async () =>
-      (process.platform !== 'linux' || !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend())) &&
-      (await safeStorage.isAsyncEncryptionAvailable()),
-    encrypt: async (text) => {
-      const secret = await safeStorage.encryptStringAsync(text);
-      // On Linux what the keyring protected starts "v11"; "v10" is the fixed key again, used when the keyring could not be reached after all.
-      if (process.platform === 'linux' && secret.subarray(0, 3).toString('latin1') === 'v10')
-        throw new Error('the keyring did not protect it');
-      return secret;
+  const passwords = new Passwords(
+    join(core.dataDir, 'passwords.json'),
+    {
+      // "basic_text" is Chromium's fallback when the system has no keyring: a fixed key, which keeps nothing safe.
+      available: async () =>
+        (process.platform !== 'linux' ||
+          !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend())) &&
+        (await safeStorage.isAsyncEncryptionAvailable()),
+      encrypt: async (text) => {
+        const secret = await safeStorage.encryptStringAsync(text);
+        // On Linux what the keyring protected starts "v11"; "v10" is the fixed key again, used when the keyring could not be reached after all.
+        if (process.platform === 'linux' && secret.subarray(0, 3).toString('latin1') === 'v10')
+          throw new Error('the keyring did not protect it');
+        return secret;
+      },
+      decrypt: async (secret) => (await safeStorage.decryptStringAsync(secret)).result,
     },
-    decrypt: async (secret) => (await safeStorage.decryptStringAsync(secret)).result,
-  });
+    (why) => {
+      core.complain('passwords.json')(why);
+      core.unreadable.push('passwords.json');
+    },
+  );
   // The screens are drawn again once the keyring has answered.
   void passwords.ready.then(() => setImmediate(() => !core.win.isDestroyed() && core.refreshChrome()));
   const loginsOn = (): boolean => core.config.passwords !== false && !core.options.automation && passwords.available();

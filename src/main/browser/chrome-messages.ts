@@ -373,22 +373,30 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         });
         break;
       }
-      case 'password':
+      case 'password': {
         if (core.panel !== 'settings') break;
-        if (msg.op === 'removeAll') core.passwords.removeAll();
+        let done = true;
+        if (msg.op === 'removeAll') done = core.passwords.removeAll();
         else if (msg.op === 'remove' && typeof msg.place === 'string' && typeof msg.user === 'string')
-          core.passwords.remove(msg.place, msg.user);
+          done = core.passwords.remove(msg.place, msg.user);
         else if (msg.op === 'offerAgain' && typeof msg.place === 'string')
-          core.passwords.setNever(
+          done = core.passwords.setNever(
             core.passwords.never().find((n) => n.replace(/^https?:\/\//, '') === msg.place) ?? msg.place,
             false,
           );
         core.layout();
+        if (!done) core.notify('That could not be written down. Is the disk full?');
         break;
+      }
       case 'answer':
         // "Never for this site", said to keeping a password.
-        if (msg.allow !== true && msg.never === true && core.pending?.what === 'password')
-          core.passwords.setNever(core.pending.place, true);
+        if (
+          msg.allow !== true &&
+          msg.never === true &&
+          core.pending?.what === 'password' &&
+          !core.passwords.setNever(core.pending.place, true)
+        )
+          core.notify('That could not be written down. Is the disk full?');
         // A yes in the first moments of a question is not counted: a page can
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;

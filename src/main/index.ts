@@ -134,13 +134,15 @@ interface Components {
 const components = (electron as unknown as { components?: Components }).components;
 
 /** Reads <user data>/config.json. A missing file is normal; a broken one is reported and ignored. */
-function loadConfig(): { config: UserConfig; raw: unknown } {
-  const raw = readJson(join(app.getPath('userData'), 'config.json'), (why) =>
-    console.error(`[longboard] config.json could not be read: ${why}`),
-  );
+function loadConfig(): { config: UserConfig; raw: unknown; broken: boolean } {
+  let broken = false;
+  const raw = readJson(join(app.getPath('userData'), 'config.json'), (why) => {
+    broken = true;
+    console.error(`[longboard] config.json could not be read: ${why}`);
+  });
   const { config, problems } = parseConfig(raw);
   for (const problem of problems) console.error(`[longboard] config.json: ${problem}`);
-  return { config, raw };
+  return { config, raw, broken };
 }
 
 /** The address to open at start: `--url=` or a bare address on the command line. Null shows Home. */
@@ -167,6 +169,7 @@ async function main(): Promise<void> {
   const loaded = loadConfig();
   const config = loaded.config;
   let rawConfig = loaded.raw;
+  let configBroken = loaded.broken;
   // The language sites are asked for, when the person chose one in Settings.
   // On Linux the browser takes its language from the environment, as every
   // program does, and reads it after this point; its own --lang switch is
@@ -417,10 +420,17 @@ async function main(): Promise<void> {
     return true;
   };
 
+  /** What a change on the Settings screen starts from. A file that could not be read at start is looked at again: it may have been mended meanwhile. */
+  const configNow = (): unknown => {
+    if (configBroken) rawConfig = readJson(join(data, 'config.json')) ?? rawConfig;
+    return rawConfig;
+  };
   /** Writes config.json after a change made on the Settings screen, and puts the change into effect. */
   const saveConfig = (next: Record<string, unknown>): void => {
     rawConfig = next;
-    writeJson(join(data, 'config.json'), next);
+    configBroken = false;
+    // One with a mistake in it is kept beside the new one: it is a file to edit by hand, and parts of it can be set nowhere else.
+    writeJson(join(data, 'config.json'), next, { irreplaceable: true });
     const parsed = parseConfig(next).config;
     // The same object the rest of the shell holds, so everything sees the change.
     for (const key of Object.keys(config) as (keyof UserConfig)[]) delete config[key];
@@ -538,6 +548,7 @@ async function main(): Promise<void> {
     playback: (playing, site) => media.playing(playing, site),
     options,
     config,
+    configUnreadable: loaded.broken,
     // Started to hand something back: its sign-in page is opened below, in place of any address.
     startUrl: startAsk ? null : startUrl(config),
     startApp: value('app') ?? null,
@@ -571,11 +582,11 @@ async function main(): Promise<void> {
     },
     settings: {
       set: (name, value) => {
-        const next = changeSetting(rawConfig, name, value);
+        const next = changeSetting(configNow(), name, value);
         if (next) saveConfig(next);
         return next !== null;
       },
-      reset: () => saveConfig(resetSettings(rawConfig)),
+      reset: () => saveConfig(resetSettings(configNow())),
       refreshCatalogue: () => fetchCatalogue(true),
       update: () => ({
         words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),

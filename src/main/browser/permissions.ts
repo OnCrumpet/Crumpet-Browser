@@ -159,7 +159,7 @@ export function createPermissions(core: Core): PermissionsPart {
             core.notify(
               kept
                 ? 'That password is kept. Settings, under Passwords, lists and removes them'
-                : 'That password could not be kept: the keyring did not take it',
+                : 'That password could not be kept: the keyring did not take it, or the disk is full',
             ),
           );
       return;
