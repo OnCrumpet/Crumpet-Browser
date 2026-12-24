@@ -8,6 +8,7 @@ import { app, type WebContents } from 'electron';
 import {
   afterAnswer,
   askedMark,
+  atDone,
   HAND_BACK_WAIT_MS,
   handBackExpired,
   LEAVE_DELAY_MS,
@@ -16,6 +17,7 @@ import {
   DECLINED,
   HAND_BACKS,
   signInCode,
+  signInCodeInAnswer,
   steamStorePage,
   steamWho,
   type HandBack,
@@ -117,12 +119,15 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
    * address with the one-time code, the code is taken from the address and
    * held, the page is sent on to the site's front page (so the address with
    * the code in it is not what stays on screen), and the person is asked.
-   * Nothing is written before the answer.
+   * Nothing is written before the answer. Where the code is in what that
+   * address answers instead (Epic), the address is asked once more, as this
+   * browser, and the site makes a new code: nothing is put into its page.
    */
-  const lookForSignIn = (wc: WebContents, url: string): void => {
+  const lookForSignIn = async (wc: WebContents, url: string): Promise<void> => {
     const ask = core.wanted;
     if (!ask || HAND_BACKS[ask.what].kind !== 'signIn' || core.pending || wc !== core.page || expire(ask)) return;
-    const code = signInCode(url, ask.at);
+    const code = ask.at.codeIn === 'answer' ? await codeAnswered(ask, wc, url) : signInCode(url, ask.at);
+    if (core.wanted !== ask || core.pending || wc !== core.page) return;
     if (!code || core.win.isDestroyed() || core.surface !== 'page') return;
     core.pending = { what: 'handBack', ask, steamid: '', from: wc.session, code };
     core.panel = 'prompt';
@@ -130,9 +135,42 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     void wc.loadURL(ask.at.home).catch(() => undefined);
   };
 
+  /** The code from what the "done" address answers, for a site that gives it there. */
+  const codeAnswered = async (ask: HandBack, wc: WebContents, url: string): Promise<string | null> => {
+    if (core.lookingForAccount || !atDone(url, ask.at)) return null;
+    core.lookingForAccount = true;
+    try {
+      const response = await wc.session.fetch(url, { credentials: 'include', cache: 'no-store' });
+      const said = response.ok ? signInCodeInAnswer(await response.text()) : 'unreadable';
+      if (typeof said === 'object') return said.code;
+      if (core.wanted !== ask) return null;
+      // Not signed in after all: back to where that is done.
+      if (said === 'nobody') void wc.loadURL(ask.at.signIn).catch(() => undefined);
+      else cannotTell(ask);
+    } catch {
+      if (core.wanted === ask) cannotTell(ask);
+    } finally {
+      core.lookingForAccount = false;
+    }
+    return null;
+  };
+
+  /**
+   * The site's page no longer says who is signed in the way known here. Nothing
+   * can be shared, and both the person and the program waiting are told so.
+   */
+  const cannotTell = (ask: HandBack): void => {
+    writeHandBack(ask, DECLINED);
+    core.notify(
+      l("{site}'s pages have changed and {app} can no longer tell who is signed in, so nothing was shared", {
+        site: HAND_BACKS[ask.what].site,
+      }),
+    );
+  };
+
   const lookForHandBack = async (wc: WebContents, url: string): Promise<void> => {
     if (core.wanted && HAND_BACKS[core.wanted.what].kind === 'signIn') {
-      lookForSignIn(wc, url);
+      await lookForSignIn(wc, url);
       return;
     }
     const ask = core.wanted;
@@ -148,14 +186,7 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       // Nobody yet: the person is still on their way through signing in.
       if (who === 'nobody') return;
       if (who === 'unreadable') {
-        // The site's page no longer says who is signed in the way known here.
-        // Nothing can be shared, and both the person and the program waiting are told so.
-        writeHandBack(ask, DECLINED);
-        core.notify(
-          l("{site}'s pages have changed and {app} can no longer tell who is signed in, so nothing was shared", {
-            site,
-          }),
-        );
+        cannotTell(ask);
         return;
       }
       if (core.pending || core.win.isDestroyed() || wc !== core.page || core.surface !== 'page') return;

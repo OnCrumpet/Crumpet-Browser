@@ -3,6 +3,7 @@ import {
   afterAnswer,
   askedMark,
   DECLINED,
+  EPIC,
   GOG,
   HAND_BACK_WAIT_MS,
   handBackExpired,
@@ -11,6 +12,8 @@ import {
   secondRequest,
   signInAnswer,
   signInCode,
+  signInCodeInAnswer,
+  atDone,
   standInAt,
   STEAM,
   steamAccount,
@@ -136,6 +139,34 @@ describe('a sign-in asked for by another program', () => {
     expect(signInCode('not an address', GOG)).toBeNull();
     // Steam's addresses have no such place: nothing there is ever taken for a code.
     expect(signInCode('https://store.steampowered.com/?code=Abc_123-xyz', STEAM)).toBeNull();
+  });
+
+  it("takes Epic's code from what its done address answers, never from an address", () => {
+    const ask = handBackFrom(['--hand-back=epic-sign-in', '--hand-back-to=/home/me/.cache/x/epic.json']);
+    expect(ask).toEqual({ what: 'epic-sign-in', to: '/home/me/.cache/x/epic.json', at: EPIC });
+    const done = 'https://www.epicgames.com/id/api/redirect?clientId=1&responseType=code';
+    expect(atDone(done, EPIC)).toBe(true);
+    expect(atDone('https://www.epicgames.com.example.org/id/api/redirect', EPIC)).toBe(false);
+    expect(
+      atDone('https://www.epicgames.com/id/login?redirectUrl=https://www.epicgames.com/id/api/redirect', EPIC),
+    ).toBe(false);
+    expect(signInCode(`${done}&code=0123456789abcdef0123456789abcdef`, EPIC)).toBeNull();
+    const code = '0123456789abcdef0123456789abcdef';
+    expect(signInCodeInAnswer(JSON.stringify({ redirectUrl: 'x', authorizationCode: code, sid: null }))).toEqual({
+      code,
+    });
+    expect(signInCodeInAnswer('{"redirectUrl":"x","authorizationCode":null,"sid":null}')).toBe('nobody');
+    for (const odd of ['<html>', 'null', '{}', '{"authorizationCode":"short"}', `{"authorizationCode":"${code}!"}`])
+      expect(signInCodeInAnswer(odd)).toBe('unreadable');
+  });
+
+  it('keeps where the code is on a stand-in in a scripted run', () => {
+    const ask = handBackFrom(
+      ['--hand-back=epic-sign-in', '--hand-back-to=/tmp/x/epic.json', '--hand-back-site=http://127.0.0.1:8080/answers'],
+      true,
+    );
+    expect(ask?.at.codeIn).toBe('answer');
+    expect(ask?.at.done).toBe('http://127.0.0.1:8080/answers/on_login_success');
   });
 
   it('writes the code and nothing else, and only a code that is one', () => {

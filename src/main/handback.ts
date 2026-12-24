@@ -26,6 +26,7 @@ import { msg } from '../shared/i18n';
 export const HAND_BACKS = {
   'steam-library': { kind: 'list', site: 'Steam', wants: msg('the list of games and tools you own on Steam') },
   'gog-sign-in': { kind: 'signIn', site: 'GOG', wants: msg('to be signed in to your GOG account') },
+  'epic-sign-in': { kind: 'signIn', site: 'Epic Games', wants: msg('to be signed in to your Epic Games account') },
 } as const;
 export type HandBackName = keyof typeof HAND_BACKS;
 
@@ -36,6 +37,8 @@ export interface Addresses {
   owned: string;
   /** For a sign-in: where the site sends the browser once the person has signed in, with the one-time code. */
   done?: string;
+  /** Where at that address the code is: in the address itself, or in the answer the address gives. */
+  codeIn?: 'address' | 'answer';
 }
 
 export interface HandBack {
@@ -144,6 +147,30 @@ export const GOG: Addresses = {
 };
 
 /**
+ * Epic's own addresses for signing a launcher in: its sign-in page, told to go
+ * on to the address that gives Epic's own launcher (the id is its) a one-time
+ * code. That address answers with one line of JSON, and the code is in it, not
+ * in the address. [The same two Crumpet Market uses in its own sign-in window.
+ * Epic's sign-in page was opened there on 2026-12-24. Nobody has signed in to a
+ * real account, here or there.]
+ */
+export const EPIC: Addresses = {
+  signIn:
+    'https://www.epicgames.com/id/login?redirectUrl=https%3A//www.epicgames.com/id/api/redirect%3FclientId%3D34a02cf8f4414e29b15921876da36f9a%26responseType%3Dcode',
+  home: 'https://store.epicgames.com/',
+  owned: '',
+  done: 'https://www.epicgames.com/id/api/redirect',
+  codeIn: 'answer',
+};
+
+/** Each request's own addresses. */
+const ADDRESSES: Record<HandBackName, Addresses> = {
+  'steam-library': STEAM,
+  'gog-sign-in': GOG,
+  'epic-sign-in': EPIC,
+};
+
+/**
  * The same three addresses on a stand-in for the site, for a scripted run:
  * only ever on this machine's own address, so the option cannot point the
  * question at another website. Null for anything else.
@@ -172,7 +199,9 @@ export function handBackFrom(args: readonly string[], automation = false): HandB
   const standIn = automation
     ? standInAt(args.find((a) => a.startsWith('--hand-back-site='))?.slice('--hand-back-site='.length))
     : null;
-  return { what: what as HandBackName, to, at: standIn ?? (what === 'gog-sign-in' ? GOG : STEAM) };
+  const own = ADDRESSES[what as HandBackName];
+  const at = standIn && own.codeIn ? { ...standIn, codeIn: own.codeIn } : (standIn ?? own);
+  return { what: what as HandBackName, to, at };
 }
 
 /** Whether this address is one of Steam's store pages past its sign-in page: the moment to look at who is signed in. */
@@ -250,15 +279,37 @@ export function steamAnswer(steamid: string, userdata: unknown): string | null {
  * that one, or sits on a host that begins like it, yields nothing.
  */
 export function signInCode(url: string, at: Addresses): string | null {
-  if (!at.done) return null;
+  if (at.codeIn === 'answer' || !atDone(url, at)) return null;
+  const code = new URL(url).searchParams.get('code') ?? '';
+  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
+}
+
+/** Whether this is the address a sign-in ends at: the same origin and the same path. */
+export function atDone(url: string, at: Addresses): boolean {
+  if (!at.done) return false;
   try {
     const u = new URL(url);
     const done = new URL(at.done);
-    if (u.origin !== done.origin || u.pathname !== done.pathname) return null;
-    const code = u.searchParams.get('code') ?? '';
-    return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
+    return u.origin === done.origin && u.pathname === done.pathname;
   } catch {
-    return null;
+    return false;
+  }
+}
+
+/**
+ * The one-time code in what Epic's "done" address answers; "nobody" when it
+ * says that nobody is signed in; "unreadable" for anything else. [The form is
+ * the one Legendary reads: `authorizationCode`, 32 hexadecimal digits, null
+ * when nobody is signed in. Seen by it, not here.]
+ */
+export function signInCodeInAnswer(body: string): { code: string } | 'nobody' | 'unreadable' {
+  try {
+    const said = JSON.parse(body) as { authorizationCode?: unknown } | null;
+    if (said?.authorizationCode === null) return 'nobody';
+    const code = said?.authorizationCode;
+    return typeof code === 'string' && /^[0-9a-f]{32}$/i.test(code) ? { code } : 'unreadable';
+  } catch {
+    return 'unreadable';
   }
 }
 

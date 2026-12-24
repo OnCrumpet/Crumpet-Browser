@@ -118,6 +118,21 @@ export default async function run() {
         ),
       '/codes/on_login_success': (_req, res) => html(res, '<h1 id="done">Signed in</h1>'),
       '/codes/': (_req, res) => html(res, '<h1 id="front">Front page of the second store</h1>'),
+      // A third, whose done address answers with the code instead of carrying it, and
+      // only to a browser that is signed in.
+      '/answers/login/': (_req, res) =>
+        html(
+          res,
+          '<h1>Sign in</h1><script>setTimeout(() => { document.cookie = "epic=me; path=/"; location.href = "/answers/on_login_success?responseType=code"; }, 2500);</script>',
+        ),
+      '/answers/on_login_success': (req, res) =>
+        res.writeHead(200, { 'content-type': 'application/json' }).end(
+          JSON.stringify({
+            redirectUrl: 'https://localhost/launcher',
+            authorizationCode: /epic=me/.test(req.headers.cookie ?? '') ? '0123456789abcdef0123456789abcdef' : null,
+          }),
+        ),
+      '/answers/': (_req, res) => html(res, '<h1 id="front">Front page of the third store</h1>'),
     });
     // The same store after it has changed how its front page says who is signed in.
     const changed = await serveFixtures({
@@ -396,6 +411,47 @@ export default async function run() {
         true,
       );
     });
+
+    const answeredFile = join(folder, 'answered.json');
+    await scenario(
+      'signing another program in to a store that answers with the code',
+      {
+        args: [
+          '--hand-back=epic-sign-in',
+          `--hand-back-to=${answeredFile}`,
+          `--hand-back-site=${store.origin}/answers`,
+        ],
+      },
+      async (app) => {
+        const chrome = await app.chrome();
+        check(
+          'once the store has signed the person in, they are asked',
+          await asksToSignIn(chrome),
+          'Sign that program in?',
+        );
+        const words = await chrome.evaluate(
+          '(document.getElementById("panel")?.ariaLabel ?? document.getElementById("panel")?.textContent)',
+        );
+        check('about that store', words.includes('to be signed in to your Epic Games account'), true);
+        check(
+          'the page with the code in it is not the one left on screen',
+          !!(await app.page(`${store.origin}/answers/`)),
+          true,
+        );
+        check('and nothing written before the answer', existsSync(answeredFile), false);
+        await sayYes(chrome, 300);
+        await until(
+          () => existsSync(answeredFile),
+          (there) => there,
+          60,
+        );
+        check(
+          'a yes writes the code, and nothing else',
+          existsSync(answeredFile) ? readFileSync(answeredFile, 'utf8') : null,
+          '{"code":"0123456789abcdef0123456789abcdef"}',
+        );
+      },
+    );
 
     const unsignedFile = join(folder, 'unsigned.json');
     await scenario('declining to sign another program in', { args: signIn(unsignedFile) }, async (app) => {
