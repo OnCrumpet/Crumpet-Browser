@@ -26,7 +26,7 @@ const PAID = msg('Subscription');
 
 const FREE = msg('Free');
 const STREAMING = '2026-12-23, the weekly streaming check';
-const REMOTE = '2026-12-24, twelve presses of a remote each (DECISIONS.md)';
+const REMOTE = '2026-12-24, twelve presses of a remote each (docs/decisions)';
 
 export const STARTERS: readonly Starter[] = [
   { url: 'https://www.youtube.com/', name: 'YouTube', line: FREE, seen: STREAMING },

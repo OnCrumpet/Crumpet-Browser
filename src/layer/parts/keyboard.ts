@@ -80,7 +80,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     const submit = l(oskSubmit);
     core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, submit, place);
     // The cursor stays in the field, so a screen reader hears nothing of the
-    // highlight unless it is told (DECISIONS.md, 2026-12-24).
+    // highlight unless it is told (docs/decisions, 2026-12-24).
     core.overlay.say(core.oskOpen ? oskSays(osk.key, osk.page, faceSaid, submit) : '');
     faceSaid = core.oskOpen ? osk.page : null;
   };

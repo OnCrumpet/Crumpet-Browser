@@ -1,6 +1,6 @@
 // From the Latin letters of a Chinese word's sound (pinyin) to the words that
 // are written for it. Pure; the word list is Android's own open-source one
-// (docs/DECISIONS.md, 2026-12-24) and is read by the shell (main/pinyin.ts).
+// (docs/decisions, 2026-12-24) and is read by the shell (main/pinyin.ts).
 
 /** Letters to their words, best first: "beijing" to "53177 北京 背景". The number is how common the first is. */
 export type PinyinList = ReadonlyMap<string, string>;
