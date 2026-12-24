@@ -53,6 +53,36 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-24: less work for the machine (not released)
+
+Four changes, each with its reasons and figures in DECISIONS, 2026-12-24: game
+controllers are asked about only while one is plugged in (Linux), the navigator
+reads less of the page, the built files are smaller, and filter lists are read
+on a thread of their own.
+
+**Verified:** `npm run check` (1027 unit tests) and the end-to-end suite from
+source in six parts, 995 checks, none failed (skipped there: the desktop's media
+controls and the GNOME and KWallet keyrings). The ad blocking scenarios also
+against an unpacked Linux package, where the thread's file is inside the archive.
+
+- **Controllers:** an earlier form of this change, on an Ubuntu Lab VM with a
+  virtual controller: 13 wake-ups a second with none, read and moving the
+  highlight when plugged in while running, 13 again once taken out. This form
+  adds the frames in a page and "cannot say"; in the real app, with a stand-in for
+  `/dev/input` and no controller, a page and a frame in it asked the engine 0
+  times in four seconds with no entry, once a second with one, 0 again without,
+  and once a second after the folder was taken away.
+- **Navigator:** at rest on a made-up page of 3,000 cards, 0.49 % of the page's
+  main thread and 0.84 to 0.89 % before.
+- **Build record:** the real record of 0.5.3's AppImage holds when checked with
+  the made-smaller library.
+
+**Not verified:** this form with any controller that sends presses, virtual or
+real; a controller in the hand; a Nintendo controller; the Flatpak; a TV box, or
+any machine slower than the test machines; Windows and ARM; real websites; a whole
+update from inside the app; the Android app with the changed navigator (its files
+are built by `npm run check`; the app was not run).
+
 ## 2026-12-23: 0.5.3 made ready
 
 What is in it is in `RELEASE-NOTES.md`; the entries below say what each part
