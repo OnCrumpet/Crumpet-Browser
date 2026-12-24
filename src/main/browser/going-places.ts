@@ -24,9 +24,10 @@ import { readJson, writeJson } from '../store';
 import { MENU_TIP } from '../../shared/about';
 import { addVisit, titleVisit } from '../../shared/history';
 import { wantsTv } from '../../shared/profile';
+import { PRODUCT } from '../../shared/product';
 import { keepsTabs, parseTabs, tabForApp, tabsToKeep, type KeptTab } from '../../shared/tabs';
 import type { Core } from './core';
-import { isNotice } from './core';
+import { isNotice, SCREENS_URL } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface GoingPlacesPart {
@@ -666,6 +667,28 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   core.chrome.setWindowOpenHandler(() => ({ action: 'deny' }));
   core.chrome.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   core.chrome.session.setPermissionCheckHandler(() => false);
+  // Their process can die like any other: a fault of its own, or a machine
+  // out of memory. Without it there is no menu, no Home and no question, and
+  // with a remote no way even to quit. So they are loaded again. What they
+  // show is the shell's to know: they come back where they were, a PIN still
+  // asked for among it.
+  const deaths: number[] = [];
+  core.chrome.on('render-process-gone', (_e, { reason }) => {
+    if (core.win.isDestroyed()) return;
+    const now = Date.now();
+    deaths.push(now);
+    // Dying again and again, they are given longer each time, so as not to keep the machine busy with it.
+    const lately = deaths.filter((at) => now - at < 60_000).length;
+    const wait = Math.min(30_000, 200 * 2 ** (lately - 1));
+    console.error(`[longboard] the process of ${PRODUCT.name}'s own screens ended (${reason}); loading them again`);
+    // An icon it was drawing is not coming.
+    for (const done of [...core.drawing.values()]) done(null);
+    setTimeout(() => {
+      if (!core.win.isDestroyed() && !core.chrome.isDestroyed())
+        core.chrome.loadURL(SCREENS_URL).catch(() => undefined);
+    }, wait);
+    core.chrome.once('dom-ready', () => core.layout());
+  });
 
   core.win.on('resize', () => {
     core.applyZoom();
