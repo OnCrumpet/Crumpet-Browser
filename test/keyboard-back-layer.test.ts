@@ -2,7 +2,7 @@
 // Back with the on-screen keyboard up, in the layer that drives websites and
 // Crumpet Browser's own screens: it puts the keyboard away and does nothing
 // else, whatever else is open and whoever asked for Back.
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeMessage, LayerOptions } from '../src/shared/actions';
 import { startLayer } from '../src/layer/index';
 import { genericRules } from '../src/layer/profile/rules';
@@ -27,6 +27,14 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
   // No game controller.
   Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
+});
+// The layer looks at the page every so often for as long as it is there. On the real
+// clock it went on looking after the last test, when the made-up page was already gone.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** A layer on a page made of `html`; `hooks` as one of Crumpet Browser's own screens has them. */

@@ -12,6 +12,10 @@ export default async function run() {
       await app.chrome();
       const { pid } = app.child;
       const left = new Promise((done) => app.child.on('exit', (code, signal) => done(signal ?? code)));
+      // Held for a moment, so that the others are always gone before it hears of anything, and
+      // none is started in place of one that ended. On a slow machine that happened by itself,
+      // and it crashed.
+      process.kill(pid, 'SIGSTOP');
       const pids = [pid];
       for (let i = 0; i < pids.length; i++) {
         try {
@@ -26,11 +30,25 @@ export default async function run() {
         }
       }
       check('there are more processes than the first', pids.length > 2, true);
-      // Held for a moment, so that the others are always gone before it hears of anything. On a
-      // slow machine that happened by itself, and it crashed.
-      process.kill(pid, 'SIGSTOP');
-      for (const each of pids) process.kill(each, 'SIGTERM');
-      await sleep(500);
+      for (const each of pids) {
+        try {
+          process.kill(each, 'SIGTERM');
+        } catch (e) {
+          // One that has ended since it was listed. Gone is what is wanted here.
+          if (e.code !== 'ESRCH') throw e;
+        }
+      }
+      /** Whether a process has ended; one whose end the held browser has yet to be told of (Z) has. */
+      const ended = (each) => {
+        try {
+          return /^State:\s+[ZX]/m.test(readFileSync(`/proc/${each}/status`, 'utf8'));
+        } catch {
+          return true;
+        }
+      };
+      const others = () => pids.slice(1).every(ended);
+      for (let i = 0; i < 100 && !others(); i++) await sleep(100);
+      check('the others have all ended while it was held', others(), true);
       process.kill(pid, 'SIGCONT');
       check('it closes as it should, and does not crash', await Promise.race([left, sleep(8000)]), 0);
     });
