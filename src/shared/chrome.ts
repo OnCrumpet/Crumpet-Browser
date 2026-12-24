@@ -468,9 +468,10 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
  * hundredth of the window's shorter side. Beside a website the view is as
  * high as the window and only `share` of its width, so its own shorter side
  * says nothing: words there were two thirds of the size they have over Home.
+ * Never less than `--u-least`, which chrome.html sets for a screen that is touched.
  */
 export function sizeUnit(strip: boolean, share: number): string {
-  return strip ? `min(1vh, ${Math.round(1e4 / share) / 1e4}vw)` : '1vmin';
+  return `max(var(--u-least, 0px), ${strip ? `min(1vh, ${Math.round(1e4 / share) / 1e4}vw)` : '1vmin'})`;
 }
 
 /** True when the shell drawing these screens carries out this menu entry. */

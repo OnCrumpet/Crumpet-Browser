@@ -22,6 +22,10 @@ describe('sizes on Crumpet Browser’s own screens', () => {
       expect(strip).toBeCloseTo(home, 2);
     }
   });
+  it('are never less than a touched screen needs', () => {
+    expect(sizeUnit(false, 1)).toBe('max(var(--u-least, 0px), 1vmin)');
+    expect(sizeUnit(true, PANEL_WIDTH)).toMatch(/^max\(var\(--u-least, 0px\), min\(/);
+  });
   it('and in a panel that has the whole of an upright phone', () => {
     expect(pixels(sizeUnit(true, 1), 400, 900)).toBe(pixels(sizeUnit(false, 1), 400, 900));
   });

@@ -224,6 +224,16 @@
     .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #top { flex-wrap: wrap; }
   }
+  /* A screen that is touched is held in the hand, where a share of its size is too small: body words of 16 pixels at least, and 48 for what a finger has to hit. */
+  @media (any-pointer: coarse) {
+    :root { --u-least: 5.52px; }
+    button, #panel button, #panel input, #suggestions button { min-height: 48px; }
+  }
+  @media (any-pointer: coarse) and (orientation: portrait) {
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #home-menu { margin-left: 0; }
+    #panel dl { grid-template-columns: 1fr 1fr; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
