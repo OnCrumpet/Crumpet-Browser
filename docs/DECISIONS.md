@@ -11,6 +11,7 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-12-24: what is built is made smaller, and the build-record library is read when it is needed](#2026-12-24-what-is-built-is-made-smaller-and-the-build-record-library-is-read-when-it-is-needed)
 - [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
 - [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
+- [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -228,6 +229,23 @@ out.
   from inside the sandbox has not been tried.
 - A website that asks about controllers itself still sets the engine's reading
   going. That is the site's.
+
+## 2026-12-24: ended together with all its processes, it closes instead of crashing
+
+A service manager ends a program by sending SIGTERM to all of its processes
+at once (systemd's `KillMode=control-group`, its default). On an emulated ARM phone Crumpet
+Browser 0.5.3 crashed then, with SIGTRAP. The addresses in the stack lead to
+the engine's "GPU process isn't usable. Goodbye.". It is not about ARM: the
+Intel/AMD release does the same when its other processes are gone before it
+has closed. The process that starts the others is gone too, so the graphics
+process fails to start three times, and the engine takes that for a machine
+that can show nothing.
+
+- **Chosen** (the agent's choice): when one of its processes was ended by
+  SIGTERM, Crumpet Browser sets the engine's own switch
+  `disable-gpu-process-crash-limit`, which it reads at each such failure.
+- **Not set from the start:** the same limit is what changes a machine with
+  a failing graphics driver to software drawing.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 

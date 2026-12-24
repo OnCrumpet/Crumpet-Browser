@@ -85,6 +85,14 @@ any machine slower than the test machines; Windows and ARM; real websites; a who
 update from inside the app; the Android app with the changed navigator (its files
 are built by `npm run check`; the app was not run).
 
+## 2026-12-24: no crash when all processes are ended at once (not released)
+
+- **Fixed:** see DECISIONS of the same day. A new end-to-end scenario ("every
+  process ended at once") fails on the released 0.5.3 and passes with the
+  change, seven times of seven, on Linux on an Intel/AMD machine.
+- **Unverified:** the change on ARM, where the crash was first seen, and at the end of a real
+  desktop session.
+
 ## 2026-12-23: 0.5.3 made ready
 
 What is in it is in `RELEASE-NOTES.md`; the entries below say what each part

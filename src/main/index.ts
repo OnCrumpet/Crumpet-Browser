@@ -3,7 +3,7 @@
 // `createBrowser` (browser.ts), which builds the window from the parts in
 // browser/ (ARCHITECTURE.md section 2.1).
 import { existsSync, readlinkSync, renameSync, rmSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { constants, hostname } from 'node:os';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import * as electron from 'electron';
@@ -675,6 +675,17 @@ async function main(): Promise<void> {
     void Promise.race([browser.clearSiteData(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
   });
   app.on('window-all-closed', () => app.quit());
+  // A service manager ends every process of a program at once. The engine
+  // then can't start its graphics process again, and takes that for a machine
+  // that can show nothing: it stops with "GPU process isn't usable. Goodbye."
+  // before the browser has closed. This switch, read at each such failure,
+  // tells it to go on. Only then: it also ends the change to software drawing
+  // on a machine whose graphics driver keeps failing.
+  app.on('child-process-gone', (_event, { reason, exitCode }) => {
+    if (reason === 'killed' && exitCode === constants.signals.SIGTERM) {
+      app.commandLine.appendSwitch('disable-gpu-process-crash-limit');
+    }
+  });
   // Asked to end (SIGTERM: a session ending, a service manager, kill): it
   // closes as Quit does, and if that has not finished in a few seconds it
   // ends anyway. A copy in a Flatpak was seen to start closing and hang
