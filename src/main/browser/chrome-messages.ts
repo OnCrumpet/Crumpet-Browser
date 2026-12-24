@@ -5,7 +5,7 @@ import { accessSync, constants as fsConstants, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJson } from '../store';
 import { app, ipcMain } from 'electron';
-import { loginPlace } from '../../shared/passwords';
+import { offeredAt } from '../../shared/passwords';
 import { searchUrl, siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from '../../shared/chrome';
 import { removeRecent, removeSaved } from '../../shared/home';
@@ -219,6 +219,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         break;
       case 'folder':
         if (core.panel !== 'settings') break;
+        if (core.pickAt === null && msg.path !== null) core.lookForDrives();
         if (msg.path === null) core.pickAt = null;
         else if (core.isFolder(msg.path)) core.pickAt = msg.path;
         // The chooser opens on the folder in use; when that is not there yet, on the home folder.
@@ -359,36 +360,46 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         break;
       case 'fillLogin': {
-        const at = core.surface === 'page' ? core.page.getURL() : '';
         const user = msg.user;
         const to = core.page;
-        if (!core.loginsOn() || typeof user !== 'string' || core.loginForms.get(to) !== at) break;
+        const offered = (): string | null => offeredAt(core.loginForms.get(to), to.getURL());
+        const place = core.surface === 'page' ? offered() : null;
+        if (!core.loginsOn() || typeof user !== 'string' || !place) break;
         core.panel = null;
         core.layout();
-        void core.passwords.reveal(loginPlace(at), user).then((password) => {
-          // Only into the page it was asked for, if that page is still the one there.
-          if (password === null || to.isDestroyed() || to.getURL() !== at) return;
-          to.send('longboard:fill', { user, password });
+        void core.passwords.reveal(place, user).then((password) => {
+          // Only into the site it was asked for, while a page of it with a form is still the one there.
+          if (password === null || to.isDestroyed() || offered() !== place) return;
           core.notify("Filled in. Press the site's own button to sign in");
+          // After those words: the page says so in their place when its form has gone meanwhile.
+          to.send('longboard:fill', { user, password, place });
         });
         break;
       }
-      case 'password':
+      case 'password': {
         if (core.panel !== 'settings') break;
-        if (msg.op === 'removeAll') core.passwords.removeAll();
+        let done = true;
+        if (msg.op === 'removeAll') done = core.passwords.removeAll();
         else if (msg.op === 'remove' && typeof msg.place === 'string' && typeof msg.user === 'string')
-          core.passwords.remove(msg.place, msg.user);
+          done = core.passwords.remove(msg.place, msg.user);
         else if (msg.op === 'offerAgain' && typeof msg.place === 'string')
-          core.passwords.setNever(
+          done = core.passwords.setNever(
             core.passwords.never().find((n) => n.replace(/^https?:\/\//, '') === msg.place) ?? msg.place,
             false,
           );
         core.layout();
+        if (!done) core.notify('That could not be written down. Is the disk full?');
         break;
+      }
       case 'answer':
         // "Never for this site", said to keeping a password.
-        if (msg.allow !== true && msg.never === true && core.pending?.what === 'password')
-          core.passwords.setNever(core.pending.place, true);
+        if (
+          msg.allow !== true &&
+          msg.never === true &&
+          core.pending?.what === 'password' &&
+          !core.passwords.setNever(core.pending.place, true)
+        )
+          core.notify('That could not be written down. Is the disk full?');
         // A yes in the first moments of a question is not counted: a page can
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;

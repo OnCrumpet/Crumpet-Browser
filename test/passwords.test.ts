@@ -5,6 +5,7 @@ import {
   emptyVault,
   listLogins,
   loginPlace,
+  offeredAt,
   parseVault,
   removeLogin,
   setNever,
@@ -33,6 +34,19 @@ describe('where a sign-in belongs', () => {
   it('does not treat a name that ends the same as the same place', () => {
     expect(loginPlace('https://a.example.evil.test/')).not.toBe(loginPlace('https://a.example/'));
     expect(loginPlace('https://sub.a.example/')).not.toBe(loginPlace('https://a.example/'));
+  });
+});
+
+describe('where a kept sign-in is offered', () => {
+  const form = loginPlace('https://a.example/')!;
+  it('is the page its form was seen on, also after the site changed the address without loading a page', () => {
+    expect(offeredAt(form, 'https://a.example/')).toBe('https://a.example');
+    expect(offeredAt(form, 'https://a.example/login?next=/x#form')).toBe('https://a.example');
+  });
+  it('is nowhere else, and nowhere when no form was seen', () => {
+    for (const url of ['https://b.example/', 'http://a.example/', 'https://a.example:8443/', ''])
+      expect(offeredAt(form, url)).toBeNull();
+    expect(offeredAt(undefined, 'https://a.example/')).toBeNull();
   });
 });
 
@@ -144,7 +158,7 @@ describe('offering to keep a password', () => {
   });
 });
 
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Passwords, type Keyring } from '../src/main/passwords';
@@ -193,5 +207,32 @@ describe('the saved sign-ins on disk', () => {
     p.setNever('https://n.example', true);
     p.removeAll();
     expect([p.list(), p.never()]).toEqual([[], []]);
+  });
+  it('keeps what was there when the file cannot be written, and says so', async () => {
+    const at = file();
+    const p = new Passwords(at, keyring());
+    await p.save(place, 'one', 'x', 1);
+    // Something in the way of the temporary file stands for a full disk.
+    mkdirSync(`${at}.tmp`);
+    expect([await p.save(place, 'two', 'y', 2), p.remove(place, 'one'), p.setNever(place, true)]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(p.users(place)).toEqual(['one']);
+    expect(new Passwords(at, keyring()).users(place)).toEqual(['one']);
+    if (existsSync(`${at}.tmp`)) rmdirSync(`${at}.tmp`);
+    expect(await p.save(place, 'two', 'y', 2)).toBe(true);
+  });
+  it('is kept beside the new file when it cannot be read, until everything is removed', async () => {
+    const at = file();
+    writeFileSync(at, '{ "sites": { "https://a.ex');
+    const problems: string[] = [];
+    const p = new Passwords(at, keyring(), (why) => problems.push(why));
+    expect(problems).toHaveLength(1);
+    await p.save(place, 'one', 'x', 1);
+    expect(readFileSync(`${at}.broken`, 'utf8')).toBe('{ "sites": { "https://a.ex');
+    p.removeAll();
+    expect(existsSync(`${at}.broken`)).toBe(false);
   });
 });

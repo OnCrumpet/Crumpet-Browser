@@ -2,31 +2,40 @@
 // itself and says how what is sent is sealed). This is its script, served
 // by Crumpet Browser from this machine. It runs in the phone's own browser and has
 // nothing to do with Crumpet Browser's own screens.
-import { sealPhoneMessage, type PhoneKey, type PhoneMessage } from '../shared/phone';
+import { InTurn, newPhoneId, sealPhoneMessage, type PhoneKey, type PhoneMessage } from '../shared/phone';
 
 const key = location.hash.slice(1);
 const state = document.getElementById('state') as HTMLElement;
 const field = document.getElementById('text') as HTMLTextAreaElement;
-// A number that only goes up, across reloads too.
+// A number that only goes up, across reloads too, and whose it is: another phone may be in use beside this one.
 let n = Date.now() * 1000;
+const phone = newPhoneId();
+const turns = new InTurn();
+/** How long the TV is given to answer. What waits behind a message that is never answered waits as long. */
+const ANSWER_MS = 6000;
 
 const say = (text: string, bad = false): void => {
   state.textContent = text;
   state.className = bad ? 'bad' : '';
 };
 
-async function send(message: PhoneMessage): Promise<boolean> {
-  const sealed = sealPhoneMessage(key, ++n, message);
+const send = (message: PhoneMessage): Promise<boolean> => turns.run(() => sendNow(message));
+
+async function sendNow(message: PhoneMessage): Promise<boolean> {
+  const sealed = sealPhoneMessage(key, ++n, message, phone);
   if (!sealed) {
     say('This address has no key. Scan the code on the TV again.', true);
     return false;
   }
+  const stop = new AbortController();
+  const timer = window.setTimeout(() => stop.abort(), ANSWER_MS);
   try {
     const answer = await fetch('/send', {
       method: 'POST',
       body: sealed,
       headers: { 'content-type': 'text/plain' },
       cache: 'no-store',
+      signal: stop.signal,
     });
     if (answer.status === 204) {
       say('Connected to the TV');
@@ -38,6 +47,8 @@ async function send(message: PhoneMessage): Promise<boolean> {
     );
   } catch {
     say('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?', true);
+  } finally {
+    window.clearTimeout(timer);
   }
   return false;
 }

@@ -40,7 +40,7 @@ import {
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
-import { dataFolder, osRelease } from '../platform';
+import { dataFolder, osRelease, ownAppImage } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
 import { handBackFrom } from './handback';
@@ -142,13 +142,15 @@ interface Components {
 const components = (electron as unknown as { components?: Components }).components;
 
 /** Reads <user data>/config.json. A missing file is normal; a broken one is reported and ignored. */
-function loadConfig(): { config: UserConfig; raw: unknown } {
-  const raw = readJson(join(app.getPath('userData'), 'config.json'), (why) =>
-    console.error(`[longboard] config.json could not be read: ${why}`),
-  );
+function loadConfig(): { config: UserConfig; raw: unknown; broken: boolean } {
+  let broken = false;
+  const raw = readJson(join(app.getPath('userData'), 'config.json'), (why) => {
+    broken = true;
+    console.error(`[longboard] config.json could not be read: ${why}`);
+  });
   const { config, problems } = parseConfig(raw);
   for (const problem of problems) console.error(`[longboard] config.json: ${problem}`);
-  return { config, raw };
+  return { config, raw, broken };
 }
 
 /** The address to open at start: `--url=` or a bare address on the command line. Null shows Home. */
@@ -175,6 +177,7 @@ async function main(): Promise<void> {
   const loaded = loadConfig();
   const config = loaded.config;
   let rawConfig = loaded.raw;
+  let configBroken = loaded.broken;
   // The language sites are asked for, when the person chose one in Settings.
   // On Linux the browser takes its language from the environment, as every
   // program does, and reads it after this point; its own --lang switch is
@@ -425,10 +428,17 @@ async function main(): Promise<void> {
     return true;
   };
 
+  /** What a change on the Settings screen starts from. A file that could not be read at start is looked at again: it may have been mended meanwhile. */
+  const configNow = (): unknown => {
+    if (configBroken) rawConfig = readJson(join(data, 'config.json')) ?? rawConfig;
+    return rawConfig;
+  };
   /** Writes config.json after a change made on the Settings screen, and puts the change into effect. */
   const saveConfig = (next: Record<string, unknown>): void => {
     rawConfig = next;
-    writeJson(join(data, 'config.json'), next);
+    configBroken = false;
+    // One with a mistake in it is kept beside the new one: it is a file to edit by hand, and parts of it can be set nowhere else.
+    writeJson(join(data, 'config.json'), next, { irreplaceable: true });
     const parsed = parseConfig(next).config;
     // The same object the rest of the shell holds, so everything sees the change.
     for (const key of Object.keys(config) as (keyof UserConfig)[]) delete config[key];
@@ -455,10 +465,13 @@ async function main(): Promise<void> {
 
   // New versions (shared/update.ts). `--updates=` points a scripted run at a release feed of its own.
   const feed = value('updates') ?? RELEASE_FEED;
-  const packaging = packagingOf(process.env, process.platform, {
-    program: process.execPath,
-    osRelease: osRelease(),
-  });
+  // Never one that another program named to everything it starts.
+  const appImage = ownAppImage(process.execPath);
+  const packaging = packagingOf(
+    { FLATPAK_ID: process.env['FLATPAK_ID'], APPIMAGE: appImage ?? undefined },
+    process.platform,
+    { program: process.execPath, osRelease: osRelease() },
+  );
   const updater = new Updater({
     current: app.getVersion(),
     feed,
@@ -467,9 +480,7 @@ async function main(): Promise<void> {
     folder: data,
     // An AppImage says where its file is. On Windows a copy the installer put
     // in place is updated by the next installer, kept here until it runs.
-    target:
-      process.env['APPIMAGE'] ||
-      (installedIn ? join(data, 'update', `Crumpet-Browser-Setup-${process.arch}.exe`) : null),
+    target: appImage ?? (installedIn ? join(data, 'update', `Crumpet-Browser-Setup-${process.arch}.exe`) : null),
     kind: installedIn ? 'installer' : 'appimage',
     installedIn,
     arch: process.arch,
@@ -516,17 +527,31 @@ async function main(): Promise<void> {
   // from a run that never closed (the computer was switched off with
   // Crumpet Browser open, as a TV's often is) is run now, once, and opens
   // it again when it is done. A scripted run never installs anything.
-  const runInstaller = (found: { file: string; version: string }, reopen: boolean): void => {
+  // False when Windows would not start it: a program guarding the computer
+  // may refuse, or have taken the file away in this very moment.
+  const runInstaller = (found: { file: string; version: string }, reopen: boolean): Promise<boolean> => {
     note(`update: running the installer for version ${found.version}${reopen ? ', then opening again' : ''}`);
-    spawn(found.file, installerArgs(reopen), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return new Promise<void>((resolve, reject) => {
+      const child = spawn(found.file, installerArgs(reopen), { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('spawn', resolve).once('error', reject);
+      child.unref();
+    }).then(
+      () => true,
+      (err) => {
+        note(`update: the installer could not be started (${String(err).slice(0, 160)})`);
+        updater.couldNotRun(found.version);
+        return false;
+      },
+    );
   };
   if (process.platform === 'win32' && !options.automation) {
     const found = await updater.staged();
     if (found && updater.state.ranAtStart !== found.version) {
       updater.ranAtStart(found.version);
-      runInstaller(found, true);
-      app.quit();
-      return;
+      if (await runInstaller(found, true)) {
+        app.quit();
+        return;
+      }
     }
     let ran = false;
     app.on('will-quit', (event) => {
@@ -548,6 +573,7 @@ async function main(): Promise<void> {
     playback: (playing, site) => media.playing(playing, site),
     options,
     config,
+    configUnreadable: loaded.broken,
     // Started to hand something back: its sign-in page is opened below, in place of any address.
     startUrl: startAsk ? null : startUrl(config),
     startApp: value('app') ?? null,
@@ -581,14 +607,17 @@ async function main(): Promise<void> {
     },
     settings: {
       set: (name, value) => {
-        const next = changeSetting(rawConfig, name, value);
+        const next = changeSetting(configNow(), name, value);
         if (next) saveConfig(next);
         return next !== null;
       },
-      reset: () => saveConfig(resetSettings(rawConfig)),
+      reset: () => saveConfig(resetSettings(configNow())),
       refreshCatalogue: () => fetchCatalogue(true),
       update: () => ({
-        words: updateWords(app.getVersion(), updater.state, updateMode(config.updates)),
+        words: updateWords(app.getVersion(), updater.state, updateMode(config.updates), {
+          canInstall: updater.canInstall(),
+          passedOver: updater.passedOver,
+        }),
         mode: updateMode(config.updates),
         canInstall: updater.canInstall(),
         withSystem: packaging === 'system',

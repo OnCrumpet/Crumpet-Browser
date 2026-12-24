@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { session, WebContentsView, type WebContents } from 'electron';
-import { VOICE_MODEL_FILES, VOICE_MODEL_URL } from '../shared/voice';
+import { Listening, VOICE_MODEL_FILES, VOICE_MODEL_URL } from '../shared/voice';
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
@@ -33,6 +33,7 @@ const HEADERS = {
 export type VoiceEvent =
   | { kind: 'listening' }
   | { kind: 'working' }
+  | { kind: 'stopped' }
   | { kind: 'heard'; text: string }
   | { kind: 'failed'; why: 'microphone' | 'nothing' | 'engine' };
 
@@ -51,7 +52,7 @@ export interface VoiceOptions {
 export class Voice {
   private view: WebContentsView | null = null;
   private pageReady = false;
-  private wanted = false;
+  private readonly listening = new Listening();
   private giveUp: NodeJS.Timeout | undefined;
 
   constructor(private readonly o: VoiceOptions) {}
@@ -159,14 +160,18 @@ export class Voice {
     const m = message as Record<string, unknown>;
     if (m['kind'] === 'ready') {
       this.pageReady = true;
-      if (this.wanted) this.view?.webContents.send('longboard:voice-do', 'listen');
-    } else if (m['kind'] === 'listening' || m['kind'] === 'working') {
+      if (this.listening.on) this.view?.webContents.send('longboard:voice-do', 'listen', this.listening.wanted);
+      return;
+    }
+    // Of a time that was stopped: the microphone may just have opened, or the words just have been made out.
+    if (!this.listening.is(m['n'])) return;
+    if (m['kind'] === 'listening' || m['kind'] === 'working') {
       this.o.event({ kind: m['kind'] });
       // An engine that never answers must not leave "Speak" stuck.
       clearTimeout(this.giveUp);
       this.giveUp = setTimeout(
         () => {
-          if (!this.wanted) return;
+          if (!this.listening.on) return;
           this.close();
           this.o.event({ kind: 'failed', why: 'engine' });
         },
@@ -174,11 +179,11 @@ export class Voice {
       );
     } else if (m['kind'] === 'heard') {
       clearTimeout(this.giveUp);
-      this.wanted = false;
+      this.listening.end();
       this.o.event({ kind: 'heard', text: typeof m['text'] === 'string' ? m['text'].slice(0, 500) : '' });
     } else if (m['kind'] === 'failed') {
       clearTimeout(this.giveUp);
-      this.wanted = false;
+      this.listening.end();
       const why = m['why'];
       if (typeof m['detail'] === 'string') console.error(`[longboard] the speech engine: ${m['detail'].slice(0, 300)}`);
       this.o.event({ kind: 'failed', why: why === 'microphone' || why === 'nothing' ? why : 'engine' });
@@ -187,25 +192,27 @@ export class Voice {
 
   /** True while it is listening or working out what was said. */
   get busy(): boolean {
-    return this.wanted;
+    return this.listening.on;
   }
 
   listen(): void {
-    if (this.wanted) return;
-    this.wanted = true;
+    if (this.listening.on) return;
+    const n = this.listening.start();
     const wc = this.page();
-    if (this.pageReady) wc.send('longboard:voice-do', 'listen');
+    if (this.pageReady) wc.send('longboard:voice-do', 'listen', n);
   }
 
   stop(): void {
-    if (!this.wanted) return;
-    this.wanted = false;
+    if (!this.listening.on) return;
+    this.listening.end();
+    clearTimeout(this.giveUp);
     this.view?.webContents.send('longboard:voice-do', 'stop');
+    this.o.event({ kind: 'stopped' });
   }
 
   close(): void {
     clearTimeout(this.giveUp);
-    this.wanted = false;
+    this.listening.end();
     this.pageReady = false;
     this.view?.webContents.close();
     this.view = null;

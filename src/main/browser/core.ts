@@ -41,6 +41,8 @@ export interface BrowserDeps {
   options: { dev: boolean; automation: boolean };
   /** The person's settings (config.json). */
   config: UserConfig;
+  /** config.json is there and could not be read; the settings are then the usual ones. */
+  configUnreadable: boolean;
   /** An address given on the command line; Home is shown when there is none. */
   startUrl: string | null;
   /** An app named on the command line with --app=, to open instead. */

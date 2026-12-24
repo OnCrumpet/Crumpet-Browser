@@ -8,6 +8,7 @@ import { removableFolders } from '../../platform';
 import { appFor, appPartition } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { PRODUCT } from '../../shared/product';
+import { forgetBroken } from '../store';
 import type { Core } from './core';
 import { isNotice } from './core';
 
@@ -343,6 +344,8 @@ export function createMenu(core: Core): MenuPart {
         core.saveHistory();
         core.recents = [];
         core.saveRecents();
+        // One that could not be read, and was kept beside it, names such sites too.
+        forgetBroken(core.homeFile);
         core.forgetPastDownloads();
         void clearSiteData().then(() => {
           if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
@@ -360,6 +363,8 @@ export function createMenu(core: Core): MenuPart {
       case 'clearHome':
         core.recents = [];
         core.saveRecents();
+        // One that could not be read, and was kept beside it, names such sites too.
+        forgetBroken(core.homeFile);
         core.layout();
         core.notify('Cleared the recently opened sites');
         break;

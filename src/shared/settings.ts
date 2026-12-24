@@ -79,6 +79,19 @@ export function changeSetting(raw: unknown, name: unknown, value: unknown): Reco
 }
 
 /**
+ * What is said once at start about files of the person's that are there and
+ * could not be read, or null when all could. config.json is meant to be
+ * edited by hand, and a TV shows no terminal: without this, one comma too
+ * many looks like every setting gone.
+ */
+export function unreadableWords(files: readonly string[]): string | null {
+  if (files.includes('config.json'))
+    return 'config.json has a mistake in it, so your settings are not in use. Your file is kept as config.json.broken when you change one';
+  if (!files.length) return null;
+  return `${files.join(' and ')} could not be read, so what was in there is missing. The old file is kept, with .broken after its name`;
+}
+
+/**
  * config.json with every setting the screen can change taken out, the
  * buttons given jobs on the screen among them: "Put every setting back" is
  * also the way out for someone whose remote has lost a button to a job.

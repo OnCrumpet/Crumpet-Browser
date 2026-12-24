@@ -6,11 +6,12 @@
 // window opens with, and tidies up when it closes.
 import type { MediaAsk } from '../shared/mpris';
 import { rmSync } from 'node:fs';
-import { ipcMain } from 'electron';
+import { ipcMain, type WebContents } from 'electron';
 import { DECLINED } from './handback';
+import { unreadableWords } from '../shared/settings';
 import { startingPageUrl } from './navigation';
 import type { Browser, BrowserDeps, Core } from './browser/core';
-import { SCREENS_URL } from './browser/core';
+import { isNotice, SCREENS_URL } from './browser/core';
 import { createShell } from './browser/shell';
 import { createState } from './browser/state';
 import { createLock } from './browser/lock';
@@ -88,6 +89,19 @@ export function createBrowser(deps: BrowserDeps): Browser {
     ipcMain.off('longboard:chrome', core.onChrome);
     ipcMain.off('longboard:frame', core.onFrame);
   });
+
+  // Said once, on the first screen there is to say it on.
+  const unreadable = unreadableWords(core.unreadable);
+  if (unreadable) {
+    let said = false;
+    const say = (wc: WebContents): void => {
+      if (said || wc.isDestroyed() || wc !== core.active() || isNotice(wc.getURL())) return;
+      said = true;
+      core.notify(unreadable);
+    };
+    core.chrome.on('did-finish-load', () => say(core.chrome));
+    core.eachPage((wc) => wc.on('did-finish-load', () => say(wc)));
+  }
 
   core.restoreTabs();
   void core.chrome.loadURL(SCREENS_URL);

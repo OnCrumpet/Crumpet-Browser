@@ -153,7 +153,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
   };
 
   const saveRecents = (): void => {
-    writeJson(core.homeFile, { recents: core.recents, saved: core.saved });
+    writeJson(core.homeFile, { recents: core.recents, saved: core.saved }, { irreplaceable: true });
     // A site that is no longer on Home does not keep its icon here.
     const kept = new Set([...core.recents, ...core.saved].map((r) => `${core.siteIconId(r.url)}.png`));
     try {
@@ -166,9 +166,13 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
       // no icons have been saved yet
     }
   };
-  const saveSites = (): void => writeJson(core.sitesFile, core.sites);
+  const saveSites = (): void => {
+    writeJson(core.sitesFile, core.sites, { irreplaceable: true });
+  };
   // Read by Crumpet Market too (shared/apps.ts): it says where each app's picture and entry are.
-  const saveApps = (): void => writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)));
+  const saveApps = (): void => {
+    writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)), { irreplaceable: true });
+  };
 
   const applyZoom = (): void => {
     if (core.win.isDestroyed() || core.page.isDestroyed()) return;

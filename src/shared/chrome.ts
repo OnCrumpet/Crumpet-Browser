@@ -219,7 +219,8 @@ export interface ChromeState {
     folders: {
       path: string;
       up: string | null;
-      inside: string[];
+      /** The folders in it, each with its full path: only the shell knows how this system writes one. */
+      inside: Array<{ name: string; path: string }>;
       places: Array<{ name: string; path: string }>;
     } | null;
   } | null;

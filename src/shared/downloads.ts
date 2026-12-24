@@ -2,6 +2,26 @@
 // unit-tested; the shell does the asking and the saving.
 
 const MAX_NAME = 120;
+/**
+ * And in bytes: Linux allows 255 for a name, and a letter of Japanese,
+ * Chinese, Korean, Thai or Hindi takes three. The rest is room for the
+ * number `uniqueName` adds.
+ */
+const MAX_NAME_BYTES = 200;
+
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
+
+/** The start of a text, no longer than either limit and never ending in half a character. */
+function cut(text: string, most: number, mostBytes: number): string {
+  let out = '';
+  let bytes = 0;
+  for (const char of text) {
+    bytes += bytesOf(char);
+    if (out.length + char.length > most || bytes > mostBytes) break;
+    out += char;
+  }
+  return out;
+}
 
 /**
  * A file name that is safe to create in the downloads folder: no folders, no
@@ -15,10 +35,11 @@ export function safeFileName(name: string): string {
     .replace(/^\.+/, '')
     .trim();
   if (!clean) clean = 'download';
-  if (clean.length > MAX_NAME) {
+  if (clean.length > MAX_NAME || bytesOf(clean) > MAX_NAME_BYTES) {
     const dot = clean.lastIndexOf('.');
     const ext = dot > 0 && clean.length - dot <= 12 ? clean.slice(dot) : '';
-    clean = clean.slice(0, MAX_NAME - ext.length) + ext;
+    const stem = ext ? clean.slice(0, dot) : clean;
+    clean = cut(stem, MAX_NAME - ext.length, MAX_NAME_BYTES - bytesOf(ext)).trimEnd() + ext;
   }
   return clean;
 }
@@ -133,6 +154,8 @@ export function whyNotSaved(code: string | undefined): string {
       return 'Crumpet Browser may not write there';
     case 'EFBIG':
       return 'the disk does not take files that big';
+    case 'ENAMETOOLONG':
+      return 'its name is too long for that folder';
     case NOT_KEPT:
       return 'the Flatpak has no access to that folder';
     default:
