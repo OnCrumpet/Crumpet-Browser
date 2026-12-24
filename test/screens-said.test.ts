@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chromeStateFor } from '../src/android/screens/decide';
 import { render } from '../src/chrome/screens/render';
 import { pinKey } from '../src/chrome/screens/panels';
+import { sureApp } from '../src/chrome/screens/settings/rows';
 import { ui } from '../src/chrome/screens/ui';
 import { row } from '../src/chrome/parts';
 import type { ChromeState } from '../src/shared/chrome';
@@ -117,5 +118,38 @@ describe('the PIN screen', () => {
   it('gives a long wait in minutes', () => {
     draw({ panel: 'pin', pin: { title: 'Enter the PIN', note: '', waitSeconds: 1800 } });
     expect(at('pin-wait').textContent).toBe('Too many wrong tries. Wait 30 minutes before trying again.');
+  });
+});
+
+describe('removing an app', () => {
+  const app = (ownSession: boolean) => ({ id: 'a', name: 'Films', site: 'films.example', icon: null, ownSession });
+  const page = chromeStateFor({
+    surface: 'page',
+    panel: null,
+    page: { url: 'https://films.example/', title: 'Films', canGoBack: false, canGoForward: false, loading: false },
+    recents: [],
+    saved: [],
+    version: '1.2.3',
+    upright: false,
+  }).page;
+  it('says that its sign-ins go too, only when it has its own, on Home and beside its site', () => {
+    for (const [own, words] of [
+      [true, 'Press again to remove "Films" and its sign-ins'],
+      [false, 'Press again to remove "Films"'],
+    ] as const) {
+      const again = (id: string): string | null => {
+        ui.confirming = id;
+        render();
+        return at(id).textContent;
+      };
+      draw({ surface: 'home', panel: 'menu', home: { ...base.home, apps: [app(own)] } });
+      ui.menuFor = { kind: 'app', id: 'a', name: 'Films', ownSession: own };
+      expect(again('menu-remove-tile')).toBe(words);
+      ui.menuFor = null;
+      draw({ surface: 'page', panel: 'menu', page: { ...page!, app: app(own) } });
+      expect(again('menu-remove-app')).toBe(words);
+      expect(sureApp('x', app(own), () => undefined).textContent).not.toContain('Press again');
+      ui.confirming = null;
+    }
   });
 });

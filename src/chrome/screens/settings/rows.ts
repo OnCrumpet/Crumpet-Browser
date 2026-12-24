@@ -71,6 +71,15 @@ export const sure = (
     { icon: ui.confirming === id ? 'warn' : pic, cls: 'danger' },
   );
 
+/** The row that removes an app. An app with sign-ins of its own loses them with it, and that is said; one that shares them does not. */
+export const sureApp = (id: string, app: { name: string; ownSession: boolean }, press: () => void): HTMLButtonElement =>
+  sure(
+    id,
+    `Remove the app "${app.name}"`,
+    `Press again to remove "${app.name}"${app.ownSession ? ' and its sign-ins' : ''}`,
+    press,
+  );
+
 /** A row that asks twice, then has the shell do one of its named actions. */
 export const twice = (id: string, text: string, again: string, action: SettingsAction): HTMLButtonElement =>
   sure(id, text, again, () => tell({ kind: 'settingsAction', action }));

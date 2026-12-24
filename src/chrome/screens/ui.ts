@@ -64,7 +64,7 @@ export const ui: {
   menuFor:
     | { kind: 'recent'; url: string; name: string }
     | { kind: 'saved'; url: string; name: string }
-    | { kind: 'app'; id: string; name: string }
+    | { kind: 'app'; id: string; name: string; ownSession: boolean }
     | null;
   /** What was last typed into "find in page". */
   finding: string;

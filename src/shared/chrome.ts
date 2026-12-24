@@ -102,7 +102,7 @@ export interface ChromeState {
     /** True when the person switched this site's profile off. */
     profileOff: boolean;
     /** The app this site was added as, if it was. */
-    app: { id: string; name: string } | null;
+    app: { id: string; name: string; ownSession: boolean } | null;
     /** Whether the TV's app list can be written to on this system. */
     canAddToAppList: boolean;
     /** What that list is called here: "the TV's app list", "the Start menu". */

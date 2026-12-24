@@ -4,7 +4,7 @@ import { type ChromeState } from '../../../shared/chrome';
 import { PRODUCT } from '../../../shared/product';
 import { el, heading, note, row } from '../../parts';
 import { tell } from '../ui';
-import { back, flip, once, set, sure, type Settings } from './rows';
+import { back, flip, once, set, sure, sureApp, type Settings } from './rows';
 
 /** Profiles and apps: looking for reviewed profiles, importing them, and removing apps. */
 export function profilesPage(st: Settings, s: ChromeState): Node[] {
@@ -24,13 +24,7 @@ export function profilesPage(st: Settings, s: ChromeState): Node[] {
     }),
   ];
   if (s.home.apps.length) items.push(el('h2', { text: 'Apps' }));
-  s.home.apps.forEach((a, i) =>
-    items.push(
-      sure(`set-app-${i}`, `Remove the app "${a.name}"`, `Press again to remove "${a.name}"`, () =>
-        tell({ kind: 'removeApp', id: a.id }),
-      ),
-    ),
-  );
+  s.home.apps.forEach((a, i) => items.push(sureApp(`set-app-${i}`, a, () => tell({ kind: 'removeApp', id: a.id }))));
   items.push(back());
   return items;
 }

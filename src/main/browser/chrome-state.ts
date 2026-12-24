@@ -180,7 +180,9 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                   : 'Off for this site: your choice.';
             return { on, note, locked: false };
           })(core.pageSite()),
-          app: ((a) => (a ? { id: a.id, name: a.name } : null))(appFor(core.apps, core.page.getURL())),
+          app: ((a) => (a ? { id: a.id, name: a.name, ownSession: a.ownSession } : null))(
+            appFor(core.apps, core.page.getURL()),
+          ),
           canAddToAppList: hasAppList(),
           appListName: appListName(),
         }

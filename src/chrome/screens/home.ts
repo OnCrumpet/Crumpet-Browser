@@ -20,7 +20,7 @@ export function focusedTile(s: ChromeState): typeof ui.menuFor {
     return r ? { kind: 'recent', url: r.url, name: siteName(r.url) } : null;
   }
   const a = s.home.apps[Number(m[2])];
-  return a ? { kind: 'app', id: a.id, name: a.name } : null;
+  return a ? { kind: 'app', id: a.id, name: a.name, ownSession: a.ownSession } : null;
 }
 
 const SEARCH_WORDS = 'Search or enter an address';
