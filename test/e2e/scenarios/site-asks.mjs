@@ -475,6 +475,58 @@ export default async function run() {
     check("another site's picture cannot ask", await heading(chrome), null);
   });
 
+  // The same from a page that is open already, which asks again and again by itself.
+  const insists = await serve(({ path }, res) => {
+    if (path === '/again')
+      return html(
+        res,
+        `<title>Again</title><h1>x</h1><a href="/secret" id="in">in</a>
+         <script>setInterval(() => fetch('/part').catch(() => 0), 300)</script>`,
+      );
+    return res
+      .writeHead(401, { 'www-authenticate': 'Basic realm="made up"', 'content-type': 'text/html' })
+      .end(
+        `<title>No</title><h1>401</h1>${path === '/reloads' ? '<script>setTimeout(() => location.reload(), 400)</script>' : ''}`,
+      );
+  });
+  await scenario('a page that keeps asking for a name and password', { args: [names] }, async (app) => {
+    const chrome = await app.chrome();
+    await sleep(800);
+    const partsUntilMore = async () => {
+      const before = insists.asked.length;
+      await until(
+        () => insists.asked.length,
+        (n) => n > before + 3,
+        60,
+      );
+      await sleep(300);
+    };
+    await app.again([`--url=${insists.at('asker', '/again')}`]);
+    check('what it fetches from its own site may ask', await until(() => heading(chrome), Boolean, 60), 'Sign in');
+    await chrome.press('Escape', 300);
+    await partsUntilMore();
+    check('after a no it does not ask again by itself', await heading(chrome), null);
+    const page = await app.page(insists.at('asker'));
+    await page.press('ContextMenu', 600);
+    await partsUntilMore();
+    check('nor over the menu', await heading(chrome), 'Menu');
+    await chrome.press('Escape', 500);
+    await page.evaluate('document.getElementById("in").focus(); 0');
+    for (let i = 0; i < 6 && (await page.focused()) !== 'in'; i++) await page.press('ArrowDown', 200);
+    await page.press('Enter', 600);
+    check('a page the person goes on to asks', await until(() => heading(chrome), Boolean, 60), 'Sign in');
+    await chrome.press('Escape', 500);
+
+    await app.again([`--url=${insists.at('loads', '/reloads')}`]);
+    check('a page of a site that wants one first asks', await until(() => heading(chrome), Boolean, 60), 'Sign in');
+    await chrome.press('Escape', 300);
+    await partsUntilMore();
+    check('and does not ask again by loading itself again', await heading(chrome), null);
+    await app.again([`--url=${insists.at('loads', '/reloads')}`]);
+    check('opened again by the person, it does', await until(() => heading(chrome), Boolean, 60), 'Sign in');
+    await chrome.press('Escape', 300);
+  });
+
   // ---- A certificate that says who the person is ----
   await scenario(
     'a site that asks for a certificate',
@@ -895,7 +947,7 @@ export default async function run() {
       );
     },
   );
-  for (const server of [plain, kept, windows, listed, router, cookies]) server.close();
+  for (const server of [plain, kept, windows, listed, router, insists, cookies]) server.close();
 }
 
 /** The made-up work site of the certificate scenario, once there is one. */

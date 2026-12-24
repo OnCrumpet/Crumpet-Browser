@@ -60,6 +60,7 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
   const dropQuestion = (): void => {
     const asked = core.pending;
     if (!asked) return;
+    if (asked.what === 'login') core.signInRefused(asked.from);
     core.pending = null;
     if (asked.what === 'permission') for (const answer of asked.answer) answer(false);
     else if (asked.what === 'download') {

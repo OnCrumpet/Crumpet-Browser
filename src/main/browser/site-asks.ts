@@ -18,6 +18,8 @@ export interface SiteAsksPart {
   pressed: (wc: WebContents) => void;
   /** The person does not want what this page wants to open: it is not asked about again until another page comes. */
   windowRefused: (wc: WebContents) => void;
+  /** The person said no to signing in here: this page does not ask again by itself. */
+  signInRefused: (wc: WebContents) => void;
 }
 
 /** The questions of this part, by what they are about. */
@@ -41,7 +43,7 @@ export const goesWithPage = (asked: Core['pending']): boolean =>
   asked !== null && ['permission', 'window', 'certificate', 'login'].includes(asked.what);
 
 /** Keys that move about or leave: pressing one asks a page for nothing. */
-const MOVING = /^(Arrow|Page|Browser|Escape|Tab|Home|End|Shift|Control|Alt|Meta|Dead|Unidentified)/;
+const MOVING = /^(Arrow|ContextMenu|Page|Browser|Escape|Tab|Home|End|Shift|Control|Alt|Meta|Dead|Unidentified)/;
 
 /** More than this many certificates would not fit the screen; a person has one or two. */
 const MOST_CERTIFICATES = 6;
@@ -211,6 +213,22 @@ export function createSiteAsks(core: Core): SiteAsksPart {
       if (isMainFrame) goingTo.delete(wc);
     });
   });
+  // A no holds for the site until the person goes on to a page, by something
+  // they press on this one or from Crumpet Browser's own screens. What a page
+  // fetches by itself, or loading itself again, does not put the question
+  // back: it would otherwise stay up for as long as the page liked.
+  const turnedDown = new WeakMap<WebContents, string>();
+  const signInRefused = (wc: WebContents): void => {
+    if (core.pending?.what === 'login' && core.pending.from === wc) turnedDown.set(wc, core.pending.site);
+    pressedAt.delete(wc);
+  };
+  core.eachPage((wc) =>
+    wc.on('did-start-navigation', (details) => {
+      // `initiator` is the page that started it, and is not there when the shell did.
+      if (details.isMainFrame && !details.isSameDocument && (!details.initiator || pressedAt.has(wc)))
+        turnedDown.delete(wc);
+    }),
+  );
   app.on('login', (event, wc, details, server, callback) => {
     if (server.isProxy || !canAsk(wc)) return;
     let at: URL;
@@ -220,6 +238,10 @@ export function createSiteAsks(core: Core): SiteAsksPart {
     } catch {
       return;
     }
+    if (turnedDown.get(wc) === at.host) return;
+    // Something the page fetches meanwhile does not come over the menu; the page the person is going to does.
+    const going = goingTo.get(wc);
+    if (core.panel && (going === undefined || new URL(going).href.split('#')[0] !== at.href)) return;
     event.preventDefault();
     core.pending = {
       what: 'login',
@@ -232,5 +254,5 @@ export function createSiteAsks(core: Core): SiteAsksPart {
     core.panel = 'prompt';
     core.layout();
   });
-  return { pressed, windowRefused };
+  return { pressed, windowRefused, signInRefused };
 }

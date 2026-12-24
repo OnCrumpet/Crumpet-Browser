@@ -438,6 +438,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;
         // Back on the question is "not now": asked again another time.
+        if (core.pending?.what === 'login' && msg.allow !== true) core.signInRefused(core.pending.from);
         core.answerPrompt(msg.allow === true, msg.remember !== false, typeof msg.choice === 'number' ? msg.choice : 0);
         break;
       case 'login': {
