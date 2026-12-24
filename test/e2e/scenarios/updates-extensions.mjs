@@ -2,7 +2,7 @@
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, root, sleep, until } from '../harness.mjs';
+import { check, root, serveFixtures, sleep, until } from '../harness.mjs';
 import { scenario, site, newPackage, siteMenu } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
@@ -172,6 +172,284 @@ export default async function run() {
       );
     },
   );
+
+  // Three more, for what a site means to an extension: one that asked for mine.test alone, one that asked for
+  // nothing, and one that asked for the tab its button is pressed for.
+  const visitor = (name, extra) => {
+    const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' });
+    const id = [...createHash('sha256').update(key).digest('hex').slice(0, 32)]
+      .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
+      .join('');
+    const manifest = {
+      manifest_version: 3,
+      name,
+      version: '1.0.0',
+      action: { default_popup: 'panel.html' },
+      key: key.toString('base64'),
+      ...extra,
+    };
+    return { id, name, manifest };
+  };
+  const oneSite = visitor('Fixture for one site', {
+    permissions: ['declarativeNetRequest', 'cookies'],
+    host_permissions: ['http://mine.test/*'],
+    declarative_net_request: { rule_resources: [{ id: 'made-up', enabled: true, path: 'rules.json' }] },
+  });
+  const nothing = visitor('Fixture that asks for nothing', {});
+  const pressed = visitor('Fixture for the tab in front', { permissions: ['activeTab'] });
+  const places = await serveFixtures({
+    ...Object.fromEntries(
+      ['/', '/login', '/elsewhere'].map((path) => [
+        path,
+        (req, res) =>
+          res
+            .writeHead(200, {
+              'content-type': 'text/html',
+              'set-cookie': `made-up=of-${req.headers.host.split(':')[0]}; HttpOnly; Path=/`,
+            })
+            .end(
+              `<!doctype html><title>Page of ${req.headers.host.split(':')[0]}</title><h1>words</h1><a href="/">a link</a>`,
+            ),
+      ]),
+    ),
+    // Says after a while that there is no page: until then the tab is on its way, and after it stays where it was.
+    '/no-page': (_req, res) => setTimeout(() => res.writeHead(204).end(), 2500),
+    ...Object.fromEntries(
+      ['asked', 'swapped'].map((name) => [
+        `/${name}.txt`,
+        (_req, res) =>
+          res
+            .writeHead(200, {
+              'content-type': 'text/plain',
+              'access-control-allow-origin': '*',
+              'cache-control': 'no-store',
+            })
+            .end(name),
+      ]),
+    ),
+  });
+  const at = (host) => places.origin.replace('127.0.0.1', host);
+  await scenario(
+    'an extension is kept to the sites it asked for',
+    {
+      url: `${at('other.test')}/`,
+      args: ['--host-resolver-rules=MAP *.test 127.0.0.1'],
+      seed: (data) => {
+        for (const { id, manifest } of [oneSite, nothing, pressed]) {
+          const to = join(data, 'Extensions', id, '1.0.0_0');
+          mkdirSync(to, { recursive: true });
+          for (const f of ['rules.json', 'panel.html'])
+            copyFileSync(join(root, 'test/fixtures/extension-one-site', f), join(to, f));
+          writeFileSync(join(to, 'manifest.json'), JSON.stringify(manifest));
+        }
+      },
+    },
+    async (app) => {
+      const page = await app.page(at('other.test'));
+      const chrome = await app.chrome();
+      const go = async (url, end = url) => {
+        await page.evaluate(`void (location.href = ${JSON.stringify(url)})`);
+        return until(
+          () => page.evaluate('document.readyState === "complete" ? location.href : ""'),
+          (v) => v === end,
+          40,
+        );
+      };
+      const openPanel = async ({ id, name }) => {
+        await page.press('ContextMenu', 600);
+        const row = `[...document.querySelectorAll('[id^=menu-extension-]')].find((b) => b.textContent.includes(${JSON.stringify(name)}))?.id`;
+        const button = await chrome.evaluate(row);
+        for (let i = 0; i < 40 && (await chrome.focused()) !== button; i++) await chrome.press('ArrowDown', 80);
+        await chrome.press('Enter', 600);
+        return app.view((u) => u === `chrome-extension://${id}/panel.html`, 40);
+      };
+      const shut = (panel) => Promise.race([panel.press('Escape', 600).catch(() => undefined), sleep(1500)]);
+      const got = (host, name = 'asked') =>
+        page.evaluate(`fetch(${JSON.stringify(`${at(host)}/${name}.txt`)}).then((r) => r.text(), () => 'failed')`);
+
+      // Its rules send /asked.txt to /swapped.txt and /login to /elsewhere, on whatever site.
+      check(
+        'its rules do not send a request of another site elsewhere, nor one that another site makes to its own',
+        [await got('other.test'), await got('mine.test')],
+        ['asked', 'asked'],
+      );
+      check('nor another site’s page', await go(`${at('other.test')}/login`), `${at('other.test')}/login`);
+      await go(`${at('mine.test')}/`);
+      check(
+        'they do on its own site, but not for what that site asks of another',
+        [
+          await until(
+            () => got('mine.test'),
+            (v) => v === 'swapped',
+            30,
+          ),
+          await got('other.test'),
+        ],
+        ['swapped', 'asked'],
+      );
+      check(
+        'and its own site’s page is sent elsewhere',
+        await go(`${at('mine.test')}/login`, `${at('mine.test')}/elsewhere`),
+        `${at('mine.test')}/elsewhere`,
+      );
+
+      const ask = (panel, code) => panel.evaluate(`(async () => { ${code} })()`);
+      // With a panel open the page under it goes nowhere by itself; the extension may still send the tab on.
+      const send = async (panel, url) => {
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true }); void chrome.tabs.update(tab.id, { url: ${JSON.stringify(url)} });`,
+        );
+        return until(
+          () => page.evaluate('document.readyState === "complete" ? location.href : ""'),
+          (v) => v === url,
+          40,
+        );
+      };
+      const TABS = 'return (await chrome.tabs.query({})).map((t) => [t.url ?? null, t.title ?? null]);';
+      const paint = (panel) =>
+        ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true });
+           await chrome.tabs.insertCSS(tab.id, { code: 'h1 { color: rgb(1, 2, 3) !important }' });`,
+        ).then(() =>
+          until(
+            () => page.evaluate('getComputedStyle(document.querySelector("h1")).color'),
+            (v) => v === 'rgb(1, 2, 3)',
+            8,
+          ),
+        );
+      const PAINTED = 'rgb(1, 2, 3)';
+
+      let panel = await openPanel(oneSite);
+      check('on its own site it is told the page', await ask(panel, TABS), [
+        [`${at('mine.test')}/elsewhere`, 'Page of mine.test'],
+      ]);
+      check(
+        'and finds it by address and by title',
+        await ask(
+          panel,
+          `const count = async (q) => (await chrome.tabs.query(q)).length;
+           return [await count({ url: 'http://mine.test/*' }), await count({ url: ['http://mine.test/login'] }), await count({ title: 'Page of m*' })];`,
+        ),
+        // The address in a pattern without a port is any port.
+        [1, 0, 1],
+      );
+      check('and may style it', await paint(panel), PAINTED);
+      check(
+        'it reads the cookies of its own site and of no other',
+        await ask(
+          panel,
+          `const other = await chrome.cookies.get({ url: ${JSON.stringify(at('other.test'))}, name: 'made-up' });
+           const mine = await chrome.cookies.get({ url: ${JSON.stringify(at('mine.test'))}, name: 'made-up' });
+           return [(await chrome.cookies.getAll({})).map((c) => c.value), other?.value ?? 'refused', mine?.value ?? 'refused'];`,
+        ),
+        [['of-mine.test'], 'refused', 'of-mine.test'],
+      );
+      check(
+        'and can set or remove none of another',
+        await ask(
+          panel,
+          `const url = ${JSON.stringify(at('other.test'))};
+           const set = await chrome.cookies.set({ url, name: 'planted', value: '1' });
+           const removed = await chrome.cookies.remove({ url, name: 'made-up' });
+           return [set ? 'set' : 'refused', removed ? 'removed' : 'refused'];`,
+        ),
+        ['refused', 'refused'],
+      );
+      // What it hears while the tab goes to the other site and changes its title there.
+      await ask(
+        panel,
+        `globalThis.heard = [];
+         chrome.tabs.onUpdated.addListener((_id, change, tab) => heard.push(JSON.stringify([change, tab])));
+         chrome.cookies.onChanged.addListener((c) => heard.push(JSON.stringify(c)));`,
+      );
+      await page.evaluate('fetch("/")');
+      check('it may send the tab to another site', await send(panel, `${at('other.test')}/`), `${at('other.test')}/`);
+      await page.evaluate('void (document.title = "A new title on other.test")');
+      await page.evaluate('fetch("/")');
+      await sleep(800);
+      check(
+        'it hears of the cookies of its own site, that the tab changed, and nothing of where it went',
+        await ask(
+          panel,
+          `return [heard.some((h) => h.includes('of-mine.test')), heard.some((h) => h.includes('"status":"complete"')), heard.filter((h) => h.includes('other.test'))];`,
+        ),
+        [true, true, []],
+      );
+      check('on another site it is told no address or title', await ask(panel, TABS), [[null, null]]);
+      check(
+        'a tab still on its way to its own site is not taken for that site',
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true });
+           void chrome.tabs.update(tab.id, { url: ${JSON.stringify(`${at('mine.test')}/no-page`)} });
+           await new Promise((done) => setTimeout(done, 700));
+           await chrome.tabs.insertCSS(tab.id, { code: 'h1 { color: rgb(1, 2, 3) !important }' });
+           const [now] = await chrome.tabs.query({ active: true });
+           return [now.url ?? null, now.title ?? null];`,
+        ),
+        [null, null],
+      );
+      await sleep(2500);
+      check(
+        'and may not style another site',
+        await page.evaluate(
+          '[document.title, getComputedStyle(document.querySelector("h1")).color === "rgb(1, 2, 3)"]',
+        ),
+        ['A new title on other.test', false],
+      );
+      await shut(panel);
+
+      panel = await openPanel(nothing);
+      check(
+        'an extension that asked for nothing is told nothing, and cannot guess at it',
+        [
+          await ask(panel, TABS),
+          await ask(
+            panel,
+            `const count = async (q) => (await chrome.tabs.query(q)).length;
+             return [await count({ url: 'http://other.test/*' }), await count({ title: 'A new title*' })];`,
+          ),
+        ],
+        [[[null, null]], [0, 0]],
+      );
+      // The library's own way in takes the id of whoever it is said to be for.
+      check(
+        'nor can it ask or listen in the name of another',
+        await ask(
+          panel,
+          `const heard = [];
+           const as = (id, name, ...args) => electron.invokeExtension(id, name, {}, ...args).then((v) => (v === undefined ? 'refused' : 'answered'));
+           electron.addExtensionListener(${JSON.stringify(oneSite.id)}, 'tabs.onUpdated', () => heard.push('other'));
+           const [tab] = await chrome.tabs.query({ active: true });
+           await chrome.tabs.update(tab.id, { muted: true });
+           await chrome.tabs.update(tab.id, { muted: false });
+           await new Promise((done) => setTimeout(done, 300));
+           return [await as(chrome.runtime.id, 'permissions.getAll'), await as(${JSON.stringify(oneSite.id)}, 'permissions.getAll'), await as(${JSON.stringify(oneSite.id)}, 'commands.getAll'), heard];`,
+        ),
+        ['answered', 'refused', 'refused', []],
+      );
+      check('nor can it style the page', (await paint(panel)) === PAINTED, false);
+      await shut(panel);
+
+      panel = await openPanel(pressed);
+      check(
+        'one that asked for the tab in front is told that page when its button is pressed',
+        await ask(panel, TABS),
+        [[`${at('other.test')}/`, 'A new title on other.test']],
+      );
+      check('and may style it', await paint(panel), PAINTED);
+      await send(panel, `${at('mine.test')}/`);
+      check(
+        'until the tab goes to another page',
+        [await ask(panel, TABS), (await paint(panel)) === PAINTED],
+        [[[null, null]], false],
+      );
+      await shut(panel);
+    },
+  );
+  places.close();
 
   await scenario(
     'an extension',

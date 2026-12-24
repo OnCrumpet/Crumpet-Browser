@@ -369,15 +369,16 @@ export type RuleDecision = { refuse: true } | { redirect: string } | null;
  * added while running. `pageAllowance` is the priority of an "allow
  * everything this page asks for" rule that matched the page the request is
  * for, or 0. `extensionId` is for a redirect to one of its own files;
- * `mayRedirect` is false for an extension that did not ask for access to
- * sites, whose redirect rules are then not acted on (as in Chrome).
+ * `mayRedirect` is asked only when a redirect rule won, and answers whether
+ * the extension asked for the sites this request concerns
+ * (shared/extension-sites.ts): without them the rule is not acted on.
  */
 export function decide(
   lists: readonly RuleList[],
   request: RuleRequest,
   pageAllowance: number,
   extensionId: string,
-  mayRedirect: boolean,
+  mayRedirect: () => boolean,
 ): RuleDecision {
   let best: RuleVerdict | null = null;
   for (const list of lists) {
@@ -391,14 +392,14 @@ export function decide(
   if (!best || pageAllowance >= best.priority) return null;
   if (best.action === 'block') return request.type === 'main_frame' ? null : { refuse: true };
   if (best.action === 'upgradeScheme') return { redirect: request.url.replace(/^(http|ws):/i, '$1s:') };
-  if (best.action !== 'redirect' || !mayRedirect) return null;
+  if (best.action !== 'redirect' || !mayRedirect()) return null;
   const to = redirectTarget(best.rule, request.url, extensionId);
   return to && to !== request.url ? { redirect: to } : null;
 }
 
 /** True when an extension's rules say to refuse this request. The page the person asked for is never refused. */
 export function refusedBy(lists: readonly RuleList[], request: RuleRequest, pageAllowance: number): boolean {
-  const decision = decide(lists, request, pageAllowance, '', false);
+  const decision = decide(lists, request, pageAllowance, '', () => false);
   return !!decision && 'refuse' in decision;
 }
 

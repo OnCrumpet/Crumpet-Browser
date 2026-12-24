@@ -5,6 +5,8 @@
 // is downloaded only when they ask for it by name, and it is described to
 // them, with what it will be able to do, before it is switched on.
 
+import { onSites, readSitePattern, type SitePattern } from './extension-sites';
+
 /** An extension's name in the store: 32 letters from a to p. */
 const ID = /^[a-p]{32}$/;
 export function isExtensionId(text: unknown): text is string {
@@ -127,14 +129,22 @@ export function extensionName(manifest: unknown): string {
 // as Chrome's are: what the person was told at install is what it gets.
 
 /** The permissions and site access a manifest asks for, optional ones included (the install prompt names those too). */
-function asked(manifest: unknown): { permissions: Set<string>; hosts: boolean } {
+function asked(manifest: unknown): { permissions: Set<string>; hosts: string[] } {
   const m = manifest && typeof manifest === 'object' ? (manifest as Record<string, unknown>) : {};
   const permissions = [...list(m['permissions']), ...list(m['optional_permissions'])];
-  const hosts =
-    list(m['host_permissions']).length > 0 ||
-    list(m['optional_host_permissions']).length > 0 ||
-    permissions.some((p) => p.includes('://') || p === '<all_urls>');
+  const hosts = [
+    ...list(m['host_permissions']),
+    ...list(m['optional_host_permissions']),
+    ...permissions.filter((p) => p.includes('://') || p === '<all_urls>'),
+  ];
   return { permissions: new Set(permissions), hosts };
+}
+
+/** The sites an extension asked for access to (shared/extension-sites.ts). */
+export function sitesOf(manifest: unknown): SitePattern[] {
+  return asked(manifest)
+    .hosts.map(readSitePattern)
+    .filter((p) => p !== null);
 }
 
 /**
@@ -157,15 +167,26 @@ export function mayUse(manifest: unknown, permission: string): boolean {
   return asked(manifest).permissions.has(permission);
 }
 
-/** True when an extension asked for access to sites: only such a one may have its redirect rules acted on. */
-export function reachesSites(manifest: unknown): boolean {
-  return asked(manifest).hosts;
+/**
+ * Which tabs an extension may be told the address, title and icon of: all of
+ * them when it asked for "tabs"; otherwise those showing a site it asked for,
+ * and `pressed`, the tab an extension that asked for
+ * "activeTab" had its button pressed for. As in Chrome:
+ * https://developer.chrome.com/docs/extensions/reference/api/tabs
+ */
+export function tabsSeenBy(manifest: unknown, pressed?: number): (tab: unknown) => boolean {
+  if (mayUse(manifest, 'tabs')) return () => true;
+  const sites = sitesOf(manifest);
+  return (tab) => {
+    const t = tab as { id?: unknown; url?: unknown };
+    if (pressed !== undefined && t.id === pressed) return true;
+    return onSites(sites, t.url);
+  };
 }
 
-/** True when an extension may be told which pages are open: it asked for "tabs" or for access to sites. */
-export function seesPages(manifest: unknown): boolean {
-  const a = asked(manifest);
-  return a.permissions.has('tabs') || a.hosts;
+/** True when the frame-by-frame navigation notices an extension gets may carry addresses: it asked for "tabs" or for access to sites. */
+export function seesFrames(manifest: unknown): boolean {
+  return mayUse(manifest, 'tabs') || asked(manifest).hosts.length > 0;
 }
 
 /** Interfaces that only an extension's own pages and worker may call, never a script it puts into a website. */
@@ -173,19 +194,38 @@ export function ownPagesOnly(name: string): boolean {
   return /^(cookies|tabs|windows|webNavigation)\./.test(name);
 }
 
+const PAGE_KEYS = ['url', 'pendingUrl', 'title', 'favIconUrl'];
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
 /**
- * What the tab and window interfaces say, with every page's address, title
- * and icon taken out. `except` is the id of one tab left as it is: the tab
- * an extension that asked for "activeTab" had its button pressed for.
+ * What the tab and window interfaces say, with the address, title and icon
+ * taken out of every tab but those `sees` answers true for (tabsSeenBy).
  */
-export function withoutPages(value: unknown, except?: number): unknown {
-  if (Array.isArray(value)) return value.map((v) => withoutPages(v, except));
-  if (!value || typeof value !== 'object') return value;
-  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
-  if (Array.isArray(out['tabs'])) out['tabs'] = out['tabs'].map((v) => withoutPages(v, except));
-  if (except !== undefined && out['id'] === except && 'active' in out) return out;
-  for (const key of ['url', 'pendingUrl', 'title', 'favIconUrl']) delete out[key];
+export function withoutPages(value: unknown, sees: (tab: unknown) => boolean = () => false): unknown {
+  if (Array.isArray(value)) return value.map((v) => withoutPages(v, sees));
+  if (!isObject(value)) return value;
+  const out = { ...value };
+  if (Array.isArray(out['tabs'])) out['tabs'] = withoutPages(out['tabs'], sees);
+  if (sees(value)) {
+    // Where the tab is on its way to is another page than the one it shows.
+    if ('pendingUrl' in out && !sees({ url: out['pendingUrl'] })) delete out['pendingUrl'];
+    return out;
+  }
+  for (const key of PAGE_KEYS) delete out[key];
   return out;
+}
+
+/** The same for a notice, by its name and what it carries. */
+export function noticeWithoutPages(name: string, args: unknown[], sees: (tab: unknown) => boolean): unknown[] {
+  // What changed in a tab is said beside the tab itself, which says whose page it is about.
+  if (name === 'tabs.onUpdated') {
+    const [id, change, tab] = args;
+    return [id, isObject(tab) && sees(tab) ? change : withoutPages(change), withoutPages(tab, sees)];
+  }
+  // The page whose menu entry was chosen is told, as in Chrome; the tab beside it only when it may be seen.
+  if (name === 'contextMenus.onClicked') return [args[0], ...args.slice(1).map((a) => withoutPages(a, sees))];
+  return args.map((a) => withoutPages(a, sees));
 }
 
 /** True when version `b` is later than version `a` (dotted numbers, as extensions use). */

@@ -51,7 +51,9 @@ extensions ask for only as a fallback.
 
 - An extension's rules that rewrite a request's headers are not acted on.
   Rules that block, allow, redirect or upgrade to https are (redirects
-  only for an extension that asked for access to sites, as in Chrome).
+  only on the sites an extension asked for: DECISIONS.md, 2026-12-24).
+- An extension is told about pages and cookies, and changes them, only on
+  the sites it asked for, or in the tab its button was pressed for.
 - `userScripts`, `sidePanel`, `identity`, `devtools`, `fontSettings` and
   `browsingData` are not there. An extension that cannot do without one of
   them does not work.
