@@ -32,6 +32,8 @@ import { isNotice } from './core';
 export interface GoingPlacesPart {
   /** Loads a page that failed once more, after a wait. */
   retryTimer: NodeJS.Timeout | undefined;
+  /** The link the highlight is on, on a notice that is up (the layer says); null for none. */
+  noticeLink: string | null;
   /** The menu has been opened on a website: the tip about how to open it is not shown again. */
   menuLearned: () => void;
   /** Puts the website view in front, awake and with its sound on. */
@@ -87,8 +89,9 @@ export interface GoingPlacesPart {
   goBack: () => void;
 }
 
-export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'lastTab'> {
+export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'noticeLink' | 'lastTab'> {
   core.retryTimer = undefined;
+  core.noticeLink = null;
   let retryAttempt = 0;
   let lastNoticeAt = 0;
   /** True once a real page has been shown. Until then a refused navigation would leave the view blank. */
@@ -500,12 +503,20 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       const more = retryAttempt <= retriesFor(code);
       const wait = retryDelaySeconds(retryAttempt);
       const name = siteName(url);
+      // Nothing is held over to the first notice about an address: the person has not seen it yet.
+      const held = retryAttempt > 1 ? core.noticeLink : null;
+      core.noticeLink = null;
       void core.page
         .loadURL(
-          offlinePageUrl(description, more ? wait : null, {
-            retry: url,
-            ...(code === -105 && name ? { search: searchUrl(name, core.config.search) } : {}),
-          }),
+          offlinePageUrl(
+            description,
+            more ? wait : null,
+            {
+              retry: url,
+              ...(code === -105 && name ? { search: searchUrl(name, core.config.search) } : {}),
+            },
+            held,
+          ),
         )
         // A notice replaced by the next thing the person opened was not wanted any more.
         .catch(() => undefined);

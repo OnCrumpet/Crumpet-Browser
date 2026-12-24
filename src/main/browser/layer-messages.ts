@@ -18,6 +18,7 @@ import { hoverPoint } from '../zoom';
 import { parseArticle } from '../../shared/reader';
 import { parseIconLinks } from '../../shared/icons';
 import type { Core } from './core';
+import { isNotice } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayerMessagesPart {
@@ -375,6 +376,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           core.frameAt = hoverPoint({ x: msg.at?.x, y: msg.at?.y }, core.page.getZoomFactor(), viewSize(core.page));
           core.askIntoFrame(core.page.mainFrame, msg.stay === true);
         }
+        break;
+      case 'noticeLink':
+        // Only compared with the notice's own links (navigation.ts), never opened.
+        if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
         if (msg.up === true) core.keyboardUp.add(wc);

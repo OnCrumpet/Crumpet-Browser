@@ -221,6 +221,9 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
       // The highlight passing over a text field does not bring the keyboard
       // up: OK on the field does (DESIGN.md 3.2).
       if (core.typedInto !== el) core.typedInto = null;
+      // Only the shell can put a data: page in the window; a site may put one in a frame.
+      if (view.location.protocol === 'data:' && !frame)
+        send({ kind: 'noticeLink', href: el instanceof HTMLAnchorElement ? el.href : null });
     },
     scope,
     skip: [...rules.selectors.rowPrev, ...rules.selectors.rowNext],

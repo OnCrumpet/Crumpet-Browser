@@ -36,6 +36,12 @@ export type BridgeMessage =
   | { kind: 'exit' }
   | { kind: 'playback'; playing: boolean }
   | { kind: 'playerKey'; key: PlayerKey | TextKey | PlayerKeyName }
+  /**
+   * On one of Crumpet Browser's own notices (a data: page the shell put up):
+   * the link the highlight is on, or null. A notice drawn again at the next
+   * try starts on the same one.
+   */
+  | { kind: 'noticeLink'; href: string | null }
   /** Ask the shell to type text into whatever has focus, as a keyboard would. */
   | { kind: 'typeText'; text: string }
   /** Ask the shell to move the pointer a little, which makes a site's player show its controls. */

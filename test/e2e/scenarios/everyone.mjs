@@ -1,6 +1,7 @@
 // What has to hold for people who read with the arrows alone, who see badly,
 // or who listen to a screen reader: every word can be brought on screen, and
 // what is on screen is said.
+import { createServer } from 'node:http';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
@@ -142,5 +143,23 @@ export default async function everyone() {
       [await chrome.focused(), (await contrast('#resume .sub')) > 4.5],
       ['resume', true],
     );
+  });
+
+  // A port nothing listens on: taken from the system for a moment, then let go.
+  const probe = createServer();
+  await new Promise((r) => probe.listen(0, '127.0.0.1', r));
+  const nobody = `http://127.0.0.1:${probe.address().port}/`;
+  await new Promise((r) => probe.close(r));
+  await scenario('the notice about a site that cannot be reached, tried again', { url: nobody }, async (app) => {
+    const notice = await app.view((u) => u.startsWith('data:'));
+    const words = () => notice.evaluate('document.body?.innerText ?? ""');
+    // "Starting" stays until the protected-playback component is ready, which the app waits up to 45 s for.
+    await until(words, (t) => t?.includes('Trying again in 5 seconds'), 500);
+    const on = () => notice.evaluate('document.querySelector("[data-longboard-focus]")?.textContent ?? null');
+    check('nothing is highlighted until a key is pressed', await on(), null);
+    await notice.press('ArrowDown', 300);
+    check('Down goes to the first link', await on(), 'Try again now');
+    await until(words, (t) => t?.includes('Trying again in 10 seconds'), 100);
+    check('which is still highlighted after the next try', await until(on, Boolean, 20), 'Try again now');
   });
 }

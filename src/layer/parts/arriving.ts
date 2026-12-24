@@ -46,7 +46,8 @@ export function createArriving(core: LayerCore): ArrivingPart {
     let seen: Element | null = null;
     timer = core.view.setInterval(() => {
       if (Date.now() > until) return stopArriving();
-      const start = core.rules.initial;
+      // A notice of Crumpet Browser's own that is drawn again marks the link the highlight was on (main/navigation.ts).
+      const start = core.view.location.protocol === 'data:' ? '[data-held]' : core.rules.initial;
       if (!start || core.doc.hidden) return;
       if (core.pointerOn || core.oskOpen || core.inPlayer() || openDialog(core.doc)) return;
       if (isTextEntry(deepActiveElement(core.doc)) || !core.nav.nowhere()) return;
