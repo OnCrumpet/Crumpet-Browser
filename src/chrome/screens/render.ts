@@ -1,4 +1,5 @@
 // Draws whichever screen the state calls for.
+import { screenZoom } from '../../shared/config';
 import { el } from '../parts';
 import { home } from './home';
 import { menuPanel } from './menu';
@@ -45,9 +46,21 @@ export function render(): void {
     cursor.focus({ preventScroll: true });
 }
 
+/** Sets how large the screens are drawn, for the view as it now is. */
+export function fitView(): void {
+  const s = ui.state;
+  if (!s) return;
+  const strip = s.surface === 'page' && s.panel !== null && s.panel !== 'reader';
+  const zoom = screenZoom(s.size, { width: window.innerWidth, height: window.innerHeight }, strip);
+  document.documentElement.style.setProperty('--size', zoom.toFixed(3));
+  // With larger words a tile of the usual width has no room for a name.
+  document.body.classList.toggle('large', s.size >= 1.25);
+}
+
 function draw(): void {
   const s = ui.state;
   if (!s) return;
+  fitView();
   // Coming back up a page, the highlight goes to the row it went down from (settings/rows.ts).
   const keep = ui.focusNext ?? document.querySelector('[data-longboard-focus]')?.id;
   ui.focusNext = null;

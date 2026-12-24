@@ -43,6 +43,7 @@ const SETTING_KEYS = [
   'keepTabs',
   'harmfulSites',
   'siteIcons',
+  'siteSuggestions',
   'downloads',
   'language',
   'httpsOnly',
@@ -100,7 +101,7 @@ export interface UserConfig {
   adBlockingStartsOn?: string[];
   /** What Crumpet Browser opens with: "home" (the usual) or "last", the site opened most recently. */
   startWith?: 'home' | 'last';
-  /** Everything bigger or smaller, on top of the TV scale: 1 is unchanged. */
+  /** Everything bigger or smaller, on top of the TV scale: 1 is unchanged. The TV's own size (`systemSize`) without it. */
   pageSize?: number;
   /** Kinds of access no site may even ask for: "camera", "location"... */
   neverAsk?: string[];
@@ -146,6 +147,8 @@ export interface UserConfig {
   harmfulSites?: boolean;
   /** Set to false to fetch no icons for the tiles on Home: each site is then shown by its letter. */
   siteIcons?: boolean;
+  /** Set to false to have no "Sites to try" on Home. */
+  siteSuggestions?: boolean;
   /** Where downloaded files are saved: a folder's full path. The desktop's Downloads folder without it. */
   downloads?: string;
   /** The language sites are asked for, such as "fr" or "en-GB". The system's without it. Read at start. */
@@ -158,6 +161,45 @@ export interface UserConfig {
   keys: Record<string, ActionName>;
   /** Gamepad button number (0 to 31; the standard mapping names 0 to 16) to action. */
   buttons?: Record<string, ActionName>;
+}
+
+/** The environment variable a TV system names its own text size in, and the sizes it may name. */
+export const SYSTEM_SIZE_NAME = 'CRUMPET_SIZE';
+const SYSTEM_SIZE = { least: 0.8, most: 1.6 } as const;
+
+/**
+ * The text size chosen on the TV's own home screen, as a multiple of the
+ * usual: Crumpet OS starts programs with it in CRUMPET_SIZE. 1 when it is not
+ * set or is no number; a number outside its range is brought to the nearest end.
+ */
+export function systemSize(raw: string | undefined): number {
+  if (!raw || !/^\d{1,2}(\.\d{1,4})?$/.test(raw.trim())) return 1;
+  return Math.min(SYSTEM_SIZE.most, Math.max(SYSTEM_SIZE.least, Number(raw)));
+}
+
+/** How large everything is drawn: the person's own choice in Settings, or else the TV's. */
+export const sizeOf = (config: Pick<UserConfig, 'pageSize'>, system: number): number => config.pageSize ?? system;
+
+/** The same for Crumpet Browser's own screens, which stop fitting beyond the sizes a TV may name. */
+export const screenSize = (size: number): number => Math.min(SYSTEM_SIZE.most, Math.max(SYSTEM_SIZE.least, size));
+
+/** Share of the window's width the menu panel takes over a website. */
+const PANEL_WIDTH = 0.38;
+/** The same with everything drawn larger or smaller: wider with larger words, and never most of the screen (chrome.html, #panel). */
+export const panelWidth = (size: number): number => Math.min(0.6, PANEL_WIDTH * screenSize(size));
+
+/**
+ * What Crumpet Browser's own screens are magnified by in a view of `view`
+ * pixels, for everything to be drawn at `size`. Their measures are shares of
+ * the view's shorter side. Beside a website the view is only the menu's
+ * strip, narrower than the screen is high, and the same menu came out a
+ * third smaller there than over Home (seen at 1920x1080, 2026-12-24): it is
+ * brought back to the size it has in the whole window.
+ */
+export function screenZoom(size: number, view: { width: number; height: number }, strip: boolean): number {
+  const short = Math.min(view.width, view.height);
+  if (!strip || !(short > 0)) return size;
+  return (size * Math.min(view.width / panelWidth(size), view.height)) / short;
 }
 
 const MAX_KEYS = 200;
@@ -251,6 +293,10 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
   if (r['siteIcons'] !== undefined) {
     if (typeof r['siteIcons'] === 'boolean') config.siteIcons = r['siteIcons'];
     else problems.push('"siteIcons" must be true or false');
+  }
+  if (r['siteSuggestions'] !== undefined) {
+    if (typeof r['siteSuggestions'] === 'boolean') config.siteSuggestions = r['siteSuggestions'];
+    else problems.push('"siteSuggestions" must be true or false');
   }
   if (r['downloads'] !== undefined) {
     if (

@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { writeJson } from '../store';
 import { app, ipcMain } from 'electron';
 import { loginPlace } from '../../shared/passwords';
-import { searchUrl, siteName, DEFAULT_SEARCH } from '../../shared/address';
+import { searchUrl, siteKey, siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from '../../shared/chrome';
 import { removeRecent, removeSaved } from '../../shared/home';
+import { STARTERS } from '../../shared/starters';
 
 import { isPin, waitAfter } from '../../shared/lock';
 import { checkPin, makeLock } from '../lock';
@@ -154,6 +155,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
       case 'openRecent':
         if (typeof msg.url === 'string' && core.recents.some((r) => r.url === msg.url)) core.open(msg.url, true);
         break;
+      case 'openStarter':
+        if (STARTERS.some((x) => x.url === msg.url)) core.open(msg.url, true);
+        break;
       case 'openApp':
         if (typeof msg.id === 'string') core.openApp(msg.id);
         break;
@@ -271,6 +275,11 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           break;
         }
         if (msg.name === 'pageSize') core.applyZoom();
+        // Switched on again, the row has every site, the ones taken off before too.
+        if (msg.name === 'siteSuggestions' && msg.value !== false) {
+          core.notOffered = [];
+          core.saveRecents();
+        }
         core.applyPrivacy();
         core.layout();
         break;
@@ -318,6 +327,17 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.notify(`Removed ${name} from Home`);
         }
         break;
+      case 'removeStarter': {
+        const site = STARTERS.find((x) => x.url === msg.url);
+        const key = site && siteKey(site.url);
+        if (core.surface !== 'home' || !site || !key) break;
+        core.notOffered = [...new Set([...core.notOffered, key])];
+        core.saveRecents();
+        core.panel = null;
+        core.layout();
+        core.notify(`Removed ${site.name} from Home`);
+        break;
+      }
       case 'removeApp':
         if (
           (core.surface === 'home' || core.panel === 'settings') &&

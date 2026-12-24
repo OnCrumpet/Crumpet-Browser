@@ -11,7 +11,7 @@ import { app, nativeTheme, protocol, safeStorage, session } from 'electron';
 import { blockingMode, DEFAULT_FILTER_LISTS, effectiveVerified, parseVerified } from '../shared/adblock';
 import { resolveAddress } from '../shared/address';
 import { DEFAULT_INDEX_URL } from '../shared/catalogue';
-import { parseConfig, type UserConfig } from '../shared/config';
+import { parseConfig, SYSTEM_SIZE_NAME, systemSize, type UserConfig } from '../shared/config';
 import { askForKeyring } from './keyring-ask';
 import { desktopKeyring } from './keyring-unlock';
 import { KEYRING_SKIP_FILE, KEYRING_WAIT_MS, answeredWithin, passwordStoreSwitch } from '../shared/keyring';
@@ -554,6 +554,7 @@ async function main(): Promise<void> {
     // Where files are saved: the desktop's Downloads folder, unless told otherwise.
     downloads: app.getPath('downloads'),
     downloadsFlag: value('downloads') || undefined,
+    systemSize: systemSize(process.env[SYSTEM_SIZE_NAME]),
     zoomOverride: value('zoom'),
     size: /^\d{3,5}x\d{3,5}$/.test(value('size') ?? '')
       ? ((value('size') as string).split('x').map(Number) as [number, number])

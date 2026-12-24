@@ -4,6 +4,7 @@
 import { siteName } from '../../shared/address';
 import type { ChromeState, MenuAction, Panel } from '../../shared/chrome';
 import type { RecentSite, SavedPage } from '../../shared/home';
+import { startersFor } from '../../shared/starters';
 import type { PageInfo, Showing } from '../native';
 
 /**
@@ -39,6 +40,8 @@ export interface AndroidModel {
   page: PageInfo | null;
   recents: RecentSite[];
   saved: SavedPage[];
+  /** The sites taken off "Sites to try". */
+  notOffered: string[];
   version: string;
 }
 
@@ -75,6 +78,7 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
     surface: model.surface,
     panel: model.panel,
     cover: null,
+    size: 1,
     version: model.version,
     // The Android app is never started with the desktop engine's `--no-sandbox`, the only thing this reports.
     unsandboxed: false,
@@ -84,6 +88,11 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
       recents: model.recents.map((r) => ({ ...r, profile: null, icon: null })),
       saved: model.saved.map((s) => ({ ...s, icon: null })),
       privateTab: false,
+      starters: startersFor({
+        language: 'en',
+        onHome: [...model.recents, ...model.saved].map((x) => x.url),
+        removed: model.notOffered,
+      }).map(({ url, name, line }) => ({ url, name, line })),
     },
     page: page
       ? {

@@ -197,7 +197,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     const top = doc.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     return !!top && deepContains(el, top);
   };
-  const overlay = new Overlay(doc);
+  const overlay = new Overlay(doc, options.surface === 'chrome' ? undefined : (options.size ?? 1));
   const keyboardBarred = (el: Element): boolean =>
     options.automation &&
     isSecretField(

@@ -57,7 +57,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   };
   /** Keeps the keyboard off the field, so what is typed can be seen. */
   const placeFor = (field: { top: number; bottom: number }): OskPlace =>
-    oskPlace(field, core.doc.defaultView?.innerHeight ?? 0);
+    oskPlace(field, core.doc.defaultView?.innerHeight ?? 0, core.options.size);
   /**
    * Whether the keyboard has its "phone" key: for a website's fields, and for
    * the address field of Crumpet Browser's own screens, which comes back after

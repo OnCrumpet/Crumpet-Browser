@@ -41,6 +41,7 @@ export const SETTING_NAMES = [
   'keepTabs',
   'harmfulSites',
   'siteIcons',
+  'siteSuggestions',
   'downloads',
   'language',
   'httpsOnly',

@@ -21,8 +21,9 @@ import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
 import { BUTTON_ACTIONS, searchName } from '../../shared/settings';
 import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared/suggest';
+import { startersFor } from '../../shared/starters';
 import { visitLine } from '../../shared/history';
-import { NEVER_ASKABLE } from '../../shared/config';
+import { NEVER_ASKABLE, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
@@ -88,6 +89,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     surface: core.surface,
     panel: core.panel,
     cover: core.surface === 'page' && !core.panel ? core.covering : null,
+    size: screenSize(sizeOf(core.config, core.deps.systemSize)),
     version: app.getVersion(),
     unsandboxed: app.commandLine.hasSwitch('no-sandbox'),
     home: {
@@ -100,6 +102,15 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       })),
       saved: core.saved.map((p) => ({ ...p, icon: core.iconOf(core.siteIconId(p.url)) })),
       privateTab: core.isPrivate(core.partition),
+      // With the lock on, only what is on Home opens: nothing is offered that would then be refused.
+      starters:
+        core.config.siteSuggestions === false || (core.lock?.homeOnly && !core.unlocked)
+          ? []
+          : startersFor({
+              language: 'en',
+              onHome: [...core.recents, ...core.saved, ...core.apps].map((x) => x.url),
+              removed: core.notOffered,
+            }).map(({ url, name, line }) => ({ url, name, line })),
       recents: core.recents.map((r) => {
         const source = core.profileFor(r.url)?.source;
         return {
@@ -194,7 +205,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             searchSuggestions:
               core.config.searchSuggestions === true || typeof core.config.searchSuggestions === 'string',
             canSuggest: canSuggest(core.config.searchSuggestions, core.config.search ?? DEFAULT_SEARCH),
-            pageSize: core.config.pageSize ?? 1,
+            siteSuggestions: core.config.siteSuggestions !== false,
+            pageSize: sizeOf(core.config, core.deps.systemSize),
             adBlocking: {
               mode: core.deps.adBlock.mode(),
               listsNote: filterListsNote(

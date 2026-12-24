@@ -288,9 +288,9 @@ export function menuPanel(s: ChromeState): Node[] {
   if (!onPage && ui.menuFor) {
     const tileFor = ui.menuFor;
     items.push(
-      tileFor.kind === 'recent'
+      tileFor.kind === 'recent' || tileFor.kind === 'starter'
         ? sure('menu-remove-tile', `Remove ${tileFor.name} from Home`, `Press again to remove ${tileFor.name}`, () =>
-            tell({ kind: 'removeRecent', url: tileFor.url }),
+            tell({ kind: tileFor.kind === 'recent' ? 'removeRecent' : 'removeStarter', url: tileFor.url }),
           )
         : tileFor.kind === 'saved'
           ? sure(

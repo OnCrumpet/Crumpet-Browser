@@ -119,6 +119,8 @@ export interface LayerOptions {
   fingerKeyboard?: boolean;
   /** The shell has no typing from a phone, so the on-screen keyboard has no key for it. The Android shell's. */
   noPhone?: boolean;
+  /** How large the keyboard and the messages over a page are drawn: 1, or none, is the usual (shared/config.ts, screenSize). */
+  size?: number;
 }
 
 /** Where the on-screen pointer is, in the page's CSS pixels; null when pointer mode is off. */

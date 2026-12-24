@@ -199,7 +199,10 @@ const OSK_GAP = 0.01;
 /** The smallest the keyboard is drawn to keep off a field, as a share of its full size. */
 export const OSK_SMALLEST = 0.85;
 
-/** Where the keyboard is drawn: at which edge of the screen, and how large (1 is full size). */
+/** The largest it is drawn, however large everything else is: three fifths of the screen's height. */
+export const OSK_LARGEST = 1.35;
+
+/** Where the keyboard is drawn: at which edge of the screen, and how large (1 is the usual size). */
 export interface OskPlace {
   side: 'top' | 'bottom';
   scale: number;
@@ -214,20 +217,22 @@ export interface OskPlace {
  * smaller, at the edge with more room. (Seen on tv.apple.com's email field,
  * from 44% to 54% of the way down.)
  */
-export function oskPlace(field: { top: number; bottom: number }, viewportHeight: number): OskPlace {
-  if (!(viewportHeight > 0)) return { side: 'bottom', scale: 1 };
+export function oskPlace(field: { top: number; bottom: number }, viewportHeight: number, size = 1): OskPlace {
+  // With everything drawn larger, the keyboard is too, as far as the room beside the field goes.
+  const usual = Math.min(size, OSK_LARGEST);
+  if (!(viewportHeight > 0)) return { side: 'bottom', scale: usual };
   const top = Math.max(0, Math.min(viewportHeight, field.top)) / viewportHeight;
   const bottom = Math.max(0, Math.min(viewportHeight, field.bottom)) / viewportHeight;
   // A field that is off screen is covered by neither.
-  if (bottom <= top) return { side: 'bottom', scale: 1 };
-  const fits = (room: number): number => Math.min(1, (room - OSK_MARGIN - OSK_GAP) / OSK_HEIGHT);
+  if (bottom <= top) return { side: 'bottom', scale: usual };
+  const fits = (room: number): number => Math.min(usual, (room - OSK_MARGIN - OSK_GAP) / OSK_HEIGHT);
   const below = fits(1 - bottom);
   const above = fits(top);
   const side = above > below ? 'top' : 'bottom';
   const scale = Math.max(above, below);
   // A field too tall to be kept clear of (a large box for a message): some
   // of it is covered whatever is done, so the keys stay their full size.
-  return { side, scale: scale < OSK_SMALLEST ? 1 : scale };
+  return { side, scale: scale < Math.min(OSK_SMALLEST, usual) ? Math.min(1, usual) : scale };
 }
 
 /**

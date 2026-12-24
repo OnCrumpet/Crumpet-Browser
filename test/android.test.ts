@@ -16,6 +16,7 @@ const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   page: null,
   recents: [],
   saved: [],
+  notOffered: [],
   version: '0.4.4',
   ...over,
 });

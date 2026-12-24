@@ -11,6 +11,7 @@ import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
 import { typableText } from '../../shared/osk';
+import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
 import { type Profile } from '../../shared/profile';
@@ -113,6 +114,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       surface: wc === core.chrome ? 'chrome' : 'page',
       keys: core.config.keys,
       buttons: core.config.buttons ?? {},
+      size: screenSize(sizeOf(core.config, core.deps.systemSize)),
       logins: wc !== core.chrome && core.loginsOn() && !core.isPrivate(place),
     };
     const boot: BootData & { state?: ChromeState } = { options: layerOptions, profile: null };

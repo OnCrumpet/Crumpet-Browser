@@ -28,6 +28,8 @@ export interface ChromeState {
   panel: Panel | null;
   /** A site is arriving in place of another: its name, while the whole window is covered so the site being left is not seen. Null otherwise. */
   cover: string | null;
+  /** How large these screens are drawn: 1 is the usual (shared/config.ts, screenSize). */
+  size: number;
   version: string;
   /**
    * True when the engine runs without its sandbox (`--no-sandbox`). The
@@ -53,6 +55,8 @@ export interface ChromeState {
     recents: Array<RecentSite & { profile: 'reviewed' | 'own' | null; icon: string | null }>;
     /** Pages the person asked to keep on Home. */
     saved: Array<{ url: string; title: string; icon: string | null }>;
+    /** Sites offered to somebody who has not been to them (shared/starters.ts). */
+    starters: Array<{ url: string; name: string; line: string }>;
     /** True when the tab in front is a private one: nothing opened in it is kept. */
     privateTab: boolean;
   };
@@ -139,6 +143,8 @@ export interface ChromeState {
     searchSuggestions: boolean;
     canSuggest: boolean;
     pageSize: number;
+    /** Whether Home offers sites to try. */
+    siteSuggestions: boolean;
     adBlocking: {
       mode: BlockingMode;
       /** The whole line about the lists: which, when fetched, and from where (shared/privacy.ts). */
@@ -358,6 +364,7 @@ export type ChromeMessage =
   | { kind: 'open'; input: string }
   /** Open a Home tile. */
   | { kind: 'openRecent'; url: string }
+  | { kind: 'openStarter'; url: string }
   | { kind: 'openApp'; id: string }
   /** Stop a download that is under way. */
   | { kind: 'cancelDownload'; id: number }
@@ -401,6 +408,7 @@ export type ChromeMessage =
   | { kind: 'extensionEntry'; key: string }
   /** Take a tile off Home. Removing an app does what `removeApp` in the menu does. */
   | { kind: 'removeRecent'; url: string }
+  | { kind: 'removeStarter'; url: string }
   | { kind: 'removeApp'; id: string }
   /** The profile editor's buttons. */
   | { kind: 'edit'; action: EditAction }

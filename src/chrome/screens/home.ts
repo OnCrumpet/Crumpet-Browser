@@ -9,11 +9,15 @@ import { tell, ui } from './ui';
 /** The tile with the highlight on Home, worked out from the id of the button drawn for it. */
 export function focusedTile(s: ChromeState): typeof ui.menuFor {
   const id = document.querySelector('[data-longboard-focus]')?.id ?? '';
-  const m = /^(tile|app|saved)-(\d+)$/.exec(id);
+  const m = /^(tile|app|saved|starter)-(\d+)$/.exec(id);
   if (!m) return null;
   if (m[1] === 'saved') {
     const p = s.home.saved[Number(m[2])];
     return p ? { kind: 'saved', url: p.url, name: p.title || siteName(p.url) } : null;
+  }
+  if (m[1] === 'starter') {
+    const st = s.home.starters[Number(m[2])];
+    return st ? { kind: 'starter', url: st.url, name: st.name } : null;
   }
   if (m[1] === 'tile') {
     const r = s.home.recents[Number(m[2])];
@@ -181,6 +185,10 @@ export function home(s: ChromeState): HTMLElement {
     return tile(`saved-${i}`, p.icon, p.title || site, site, '', () => tell({ kind: 'openSaved', url: p.url }));
   });
 
+  const starters = s.home.starters.map((x, i) =>
+    tile(`starter-${i}`, null, x.name, x.line, '', () => tell({ kind: 'openStarter', url: x.url })),
+  );
+
   const [time, day] = clockWords();
   const top = el('header', { id: 'top' }, [logo(), el('h1', { text: PRODUCT.name })]);
   if (s.home.privateTab)
@@ -229,11 +237,14 @@ export function home(s: ChromeState): HTMLElement {
     main.append(el('h2', { text: 'Saved pages' }), el('div', { id: 'saved', cls: 'tiles' }, savedTiles));
   if (apps.length) main.append(el('h2', { text: 'Apps' }), el('div', { id: 'apps', cls: 'tiles' }, apps));
   if (tiles.length) main.append(el('h2', { text: 'Recently opened' }), el('div', { id: 'tiles', cls: 'tiles' }, tiles));
-  else if (!apps.length && !savedTiles.length && !s.home.privateTab) {
+  const isNew = !tiles.length && !apps.length && !savedTiles.length && !s.home.privateTab;
+  if (isNew) main.append(el('p', { id: 'welcome-title', text: `Welcome to ${PRODUCT.name}` }));
+  if (starters.length)
+    main.append(el('h2', { text: 'Sites to try' }), el('div', { id: 'starters', cls: 'tiles' }, starters));
+  if (isNew) {
     const card = (pic: IconName, title: string, text: string): HTMLElement =>
       el('div', {}, [icon(pic), el('b', { text: title }), el('span', { text })]);
     main.append(
-      el('p', { id: 'welcome-title', text: `Welcome to ${PRODUCT.name}` }),
       el('div', { id: 'welcome' }, [
         card(
           'search',

@@ -19,6 +19,13 @@ export function generalPage(st: Settings): Node[] {
       value: st.startWith === 'last' ? 'The last site' : 'Home',
       say: st.startWith === 'last' ? 'Open with: the last site' : 'Open with: Home',
     }),
+    flip(
+      'set-starters',
+      'Sites to try on Home',
+      st.siteSuggestions,
+      set('siteSuggestions', st.siteSuggestions ? false : null),
+      'A few sites known to work with a remote. The menu takes one off',
+    ),
     row('set-language', 'Language sites are asked for', pick('language'), {
       value: language,
       chevron: true,

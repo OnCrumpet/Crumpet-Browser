@@ -44,14 +44,14 @@ const CSS = `
 .mark.row { border-color: #5dade2; }
 .mark.player { border-color: #f4d03f; }
 .toast {
-  position: fixed; left: 50%; bottom: 7vmin; transform: translate(-50%, 1.2vmin);
+  zoom: var(--size, 1); position: fixed; left: 50%; bottom: 7vmin; transform: translate(-50%, 1.2vmin);
   background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 3vmin/1.3 system-ui, sans-serif;
-  padding: 1.8vmin 3.2vmin; border-radius: 10vmin; max-width: 80vw; text-align: center; opacity: 0;
+  padding: 1.8vmin 3.2vmin; border-radius: 10vmin; max-width: calc(80vw / var(--size, 1)); text-align: center; opacity: 0;
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .seek {
-  position: fixed; left: 50%; top: 9vmin; transform: translateX(-50%); min-width: 34vmin;
+  zoom: var(--size, 1); position: fixed; left: 50%; top: 9vmin; transform: translateX(-50%); min-width: 34vmin;
   background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 2.6vmin/1.3 system-ui, sans-serif;
   padding: 2vmin 3.4vmin 2.2vmin; border-radius: 2.4vmin; text-align: center; opacity: 0;
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .12s;
@@ -80,7 +80,7 @@ const CSS = `
 .dl i { display: block; height: 100%; width: 0; background: #5fd0d8; transition: width 1s linear; }
 .dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: .8vmin; display: none; }
 .dl .card {
-  position: fixed; right: 4vmin; bottom: 5vmin; width: min(60vmin, 92vw); box-sizing: border-box; display: none;
+  zoom: var(--size, 1); position: fixed; right: 4vmin; bottom: 5vmin; width: min(60vmin, calc(92vw / var(--size, 1))); box-sizing: border-box; display: none;
   background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 2.4vmin/1.35 system-ui, sans-serif;
   padding: 2.2vmin 3vmin 2.6vmin; border-radius: 2.4vmin; box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6);
 }
@@ -91,7 +91,7 @@ const CSS = `
 .dl.show.words .line, .dl.unknown .track, .dl.unknown.show .line { display: none; }
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
-  --key: min(7.4vmin, calc((100vw - 2vw - 12.5vmin) / 10));
+  --key: min(7.4vmin, calc((98vw / var(--fit, 1) - 12.5vmin) / 10));
   position: fixed; left: 50%; bottom: 4vmin;
   transform: translateX(-50%) scale(var(--fit, 1)); transform-origin: 50% 100%;
   display: none; grid-template-columns: repeat(10, var(--key)); gap: .9vmin;
@@ -136,8 +136,13 @@ export class Overlay {
   private followUntil = 0;
   private watch: number | undefined;
 
-  constructor(private readonly doc: Document) {
+  /** `size`: how large the messages are drawn over a website. Crumpet Browser's own screens say so in their own styles. */
+  constructor(
+    private readonly doc: Document,
+    size?: number,
+  ) {
     const host = doc.createElement(HOST_TAG);
+    if (size !== undefined) host.style.setProperty('--size', String(size));
     const root = host.attachShadow({ mode: 'closed' });
     const view = doc.defaultView;
     const Sheet =

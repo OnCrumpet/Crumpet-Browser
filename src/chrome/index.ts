@@ -18,7 +18,7 @@ import { type ChromeState } from '../shared/chrome';
 import { PRODUCT } from '../shared/product';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
-import { render } from './screens/render';
+import { fitView, render } from './screens/render';
 import { go } from './screens/settings/rows';
 import { boot, send, settingsParent, tell, ui } from './screens/ui';
 
@@ -49,6 +49,8 @@ ipcRenderer.on('longboard:chrome-state', (_event, next: ChromeState) => {
     ui.menuFor = focusedTile(ui.state);
   else if (next.panel !== 'menu') ui.menuFor = null;
   ui.state = next;
+  // The keyboard here is drawn by the layer, which goes by the options it started with.
+  boot.options.size = next.size;
   render();
 });
 // A site's own icon, to be drawn small and handed back as a PNG made here.
@@ -130,6 +132,8 @@ const start = (): void => {
     true,
   );
   window.setInterval(drawClock, 5000);
+  // The shell makes the view wide or narrow around the same time as it says what to draw, in no fixed order.
+  window.addEventListener('resize', fitView);
   ui.layer = startLayer({
     doc: document,
     options: boot.options,

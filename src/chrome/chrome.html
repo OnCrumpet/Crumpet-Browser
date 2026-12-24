@@ -61,6 +61,9 @@
   button[data-longboard-focus] .switch.on { background: #09848f; }
   input[data-longboard-focus]::placeholder { color: var(--focus-ink-2); }
 
+  /* Everything here larger or smaller, as the TV or the person asks (shared/config.ts, sizeOf); set on the root by render.ts. */
+  #home, #panel, #cover { zoom: var(--size, 1); }
+
   /* ---- Home. 5% is kept clear at every edge for TVs that cut the picture off. ---- */
   #cover { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin; }
   #cover-site { font: var(--t-display); color: var(--text); margin: 0; }
@@ -101,6 +104,7 @@
 
   h2 { margin: 1vmin 0 -1vmin; font: var(--t-label); color: var(--text-3); text-transform: uppercase; letter-spacing: .1em; }
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.4vmin; }
+  body.large .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tile { display: flex; flex-direction: column; justify-content: flex-end; gap: .3vmin; height: 22vmin; padding: 2vmin; border: 0; border-radius: var(--r-l); background: var(--raised); text-align: left; overflow: hidden; }
   .tile[data-longboard-focus] { transform: scale(1.04); }
   .mono { display: block; flex: none; width: 6.4vmin; height: 6.4vmin; border-radius: 1.4vmin; background: #2c6f72; color: #fff; font: 700 3.4vmin/6.4vmin system-ui, sans-serif; text-align: center; text-transform: uppercase; }
@@ -125,7 +129,7 @@
 
   /* ---- The panel: a strip down the right. Over Home it lies on top of it;
      over a website the view itself is the strip, so the panel fills it. ---- */
-  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: 38vw; padding: 5vmin 5vw 5vmin 3.4vmin; display: flex; flex-direction: column; gap: 1.1vmin; background: var(--surface); box-shadow: -1vmin 0 5vmin rgba(0, 0, 0, .55); overflow-y: auto; scroll-padding: 10vmin 0; animation: panel-in .16s ease-out; }
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(38vw, 60vw / var(--size, 1)); padding: 5vmin 5vw 5vmin 3.4vmin; display: flex; flex-direction: column; gap: 1.1vmin; background: var(--surface); box-shadow: -1vmin 0 5vmin rgba(0, 0, 0, .55); overflow-y: auto; scroll-padding: 10vmin 0; animation: panel-in .16s ease-out; }
   #panel.still { animation: none; }
   @keyframes panel-in { from { transform: translateX(3vmin); opacity: 0; } }
   body.strip #panel { width: 100%; box-shadow: none; border-left: .2vmin solid var(--line); }

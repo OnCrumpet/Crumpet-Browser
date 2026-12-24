@@ -368,7 +368,8 @@ export async function launch({
   // Searches go to a name that can never resolve, so a test never contacts a search engine.
   writeFileSync(
     join(userData, 'config.json'),
-    JSON.stringify({ search: 'https://search.invalid/find?q=%s', ...config }),
+    // No sites to try on Home either, so that each scenario's Home holds only what it put there.
+    JSON.stringify({ search: 'https://search.invalid/find?q=%s', siteSuggestions: false, ...config }),
   );
   // Files a scenario wants in the data folder before the app starts.
   if (seed) seed(userData);
