@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   coversPicture,
   findMainVideo,
+  isHeard,
   pageVideo,
   passedOver,
   isPlayerActive,
@@ -78,6 +79,33 @@ describe('findMainVideo', () => {
     mount(video('trailer', 1280, 660, { muted: true }));
     expect(findMainVideo(document)).toBeNull();
     expect(isPlayerActive(document)).toBe(false);
+  });
+
+  it("takes a muted video for the player when it has the browser's controls, or fills the screen, and never one that loops", () => {
+    mount(video('chosen', 1280, 660, { muted: true }));
+    document.querySelector('video')!.controls = true;
+    expect(findMainVideo(document)?.id).toBe('chosen');
+    mount(video('dressing', 1280, 660, { muted: true }));
+    document.querySelector('video')!.controls = true;
+    document.querySelector('video')!.loop = true;
+    expect(findMainVideo(document)).toBeNull();
+    mount(`<div id="full">${video('filled', 1280, 660, { muted: true })}</div>`);
+    Object.defineProperty(document, 'fullscreenElement', {
+      value: document.getElementById('full'),
+      configurable: true,
+    });
+    expect(findMainVideo(document)?.id).toBe('filled');
+    Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+  });
+
+  it('hears a small upright clip that is no player, but not one that is muted or paused', () => {
+    mount(video('clip', 400, 700));
+    expect(findMainVideo(document)).toBeNull();
+    expect(isHeard(document)).toBe(true);
+    mount(video('clip', 400, 700, { muted: true }));
+    expect(isHeard(document)).toBe(false);
+    mount(video('clip', 400, 700, { playing: false }));
+    expect(isHeard(document)).toBe(false);
   });
 
   // Shape seen on the live site: a title page with an unmuted-able trailer and an empty player container.
@@ -576,6 +604,33 @@ describe("a player's full-screen button", () => {
     expect(named('<button aria-label="Toggle fullscreen"></button>')).toBe(true);
     expect(named('<button title="Full screen"></button>')).toBe(true);
     expect(named('<button>Enter full screen</button>')).toBe(true);
+  });
+  it('is known in the languages the screens are in', () => {
+    for (const name of [
+      'Vollbild',
+      'Vollbildmodus',
+      'Plein écran',
+      'Pantalla completa',
+      'Schermo intero',
+      'Tela cheia',
+      'Полноэкранный режим',
+      '全屏',
+      '全画面表示',
+      '전체 화면',
+      'ملء الشاشة',
+      'फ़ुल स्क्रीन',
+    ])
+      expect(named(`<button aria-label="${name}"></button>`), name).toBe(true);
+    for (const name of [
+      'Vollbild verlassen',
+      'Quitter le plein écran',
+      'Salir de pantalla completa',
+      'Выйти из полноэкранного режима',
+      '退出全屏',
+      '全画面表示を終了',
+      '전체 화면 종료',
+    ])
+      expect(named(`<button aria-label="${name}"></button>`), name).toBe(false);
   });
   it('is not one that leaves full screen, nor anything else', () => {
     expect(named('<button aria-label="Exit full screen"></button>')).toBe(false);

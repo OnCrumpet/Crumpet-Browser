@@ -7,7 +7,7 @@ import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
 import { playerKeyFor } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
 import { buildOutline, sanitizeUrl } from '../diagnostics/outline';
-import { pageVideo } from '../player';
+import { heardVideo, pageVideo } from '../player';
 import { rulesReport } from '../profile/rules';
 import { isEmptyField } from '../search-field';
 import { deepActiveElement } from '../spatial/deep';
@@ -69,6 +69,9 @@ export function createDispatch(core: LayerCore): DispatchPart {
     if (to === 'keyboard' || to === 'keyboardAndEscape') keyboardAway(to);
     else core.back();
   };
+  /** What Play/Pause last stopped although it was no player of the page's: the next press goes on with it. */
+  let stopped: HTMLVideoElement | null = null;
+
   const dispatch = (a: Action): void => {
     core.stopArriving();
     if (!core.inPlayer()) {
@@ -181,8 +184,11 @@ export function createDispatch(core: LayerCore): DispatchPart {
         core.lastPressAt = Date.now();
         const target = core.nav.focused;
         const box = target?.getBoundingClientRect();
-        // The picture of a player in a longer page: OK fills the screen with it.
-        if (core.pictureStop()) {
+        // The picture of a player in a longer page: OK fills the screen with
+        // it. The same with nothing highlighted yet, while the page's video
+        // plays in plain sight: it is what the person opened the page for.
+        // (Seen on a broadcaster's site: OK there went to a link below.)
+        if (core.pictureStop() || (!target && core.playsInSight())) {
           core.overlay.feedback('press');
           core.fillWithPicture();
           break;
@@ -294,6 +300,22 @@ export function createDispatch(core: LayerCore): DispatchPart {
         if (core.inPlayer()) core.scrubPress(a.seconds < 0 ? -1 : 1, core.keyRepeat);
         break;
       case 'playPause': {
+        // A video that is no player of the page's but can be heard: an
+        // upright clip in a feed, or a player the highlight has left. No key
+        // is sent, since the page would give it to whatever is highlighted;
+        // the video is stopped the way the engine's own media keys stop one
+        // (docs/decisions/2026-12-24-muted-player.md).
+        if (!core.inPlayer()) {
+          const clip = heardVideo(core.doc);
+          if (clip) {
+            clip.pause();
+            stopped = clip;
+          } else if (stopped?.isConnected && stopped.paused) {
+            void stopped.play().catch(() => {});
+            stopped = null;
+          }
+          break;
+        }
         const key = playerKeyFor(a);
         if (key) core.pressPlayerKey(key);
         // A player may not answer its keys until it has been clicked (seen
