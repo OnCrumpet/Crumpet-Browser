@@ -577,6 +577,33 @@ describe("a player's full-screen button", () => {
     expect(named('<button title="Full screen"></button>')).toBe(true);
     expect(named('<button>Enter full screen</button>')).toBe(true);
   });
+  it('is known in the languages the screens are in', () => {
+    for (const name of [
+      'Vollbild',
+      'Vollbildmodus',
+      'Plein écran',
+      'Pantalla completa',
+      'Schermo intero',
+      'Tela cheia',
+      'Полноэкранный режим',
+      '全屏',
+      '全画面表示',
+      '전체 화면',
+      'ملء الشاشة',
+      'फ़ुल स्क्रीन',
+    ])
+      expect(named(`<button aria-label="${name}"></button>`), name).toBe(true);
+    for (const name of [
+      'Vollbild verlassen',
+      'Quitter le plein écran',
+      'Salir de pantalla completa',
+      'Выйти из полноэкранного режима',
+      '退出全屏',
+      '全画面表示を終了',
+      '전체 화면 종료',
+    ])
+      expect(named(`<button aria-label="${name}"></button>`), name).toBe(false);
+  });
   it('is not one that leaves full screen, nor anything else', () => {
     expect(named('<button aria-label="Exit full screen"></button>')).toBe(false);
     expect(named('<button aria-label="Picture in picture"></button>')).toBe(false);

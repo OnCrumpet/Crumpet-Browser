@@ -132,9 +132,22 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   // when it has one, so the site lays its player out for the whole screen
   // as it does for a click; failing that, the player itself is asked to.
   // Either way it is the page's ordinary full screen, which Back leaves.
+  // A video the site started without sound gets its sound with that: the
+  // person has said this is what they watch. One that has been heard and was
+  // silenced since stays silent: that was the person, or their site's button.
+  const heard = new WeakSet<EventTarget>();
+  for (const type of ['playing', 'volumechange'])
+    doc.addEventListener(
+      type,
+      (e) => {
+        if (e.target instanceof HTMLMediaElement && !e.target.muted) heard.add(e.target);
+      },
+      true,
+    );
   const fillWithPicture = (): void => {
     const v = pageVideo(doc);
     if (!v) return;
+    if (v.muted && !heard.has(v)) v.muted = false;
     const holder = playerScope(v, playerRoots);
     const own = deepQueryAll(holder, 'button, [role="button"]').find(isFullScreenButton);
     if (own) press(own);

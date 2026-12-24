@@ -22,7 +22,7 @@ import { createPageKeys } from './parts/page-keys';
 import { createPlayerControls } from './parts/player-controls';
 import { createScrub } from './parts/scrub';
 import { createSearch } from './parts/search';
-import { isPlayerActive, playerScope } from './player';
+import { isHeard, isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
 import { deepActiveElement } from './spatial/deep';
 import { HOST_TAG } from './ui/overlay';
@@ -91,6 +91,8 @@ export function startLayer(deps: LayerDeps): Layer {
     const v = core.mainVideo();
     return !core.doc.hidden && !!v && !v.paused && !v.ended;
   };
+  /** For the system: also a video that is no player of the page's but can be heard (an upright clip in a feed). */
+  const playsForSystem = (): boolean => playingNow() || (!core.doc.hidden && isHeard(core.doc));
   const tellPlaying = (playing: boolean): void => {
     if (playing === lastPlaying) return;
     lastPlaying = playing;
@@ -100,13 +102,13 @@ export function startLayer(deps: LayerDeps): Layer {
   // panel showed Pause for a video the browser had paused as its window went
   // away, and its first press then did nothing (seen on KDE and GNOME,
   // 2026-12-19). Media events do not bubble; they are heard on the way down.
-  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied'])
-    core.doc.addEventListener(type, () => tellPlaying(playingNow()), true);
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange'])
+    core.doc.addEventListener(type, () => tellPlaying(playsForSystem()), true);
   // A page the shell puts to sleep (main/browser/standstill.ts) has its video
   // stopped by the engine and runs nothing more, the two-second look below
   // included: it is said now, while the page can still speak.
   core.doc.addEventListener('freeze', () => tellPlaying(false));
-  core.doc.addEventListener('resume', () => tellPlaying(playingNow()));
+  core.doc.addEventListener('resume', () => tellPlaying(playsForSystem()));
   /** What carries the player mark now. */
   let marked: Element | null = null;
   core.view.setInterval(() => {
@@ -136,7 +138,7 @@ export function startLayer(deps: LayerDeps): Layer {
     if (playing && !core.onPlayerControl()) core.overlay.track(core.pictureStop());
     // A pop-up that opened on its own takes focus too.
     if (!playing) core.enterDialog();
-    tellPlaying(playing);
+    tellPlaying(playing || isHeard(core.doc));
   }, 2000);
 
   if (core.options.automation)
