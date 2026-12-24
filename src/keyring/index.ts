@@ -20,12 +20,22 @@ const boot = ipcRenderer.sendSync('longboard:boot') as (BootData & { ask?: Keyri
 const send = (msg: BridgeMessage): void => ipcRenderer.send('longboard:msg', msg);
 const tell = (msg: KeyringAnswer): void => ipcRenderer.send('longboard:keyring', msg);
 
+/** Shown on the button, and said, while the keyring is asked. */
+const BUSY = 'One moment';
+
 let ask: KeyringAsk | undefined = boot?.ask;
 let layer: Layer | undefined;
 /** Whether the letters are shown as they are typed. Typing blind with a remote is hard; the person chooses. */
 let shown = false;
 /** What is in the field, kept across a redraw and no longer. */
 let typed = '';
+
+/** What went wrong the last time, said by a screen reader as it comes up. */
+function problem(text: string): HTMLElement {
+  const said = note(text, 'warn');
+  said.setAttribute('role', 'alert');
+  return said;
+}
 
 function draw(): void {
   if (!ask) return;
@@ -70,7 +80,7 @@ function draw(): void {
         ),
         button('keyring-quit', `Close ${PRODUCT.name}`, () => tell({ kind: 'quit' })),
         note(
-          `Open ${PRODUCT.name} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`,
+          `Open ${PRODUCT.name} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Privacy and site data.`,
         ),
       ])
     : el('div', { id: 'panel', cls: 'still' }, [
@@ -82,10 +92,10 @@ function draw(): void {
             : `${PRODUCT.name} locks your sign-ins and kept passwords with it. Enter its password to carry on.`,
         }),
         field,
-        ...(ask.problem ? [note(ask.problem, 'warn')] : []),
+        ...(ask.problem ? [problem(ask.problem)] : []),
         button(
           'keyring-open',
-          ask.busy ? 'One moment' : ask.making ? 'Make the keyring' : 'Unlock',
+          ask.busy ? BUSY : ask.making ? 'Make the keyring' : 'Unlock',
           go,
           ask.busy,
           ask.making ? 'plus' : 'unlock',
@@ -104,14 +114,25 @@ function draw(): void {
           `The password goes to ${name} on this machine and nowhere else. ${PRODUCT.name} does not keep it.` +
             (ask.making
               ? ''
-              : ` To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`),
+              : ` To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Privacy and site data.`),
         ),
       ]);
   // The panel is the whole screen here: in the middle, not down one side.
   panel.style.cssText = 'left: 0; right: 0; width: 56vw; margin: 0 auto; box-shadow: none; justify-content: center;';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
+  // Named by its heading and described by what it asks for, as the browser's own panels are.
+  for (const [what, id, part] of [
+    ['aria-labelledby', 'keyring-title', panel.querySelector('h1')],
+    ['aria-describedby', 'keyring-why', panel.querySelector('.lead')],
+  ] as const) {
+    if (!part) continue;
+    part.id = id;
+    panel.setAttribute(what, id);
+  }
   document.body.replaceChildren(panel);
+  // While the keyring is asked nothing here can have the highlight, so nothing would be read out.
+  layer?.say(ask.busy ? BUSY : '');
   if (ask.waiting) {
     const to = document.getElementById(had ?? '') ?? document.getElementById('keyring-without');
     if (to) layer?.focus(to);
