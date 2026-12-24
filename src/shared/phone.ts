@@ -145,7 +145,8 @@ export const PHONE_PAGE = `<!doctype html>
   h1 { margin: 4px 0 0; font-size: 20px; }
   #state { margin: 0; color: #b7bfcb; font-size: 15px; min-height: 21px; }
   #state.bad { color: #f2bd6b; }
-  textarea { width: 100%; min-height: 92px; padding: 12px; border: 2px solid #2b3441; border-radius: 12px; background: #141920; color: inherit; font: inherit; resize: vertical; }
+  textarea { width: 100%; min-height: 92px; padding: 12px; border: 2px solid #8d97a6; border-radius: 12px; background: #141920; color: inherit; font: inherit; resize: vertical; }
+  textarea::placeholder { color: #b7bfcb; opacity: 1; }
   textarea:focus { outline: none; border-color: #5fd0d8; }
   button { min-height: 54px; border: 0; border-radius: 12px; background: #1d242e; color: inherit; font: 600 17px system-ui, sans-serif; touch-action: manipulation; }
   button:active { background: #f1f3f6; color: #0b0e13; }
@@ -160,8 +161,8 @@ export const PHONE_PAGE = `<!doctype html>
 <body>
 <main>
   <h1>Crumpet Browser remote</h1>
-  <p id="state">Connecting to the TV</p>
-  <textarea id="text" placeholder="Type or dictate here, then Send" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+  <p id="state" role="status">Connecting to the TV</p>
+  <textarea id="text" aria-label="Text for the TV" placeholder="Type or dictate here, then Send" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
   <div class="row"><button id="send" class="main">Send</button><button data-key="delete">Delete</button><button data-key="enter">Enter</button></div>
   <div class="pad">
     <button data-key="back">Back</button><button data-key="up" aria-label="Up">&#9650;</button><button data-key="menu">Menu</button>
