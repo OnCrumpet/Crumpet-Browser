@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: filter lists are read on a thread of their own](#2026-12-24-filter-lists-are-read-on-a-thread-of-their-own)
 - [2026-12-24: what is built is made smaller, and the build-record library is read when it is needed](#2026-12-24-what-is-built-is-made-smaller-and-the-build-record-library-is-read-when-it-is-needed)
 - [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
 - [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
@@ -124,6 +125,28 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: filter lists are read on a thread of their own
+
+Reading fetched lists held up the shell, which passes on every press of the
+remote. **Measured** on one machine: a made-up list of 16 MB took 2.7 s to read and
+one of 2.2 MB 0.3 s; taking in what the thread hands back takes 40 and 4 ms. A TV
+box is slower.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- A worker thread, `dist/filter-worker.js`, built beside the program and packaged with
+  everything else there on every system. It fetches nothing and is given nothing but the
+  lists' text (Hard rules 5 and 12 are untouched).
+- If the thread fails in any way (its file missing, no memory, an answer that cannot be
+  used), the terminal is told and the lists are read on the main thread as before.
+- Two refreshes can now overlap. They read and write one after the other, and what
+  was asked for last is kept, so the files of two never mix.
+- The files are written to a temporary name first, since the program can now be
+  closed in the middle of it.
+- Left as it was: at a start with no usable prepared copy (the first after the filtering
+  library changes its format), the kept lists are read on the main thread, before
+  the window, so that blocking works from the first page.
 
 ## 2026-12-24: what is built is made smaller, and the build-record library is read when it is needed
 

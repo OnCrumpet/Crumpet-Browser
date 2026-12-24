@@ -33,6 +33,15 @@ await build({
   external: ['electron', 'electron-chrome-extensions', 'electron-chrome-web-store'],
 });
 
+// The shell's thread for reading filter lists (main/adblock.ts starts it, from beside the program).
+await build({
+  ...common,
+  entryPoints: ['src/main/filter-worker.ts'],
+  outfile: 'dist/filter-worker.js',
+  platform: 'node',
+  format: 'cjs',
+});
+
 // The page view's preload (the layer) and the chrome view's (Crumpet Browser's own screens).
 for (const [entry, outfile] of [
   ['src/preload/index.ts', 'dist/preload.js'],
