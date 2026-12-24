@@ -153,7 +153,7 @@ export function remotePage(st: Settings): Node[] {
     items.push(
       el('p', { cls: 'lead', text: `Press the button to use for "${words}". Back cancels.` }),
       note(
-        'The arrows, OK, Back and plain letters and numbers cannot be given another job. Nothing is set if no button is pressed within ten seconds.',
+        'The arrows, OK, Back and plain letters and numbers cannot be given another job. Nothing is set if no button is pressed within 30 seconds.',
       ),
       row('capture-cancel', 'Cancel', () => tell({ kind: 'captureButton', action: null }), {
         icon: 'back',

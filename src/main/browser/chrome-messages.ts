@@ -43,9 +43,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
   );
   /** True while a change to Home that the PIN was just given for is being made. */
   let pinGiven = false;
-  /** The ten seconds Settings waits for a button. */
+  /** The half a minute Settings waits for a button. */
   let captureTimer: NodeJS.Timeout | undefined;
-  const CAPTURE_MS = 10_000;
+  const CAPTURE_MS = 30_000;
   const onChrome = (event: Electron.IpcMainEvent, msg: ChromeMessage): void => {
     // Only Crumpet Browser's own screen, and only its top frame.
     if (event.sender !== core.chrome || event.senderFrame !== core.chrome.mainFrame) return;
@@ -231,7 +231,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         core.capturing =
           typeof msg.action === 'string' && BUTTON_ACTIONS.some((a) => a.action === msg.action) ? msg.action : null;
         clearTimeout(captureTimer);
-        // Given up on after ten seconds, so nothing is left waiting for a press nobody makes.
+        // Given up on after half a minute (ten seconds was short for someone finding a button by feel), so nothing is left waiting for a press nobody makes.
         const asked = core.capturing;
         if (asked)
           captureTimer = setTimeout(() => {
