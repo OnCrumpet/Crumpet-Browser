@@ -141,6 +141,11 @@ export function createShell(
     allowed: (url) => !blockReason(url, core.navRules()),
     note: (line) => console.log(`[longboard] ${line}`),
     say: (text) => core.notify(text),
+    closeTab: (tab) => core.closeTabOf(tab),
+    openPanel: (id, page) => core.openExtensionPanel(id, page),
+    closePanel: (id) => {
+      if (core.partition === `panel:${id}`) core.closeExtensionPanel();
+    },
   });
 
   const hardened = { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } as const;

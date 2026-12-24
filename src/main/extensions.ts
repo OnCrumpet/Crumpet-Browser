@@ -97,6 +97,12 @@ export interface ExtensionHooks {
   note: (line: string) => void;
   /** A line shown to the person over whatever is in front. */
   say: (text: string) => void;
+  /** Closes a tab, as the person would. */
+  closeTab: (tab: Electron.WebContents) => void;
+  /** Opens an extension's panel over the page in front, where `page` says for that tab; false when it cannot be opened now. */
+  openPanel: (id: string, page: (tab: Electron.WebContents) => string | null) => boolean;
+  /** Shuts an extension's panel, when it is the one open. */
+  closePanel: (id: string) => void;
 }
 
 /** The kinds of request as the shell reports them, in the words extensions' rules use. */
@@ -230,6 +236,7 @@ export class Extensions {
       }
       return whole.startsWith(own) || (!extensionOfPage(whole) && this.hooks.allowed(whole));
     };
+    this.replaceLibraryWindows(handlers as Map<string, Handler>);
     for (const [name, handler] of handlers as Map<string, Handler>) {
       const needs = permissionFor(name);
       if (!needs && !ownPagesOnly(name)) continue;
@@ -243,11 +250,7 @@ export class Extensions {
         // and many answer by opening their welcome page: every start, in front of what the person
         // asked for (seen 2026-12-03 with three of twelve). A page an extension opens by itself
         // while Crumpet Browser is starting is refused; one the person has just added may open its own.
-        if (
-          (name === 'tabs.create' || name === 'windows.create') &&
-          Date.now() < this.startingUntil &&
-          !this.justAdded.has(event.extension?.id ?? '')
-        )
+        if ((name === 'tabs.create' || name === 'windows.create') && this.starting(event.extension?.id ?? ''))
           throw new Error('no page is opened for an extension while the browser is starting');
         if (name === 'tabs.update' || name === 'tabs.create' || name === 'windows.create') {
           const props = args.find((a) => a && typeof a === 'object') as { url?: unknown } | undefined;
@@ -292,6 +295,16 @@ export class Extensions {
             .map((tab, index) => withoutPages({ ...tab, index }, sees));
         }
         return withoutPages(await original(event, ...args), sees);
+      };
+    }
+    // Its settings page is a page too, opened by another name.
+    const settings = (handlers as Map<string, Handler>).get('runtime.openOptionsPage');
+    if (settings) {
+      const original = settings.callback;
+      settings.callback = (event: ExtEvent, ...args: unknown[]) => {
+        if (this.starting(event.extension?.id ?? ''))
+          throw new Error('no page is opened for an extension while the browser is starting');
+        return original(event, ...args);
       };
     }
     // What a button shows can be set for one tab, by its number; the library would take any word for one.
@@ -368,6 +381,58 @@ export class Extensions {
       }
     };
   }
+  /**
+   * What the library does to its host's window and tabs, done as Crumpet
+   * Browser does it. The library knows one window, the whole browser's, and
+   * would end that when an extension closes "its" window; a tab it closes it
+   * only forgets; and it opens an extension's panel in a small window of its
+   * own, which a remote cannot reach and no check of addresses looks at.
+   */
+  private replaceLibraryWindows(
+    handlers: Map<string, { callback: (event: never, ...args: never[]) => unknown }>,
+  ): void {
+    type By = { extension?: { id: string } };
+    const put = (name: string, callback: (event: By, ...args: unknown[]) => unknown): void => {
+      const handler = handlers.get(name);
+      if (handler) handler.callback = callback;
+    };
+    // Done once the extension has its answer: what is closed may be the page that asked.
+    put('windows.remove', ({ extension }) => {
+      if (extension) setImmediate(() => this.hooks.closePanel(extension.id));
+    });
+    put('tabs.remove', (_event, which) => {
+      const tabs = (Array.isArray(which) ? which : [which]).map((id: unknown) =>
+        typeof id === 'number' ? this.tabs.get(id) : undefined,
+      );
+      setImmediate(() => {
+        for (const tab of tabs) if (tab && !tab.isDestroyed()) this.hooks.closeTab(tab);
+      });
+    });
+    put('browserAction.openPopup', ({ extension }) => {
+      const id = extension?.id ?? '';
+      if (this.starting(id)) throw new Error('no panel is opened by an extension while the browser is starting');
+      const opened = this.hooks.openPanel(id, (tab) => this.panelOf(id, tab.id));
+      if (!opened) throw new Error('the panel cannot be opened now');
+    });
+    const setPopup = handlers.get('browserAction.setPopup');
+    if (setPopup) {
+      const original = setPopup.callback as (event: By, ...args: unknown[]) => unknown;
+      put('browserAction.setPopup', (event, details, ...rest) => {
+        const page = (details as { popup?: unknown } | undefined)?.popup;
+        const own = `chrome-extension://${event.extension?.id ?? '-'}/`;
+        if (page && !(typeof page === 'string' && URL.canParse(page, own) && new URL(page, own).href.startsWith(own)))
+          throw new Error('a panel is a page of the extension itself');
+        return original(event, details, ...rest);
+      });
+    }
+  }
+  /** The page an extension's button opens for a tab, when it has one and it is its own. */
+  private panelOf(id: string, tabId: number): string | null {
+    const url = this.toolbar()?.getPopupUrl(id, tabId);
+    return url?.startsWith(`chrome-extension://${id}/`) ? url : null;
+  }
+  /** The page views extensions are told of as tabs, by number. */
+  private readonly tabs = new Map<number, Electron.WebContents>();
   /**
    * A page that asked to hear of something is known to the library by the
    * view it is in, until that view is gone. The view may show another page by
@@ -621,6 +686,10 @@ export class Extensions {
   private startingUntil = 0;
   /** Extensions the person added in this run: these may open their welcome page. */
   private readonly justAdded = new Set<string>();
+  /** Whether an extension is kept from opening a page or panel by itself, because Crumpet Browser is only starting. */
+  private starting(id: string): boolean {
+    return Date.now() < this.startingUntil && !this.justAdded.has(id);
+  }
   /** Set when the library's interfaces could not be guarded: then no extension is loaded. */
   private unguarded = false;
 
@@ -679,6 +748,8 @@ export class Extensions {
     if (wc.session !== this.session) return;
     this.api.addTab(wc, this.hooks.window());
     const id = wc.id;
+    this.tabs.set(id, wc);
+    wc.once('destroyed', () => this.tabs.delete(id));
     // What a press allowed an extension to know of this tab ends when the tab shows another page.
     const forget = (): void => {
       for (const [extension, tab] of this.pressedFor) if (tab === id) this.pressedFor.delete(extension);
@@ -776,8 +847,8 @@ export class Extensions {
     if (!toolbar || this.unguarded || !isExtensionId(id) || !toolbar.actionMap.has(id)) return null;
     if (tab.isDestroyed() || tab.session !== this.session) return null;
     if (mayUse(this.session.extensions.getExtension(id)?.manifest, 'activeTab')) this.pressedFor.set(id, tab.id);
-    const url = toolbar.getPopupUrl(id, tab.id);
-    if (url?.startsWith(`chrome-extension://${id}/`)) return url;
+    const url = this.panelOf(id, tab.id);
+    if (url) return url;
     toolbar.sendClicked(id, tab.id);
     return null;
   }
@@ -847,6 +918,7 @@ export class Extensions {
 
   /** Tells the extension interfaces a view is not a tab after all (an extension's panel is not one). */
   removeTab(wc: Electron.WebContents): void {
+    this.tabs.delete(wc.id);
     if (wc.session === this.session) this.api.removeTab(wc);
   }
 

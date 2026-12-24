@@ -500,6 +500,189 @@ export default async function run() {
       await shut(panel);
     },
   );
+  // An extension that shuts windows and tabs, opens its own panel, and talks to a program on the machine.
+  const busy = visitor('Fixture that opens and shuts', {
+    permissions: ['nativeMessaging'],
+    options_page: 'panel.html?settings',
+  });
+  await scenario(
+    'an extension that opens and shuts things',
+    {
+      url: `${places.origin}/`,
+      seed: (data) => {
+        const to = join(data, 'Extensions', busy.id, '1.0.0_0');
+        mkdirSync(to, { recursive: true });
+        copyFileSync(join(root, 'test/fixtures/extension-one-site/panel.html'), join(to, 'panel.html'));
+        writeFileSync(join(to, 'manifest.json'), JSON.stringify(busy.manifest));
+        // The program: says back what it was told, and how many bytes that was, with 300,000 letters after it.
+        const program = join(data, 'made-up-program');
+        writeFileSync(
+          program,
+          `#!${process.execPath}
+process.stdin.once('data', (d) => {
+  const said = JSON.parse(d.subarray(4, 4 + d.readUInt32LE(0)).toString());
+  const answer = Buffer.from(JSON.stringify({ said, pad: 'é'.repeat(300000) }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(answer.length);
+  process.stdout.write(Buffer.concat([length, answer]));
+});
+`,
+          { mode: 0o755 },
+        );
+        mkdirSync(join(data, 'NativeMessagingHosts'), { recursive: true });
+        writeFileSync(
+          join(data, 'NativeMessagingHosts/made.up.json'),
+          JSON.stringify({
+            name: 'made.up',
+            description: 'made up',
+            path: program,
+            type: 'stdio',
+            allowed_origins: [`chrome-extension://${busy.id}/`],
+          }),
+        );
+      },
+    },
+    async (app) => {
+      const started = Date.now();
+      const page = await app.page(places.origin);
+      const chrome = await app.chrome();
+      const own = `chrome-extension://${busy.id}/panel.html`;
+      const ask = (view, code) => view.evaluate(`(async () => { ${code} })()`);
+      const openPanel = async (from) => {
+        await from.press('ContextMenu', 600);
+        for (let i = 0; i < 40 && !(await chrome.focused())?.startsWith('menu-extension-'); i++)
+          await chrome.press('ArrowDown', 80);
+        await chrome.press('Enter', 600);
+        return app.view((u) => u === own, 40);
+      };
+      const panelThere = () => app.view((u) => u === own, 1).then(Boolean);
+      const gone = () => until(panelThere, (v) => !v, 20);
+
+      let panel = await openPanel(page);
+      if (process.platform !== 'win32')
+        check(
+          'a long answer from a program on this machine arrives whole, and so do accented letters both ways',
+          await ask(
+            panel,
+            `const answer = await chrome.runtime.sendNativeMessage('made.up', { word: 'pässwörd€' });
+             return [answer?.said?.word, answer?.pad?.length, answer?.pad?.replaceAll('é', '')];`,
+          ),
+          ['pässwörd€', 300000, ''],
+        );
+      check(
+        'an extension that shuts its window shuts its panel, and the browser goes on',
+        [
+          await Promise.race([
+            ask(panel, 'const w = await chrome.windows.getCurrent(); void chrome.windows.remove(w.id);').then(
+              () => 'asked',
+              () => 'asked',
+            ),
+            sleep(1500).then(() => 'asked'),
+          ]),
+          await gone(),
+          await page.evaluate('document.visibilityState'),
+        ],
+        ['asked', false, 'visible'],
+      );
+      panel = await openPanel(page);
+      const first = await ask(panel, 'const [tab] = await chrome.tabs.query({ active: true }); return tab.id;');
+      await ask(panel, `void chrome.tabs.update(${first}, { url: 'panel.html?in-a-tab' });`);
+      const inTab = await app.view((u) => u === `${own}?in-a-tab`, 40);
+      await Promise.race([panel.press('Escape', 600).catch(() => undefined), sleep(1500)]);
+      check('Back shuts the panel', await gone(), false);
+      const starting = Date.now() - started < 15000;
+      if (starting) {
+        await ask(inTab, 'void chrome.runtime.openOptionsPage(); void chrome.action.openPopup();');
+        await sleep(1000);
+        check(
+          'just after the start an extension opens neither its settings nor its panel by itself',
+          [await inTab.evaluate('location.search'), await panelThere()],
+          ['?in-a-tab', false],
+        );
+      }
+      await sleep(Math.max(0, 24000 - (Date.now() - started)));
+      await ask(
+        inTab,
+        `await chrome.action.setPopup({ popup: ${JSON.stringify(`${places.origin}/login`)} });
+         await chrome.action.openPopup();`,
+      );
+      panel = await app.view((u) => u === own, 40);
+      check(
+        'later it may open its panel, which is always a page of its own, beside the page like any other',
+        [!!panel, await app.view((u) => u.endsWith('/login'), 1).then(Boolean)],
+        [true, false],
+      );
+      await panel.press('ArrowDown', 400);
+      check('the remote works it', await panel.focused(), 'only');
+      await Promise.race([panel.press('Escape', 600).catch(() => undefined), sleep(1500)]);
+      check('and Back shuts it', await gone(), false);
+
+      // Two tabs: it closes the one behind, then asks to close the only one left.
+      const ctrl = async (view, letter) => {
+        const key = letter.toUpperCase().charCodeAt(0);
+        await view.keyDown(letter, {
+          code: `Key${letter.toUpperCase()}`,
+          windowsVirtualKeyCode: key,
+          nativeVirtualKeyCode: key,
+          modifiers: 2,
+        });
+        await view.keyUp(letter);
+        await sleep(800);
+      };
+      await ctrl(inTab, 't');
+      await ctrl(chrome, 'l');
+      await chrome.press('Escape', 200);
+      await chrome.type(places.origin.replace('http://', ''));
+      await chrome.press('Enter', 500);
+      const second = await app.page(places.origin);
+      await until(
+        () => second.evaluate('document.visibilityState'),
+        (v) => v === 'visible',
+      );
+      await sleep(600);
+      panel = await openPanel(second);
+      const count = 'return (await chrome.tabs.query({})).length;';
+      const before = await ask(panel, count);
+      await ask(panel, `void chrome.tabs.remove(${first});`);
+      check(
+        'a tab it closes is closed, and the one in front stays',
+        [
+          before,
+          await until(
+            () => ask(panel, count),
+            (v) => v === 1,
+            20,
+          ),
+          await until(
+            () => app.view((u) => u.includes('in-a-tab'), 1).then(Boolean),
+            (v) => !v,
+            20,
+          ),
+          await second.evaluate('document.visibilityState'),
+        ],
+        [2, 1, false, 'visible'],
+      );
+      // The panel goes with it, so the page that asked may never answer.
+      await Promise.race([
+        ask(panel, 'const [tab] = await chrome.tabs.query({}); void chrome.tabs.remove(tab.id);').catch(
+          () => undefined,
+        ),
+        sleep(1500),
+      ]);
+      check(
+        'the only tab stays, behind Home',
+        [
+          await until(
+            () => chrome.evaluate('!!document.getElementById("home")'),
+            (v) => v,
+            20,
+          ),
+          await chrome.evaluate('!!document.getElementById("resume")'),
+        ],
+        [true, true],
+      );
+    },
+  );
   places.close();
 
   await scenario(

@@ -69,6 +69,9 @@ describe('where an extension is kept', () => {
       allowed: () => true,
       note: () => undefined,
       say: () => undefined,
+      closeTab: () => undefined,
+      openPanel: () => false,
+      closePanel: () => undefined,
     });
   };
   /** What the start would load: every folder with a manifest under the folder of installed extensions. */
