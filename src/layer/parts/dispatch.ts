@@ -230,6 +230,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         }
         if (target && !core.inPlayer()) {
           core.hoverIfStillCollapsed(target);
+          core.leaveMenuIfShut(target);
           // What was selected may open something over the whole screen (the
           // player, while its video is still loading). The ring goes as soon
           // as that is in front, not when the video finally starts.

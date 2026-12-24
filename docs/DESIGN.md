@@ -192,7 +192,7 @@ meant for something else.
   pointer. The question says which site and what for, in plain words.
   "Allow" and "Do not allow" are remembered for the site; Back refuses this
   once and asks again next time. The menu shows a site's answers and can
-  forget them. Full screen needs no question. Devices that need a chooser
+  forget them; Settings lists every site's. Full screen needs no question. Devices that need a chooser
   Crumpet Browser does not have (USB, serial, screen capture) are still refused.
 - **A download**: the question names the file, its size, the site it comes
   from and the folder it will go to. Agreed to, it is saved in the Downloads
@@ -218,7 +218,7 @@ two ways to the same settings.
 | Size and video | Everything bigger or smaller, for every site. Decode video on the graphics chip (next start) |
 | Ad blocking | Each site has its own switch / on for every site / off for every site. The list of sites where it starts off, which can be added to and taken from. When the filter list was downloaded, and a button to download it now |
 | Privacy and site data | Sign out of every site and clear what sites stored. Clear saved copies of pages. Clear the recently opened sites. Forget every site's own settings. What Crumpet Browser downloads by itself (Hard rule 12) |
-| What sites may ask for | For each kind of access (camera, microphone, location...): may sites ask at all |
+| What sites may ask for | For each kind of access (camera, microphone, location...): may sites ask at all. The sites that were answered, each with a way to forget it |
 | Profiles and apps | How many profiles there are; look for reviewed profiles daily, and now; import from USB; remove an app |
 | Downloads | Where files go, and a folder chooser driven with the arrows (the folder in use, up, into a folder, the home folder, USB sticks) |
 | Remote and keyboard buttons | Give a button a job by pressing it: Back, Menu, Pointer, Play or pause, Skip back, Skip forward, Search, Speak, OK. The arrows, OK, Back, Tab and plain letters cannot be reassigned. Controller buttons are given jobs in `config.json` only |

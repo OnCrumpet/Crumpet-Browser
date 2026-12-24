@@ -3,7 +3,7 @@
 // writes the file. Everything set here can also be set by editing the file.
 import { parseConfig } from './config';
 import { DEFAULT_SEARCH } from './address';
-import { msg } from './i18n';
+import { l, list, msg } from './i18n';
 
 /** Search engines offered by name. Each is an ordinary link; there is no arrangement with any of them. */
 export const SEARCH_CHOICES: readonly { name: string; template: string }[] = [
@@ -78,6 +78,24 @@ export function changeSetting(raw: unknown, name: unknown, value: unknown): Reco
   const problems = parseConfig(next).problems;
   if (problems.some((p) => p.startsWith(`"${name}"`) || (name === 'keys' && p.startsWith('key ')))) return null;
   return next;
+}
+
+/**
+ * What is said once at start about files of the person's that are there and
+ * could not be read, or null when all could. config.json is meant to be
+ * edited by hand, and a TV shows no terminal: without this, one comma too
+ * many looks like every setting gone.
+ */
+export function unreadableWords(files: readonly string[]): string | null {
+  if (files.includes('config.json'))
+    return l(
+      'config.json has a mistake in it, so your settings are not in use. Your file is kept as config.json.broken when you change one',
+    );
+  if (!files.length) return null;
+  return l(
+    '{files} could not be read, so what was in there is missing. The old file is kept, with .broken after its name',
+    { files: list([...files]) },
+  );
 }
 
 /**

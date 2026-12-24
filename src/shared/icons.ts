@@ -9,6 +9,108 @@ export const ICON_SIZE = 128;
 const MAX_PNG_BYTES = 400_000;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/**
+ * The most a picture may be on a side. One colour over 23,000 by 23,000
+ * pixels is a file of 64 KB, and takes gigabytes once it is drawn, in the
+ * process that also draws the menu and every question.
+ */
+export const MAX_ICON_SIDE = 2048;
+
+/** The size of a JPEG, from the first of its frame headers. */
+function jpegSide(b: Buffer): number | null {
+  for (let at = 2; at + 9 <= b.length;) {
+    if (b[at] !== 0xff) return null;
+    const marker = b[at + 1]!;
+    // Filling, and markers with nothing after them.
+    if (marker === 0xff) at += 1;
+    else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) at += 2;
+    // The frame headers: C0 to CF without the three that are tables and settings.
+    else if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+      return Math.max(b.readUInt16BE(at + 5), b.readUInt16BE(at + 7));
+    else at += 2 + b.readUInt16BE(at + 2);
+  }
+  return null;
+}
+
+/** The size of a GIF: its canvas, or its first picture where that reaches further (it is then what counts). */
+function gifSide(b: Buffer): number | null {
+  const canvas = Math.max(b.readUInt16LE(6), b.readUInt16LE(8));
+  let at = 13 + (b[10]! & 0x80 ? 3 * 2 ** ((b[10]! & 7) + 1) : 0);
+  // Extensions before it: a label, then blocks with their lengths, ended by an empty one.
+  while (b[at] === 0x21) {
+    at += 2;
+    while (b.readUInt8(at) !== 0) at += b.readUInt8(at) + 1;
+    at += 1;
+  }
+  if (b[at] !== 0x2c) return null;
+  const reaches = (from: number): number => b.readUInt16LE(from) + b.readUInt16LE(from + 4);
+  return Math.max(canvas, reaches(at + 1), reaches(at + 3));
+}
+
+/**
+ * The size in the header of a Windows bitmap, which starts at `at`. The height
+ * is negative when the rows run downwards, and in an icon file (`pictures` 2)
+ * it is that of the picture and its mask together.
+ */
+const bitmapSide = (b: Buffer, at: number, pictures = 1): number =>
+  b.readUInt32LE(at) === 12
+    ? Math.max(b.readUInt16LE(at + 4), b.readUInt16LE(at + 6) / pictures)
+    : Math.max(Math.abs(b.readInt32LE(at + 4)), Math.abs(b.readInt32LE(at + 8)) / pictures);
+
+/** The longer side of a WebP picture, in each of its three kinds. */
+function webpSide(b: Buffer): number | null {
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return 1 + Math.max(b.readUIntLE(24, 3), b.readUIntLE(27, 3));
+  if (kind === 'VP8 ') return Math.max(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
+  if (kind !== 'VP8L') return null;
+  const bits = b.readUInt32LE(21);
+  return 1 + Math.max(bits & 0x3fff, (bits >>> 14) & 0x3fff);
+}
+
+/** The longest side any picture in an AVIF file says it has. */
+function avifSide(b: Buffer): number | null {
+  let most: number | null = null;
+  for (let at = b.indexOf('ispe', 0, 'latin1'); at >= 0; at = b.indexOf('ispe', at + 4, 'latin1'))
+    most = Math.max(most ?? 0, b.readUInt32BE(at + 8), b.readUInt32BE(at + 12));
+  return most;
+}
+
+/**
+ * The longer side of a picture in pixels, as its own first bytes say, in
+ * whatever kind the browser would take it for: it goes by the bytes too, not
+ * by what the site calls them. Null for anything it does not draw, and for a
+ * file cut short. Only numbers are read here; nothing is decoded.
+ */
+export function pictureSide(b: Buffer): number | null {
+  const starts = (at: number, text: string): boolean => b.toString('latin1', at, at + text.length) === text;
+  try {
+    if (b.subarray(0, 8).equals(PNG_SIGNATURE)) {
+      return starts(12, 'IHDR') ? Math.max(b.readUInt32BE(16), b.readUInt32BE(20)) : null;
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) return jpegSide(b);
+    if (starts(0, 'GIF8')) return gifSide(b);
+    if (starts(0, 'RIFF') && starts(8, 'WEBP')) return webpSide(b);
+    if (starts(4, 'ftyp')) return avifSide(b);
+    if (starts(0, 'BM')) return bitmapSide(b, 14);
+    // An icon file: several pictures, each a PNG or a bitmap without its file header.
+    if (b.readUInt16LE(0) === 0 && [1, 2].includes(b.readUInt16LE(2)) && b.readUInt16LE(4) > 0) {
+      let most = 0;
+      for (let i = 0; i < b.readUInt16LE(4); i++) {
+        const at = b.readUInt32LE(6 + 16 * i + 12);
+        const inside = b.subarray(at, at + 8).equals(PNG_SIGNATURE)
+          ? pictureSide(b.subarray(at))
+          : bitmapSide(b, at, 2);
+        if (inside === null) return null;
+        most = Math.max(most, inside);
+      }
+      return most;
+    }
+  } catch {
+    // it ends before its own header does
+  }
+  return null;
+}
+
 /** What a site sent as its icon, as a data: address for a picture element, or null when it cannot be one. */
 export function iconDataUrl(bytes: Buffer, contentType: string | null): string | null {
   if (bytes.length === 0 || bytes.length > MAX_ICON_BYTES) return null;
@@ -17,6 +119,8 @@ export function iconDataUrl(bytes: Buffer, contentType: string | null): string |
   // screen, which is the most trusted page there is. Pictures made of
   // pixels only; a site with no other icon gets its letter.
   if (said === 'image/svg+xml' || /^\s*</.test(bytes.subarray(0, 64).toString('latin1'))) return null;
+  const side = pictureSide(bytes);
+  if (side === null || side < 1 || side > MAX_ICON_SIDE) return null;
   // Anything that is not declared as a picture is offered as one anyway (many sites mislabel icons); the browser works out which kind.
   const type = /^image\/[a-z0-9.+-]{1,40}$/.test(said) ? said : 'image/x-icon';
   return `data:${type};base64,${bytes.toString('base64')}`;

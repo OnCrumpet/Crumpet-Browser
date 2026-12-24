@@ -44,7 +44,79 @@ export function looksLikeSpendUrl(url: string): boolean {
   }
 }
 
-/** Everything a control says about itself: its words, and the names given to it and to the pictures in it. */
+/** Outside a real control, longer text than this means a container was reached, not a button. */
+const BUTTON_WORDS = 80;
+/** As much of a component's words as is read: enough to know them for a button's or for a page's. */
+const MOST_WORDS = 2000;
+
+/**
+ * The words drawn inside `node`, web components included. A component keeps
+ * its button in a shadow root of its own and the words outside it, handed in
+ * through a slot: the button by itself then says nothing at all.
+ */
+function drawnWords(node: Node, out: string[] = [], left = { words: MOST_WORDS }): string[] {
+  if (left.words <= 0) return out;
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = (node.nodeValue ?? '').trim();
+    left.words -= text.length;
+    if (text) out.push(text);
+    return out;
+  }
+  let inside: Iterable<Node> = node.childNodes;
+  if (node instanceof Element) {
+    if (node.matches('script, style, template')) return out;
+    const name = node.getAttribute('aria-label') ?? node.getAttribute('alt');
+    if (name) out.push(name);
+    if (node instanceof HTMLSlotElement) {
+      const given = node.assignedNodes({ flatten: true });
+      if (given.length) inside = given;
+    } else if (node.shadowRoot) inside = node.shadowRoot.childNodes;
+  }
+  for (const child of inside) drawnWords(child, out, left);
+  return out;
+}
+
+/** The names a control or a component is given in its attributes, and the words of the elements that label it. */
+function names(el: Element): string[] {
+  const root = el.getRootNode();
+  const labels = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).slice(0, 8);
+  return [
+    ...['aria-label', 'title', 'label', 'value', 'alt'].map((name) => el.getAttribute(name) ?? ''),
+    ...labels.map((id) =>
+      root instanceof Document || root instanceof ShadowRoot ? (root.getElementById(id)?.textContent ?? '') : '',
+    ),
+  ];
+}
+
+const oneLine = (parts: readonly string[]): string => parts.join(' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * What the web components round a control say, innermost first: a component
+ * that is itself the button carries the name. One with other controls in it,
+ * or with more words than a button has, is a part of the page, and it and
+ * what is round it say nothing about this one.
+ */
+function wrapperWords(control: Element): string[] {
+  const out: string[] = [];
+  for (let root = control.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+    const drawn = oneLine(drawnWords(root.host));
+    if (drawn.length > BUTTON_WORDS || root.querySelectorAll(CONTROL).length > 1) break;
+    out.push(drawn, oneLine(names(root.host)));
+  }
+  return out;
+}
+
+/**
+ * Whether something that is no control by itself can be a button all the
+ * same: a component with one inside. The page's body, which the keys go to
+ * while nothing has the cursor, or a box of several is not one.
+ */
+function mayBeOneButton(el: Element): boolean {
+  if (el === el.ownerDocument.body || el === el.ownerDocument.documentElement) return false;
+  return el.querySelectorAll(CONTROL).length + (el.shadowRoot?.querySelectorAll(CONTROL).length ?? 0) <= 1;
+}
+
+/** Everything a control says about itself in the page's own tree: its words, and the names given to it and to the pictures in it. */
 function describe(el: Element): string {
   const parts = [
     el.textContent ?? '',
@@ -57,7 +129,7 @@ function describe(el: Element): string {
       .slice(0, 8)
       .map((n) => n.getAttribute('alt') ?? n.getAttribute('aria-label') ?? ''),
   ];
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
+  return oneLine(parts);
 }
 
 /** True when pressing `control` would send the form it is in. */
@@ -83,13 +155,13 @@ export function isSpendControl(target: Element, extraSelectors: readonly string[
       // A selector this browser cannot parse names nothing.
     }
   }
-  const text = describe(control);
-  // Outside a real control, long text means a container was reached, not a button.
-  if (
-    (found || text.length <= 80) &&
-    (SPEND_WORDS.test(text) || ACCOUNT_WORDS.test(text) || (text.length <= 80 && PRICE.test(text)))
-  )
-    return true;
+  const spends = (text: string): boolean =>
+    SPEND_WORDS.test(text) || ACCOUNT_WORDS.test(text) || (text.length <= BUTTON_WORDS && PRICE.test(text));
+  // Each on its own: put together they would be longer than a button's words.
+  const drawn = found || mayBeOneButton(control) ? oneLine(drawnWords(control)) : '';
+  for (const text of [describe(control), drawn, oneLine(names(control))])
+    if ((found || text.length <= BUTTON_WORDS) && spends(text)) return true;
+  if (wrapperWords(control).some(spends)) return true;
   const href = control.getAttribute('href');
   if (href && looksLikeSpendUrl(href)) return true;
   const form = deepClosest(control, 'form');

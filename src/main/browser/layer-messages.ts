@@ -96,7 +96,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
   core.eachPage((wc) =>
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame || core.edit) return;
-      const next = core.profileFor(url)?.profile ?? null;
+      const next = core.profileFor(url, core.placeOf(wc))?.profile ?? null;
       if (next === (driving.get(wc) ?? null)) return;
       driving.set(wc, next);
       wc.send('longboard:rules', next);
@@ -127,7 +127,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       event.returnValue = null;
       return;
     }
-    const place = [...core.views].find(([, v]) => v.webContents === wc)?.[0] ?? '';
+    const place = core.placeOf(wc);
     const layerOptions: LayerOptions = {
       ...core.options,
       surface: wc === core.chrome ? 'chrome' : 'page',
@@ -146,7 +146,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     else {
       // Chosen by the shell from the frame's real address, never from anything the page says.
       const choice = core.deps.profiles.choose(event.senderFrame?.url ?? '');
-      const use = core.profileOffAt(event.senderFrame?.url ?? '')
+      const use = core.profileOffAt(event.senderFrame?.url ?? '', place)
         ? null
         : choice.kind === 'use'
           ? choice
@@ -155,7 +155,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
             : null;
       boot.profile = use?.profile ?? null;
       driving.set(wc, use?.profile ?? null);
-      if (choice.kind === 'ask' && wc === core.page && !core.profileOffAt(event.senderFrame?.url ?? '')) {
+      if (choice.kind === 'ask' && wc === core.page && !core.profileOffAt(event.senderFrame?.url ?? '', place)) {
         const asked = choice.profile;
         setImmediate(() => core.askAboutProfile(asked));
       }
@@ -252,6 +252,9 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.mouse(at.x, at.y, { type: 'up' });
         break;
       }
+      case 'pressed':
+        if (wc === core.page) core.pressed(wc);
+        break;
       case 'voice':
         core.speak();
         break;
@@ -263,10 +266,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.heldAnswer(wc, wc.mainFrame, msg.id, msg.kind === 'phoneOk');
         break;
       case 'loginSeen': {
-        const at = event.senderFrame?.url ?? '';
-        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !loginPlace(at)) break;
-        core.loginForms.set(wc, at);
-        if (core.passwords.users(loginPlace(at)).length)
+        const place = loginPlace(event.senderFrame?.url ?? '');
+        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !place) break;
+        core.loginForms.set(wc, place);
+        if (core.passwords.users(place).length)
           core.notify(l('A sign-in is saved for this site: open the menu to fill it in'));
         break;
       }

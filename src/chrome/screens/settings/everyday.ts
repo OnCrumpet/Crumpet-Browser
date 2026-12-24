@@ -138,9 +138,9 @@ export function downloadsPage(st: Settings): Node[] {
     items.push(
       row('folder-up', l('Up to the folder above'), () => tell({ kind: 'folder', path: f.up }), { icon: 'back' }),
     );
-  f.inside.forEach((name, i) =>
+  f.inside.forEach(({ name, path }, i) =>
     items.push(
-      row(`folder-${i}`, name, () => tell({ kind: 'folder', path: `${f.path === '/' ? '' : f.path}/${name}` }), {
+      row(`folder-${i}`, name, () => tell({ kind: 'folder', path }), {
         icon: 'folder',
         chevron: true,
         say: l('Open: {name}', { name }),

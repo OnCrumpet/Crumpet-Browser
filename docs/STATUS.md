@@ -32,7 +32,8 @@ the calendar in places** (the agent's slip; the commit dates are right).
   0.3.27.
 - **Android** (2026-12-20, brought up to 0.5.2 on 2026-12-22, not released): a
   first version on GeckoView, tried on the Lab's Google TV, Android TV,
-  phone and tablet emulators; never on a real device (entry below).
+  phone and tablet emulators; never on a real device (entry below). Much of
+  the app changed on 2026-12-24 and has **not been built or run since**.
 - **Never tested by anyone:** an ARM TV box; Kinoite with Plasma
   Bigscreen after 0.3.18; the Steam hand-back signed in; anybody's TV but
   Andrew's; a remote's fast forward and rewind on his TV.
@@ -428,7 +429,10 @@ never signed in to Google; pictures in
 | YouTube video playing | not reached (search and results only) | - | - | - | - |
 
 **Found and fixed on the way:** Back closed the app on Android 13 and
-later (the system's own Back now goes to a callback); the on-screen
+later (the system's own Back now goes to a callback). **[Corrected
+2026-12-24: that held for Android 16 and 17, the two tried. On 13, 14 and
+15 Back still closed the app, since those versions drop the callback unless
+the manifest asks for it; it does since 2026-12-24.]** Also: the on-screen
 keyboard went away after one letter (text is now typed with insertText);
 the menu's address field emptied while typed in (the screens are drawn
 again only when they change); the emulators' graphics stalled for good

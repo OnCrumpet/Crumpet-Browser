@@ -127,6 +127,34 @@ export function describeAsk(names: readonly Askable[]): string {
   return list(parts);
 }
 
+/** What a site was allowed and refused, in words; null when it was never answered. */
+export function answersInWords(answers: SitePermissions['answers']): string | null {
+  const said = (which: 'granted' | 'denied'): string =>
+    ASKABLE_NAMES.filter((n) => answers?.[n] === which)
+      .map((n) => l(ASKABLE[n]))
+      .join(', ');
+  const parts = [
+    said('granted') && l('Allowed to: {things}', { things: said('granted') }),
+    said('denied') && l('Not allowed to: {things}', { things: said('denied') }),
+  ].filter(Boolean);
+  return parts.length ? parts.join('. ') : null;
+}
+
+/**
+ * Every site with an answer kept, by name. One held in a frame of another
+ * site's page is answered under its own name, and this is where it is found.
+ */
+export function sitesAnswered(
+  sites: Readonly<Record<string, SitePermissions>>,
+): Array<{ site: string; words: string }> {
+  return Object.entries(sites)
+    .flatMap(([site, { answers }]) => {
+      const words = answersInWords(answers);
+      return words ? [{ site, words }] : [];
+    })
+    .sort((a, b) => a.site.localeCompare(b.site));
+}
+
 /** The person is only ever asked on behalf of pages loaded securely (or from this machine, for testing). */
 export function mayAsk(url: string): boolean {
   try {

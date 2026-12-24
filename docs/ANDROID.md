@@ -41,6 +41,13 @@ android/app  (Kotlin)                      assets/crumpet/  (the repository's Ty
   addresses, shows Home, the page, or a panel beside the page, gives the
   remote's keys to the view in front, and presses keys, types and moves
   the pointer when the layer asks, as the desktop's shell does.
+- **What a page asks** (a list, a date, a message, a server's password, a
+  file) comes from the engine to `Questions.kt`, which shows Android's own
+  dialogs. A page that cannot be opened is `ErrorPage.kt`'s. Their words are
+  in the language Android is set to (`Words.kt`, from the tables in `src/i18n/`).
+- **What Android takes away** is put back by `MainActivity`: the page after
+  its process or the whole app was ended (`openOwedPage`), Home and the menu
+  after theirs was (`openScreens`).
 - **What the menu offers** is said by the Android shell
   (`ChromeState.shell.offers`); the menu shows only those entries.
 
@@ -124,7 +131,11 @@ Fire TV stick is ARM and takes `armeabi-v7a` or `arm64-v8a`.
   repository's secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file,
   base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD`. Without them a release carries no Android
-  packages and says so in the job's log. See "What Andrew decides" below.
+  packages and says so in the job's log. Gradle always leaves them unsigned
+  (`app-<processor>-release-unsigned.apk`); they are signed in a job of its
+  own (`sign-android` in `.github/workflows/release.yml`), on a machine that
+  runs only Android's `zipalign` and `apksigner`, so no library a build runs
+  is ever on the same machine as the key. See "What Andrew decides" below.
 
 ## New versions
 

@@ -71,6 +71,8 @@ export type BridgeMessage =
   | { kind: 'voice' }
   /** Go back one page; the shell goes Home when there is no page to go back to. */
   | { kind: 'back' }
+  /** OK was pressed on a game controller, which the shell does not hear itself: what the page now opens was asked for. */
+  | { kind: 'pressed' }
   /** The menu button was pressed. */
   | { kind: 'menu' }
   /** The pointer button was pressed. With a point (CSS pixels), pointer mode starts there. */

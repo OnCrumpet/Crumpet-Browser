@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { toPage, toScreens } from '../src/android/native';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { openLine } from '../src/android/line';
+import { toPage, toScreens, type NativePort } from '../src/android/native';
 import {
   ANDROID_OFFERS,
+  androidFetches,
   androidOffers,
+  arrivedAt,
   backOnScreens,
   chromeStateFor,
   showingFor,
+  startSurface,
   type AndroidModel,
 } from '../src/android/screens/decide';
 import { offers, PANEL_WIDTH } from '../src/shared/chrome';
@@ -21,7 +26,14 @@ const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   upright: false,
   ...over,
 });
-const page = { url: 'https://example.org/a', title: 'A page', canGoBack: true, canGoForward: false, loading: false };
+const page = {
+  url: 'https://example.org/a',
+  title: 'A page',
+  canGoBack: true,
+  canGoForward: false,
+  loading: false,
+  failed: false,
+};
 
 describe('showingFor', () => {
   it('fills the screen with Home, puts a panel beside a page, and leaves a page alone', () => {
@@ -100,7 +112,122 @@ describe('messages from the app', () => {
     expect(toScreens({ do: 'key', what: 'menu' })).toEqual({ do: 'key', what: 'menu' });
     expect(toScreens({ do: 'page', page: { url: 'https://example.org/', title: 3 } })).toEqual({
       do: 'page',
-      page: { url: 'https://example.org/', title: '', canGoBack: false, canGoForward: false, loading: false },
+      page: {
+        url: 'https://example.org/',
+        title: '',
+        canGoBack: false,
+        canGoForward: false,
+        loading: false,
+        failed: false,
+      },
     });
+  });
+});
+
+describe("the layer's line to the app", () => {
+  /** A page's window, and an app that notes each line opened to it. */
+  const setting = () => {
+    const heard: Record<string, (e: { persisted: boolean }) => void> = {};
+    const view = {
+      addEventListener: (type: string, listener: (e: { persisted: boolean }) => void) => void (heard[type] = listener),
+    } as unknown as Parameters<typeof openLine>[0];
+    const lines: { open: boolean; said: unknown[]; tell: (msg: unknown) => void }[] = [];
+    const connect = (): NativePort => {
+      const line = { open: true, said: [] as unknown[], tell: (_: unknown): void => undefined };
+      lines.push(line);
+      return {
+        postMessage: (msg) => {
+          if (!line.open) throw new Error('Attempt to postMessage on disconnected port');
+          line.said.push(msg);
+        },
+        onMessage: { addListener: (listener) => void (line.tell = listener) },
+        onDisconnect: { addListener: () => undefined },
+        disconnect: () => void (line.open = false),
+      };
+    };
+    const happens = (type: string, persisted: boolean): void => heard[type]?.({ persisted });
+    return { happens, view, lines, connect };
+  };
+
+  it('is closed as the page is left and opened again when the engine brings the page back', () => {
+    const { happens, view, lines, connect } = setting();
+    const hear = vi.fn();
+    const line = openLine(view, connect, hear);
+    happens('pageshow', false);
+    expect(lines).toHaveLength(1);
+    happens('pagehide', true);
+    expect(lines[0]?.open).toBe(false);
+    // Nothing the layer says while the page is away may end it.
+    expect(() => line?.send({ kind: 'back' })).not.toThrow();
+    happens('pageshow', true);
+    expect(lines.map((l) => l.open)).toEqual([false, true]);
+    lines[1]?.tell({ do: 'back' });
+    expect(hear).toHaveBeenCalledWith({ do: 'back' });
+    line?.send({ kind: 'menu' });
+    expect(lines[1]?.said).toEqual([{ kind: 'menu' }]);
+  });
+  it('says again that a video plays, which the app forgets with the line', () => {
+    const { happens, view, lines, connect } = setting();
+    const line = openLine(view, connect, () => undefined);
+    line?.send({ kind: 'playback', playing: true });
+    happens('pagehide', true);
+    happens('pageshow', true);
+    expect(lines[1]?.said).toEqual([{ kind: 'playback', playing: true }]);
+  });
+  it('is none where the app gives none', () => {
+    expect(
+      openLine(
+        setting().view,
+        () => null,
+        () => undefined,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('coming back, and addresses that fail', () => {
+  it('starts on Home, or on the website the app says is in front', () => {
+    expect(startSurface('')).toBe('home');
+    expect(startSurface('#page')).toBe('page');
+    expect(startSurface('#settings')).toBe('home');
+  });
+  it('keeps an address on Home once it has opened, not when it failed', () => {
+    expect(arrivedAt(null, page)).toBe(true);
+    expect(arrivedAt(page, { ...page, title: 'Another title' })).toBe(false);
+    expect(arrivedAt(null, { ...page, failed: true })).toBe(false);
+    expect(arrivedAt({ ...page, failed: true }, page)).toBe(true);
+    expect(arrivedAt(null, { ...page, url: 'about:blank' })).toBe(false);
+  });
+  it('hears from the app that an address failed', () => {
+    expect(toScreens({ do: 'page', page: { ...page, failed: true } })).toEqual({
+      do: 'page',
+      page: { ...page, failed: true },
+    });
+  });
+});
+
+describe('what the app declares and says of itself', () => {
+  const read = (path: string) => readFileSync(path, 'utf8');
+  const app = 'android/app/src/main/';
+  it('answers Back itself on Android 13, 14 and 15 too, which need to be told so', () => {
+    expect(read(`${app}AndroidManifest.xml`)).toMatch(/<application[^>]*android:enableOnBackInvokedCallback="true"/);
+  });
+  it('keeps the page when the size of the letters or the language changes', () => {
+    const kept = /android:configChanges="([^"]+)"/.exec(read(`${app}AndroidManifest.xml`))?.[1]?.split('|');
+    expect(kept).toEqual(expect.arrayContaining(['fontScale', 'fontWeightAdjustment', 'locale', 'layoutDirection']));
+  });
+  it('asks Android for the network and nothing else', () => {
+    const asked = [
+      ...read(`${app}AndroidManifest.xml`).matchAll(/<uses-permission android:name="android\.permission\.(\w+)"/g),
+    ];
+    expect(asked.map((m) => m[1])).toEqual(['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_LOCAL_NETWORK']);
+  });
+  it('says that the engine asks Mozilla for lists, and switches off what it says is off', () => {
+    expect(androidFetches()).toContain('Mozilla');
+    expect(androidFetches()).not.toMatch(/^Nothing/);
+    const engine = read(`${app}java/io/github/oncrumpet/browser/Engine.kt`);
+    expect(engine).toContain('"browser.safebrowsing.update.enabled"');
+    expect(engine).toContain('"network.connectivity-service.enabled"');
+    expect(read('PRIVACY.md')).toMatch(/## On Android/);
   });
 });

@@ -129,6 +129,17 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
+ * A text field of the open panel: the one that is there, when the panel is
+ * drawn again, or a new one. The shell may send a new state at any moment (a
+ * page behind the menu arrives, a download ends), and a new field each time
+ * lost what was being typed, a letter at a time, on a remote.
+ */
+export function keptField(id: string, make: () => HTMLInputElement): HTMLInputElement {
+  const had = document.getElementById(id);
+  return had instanceof HTMLInputElement && had.closest('#panel') ? had : make();
+}
+
+/**
  * A name that came from elsewhere: a site's, a page's title. It is laid out in
  * its own direction, so that "Disney+" keeps its sign behind it on an Arabic screen.
  */

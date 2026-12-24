@@ -140,16 +140,29 @@ export function installerArgs(reopen: boolean): string[] {
   return ['/S', '--updated', ...(reopen ? ['--force-run'] : [])];
 }
 
-/** True when it is time to ask again. `last` is when it was last asked, or undefined. */
+/** True when it is time to ask again. `last` is when the answer was last read, or undefined: a look that failed is not waited a day for. */
 export function updateDue(last: unknown, now: number): boolean {
   return typeof last !== 'number' || !Number.isFinite(last) || now - last >= UPDATE_EVERY_MS || last > now;
 }
 
+/**
+ * Why a newer version is not installed. "told": the person asked only to be
+ * told. "cannot": this copy cannot replace itself, or there is no package for
+ * it. "failed": fetching it or putting it in place did not work.
+ * "unproven": what came could not be shown to be the project's own package.
+ */
+export type NotInstalled = 'told' | 'cannot' | 'failed' | 'unproven';
+const NOT_INSTALLED: readonly NotInstalled[] = ['told', 'cannot', 'failed', 'unproven'];
+
 /** What the last check found, as kept in update.json and said in Settings. */
 export interface UpdateState {
+  /** When the release list was last read. A look that failed does not count. */
   checkedAt?: number;
-  /** A newer version that exists but is not installed. */
+  /** When it could last not be read, if that was after `checkedAt`. */
+  failedAt?: number;
+  /** A newer version that exists but is not installed, and why not. */
   available?: string;
+  why?: NotInstalled;
   /** A newer version put in place, in use from the next start. */
   installed?: string;
   /** Windows: a checked installer for a newer version, waiting for Crumpet Browser to close, and its SHA-256. */
@@ -161,7 +174,11 @@ export function parseUpdateState(raw: unknown): UpdateState {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const out: UpdateState = {};
   if (typeof r['checkedAt'] === 'number' && Number.isFinite(r['checkedAt'])) out.checkedAt = r['checkedAt'];
-  if (versionNumbers(r['available'])) out.available = r['available'] as string;
+  if (typeof r['failedAt'] === 'number' && Number.isFinite(r['failedAt'])) out.failedAt = r['failedAt'];
+  if (versionNumbers(r['available'])) {
+    out.available = r['available'] as string;
+    if ((NOT_INSTALLED as readonly unknown[]).includes(r['why'])) out.why = r['why'] as NotInstalled;
+  }
   if (versionNumbers(r['installed'])) out.installed = r['installed'] as string;
   const staged = r['staged'] as { version?: unknown; sha256?: unknown } | null | undefined;
   if (
@@ -176,21 +193,60 @@ export function parseUpdateState(raw: unknown): UpdateState {
   return out;
 }
 
-/** One line for Settings about where things stand. */
-export function updateWords(current: string, state: UpdateState, mode: UpdateMode): string {
-  if (state.staged && isNewer(state.staged.version, current))
-    return l('Version {version} is ready: it is installed when {app} closes.', {
-      version: state.staged.version,
-    });
-  if (state.installed && isNewer(state.installed, current))
-    return l('Version {installed} is in place: close and open {app} to use it.', {
-      installed: state.installed,
-    });
-  if (state.available && isNewer(state.available, current))
+/** What Settings says about a newer version that is not installed. */
+function notInstalledWords(state: UpdateState, mode: UpdateMode, canInstall: boolean): string {
+  const version = state.available ?? '';
+  if (!canInstall || state.why === 'cannot')
     return l('Version {available} is out. This copy cannot replace itself; get the new one where you got this one.', {
-      available: state.available,
+      available: version,
     });
+  if (mode === 'tell')
+    return l('Version {version} is out. You asked only to be told: choose "{choice}" here to have it installed.', {
+      version,
+      choice: l('installed by themselves'),
+    });
+  if (state.why === 'unproven')
+    return l(
+      'Version {version} is out, but what was downloaded could not be shown to be the real one, so it was not installed. It is tried again in a day. Until then, better not to install it by hand either.',
+      { version },
+    );
+  if (state.why === 'failed')
+    return l('Version {version} is out, but it could not be installed. It is tried again in a day.', { version });
+  // Found while only telling, and the setting changed since; or found by a version that did not write down why.
+  return l('Version {version} is out. It is installed at the next look: within a day, or now with the button here.', {
+    version,
+  });
+}
+
+/**
+ * One line for Settings about where things stand. `canInstall`: this copy can
+ * replace itself. `passedOver`: a version that was in place when this copy was
+ * started, which all the same is an older one (main/update.ts).
+ */
+export function updateWords(
+  current: string,
+  state: UpdateState,
+  mode: UpdateMode,
+  { canInstall = false, passedOver = null }: { canInstall?: boolean; passedOver?: string | null } = {},
+): string {
+  if (state.staged && isNewer(state.staged.version, current))
+    return l('Version {version} is ready: it is installed when {app} closes.', { version: state.staged.version });
+  if (state.installed && state.installed === passedOver && isNewer(state.installed, current))
+    return l(
+      'Version {installed} was put in place, but the file that was started is still version {current}. It is not fetched again: open the new file, or wait for the version after it.',
+      { installed: state.installed, current },
+    );
+  if (state.installed && isNewer(state.installed, current))
+    return l('Version {installed} is in place: close and open {app} to use it.', { installed: state.installed });
+  if (state.available && isNewer(state.available, current)) return notInstalledWords(state, mode, canInstall);
   if (mode === 'off') return l('New versions are not looked for.');
+  if (state.failedAt !== undefined)
+    return state.checkedAt !== undefined
+      ? l(
+          'The last look for a new version did not work. Is this machine online? It is tried again within the hour. It last worked on {date}, when this was the newest.',
+          { date: new Date(state.checkedAt).toISOString().slice(0, 10) },
+        )
+      : l('The last look for a new version did not work. Is this machine online? It is tried again within the hour.');
   return state.checkedAt !== undefined
     ? l('Up to date when last looked, {date}.', { date: new Date(state.checkedAt).toISOString().slice(0, 10) })
     : l('Not looked yet.');
@@ -201,14 +257,15 @@ export type Packaging = 'appimage' | 'flatpak' | 'windows' | 'system' | 'other';
 
 /**
  * From the environment the package starts the program with: Flatpak names
- * its app, an AppImage its own file. On Windows the installer and the zip
+ * its app, an AppImage its own file (checked to be this copy's by
+ * `ownAppImage`, src/platform). On Windows the installer and the zip
  * are told apart by whether the copy can install (its uninstaller is beside it).
  * `here` is the program's own file and the system's os-release: on Crumpet OS
  * the copy under /usr is part of the system's read-only image, which is
  * replaced whole; one the person added is not.
  */
 export function packagingOf(
-  env: { FLATPAK_ID?: string; APPIMAGE?: string },
+  env: { FLATPAK_ID?: string | undefined; APPIMAGE?: string | undefined },
   platform: string,
   here: { program: string; osRelease: string } = { program: '', osRelease: '' },
 ): Packaging {

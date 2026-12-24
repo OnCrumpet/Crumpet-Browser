@@ -60,6 +60,18 @@ export function blockReason(
   return null;
 }
 
+/**
+ * Whether the page at `here` may lead to `url`. An extension's own pages are
+ * reached from that extension's pages alone, and by the person (its button,
+ * Settings): the engine keeps websites away from them, and an address the
+ * shell itself loads is not looked at by the engine.
+ */
+export function mayLeadTo(here: string, url: string): boolean {
+  if (!/^chrome-extension:/i.test(url.trim())) return true;
+  const extension = extensionOfPage(url);
+  return extension !== null && extensionOfPage(here) === extension;
+}
+
 const MAX_DESCRIPTION = 80;
 
 /** Host and path only. Queries and fragments can carry tokens, so they are never shown or logged. */
@@ -192,6 +204,23 @@ export function startingPageUrl(): string {
   );
 }
 
+/** Shown in place of a page whose process has ended, most often for want of memory. `url` is what "Try again" opens. */
+export function crashedPageUrl(site: string, url: string): string {
+  return noticePage(
+    l('page stopped working'),
+    l('This page stopped working'),
+    [
+      l(
+        '{page} ended by itself. It may have needed more memory than this device could give it. Other pages are not affected.',
+        { page: site || l('The page') },
+      ),
+    ],
+    undefined,
+    false,
+    [{ label: l('Try again'), href: url }],
+  );
+}
+
 /** Chromium's code for a navigation that was cancelled, which is what a refused navigation looks like. Not a failure. */
 const ERR_ABORTED = -3;
 
@@ -228,6 +257,19 @@ export function certificatePageUrl(description: string): string {
       label: l('What the browser reported'),
       value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || l('no details'),
     },
+  );
+}
+
+/** Chromium's code for a page the browser itself refused: the engine's own rules, or an extension's. */
+const ERR_BLOCKED_BY_CLIENT = -20;
+export const isRefusedHere = (code: number): boolean => code === ERR_BLOCKED_BY_CLIENT;
+/** The page shown then. Not tried again: the answer would be the same, and the shell must not get round it. */
+export function refusedPageUrl(url: string): string {
+  return noticePage(
+    l('page blocked'),
+    l('This page was blocked'),
+    [l('The browser, or an extension added to it, does not let this page open from where it was asked for.')],
+    { label: l('Blocked address'), value: describeBlockedUrl(url) },
   );
 }
 
