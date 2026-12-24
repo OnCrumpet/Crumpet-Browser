@@ -143,9 +143,10 @@ export function identityFor(
   honest: string,
   tv: string,
   tvBrowser: string,
-  deviceFor: (url: string) => 'tv' | 'tv-browser' | null,
+  /** `wc` is the view that asks, when it is known: a private tab can have a site's profile switched off for itself. */
+  deviceFor: (url: string, wc?: Electron.WebContents) => 'tv' | 'tv-browser' | null,
 ): {
-  of: (url: string) => string;
+  of: (url: string, wc?: Electron.WebContents) => string;
   header: (details: {
     url: string;
     resourceType: string;
@@ -154,8 +155,8 @@ export function identityFor(
   }) => Record<string, string>;
   follow: (wc: Electron.WebContents, url: string) => void;
 } {
-  const of = (url: string): string => {
-    const device = deviceFor(url);
+  const of = (url: string, wc?: Electron.WebContents): string => {
+    const device = deviceFor(url, wc);
     return device === 'tv' ? tv : device === 'tv-browser' ? tvBrowser : honest;
   };
   return {
@@ -169,7 +170,7 @@ export function identityFor(
           : details.webContents && !details.webContents.isDestroyed()
             ? details.webContents.getURL()
             : '';
-      const want = page ? of(page) : honest;
+      const want = page ? of(page, details.webContents) : honest;
       if (want === honest) return details.requestHeaders;
       const out: Record<string, string> = {};
       for (const [name, value] of Object.entries(details.requestHeaders))
@@ -179,7 +180,7 @@ export function identityFor(
     },
     // What the page's own scripts read (`navigator.userAgent`).
     follow: (wc, url) => {
-      const want = of(url);
+      const want = of(url, wc);
       if (!wc.isDestroyed() && wc.getUserAgent() !== want) wc.setUserAgent(want);
     },
   };

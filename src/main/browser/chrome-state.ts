@@ -26,6 +26,7 @@ import { isFullPath, NEVER_ASKABLE } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
+import { askedBySite } from './site-asks';
 import { isNotice } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -161,15 +162,15 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           storeExtension:
             storeExtensionId(core.page.getURL()) !== null &&
             !core.extensions.ids().includes(storeExtensionId(core.page.getURL()) ?? ''),
-          desktop: core.sites[core.pageSite() ?? '']?.desktop === true,
-          profileOff: core.sites[core.pageSite() ?? '']?.profile === false,
+          desktop: core.siteSettings(core.pageSite())?.desktop === true,
+          profileOff: core.siteSettings(core.pageSite())?.profile === false,
           adBlocking: ((key) => {
             if (!key) return null;
             const mode = core.deps.adBlock.mode();
             if (mode === 'off')
               return { on: false, locked: true, note: 'Ad blocking is off everywhere. Settings can turn it on.' };
             const on = core.blockingAt(core.page.getURL());
-            const chosen = typeof core.sites[key]?.adBlocking === 'boolean';
+            const chosen = typeof core.siteSettings(key)?.adBlocking === 'boolean';
             const count = core.refused.get(core.page) ?? 0;
             const note = !core.deps.adBlock.filters()
               ? 'The filter list has not been downloaded yet, so nothing is refused.'
@@ -365,19 +366,25 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
               }
             : core.pending.what === 'harmful'
               ? { what: 'harmful', site: siteName(core.pending.url) || 'This site' }
-              : core.pending.what === 'voiceModel'
-                ? { what: 'voiceModel', size: voiceModelSize() }
-                : core.pending.what === 'password'
-                  ? { what: 'password', site: core.pending.place.replace(/^https?:\/\//, ''), user: core.pending.user }
-                  : core.pending.what === 'download'
+              : core.pending.what === 'window' || core.pending.what === 'certificate' || core.pending.what === 'login'
+                ? askedBySite(core.pending)
+                : core.pending.what === 'voiceModel'
+                  ? { what: 'voiceModel', size: voiceModelSize() }
+                  : core.pending.what === 'password'
                     ? {
-                        what: 'download',
-                        site: core.pending.download.site,
-                        name: core.pending.download.name,
-                        size: sizeText(core.pending.download.item.getTotalBytes()),
-                        folder: core.downloadsDir(),
+                        what: 'password',
+                        site: core.pending.place.replace(/^https?:\/\//, ''),
+                        user: core.pending.user,
                       }
-                    : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
+                    : core.pending.what === 'download'
+                      ? {
+                          what: 'download',
+                          site: core.pending.download.site,
+                          name: core.pending.download.name,
+                          size: sizeText(core.pending.download.item.getTotalBytes()),
+                          folder: core.downloadsDir(),
+                        }
+                      : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
   });
 
   /** Windows' drives, looked for each time the chooser opens. */

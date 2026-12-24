@@ -43,6 +43,11 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
   );
   /** True while a change to Home that the PIN was just given for is being made. */
   let pinGiven = false;
+  const noWrongTries = (): void => {
+    core.pinFailures = 0;
+    core.pinNotBefore = 0;
+    rmSync(join(core.dataDir, 'pin-wait.json'), { force: true });
+  };
   /** The ten seconds Settings waits for a button. */
   let captureTimer: NodeJS.Timeout | undefined;
   const CAPTURE_MS = 10_000;
@@ -83,6 +88,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           } else {
             core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false);
             core.saveLock();
+            // Wrong tries at the PIN before this one say nothing about it: the right new one is taken at once. (A
+            // PIN is set only where there is none, or after the one there is was given.)
+            noWrongTries();
             core.panel = 'settings';
             core.layout();
             core.notify('The PIN is set');
@@ -106,8 +114,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           );
           break;
         }
-        core.pinFailures = 0;
-        rmSync(join(core.dataDir, 'pin-wait.json'), { force: true });
+        noWrongTries();
         const then = core.pinFor.then;
         core.panel = null;
         core.pinFor = null;
@@ -404,8 +411,19 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;
         // Back on the question is "not now": asked again another time.
-        core.answerPrompt(msg.allow === true, msg.remember !== false);
+        core.answerPrompt(msg.allow === true, msg.remember !== false, typeof msg.choice === 'number' ? msg.choice : 0);
         break;
+      case 'login': {
+        // A name and password for the site's plain sign-in: handed to the engine for the request that waits, and kept nowhere.
+        const asked = core.pending;
+        if (core.panel !== 'prompt' || asked?.what !== 'login') break;
+        if (typeof msg.user !== 'string' || typeof msg.password !== 'string') break;
+        core.pending = null;
+        core.panel = null;
+        asked.answer({ user: msg.user.slice(0, 1000), password: msg.password.slice(0, 1000) });
+        core.layout();
+        break;
+      }
       default:
         break;
     }

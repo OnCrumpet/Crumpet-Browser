@@ -49,7 +49,7 @@ export function createPrivacy(core: Core): PrivacyPart {
       });
       if (byRules) return byRules;
       const pageUrl = pageOfRequest(wc.getURL(), onItsWay.get(wc) ?? null, from);
-      if (!core.blockingAt(pageUrl)) return false;
+      if (!core.blockingAt(pageUrl, core.placeOf(wc))) return false;
       if (!core.deps.adBlock.filters()?.refuses(url, pageUrl, kind)) return false;
       core.refused.set(wc, (core.refused.get(wc) ?? 0) + 1);
       return true;
@@ -75,7 +75,7 @@ export function createPrivacy(core: Core): PrivacyPart {
       process.versions.v8.replace(/-.*$/, ''),
     ),
     tvBrowserUserAgent(honestAgent),
-    (url) => identityDevice(core.profileFor(url)),
+    (url, wc) => identityDevice(core.profileFor(url, wc && core.placeOf(wc))),
   );
   core.eachPage((wc) =>
     wc.on('did-start-navigation', (details) => {

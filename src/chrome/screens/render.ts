@@ -63,6 +63,7 @@ function draw(): void {
     document.body.replaceChildren(cover, ...document.querySelectorAll('longboard-overlay'));
     return;
   }
+  if (s.prompt?.what !== 'login') ui.login = { user: '', password: '' };
   const reader = s.panel === 'reader';
   const strip = s.surface === 'page' && !reader;
   document.body.classList.toggle('strip', strip);

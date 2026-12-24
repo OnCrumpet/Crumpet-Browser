@@ -1999,6 +1999,7 @@ Each item is the agent's choice (assumptions), from the review's evidence.
   advertisement's) no longer puts a page in place of the site. What asked
   is known only by the referrer it gives; an opener that gives none is
   taken as the page's own, so this narrows the hole and does not close it.
+  *(Closed on 2026-12-24.)*
 - **Frames and the harmful-site lists:** a frame is kept from a site on the
   lists. The parental lock is still not applied to frames: sites on Home
   embed players and sign-in boxes from other names, and would break.

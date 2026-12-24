@@ -10,11 +10,12 @@ import { hasPermission, mayAsk, permissionDecision, withAnswers } from '../../sh
 import { type Profile } from '../../shared/profile';
 import { harmKey } from '../../shared/harmful';
 import type { Core } from './core';
+import { goesWithPage } from './site-asks';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface PermissionsPart {
-  /** Carries out the answer to the question on screen. `remember` keeps the answer, for the kinds of question that can be remembered. */
-  answerPrompt: (allow: boolean, remember: boolean) => void;
+  /** Carries out the answer to the question on screen. `remember` keeps the answer, for the kinds of question that can be remembered; `choice` is which of the things offered was chosen. */
+  answerPrompt: (allow: boolean, remember: boolean, choice?: number) => void;
   /** Asks, once, whether to use a profile someone gave the person (docs/PROFILES.md section 3). */
   askAboutProfile: (profile: Profile) => void;
 }
@@ -66,7 +67,7 @@ export function createPermissions(core: Core): PermissionsPart {
       );
     }),
   );
-  const answerPrompt = (allow: boolean, remember: boolean): void => {
+  const answerPrompt = (allow: boolean, remember: boolean, choice = 0): void => {
     const asked = core.pending;
     if (!asked) return;
     core.pending = null;
@@ -124,6 +125,23 @@ export function createPermissions(core: Core): PermissionsPart {
           core.writeHandBack(asked.ask, DECLINED);
           core.notify(`The list could not be fetched from ${HAND_BACKS[asked.ask.what].site}, so nothing was shared`);
         });
+      return;
+    }
+    if (asked.what === 'window') {
+      core.layout();
+      if (allow) asked.open();
+      else core.windowRefused(asked.from);
+      return;
+    }
+    if (asked.what === 'certificate') {
+      asked.answer(allow ? (asked.choices[choice] ?? null) : null);
+      core.layout();
+      return;
+    }
+    if (asked.what === 'login') {
+      // Yes comes with a name and password, as a message of its own (chrome-messages.ts); this is a no.
+      asked.answer(null);
+      core.layout();
       return;
     }
     if (asked.what === 'harmful') {
@@ -217,8 +235,7 @@ export function createPermissions(core: Core): PermissionsPart {
   // A question belongs to the page that asked it.
   core.eachPage((wc) =>
     wc.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
-      if (wc === core.page && isMainFrame && !isInPlace && core.pending?.what === 'permission')
-        answerPrompt(false, false);
+      if (wc === core.page && isMainFrame && !isInPlace && goesWithPage(core.pending)) answerPrompt(false, false);
     }),
   );
   return { answerPrompt, askAboutProfile };

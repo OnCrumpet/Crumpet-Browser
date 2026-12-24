@@ -9,7 +9,7 @@ import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
 import type { Core } from './core';
-import { PANEL_WIDTH } from './core';
+import { framesIn, PANEL_WIDTH } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayoutPart {
@@ -93,9 +93,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
       // With the app's window itself not in front, null: the view goes by what its own window hears.
       const on = wc !== front ? false : core.windowAway ? null : true;
       wc.send('longboard:front', on);
-      if (wc === core.page)
-        for (const f of wc.mainFrame.framesInSubtree)
-          if (f !== wc.mainFrame && !f.isDestroyed()) f.send('longboard:front', on);
+      if (wc === core.page) for (const f of framesIn(wc)) f.send('longboard:front', on);
     }
   };
   // A page that has just come takes whatever lies under the idle pointer
@@ -183,12 +181,10 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     const key = core.pageSite();
     if (!key) return;
     const next = direction === 0 ? 1 : zoomStep(core.siteZoom(), direction);
-    const site = { ...core.sites[key] };
-    if (next === 1) delete site.zoom;
-    else site.zoom = next;
-    if (Object.keys(site).length) core.sites[key] = site;
-    else delete core.sites[key];
-    saveSites();
+    core.changeSite(key, (site) => {
+      if (next === 1) delete site.zoom;
+      else site.zoom = next;
+    });
     applyZoom();
   };
   return {

@@ -23,6 +23,7 @@ import type { PointerModePart } from './pointer-mode';
 import type { KeysPart } from './keys';
 import type { AwayPart } from './away';
 import type { PermissionsPart } from './permissions';
+import type { SiteAsksPart } from './site-asks';
 import type { PrivacyPart } from './privacy';
 import type { DownloadsPart } from './downloads';
 import type { LayerMessagesPart } from './layer-messages';
@@ -111,6 +112,17 @@ export const ICON_WAIT_MS = 8000;
 /** True for one of Crumpet Browser's own notice pages (they are data: addresses) and for a view with no page yet. */
 export const isNotice = (url: string): boolean => url.startsWith('data:') || url === 'about:blank' || url === '';
 
+/**
+ * The frames inside a view's page that can be spoken to. None in a page whose
+ * process has ended: reading its frames throws, and that error, raised while
+ * the views were laid out, once left a screen that no key could change.
+ */
+export function framesIn(wc: Electron.WebContents): Electron.WebFrameMain[] {
+  if (wc.isDestroyed() || wc.isCrashed()) return [];
+  const top = wc.mainFrame;
+  return top.framesInSubtree.filter((f) => f !== top && !f.isDestroyed());
+}
+
 /** What the rest of the shell can ask of the window once it is up. */
 export interface Browser {
   /** True while the window is off the screen because it lost it in full screen (browser/away.ts). */
@@ -126,8 +138,8 @@ export interface Browser {
   handBack: (ask: HandBack) => void;
   /** Adds or removes a web app another program asked for on the command line (main/app-requests.ts). */
   appRequest: (req: AppRequest) => void;
-  /** Clears what every site has stored, for "clear when Crumpet Browser closes". */
-  clearSiteData: () => Promise<void>;
+  /** Clears what every site has stored, for "clear when Crumpet Browser closes". False when some of it would not go. */
+  clearSiteData: () => Promise<boolean>;
   /** A key the desktop's media controls stand for, pressed in the page (main/media-controls.ts). */
   mediaAsk: (what: MediaAsk) => void;
 }
@@ -146,6 +158,7 @@ export type Core = { deps: BrowserDeps } & ShellPart &
   KeysPart &
   AwayPart &
   PermissionsPart &
+  SiteAsksPart &
   PrivacyPart &
   DownloadsPart &
   LayerMessagesPart &

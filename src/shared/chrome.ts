@@ -268,6 +268,12 @@ export interface ChromeState {
     | { what: 'voiceModel'; size: string }
     /** The address being opened is on a list of harmful sites: open it anyway? */
     | { what: 'harmful'; site: string }
+    /** The page in front (`from`) wants to open another site by itself: open it? */
+    | { what: 'window'; site: string; from: string }
+    /** A site wants a certificate that says who the person is: which, if any? */
+    | { what: 'certificate'; site: string; choices: Array<{ name: string; issuer: string }> }
+    /** A site asks for a name and password and has no page for it. `secure`: they are sent privately. `again`: it did not take the last ones. */
+    | { what: 'login'; site: string; secure: boolean; again: boolean }
     | null;
 }
 
@@ -411,8 +417,11 @@ export type ChromeMessage =
   /**
    * The answer to the question on screen. `remember` false is "not now": the question comes again another time.
    * `never` with a no to keeping a password: do not offer for this site again.
+   * `choice` is which of the things offered was chosen, where there are several.
    */
-  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean }
+  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean; choice?: number }
+  /** What was entered for a site that asks for a name and password without a page of its own. */
+  | { kind: 'login'; user: string; password: string }
   /** Fill the page's sign-in form with a saved sign-in. */
   | { kind: 'fillLogin'; user: string }
   /** From Settings: forget one saved sign-in, offer again at a site, or forget them all. */

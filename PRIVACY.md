@@ -97,9 +97,11 @@ on your home network, the first time a page there is opened.
   them (Settings, Privacy) or switch history off. Private tabs keep none.
 - **Cookies and what sites store**: on your machine, as in any browser;
   "Clear what sites stored when Crumpet Browser closes" removes them each
-  time.
+  time, or at the next start if it was ended before it could.
 - **Passwords**: only when you ask for one to be kept, encrypted with your
-  system's keyring, on this machine only.
+  system's keyring, on this machine only. A name and password given to a
+  router or the like, on Crumpet Browser's own "Sign in" screen, are never
+  kept.
 - **Page outlines** (Ctrl+Shift+D): the structure of a page with its words
   and addresses taken out, written to a file on your machine. Nothing sends
   it; you may attach one to a report yourself.

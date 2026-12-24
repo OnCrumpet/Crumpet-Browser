@@ -43,9 +43,10 @@ import { createBrowser } from './browser';
 import { dataFolder, osRelease, ownAppImage } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
+import { clearCopies, clearStored, keptSessions, owedClearing } from './clear-sites';
 import { handBackFrom } from './handback';
 import { appRequestAlone } from './app-requests';
-import { appRequestFrom } from '../shared/apps';
+import { appRequestFrom, parseApps } from '../shared/apps';
 import { ProfileStore } from './profiles';
 import { readJson, writeJson } from './store';
 import { saveStream, Updater } from './update';
@@ -433,6 +434,10 @@ async function main(): Promise<void> {
     if (configBroken) rawConfig = readJson(join(data, 'config.json')) ?? rawConfig;
     return rawConfig;
   };
+  /** Whether what sites stored is still to be cleared (below, before the window is made). */
+  const clearing = owedClearing(join(data, 'clear-owed.json'));
+  const CLEAR_WAIT_MS = 10_000;
+
   /** Writes config.json after a change made on the Settings screen, and puts the change into effect. */
   const saveConfig = (next: Record<string, unknown>): void => {
     rawConfig = next;
@@ -446,6 +451,7 @@ async function main(): Promise<void> {
     startsOff = effectiveVerified(reviewed, config.adBlockingStartsOff, config.adBlockingStartsOn);
     nativeTheme.themeSource = config.theme ?? 'system';
     keepLoginItem();
+    clearing.owe(config.clearOnExit === true);
     // Switched on in Settings: the lists are wanted now, not at the next start.
     void readyHarmful();
     void readyFilters();
@@ -565,6 +571,22 @@ async function main(): Promise<void> {
         .finally(() => app.quit());
     });
   }
+
+  // "Clear what sites stored when Crumpet Browser closes", for a run that never
+  // closed: the plug was pulled, it was ended outright, or Windows shut down
+  // (which does not tell Electron's programs). A clearing is owed from the
+  // start of every run with the setting on until it has been done; still owed
+  // now, it is done before any page opens.
+  if (config.clearOnExit === true && clearing.owed()) {
+    const sessions = keptSessions(parseApps(readJson(join(data, 'apps.json'))));
+    const done = await Promise.race([
+      Promise.all([clearStored(sessions), clearCopies(sessions)]).then((went) => went.every(Boolean)),
+      // Never kept from starting by it for good.
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLEAR_WAIT_MS)),
+    ]);
+    note(`what sites stored was not cleared the last time; ${done ? 'cleared now' : 'it could not all be cleared'}`);
+  }
+  clearing.owe(config.clearOnExit === true);
 
   const startAsk = handBackFrom(argv, options.automation);
   // A media key the desktop took for itself is pressed in the page in front, as the key would be there.
@@ -710,7 +732,11 @@ async function main(): Promise<void> {
     if (cleared || config.clearOnExit !== true) return;
     event.preventDefault();
     cleared = true;
-    void Promise.race([browser.clearSiteData(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
+    void Promise.race([
+      // What has not gone in time, or at all, is still owed at the next start.
+      browser.clearSiteData().then((all) => all && clearing.owe(false)),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]).finally(() => app.quit());
   });
   app.on('window-all-closed', () => app.quit());
   // A service manager ends every process of a program at once. The engine

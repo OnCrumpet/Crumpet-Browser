@@ -25,6 +25,7 @@ import { createPointerMode } from './browser/pointer-mode';
 import { createKeys } from './browser/keys';
 import { createAway } from './browser/away';
 import { createPermissions } from './browser/permissions';
+import { createSiteAsks } from './browser/site-asks';
 import { createPrivacy } from './browser/privacy';
 import { createDownloads } from './browser/downloads';
 import { createLayerMessages } from './browser/layer-messages';
@@ -56,6 +57,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
   Object.assign(core, createKeys(core));
   Object.assign(core, createAway(core));
   Object.assign(core, createPermissions(core));
+  Object.assign(core, createSiteAsks(core));
   Object.assign(core, createPrivacy(core));
   Object.assign(core, createDownloads(core));
   Object.assign(core, createLayerMessages(core));

@@ -333,6 +333,36 @@ export function promptPanel(s: ChromeState): Node[] {
       yes(HARMFUL_WORDS.yes),
     ];
   }
+  if (s.prompt?.what === 'window') {
+    return [
+      heading('Open this site?', 'globe'),
+      lead(`${s.prompt.from || 'This page'} wants to open ${s.prompt.site}.`),
+      el('p', {
+        text: 'An advertisement can do this, to put another site in place of the one you are on. If you did not ask for it, stay here.',
+      }),
+      yes('Open it'),
+      no('Stay here'),
+    ];
+  }
+  if (s.prompt?.what === 'certificate') {
+    const { site, choices } = s.prompt;
+    return [
+      heading('Say who you are?', 'shield'),
+      lead(`${site} asks for a certificate from this device.`),
+      el('p', {
+        text: 'A certificate names you, often in full, and proves it is you. Work and government sites use them to sign you in. Send one only to a site you know.',
+      }),
+      ...choices.map((c, i) =>
+        row(`prompt-choice-${i}`, `Send "${c.name}"`, () => tell({ kind: 'answer', allow: true, choice: i }), {
+          icon: 'check',
+          sub: `From ${c.issuer}`,
+          say: `Send "${c.name}", from ${c.issuer}`,
+        }),
+      ),
+      no('Do not send any'),
+    ];
+  }
+  if (s.prompt?.what === 'login') return loginPanel(s.prompt);
   if (s.prompt?.what === 'voiceModel') {
     return [
       heading('Fetch the speech model?', 'mic'),
@@ -407,6 +437,67 @@ export function promptPanel(s: ChromeState): Node[] {
     el('p', { text: 'Your answer is remembered for this site. The menu can forget it. Back asks again next time.' }),
     yes('Allow'),
     no('Do not allow'),
+  ];
+}
+
+/** A site that asks for a name and password and has no page for it: routers, printers and home servers do. */
+function loginPanel(asked: { site: string; secure: boolean; again: boolean }): Node[] {
+  const send = (): void => {
+    // Nothing entered yet: to the first field, not to the site.
+    if (!ui.login.user && !ui.login.password) {
+      ui.layer?.focus(user);
+      user.focus();
+      return;
+    }
+    const { user: name, password } = ui.login;
+    ui.login = { user: '', password: '' };
+    tell({ kind: 'login', user: name, password });
+  };
+  const field = (id: string, label: string, which: 'user' | 'password', enter: () => void): HTMLInputElement => {
+    const input = el('input', { id });
+    input.type = which === 'password' ? 'password' : 'text';
+    input.value = ui.login[which];
+    input.placeholder = label;
+    input.setAttribute('aria-label', label);
+    input.setAttribute('enterkeyhint', which === 'password' ? 'go' : 'next');
+    input.autocomplete = 'off';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+    input.addEventListener('input', () => (ui.login[which] = input.value));
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      input.blur();
+      enter();
+    });
+    return input;
+  };
+  const password = field('login-password', 'Password', 'password', send);
+  const user = field('login-user', 'Name', 'user', () => {
+    ui.layer?.focus(password);
+    password.focus();
+  });
+  return [
+    heading('Sign in', 'lock'),
+    el('p', {
+      cls: 'lead',
+      text: asked.again
+        ? `${asked.site} did not take that name and password.`
+        : `${asked.site} asks for a name and password.`,
+    }),
+    ...(asked.secure
+      ? []
+      : [
+          el('p', {
+            cls: 'warn',
+            text: 'They are not sent privately: someone on the same network could read them.',
+          }),
+        ]),
+    user,
+    password,
+    row('login-send', 'Sign in', send, { icon: 'check' }),
+    row('login-cancel', 'Do not sign in', () => tell({ kind: 'answer', allow: false }), { icon: 'close' }),
+    note(`${PRODUCT.name} does not keep them. The site stays signed in until ${PRODUCT.name} closes.`),
   ];
 }
 

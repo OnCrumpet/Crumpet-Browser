@@ -56,7 +56,10 @@ export function startLayer(deps: LayerDeps): Layer {
   const polling = startPolling(
     core.view,
     core.mode,
-    core.dispatch,
+    (action) => {
+      if (action.type === 'select') core.send({ kind: 'pressed' });
+      core.dispatch(action);
+    },
     core.options.buttons,
     {
       active: () => core.pointerOn,
