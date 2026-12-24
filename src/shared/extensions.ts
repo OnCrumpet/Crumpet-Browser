@@ -5,7 +5,7 @@
 // is downloaded only when they ask for it by name, and it is described to
 // them, with what it will be able to do, before it is switched on.
 
-import { onSites, readSitePattern, type SitePattern } from './extension-sites';
+import { covered, onSites, readSitePattern, type SitePattern } from './extension-sites';
 
 /** An extension's name in the store: 32 letters from a to p. */
 const ID = /^[a-p]{32}$/;
@@ -45,7 +45,24 @@ const ownPage = (value: unknown): string | null => {
   return page && !page.includes('..') && !/^[a-z][a-z0-9+.-]*:/i.test(page) ? page : null;
 };
 
-const ALL_SITES = /^(<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*|file:\/\/\/\*)$/;
+/** True for a pattern that names no site: every site then, whatever path or port follows, since access goes by the site. */
+const allSites = (pattern: string): boolean => pattern === 'file:///*' || readSitePattern(pattern)?.host === '';
+
+/** The sites patterns name, as they are shown; those that name none are left out. */
+const siteNames = (patterns: readonly string[]): string[] =>
+  [
+    ...new Set(
+      patterns
+        .filter((h) => !allSites(h))
+        .map((h) =>
+          h
+            .replace(/^[^:]+:\/\//, '')
+            .replace(/\/.*$/, '')
+            .replace(/^\*\./, ''),
+        ),
+    ),
+  ].filter(Boolean);
+const NOTHING = 'Nothing on the pages you open';
 
 /** What an extension's manifest says about it, in the form Crumpet Browser shows. */
 export interface ExtensionFacts {
@@ -69,22 +86,9 @@ export function extensionFacts(manifest: unknown): ExtensionFacts {
     ...list(m['optional_host_permissions']),
     ...permissions.filter((p) => p.includes('://') || p === '<all_urls>'),
   ];
-  const scripts = Array.isArray(m['content_scripts'])
-    ? m['content_scripts'].flatMap((c) => list((c as Record<string, unknown> | null)?.['matches']))
-    : [];
-  const everywhere = [...hosts, ...scripts].some((h) => ALL_SITES.test(h));
-  const sites = [
-    ...new Set(
-      [...hosts, ...scripts]
-        .filter((h) => !ALL_SITES.test(h))
-        .map((h) =>
-          h
-            .replace(/^[^:]+:\/\//, '')
-            .replace(/\/.*$/, '')
-            .replace(/^\*\./, ''),
-        ),
-    ),
-  ].filter(Boolean);
+  const scripts = scriptsOf(m);
+  const everywhere = [...hosts, ...scripts].some(allSites);
+  const sites = siteNames([...hosts, ...scripts]);
   const can: string[] = [];
   if (everywhere) can.push('Read and change every page you open');
   else if (sites.length)
@@ -99,7 +103,7 @@ export function extensionFacts(manifest: unknown): ExtensionFacts {
   if (has('downloads')) can.push('Download files');
   if (has('clipboardRead')) can.push('Read what you copy');
   if (has('nativeMessaging')) can.push('Talk to programs on this machine');
-  if (!can.length) can.push('Nothing on the pages you open');
+  if (!can.length) can.push(NOTHING);
   const cannot: string[] = [];
   // Measured 2026-11-19 on castLabs Electron 45.2.1: the engine keeps such rules and never acts on them.
   // Since 2026-12-03 Crumpet Browser acts on those that block or allow (shared/dnr.ts); the rest stay unacted on.
@@ -262,8 +266,76 @@ export function updatesFromAnswer(text: string): { id: string; version: string }
   }
 }
 
-/** What a new version of an extension would be able to do that the one installed cannot, in the install prompt's words. */
+/**
+ * Permissions that give an extension nothing of what the person does or has:
+ * room to keep its own things, clocks, and places to put its own words. With
+ * "scripting" it runs code only on the sites it asked for. Chrome does not
+ * ask about these either:
+ * https://developer.chrome.com/docs/extensions/reference/permissions-list
+ */
+const HARMLESS = new Set([
+  'storage',
+  'unlimitedStorage',
+  'alarms',
+  'idle',
+  'power',
+  'contextMenus',
+  'menus',
+  'notifications',
+  'offscreen',
+  'sidePanel',
+  'scripting',
+]);
+
+/** Where an extension's scripts run by themselves, as its manifest writes it. */
+const scriptsOf = (manifest: unknown): string[] => {
+  const scripts = (manifest as { content_scripts?: unknown } | null | undefined)?.content_scripts;
+  return Array.isArray(scripts) ? scripts.flatMap((c) => list((c as Record<string, unknown> | null)?.['matches'])) : [];
+};
+
+/** Every page of the sites patterns name: access goes by the site, whatever path they give. */
+const wholeSites = (patterns: readonly string[]): SitePattern[] =>
+  patterns
+    .map(readSitePattern)
+    .filter((p) => p !== null)
+    .map((p) => ({ ...p, path: '/*' }));
+
+/**
+ * What a new version of an extension would be able to do that the one
+ * installed cannot, in the install prompt's words where those say it. The
+ * permissions and sites themselves are compared, not the words: the prompt
+ * names only four sites, and one line of it stands for several permissions.
+ */
 export function widerAbilities(installed: unknown, update: unknown): string[] {
-  const before = new Set(extensionFacts(installed).can);
-  return extensionFacts(update).can.filter((c) => !before.has(c) && c !== 'Nothing on the pages you open');
+  const before = asked(installed);
+  const after = asked(update);
+  const said = new Set(extensionFacts(installed).can);
+  const out: string[] = [];
+  const hadSites = wholeSites(before.hosts);
+  const ranOn = scriptsOf(installed)
+    .map(readSitePattern)
+    .filter((p) => p !== null);
+  const written = new Set([...before.hosts, ...scriptsOf(installed)]);
+  // A pattern that cannot be read here counts as more, unless it was there already.
+  const beyond = (had: readonly SitePattern[], pattern: SitePattern | null | undefined, text: string): boolean =>
+    pattern ? !covered(had, pattern) : !written.has(text);
+  const hosts = after.hosts.filter((h) => beyond(hadSites, wholeSites([h])[0], h));
+  const scripts = scriptsOf(update).filter((h) => beyond([...hadSites, ...ranOn], readSitePattern(h), h));
+  // Access to a site its scripts already ran on says the same in the prompt, and is more.
+  const known = hosts.filter((h) => !beyond(ranOn, wholeSites([h])[0], h));
+  const fresh = [...hosts.filter((h) => !known.includes(h)), ...scripts];
+  if (fresh.length) out.push(extensionFacts({ host_permissions: fresh }).can[0] ?? '');
+  if (known.length)
+    out.push(
+      `Have full access to ${known.some(allSites) ? 'every site' : `the sites it works on: ${siteNames(known).join(', ')}`}`,
+    );
+  // Rules for the sites it may reach are part of rules for every site.
+  const had = new Set(before.permissions);
+  if (had.has('declarativeNetRequest')) had.add('declarativeNetRequestWithHostAccess');
+  for (const permission of after.permissions) {
+    if (had.has(permission) || HARMLESS.has(permission) || after.hosts.includes(permission)) continue;
+    const words = extensionFacts({ permissions: [permission] }).can[0] ?? '';
+    out.push(words === NOTHING || said.has(words) ? `Use "${permission.slice(0, 60)}"` : words);
+  }
+  return [...new Set(out)].filter(Boolean);
 }

@@ -12,6 +12,7 @@
 // elsewhere.
 //
 // This file is pure: reading rules, and deciding about one request.
+import { MATCHED_LENGTH } from './adblock';
 
 /** The kinds of request, as the rules name them. */
 export type RuleResourceType =
@@ -75,9 +76,9 @@ export interface Rule {
   notTabs: ReadonlySet<number> | null;
   /** For a redirect rule, where to. */
   redirect?: RedirectTo;
-  /** The address pattern as written, made into an expression the first time it is needed. */
+  /** The address pattern as written, taken apart the first time it is needed. */
   filter: { text: string; regex: boolean; caseSensitive: boolean } | null;
-  compiled?: RegExp | null;
+  compiled?: RegExp | UrlPattern | null;
 }
 
 /** The most rules read from one list, and the longest pattern kept: what Chrome allows, roughly. */
@@ -169,27 +170,97 @@ function readRedirect(raw: unknown): RedirectTo | undefined {
   return undefined;
 }
 
-/** An address pattern in the rules' own short form (`||host^`, `|start`, `end|`, `*`) as an expression. */
-export function urlFilterToRegExp(filter: string, caseSensitive: boolean): RegExp {
-  let text = filter;
-  let head = '';
-  let tail = '';
-  if (text.startsWith('||')) {
-    head = '^[a-z][a-z0-9+.-]*://(?:[^/?#]*\\.)?';
-    text = text.slice(2);
-  } else if (text.startsWith('|')) {
-    head = '^';
-    text = text.slice(1);
+/** The part of an address patterns are held against, made ready once for each request. */
+interface Address {
+  text: string;
+  lower: string;
+  /** True when the address goes on: its end is not where `text` ends. */
+  cut: boolean;
+}
+const addressOf = (url: string): Address => {
+  const text = url.slice(0, MATCHED_LENGTH);
+  return { text, lower: text.toLowerCase(), cut: url.length > MATCHED_LENGTH };
+};
+
+/** An address pattern in the rules' own short form (`||host^`, `|start`, `end|`, `*`), taken apart. */
+interface UrlPattern {
+  /** What stands between the `*`s, in order. */
+  parts: string[];
+  /** Where the first part may stand: anywhere, at the start, or where a name in the host starts. */
+  from: 'anywhere' | 'start' | 'host';
+  toEnd: boolean;
+  caseSensitive: boolean;
+}
+function readUrlFilter(filter: string, caseSensitive: boolean): UrlPattern {
+  let text = caseSensitive ? filter : filter.toLowerCase();
+  const from = text.startsWith('||') ? 'host' : text.startsWith('|') ? 'start' : 'anywhere';
+  text = text.slice(from === 'host' ? 2 : from === 'start' ? 1 : 0);
+  const toEnd = text.endsWith('|');
+  if (toEnd) text = text.slice(0, -1);
+  return { parts: text.split('*'), from, toEnd, caseSensitive };
+}
+
+/** Where `part` ends when it stands at `at`, or -1 when it does not. A `^` is anything that parts words, or the address's end. */
+function endOfPart(part: string, text: string, at: number, cut: boolean): number {
+  for (const c of part) {
+    if (c !== '^') {
+      if (text[at] !== c) return -1;
+    } else if (at === text.length) {
+      if (cut) return -1;
+      continue;
+    } else if (/[A-Za-z0-9_.%-]/.test(text[at]!)) return -1;
+    at += 1;
   }
-  if (text.endsWith('|')) {
-    tail = '$';
-    text = text.slice(0, -1);
+  return at;
+}
+
+/**
+ * Whether a pattern fits. Each part is put at the first place it fits after
+ * the one before, which finds a fit whenever there is one: so the time grows
+ * with the address and the pattern, never with every way to share the address
+ * out among the `*`s, as it would with an expression.
+ */
+function fitsUrl(pattern: UrlPattern, address: Address): boolean {
+  const { parts, from, toEnd } = pattern;
+  if (toEnd && address.cut) return false;
+  const text = pattern.caseSensitive ? address.text : address.lower;
+  let at = 0;
+  for (const [index, part] of parts.entries()) {
+    const last = index === parts.length - 1;
+    const ends = (start: number): number => {
+      const end = endOfPart(part, text, start, address.cut);
+      return last && toEnd && end !== text.length ? -1 : end;
+    };
+    let end = -1;
+    if (index === 0 && from !== 'anywhere') {
+      const starts = from === 'start' ? [0] : nameStarts(text);
+      for (const start of starts) if (end < 0) end = ends(start);
+    } else {
+      const plain = !part.includes('^');
+      // At the end of the address there is one place for a part of plain letters.
+      let start = last && toEnd ? Math.max(at, text.length - part.length) : at;
+      for (; end < 0 && start <= text.length; start += 1) {
+        if (plain) start = text.indexOf(part, start);
+        if (start < 0) return false;
+        end = ends(start);
+      }
+    }
+    if (end < 0) return false;
+    at = end;
   }
-  const body = text
-    .replace(/[.+?${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '.*')
-    .replace(/\^/g, '(?:[^A-Za-z0-9_.%-]|$)');
-  return new RegExp(head + body + tail, caseSensitive ? '' : 'i');
+  return true;
+}
+/** Where the host of an address starts, and each name in it after a dot. */
+function nameStarts(text: string): number[] {
+  const head = /^[a-z][a-z0-9+.-]*:\/\//i.exec(text)?.[0].length;
+  if (head === undefined) return [];
+  const starts = [head];
+  for (let i = head; i < text.length && !/[/?#]/.test(text[i]!); i += 1) if (text[i] === '.') starts.push(i + 1);
+  return starts;
+}
+/** Whether an address fits a pattern in the short form. */
+export function fitsUrlFilter(filter: string, url: string, caseSensitive = false): boolean {
+  return fitsUrl(readUrlFilter(filter, caseSensitive), addressOf(url));
 }
 
 /** The host of an address, lower case, or '' when it has none. */
@@ -296,6 +367,7 @@ export class RuleList {
   verdict(request: RuleRequest, actions?: ReadonlySet<Action>): RuleVerdict | null {
     const host = hostOf(request.url);
     const from = hostOf(request.initiator);
+    const address = addressOf(request.url);
     let best: RuleVerdict | null = null;
     const consider = (rules: readonly Rule[]): void => {
       for (const rule of rules) {
@@ -305,7 +377,7 @@ export class RuleList {
           (rule.priority < best.priority || (rule.priority === best.priority && RANK[rule.action] <= RANK[best.action]))
         )
           continue;
-        if (applies(rule, request, host, from)) best = { action: rule.action, priority: rule.priority, rule };
+        if (applies(rule, request, address, host, from)) best = { action: rule.action, priority: rule.priority, rule };
       }
     };
     // Rules filed under the host, and under every name above it.
@@ -317,7 +389,7 @@ export class RuleList {
       name = name.slice(dot + 1);
     }
     if (this.byWord.size)
-      for (const word of new Set(request.url.toLowerCase().split(/[^a-z0-9]+/))) {
+      for (const word of new Set(address.lower.split(/[^a-z0-9]+/))) {
         const rules = word.length >= 3 ? this.byWord.get(word) : undefined;
         if (rules) consider(rules);
       }
@@ -326,7 +398,7 @@ export class RuleList {
   }
 }
 
-function applies(rule: Rule, request: RuleRequest, host: string, from: string): boolean {
+function applies(rule: Rule, request: RuleRequest, address: Address, host: string, from: string): boolean {
   // Only a request over plain http can be asked for over https instead.
   if (rule.action === 'upgradeScheme' && !/^(http|ws):/i.test(request.url)) return false;
   // With no kinds named, a rule is for everything but the page itself.
@@ -349,13 +421,18 @@ function applies(rule: Rule, request: RuleRequest, host: string, from: string): 
     try {
       rule.compiled = rule.filter.regex
         ? new RegExp(rule.filter.text, rule.filter.caseSensitive ? '' : 'i')
-        : urlFilterToRegExp(rule.filter.text, rule.filter.caseSensitive);
+        : readUrlFilter(rule.filter.text, rule.filter.caseSensitive);
     } catch {
       // A pattern this engine cannot read applies to nothing.
       rule.compiled = null;
     }
   }
-  return rule.compiled !== null && rule.compiled.test(request.url);
+  if (!rule.compiled) return false;
+  // An expression that asks for the end of the address must not find it where the address was cut. An expression
+  // can still be written so that it is slow on a short address: that is the extension's own doing, not a page's.
+  return rule.compiled instanceof RegExp
+    ? rule.compiled.test(address.cut ? `${address.text}\uE000` : address.text)
+    : fitsUrl(rule.compiled, address);
 }
 
 const ALLOW_ALL: ReadonlySet<Action> = new Set<Action>(['allowAllRequests']);
@@ -424,7 +501,8 @@ export function redirectTarget(rule: Rule, url: string, extensionId: string): st
       ? `chrome-extension://${extensionId}${to.extensionPath}`
       : null;
   if (to.regexSubstitution) {
-    if (!rule.filter?.regex) return null;
+    // The whole address is wanted here, since what is after the start may be where it leads; within reason.
+    if (!rule.filter?.regex || url.length > MATCHED_LENGTH * 8) return null;
     try {
       const found = new RegExp(rule.filter.text, rule.filter.caseSensitive ? '' : 'i').exec(url);
       if (!found) return null;

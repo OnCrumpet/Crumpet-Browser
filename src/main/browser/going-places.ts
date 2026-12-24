@@ -15,8 +15,11 @@ import {
   describeBlockedUrl,
   isCertificateError,
   isLoadFailure,
+  isRefusedHere,
+  mayLeadTo,
   noticePageUrl,
   offlinePageUrl,
+  refusedPageUrl,
   retriesFor,
   retryDelaySeconds,
 } from '../navigation';
@@ -70,6 +73,14 @@ export interface GoingPlacesPart {
    * for extensions; a button with no panel just tells its extension.
    */
   pressExtensionButton: (id: string) => void;
+  /**
+   * An extension opens its own panel. Only over a website with nothing of
+   * Crumpet Browser's in front; false when it was not opened. `page` gives
+   * the panel's address for the tab in front.
+   */
+  openExtensionPanel: (id: string, page: (tab: WebContents) => string | null) => boolean;
+  /** An extension closes a tab. The only one stays open, behind Home. */
+  closeTabOf: (tab: WebContents) => void;
   /** Shuts an extension's panel, if one is open, and puts the tab under it in front again. */
   closeExtensionPanel: () => void;
   /**
@@ -477,6 +488,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       core.notify(`"${item.name}" was pressed`);
       return;
     }
+    showPanel(id, url);
+  };
+  const showPanel = (id: string, url: string): void => {
     usePartition(`panel:${id}`);
     core.surface = 'page';
     core.panel = null;
@@ -484,6 +498,21 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
     core.applyZoom();
     void core.page.loadURL(url).catch(() => undefined);
+  };
+  const openExtensionPanel = (id: string, page: (tab: WebContents) => string | null): boolean => {
+    if (core.surface !== 'page' || core.panel || core.pending || core.edit) return false;
+    if (!core.isTab(core.partition) || core.isPrivate(core.partition)) return false;
+    const url = page(core.page);
+    if (url) showPanel(id, url);
+    return url !== null;
+  };
+  const closeTabOf = (tab: WebContents): void => {
+    const place = [...core.views].find(([, view]) => view.webContents === tab)?.[0];
+    if (place === undefined || !core.isTab(place)) return;
+    // A panel over the tab goes with it.
+    if (place === core.lastTab) closeExtensionPanel();
+    if (tabPlaces().length > 1) tabAction('close', place);
+    else if (core.surface === 'page' && !core.pending) showHome();
   };
 
   core.eachPage((wc) =>
@@ -494,6 +523,10 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       clearTimeout(core.retryTimer);
       if (isCertificateError(code)) {
         void core.page.loadURL(certificatePageUrl(description)).catch(() => undefined);
+        return;
+      }
+      if (isRefusedHere(code)) {
+        void core.page.loadURL(refusedPageUrl(url)).catch(() => undefined);
         return;
       }
       retryAttempt += 1;
@@ -575,7 +608,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const NOTICE_GAP_MS = 5000;
   /** Returns true when `url` may load. A refusal is always logged and shown, never silent. */
   const allowed = (url: string): boolean => {
-    const reason = blockReason(url, core.navRules());
+    const reason = mayLeadTo(core.page.getURL(), url) ? blockReason(url, core.navRules()) : 'not-web';
     if (!reason) return true;
     // A page can send its visitor on before it has finished arriving, and
     // after a refusal there the engine never says the page is ready. The
@@ -686,6 +719,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     open,
     openInSharedTab,
     pressExtensionButton,
+    openExtensionPanel,
+    closeTabOf,
     closeExtensionPanel,
     backIndex,
     goBack,

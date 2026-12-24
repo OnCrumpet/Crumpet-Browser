@@ -9,7 +9,7 @@
 //
 // Extensions run in the session everything shares. A private tab, and an app
 // that keeps its own sign-ins, have none.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import AdmZip from 'adm-zip';
@@ -19,6 +19,7 @@ import { loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store
 import {
   extensionFacts,
   extensionName,
+  extensionOfPage,
   isExtensionId,
   isNewer,
   mayUse,
@@ -53,6 +54,7 @@ import {
 } from '../shared/dnr';
 import { type RequestKind } from './adblock';
 import { openCrx } from './crx';
+import { takeOverNativeMessages } from './native-messages';
 import { entryPath } from './unpack';
 
 /** A manifest value as text; anything that is not text counts as missing. */
@@ -95,6 +97,12 @@ export interface ExtensionHooks {
   note: (line: string) => void;
   /** A line shown to the person over whatever is in front. */
   say: (text: string) => void;
+  /** Closes a tab, as the person would. */
+  closeTab: (tab: Electron.WebContents) => void;
+  /** Opens an extension's panel over the page in front, where `page` says for that tab; false when it cannot be opened now. */
+  openPanel: (id: string, page: (tab: Electron.WebContents) => string | null) => boolean;
+  /** Shuts an extension's panel, when it is the one open. */
+  closePanel: (id: string) => void;
 }
 
 /** The kinds of request as the shell reports them, in the words extensions' rules use. */
@@ -128,6 +136,12 @@ interface RuleBook {
   onlyThere: boolean;
 }
 const NO_RULES = new RuleList([]);
+/** One page or worker that asked to hear of something, as the library keeps it. */
+interface Listening {
+  type: string;
+  extensionId: string;
+  host?: Electron.WebContents;
+}
 
 /** How long after the installed extensions are loaded Crumpet Browser still counts as starting. */
 const STARTING_MS = 20_000;
@@ -143,6 +157,7 @@ export class Extensions {
     private readonly folder: string,
     private readonly hooks: ExtensionHooks,
   ) {
+    this.waiting = `${folder}-waiting`;
     this.api = new ElectronChromeExtensions({
       session,
       createTab: (details) => Promise.resolve([hooks.open(details.url ?? 'about:blank'), hooks.window()]),
@@ -200,11 +215,28 @@ export class Extensions {
       this.unguarded = true;
       return;
     }
-    const allowedUrl = (event: ExtEvent, url: unknown): boolean =>
-      typeof url !== 'string' ||
-      url === '' ||
-      url.startsWith(`chrome-extension://${event.extension?.id ?? '-'}/`) ||
-      this.hooks.allowed(url);
+    // The library's own toolbar for programs that have one: it answers whoever asks, naming no extension, tells
+    // of every extension's button and presses any of them. Crumpet Browser lists the buttons itself (buttons()).
+    for (const name of ['getState', 'activate', 'addObserver', 'removeObserver'])
+      handlers.delete(`browserAction.${name}`);
+    // The address as the library will read it: whole, or from the extension's own folder. Another extension's
+    // pages are not open to it, as in Chrome.
+    const runtime = (this.api as unknown as { api?: { runtime?: { hostMap?: unknown } } }).api?.runtime;
+    if (!takeOverNativeMessages(handlers as Map<string, Handler>, runtime?.hostMap, this.hooks.note))
+      this.hooks.note('extensions: programs on this machine cannot be reached with this version of the library');
+    const allowedUrl = (event: ExtEvent, url: unknown): boolean => {
+      if (url === undefined || url === null || url === '') return true;
+      if (typeof url !== 'string') return false;
+      const own = `chrome-extension://${event.extension?.id ?? '-'}/`;
+      let whole;
+      try {
+        whole = new URL(url, own).href;
+      } catch {
+        return false;
+      }
+      return whole.startsWith(own) || (!extensionOfPage(whole) && this.hooks.allowed(whole));
+    };
+    this.replaceLibraryWindows(handlers as Map<string, Handler>);
     for (const [name, handler] of handlers as Map<string, Handler>) {
       const needs = permissionFor(name);
       if (!needs && !ownPagesOnly(name)) continue;
@@ -218,11 +250,7 @@ export class Extensions {
         // and many answer by opening their welcome page: every start, in front of what the person
         // asked for (seen 2026-12-03 with three of twelve). A page an extension opens by itself
         // while Crumpet Browser is starting is refused; one the person has just added may open its own.
-        if (
-          (name === 'tabs.create' || name === 'windows.create') &&
-          Date.now() < this.startingUntil &&
-          !this.justAdded.has(event.extension?.id ?? '')
-        )
+        if ((name === 'tabs.create' || name === 'windows.create') && this.starting(event.extension?.id ?? ''))
           throw new Error('no page is opened for an extension while the browser is starting');
         if (name === 'tabs.update' || name === 'tabs.create' || name === 'windows.create') {
           const props = args.find((a) => a && typeof a === 'object') as { url?: unknown } | undefined;
@@ -269,6 +297,26 @@ export class Extensions {
         return withoutPages(await original(event, ...args), sees);
       };
     }
+    // Its settings page is a page too, opened by another name.
+    const settings = (handlers as Map<string, Handler>).get('runtime.openOptionsPage');
+    if (settings) {
+      const original = settings.callback;
+      settings.callback = (event: ExtEvent, ...args: unknown[]) => {
+        if (this.starting(event.extension?.id ?? ''))
+          throw new Error('no page is opened for an extension while the browser is starting');
+        return original(event, ...args);
+      };
+    }
+    // What a button shows can be set for one tab, by its number; the library would take any word for one.
+    for (const [name, handler] of handlers as Map<string, Handler>) {
+      if (!name.startsWith('browserAction.')) continue;
+      const original = handler.callback;
+      handler.callback = (event: ExtEvent, ...args: unknown[]) => {
+        const tab = (args[0] as { tabId?: unknown } | null | undefined)?.tabId;
+        if ((tab ?? null) !== null && !Number.isInteger(tab)) throw new Error('a tab is named by its number');
+        return original(event, ...args);
+      };
+    }
     // A notice an extension puts up. The library hands it to the desktop's notices, which a TV box
     // mostly does not have; so its title and words are also said in Crumpet Browser's own notice.
     const notices = (handlers as Map<string, Handler>).get('notifications.create');
@@ -310,6 +358,7 @@ export class Extensions {
       name: string,
       ...args: unknown[]
     ) => {
+      this.dropStrayListeners(listeners as Map<string, Listening[]>, name);
       // A press of its button or menu entry also carries the tab it was pressed for.
       if (!ownPagesOnly(name) && !name.endsWith('.onClicked')) return send(target, name, ...args);
       const ids = target
@@ -331,6 +380,74 @@ export class Extensions {
         else send(id, name, ...noticeWithoutPages(name, args, this.seenBy(id, manifest)));
       }
     };
+  }
+  /**
+   * What the library does to its host's window and tabs, done as Crumpet
+   * Browser does it. The library knows one window, the whole browser's, and
+   * would end that when an extension closes "its" window; a tab it closes it
+   * only forgets; and it opens an extension's panel in a small window of its
+   * own, which a remote cannot reach and no check of addresses looks at.
+   */
+  private replaceLibraryWindows(
+    handlers: Map<string, { callback: (event: never, ...args: never[]) => unknown }>,
+  ): void {
+    type By = { extension?: { id: string } };
+    const put = (name: string, callback: (event: By, ...args: unknown[]) => unknown): void => {
+      const handler = handlers.get(name);
+      if (handler) handler.callback = callback;
+    };
+    // Done once the extension has its answer: what is closed may be the page that asked.
+    put('windows.remove', ({ extension }) => {
+      if (extension) setImmediate(() => this.hooks.closePanel(extension.id));
+    });
+    put('tabs.remove', (_event, which) => {
+      const tabs = (Array.isArray(which) ? which : [which]).map((id: unknown) =>
+        typeof id === 'number' ? this.tabs.get(id) : undefined,
+      );
+      setImmediate(() => {
+        for (const tab of tabs) if (tab && !tab.isDestroyed()) this.hooks.closeTab(tab);
+      });
+    });
+    put('browserAction.openPopup', ({ extension }) => {
+      const id = extension?.id ?? '';
+      if (this.starting(id)) throw new Error('no panel is opened by an extension while the browser is starting');
+      const opened = this.hooks.openPanel(id, (tab) => this.panelOf(id, tab.id));
+      if (!opened) throw new Error('the panel cannot be opened now');
+    });
+    const setPopup = handlers.get('browserAction.setPopup');
+    if (setPopup) {
+      const original = setPopup.callback as (event: By, ...args: unknown[]) => unknown;
+      put('browserAction.setPopup', (event, details, ...rest) => {
+        const page = (details as { popup?: unknown } | undefined)?.popup;
+        const own = `chrome-extension://${event.extension?.id ?? '-'}/`;
+        if (page && !(typeof page === 'string' && URL.canParse(page, own) && new URL(page, own).href.startsWith(own)))
+          throw new Error('a panel is a page of the extension itself');
+        return original(event, details, ...rest);
+      });
+    }
+  }
+  /** The page an extension's button opens for a tab, when it has one and it is its own. */
+  private panelOf(id: string, tabId: number): string | null {
+    const url = this.toolbar()?.getPopupUrl(id, tabId);
+    return url?.startsWith(`chrome-extension://${id}/`) ? url : null;
+  }
+  /** The page views extensions are told of as tabs, by number. */
+  private readonly tabs = new Map<number, Electron.WebContents>();
+  /**
+   * A page that asked to hear of something is known to the library by the
+   * view it is in, until that view is gone. The view may show another page by
+   * now, another extension's or a website's: what is said to the one that
+   * asked is not for it.
+   */
+  private dropStrayListeners(listeners: Map<string, Listening[]>, name: string): void {
+    const asked = listeners.get(name);
+    const kept = asked?.filter(
+      ({ type, host, extensionId }) =>
+        type !== 'frame' || (!!host && !host.isDestroyed() && extensionOfPage(host.getURL()) === extensionId),
+    );
+    if (!asked || !kept || kept.length === asked.length) return;
+    if (kept.length) listeners.set(name, kept);
+    else listeners.delete(name);
   }
   /**
    * Every interface, and every notice asked for, is for the extension that
@@ -371,6 +488,8 @@ export class Extensions {
     ] as const)
       router[key] = (listener: Listener, id: string, name: string) => {
         if (listener.type === 'frame' && !speaks(id, listener.host?.getURL())) return;
+        // A page left open after its extension was removed: the library throws for one it does not know.
+        if (key === 'addListener' && !this.session.extensions.getExtension(id)) return;
         (original as (l: Listener, id: string, name: string) => void).call(router, listener, id, name);
       };
     for (const [key, original] of fromWorker)
@@ -387,7 +506,9 @@ export class Extensions {
   }
   /** Whether an extension may change the page a tab shows: one of a site it asked for, or the one its button was pressed for. */
   private mayChange(id: string, manifest: unknown, tab: Electron.WebContents): boolean {
-    return this.pressedFor.get(id) === tab.id || onSites(sitesOf(manifest), tab.getURL());
+    const url = tab.getURL();
+    // Pressing its button over another extension's page does not hand that page over.
+    return (this.pressedFor.get(id) === tab.id && !extensionOfPage(url)) || onSites(sitesOf(manifest), url);
   }
   /**
    * For an extension that asked for "activeTab": the tab its button was last
@@ -565,6 +686,10 @@ export class Extensions {
   private startingUntil = 0;
   /** Extensions the person added in this run: these may open their welcome page. */
   private readonly justAdded = new Set<string>();
+  /** Whether an extension is kept from opening a page or panel by itself, because Crumpet Browser is only starting. */
+  private starting(id: string): boolean {
+    return Date.now() < this.startingUntil && !this.justAdded.has(id);
+  }
   /** Set when the library's interfaces could not be guarded: then no extension is loaded. */
   private unguarded = false;
 
@@ -577,9 +702,26 @@ export class Extensions {
     };
   }
 
+  /**
+   * Where an extension is unpacked, beside the folder of installed ones: all
+   * in that folder is loaded at the start, so nothing goes there before the
+   * person has said yes, or, for an update, before it has been looked at.
+   */
+  private readonly waiting: string;
+  /** Throws away what a run that ended with a question open, or in the middle of a download, left unpacked. */
+  private clearWaiting(): void {
+    rmSync(this.waiting, { recursive: true, force: true });
+    if (!existsSync(this.folder)) return;
+    // Half-unpacked ones were kept beside the installed versions until 2026-12-24.
+    for (const id of readdirSync(this.folder).filter(isExtensionId))
+      for (const name of readdirSync(join(this.folder, id)))
+        if (name.startsWith('.new-')) rmSync(join(this.folder, id, name), { recursive: true, force: true });
+  }
+
   /** Loads the extensions installed in earlier runs. Never throws. */
   async load(): Promise<void> {
     try {
+      this.clearWaiting();
       if (this.unguarded) return;
       this.startingUntil = Date.now() + STARTING_MS;
       if (existsSync(this.folder)) await loadAllExtensions(this.session, this.folder);
@@ -606,6 +748,8 @@ export class Extensions {
     if (wc.session !== this.session) return;
     this.api.addTab(wc, this.hooks.window());
     const id = wc.id;
+    this.tabs.set(id, wc);
+    wc.once('destroyed', () => this.tabs.delete(id));
     // What a press allowed an extension to know of this tab ends when the tab shows another page.
     const forget = (): void => {
       for (const [extension, tab] of this.pressedFor) if (tab === id) this.pressedFor.delete(extension);
@@ -703,8 +847,8 @@ export class Extensions {
     if (!toolbar || this.unguarded || !isExtensionId(id) || !toolbar.actionMap.has(id)) return null;
     if (tab.isDestroyed() || tab.session !== this.session) return null;
     if (mayUse(this.session.extensions.getExtension(id)?.manifest, 'activeTab')) this.pressedFor.set(id, tab.id);
-    const url = toolbar.getPopupUrl(id, tab.id);
-    if (url?.startsWith(`chrome-extension://${id}/`)) return url;
+    const url = this.panelOf(id, tab.id);
+    if (url) return url;
     toolbar.sendClicked(id, tab.id);
     return null;
   }
@@ -774,6 +918,7 @@ export class Extensions {
 
   /** Tells the extension interfaces a view is not a tab after all (an extension's panel is not one). */
   removeTab(wc: Electron.WebContents): void {
+    this.tabs.delete(wc.id);
     if (wc.session === this.session) this.api.removeTab(wc);
   }
 
@@ -807,9 +952,9 @@ export class Extensions {
 
   /**
    * Fetches an extension from the store's own download address, checks that
-   * it is signed by that extension's key (main/crx.ts), and unpacks it where
-   * the library keeps extensions. Nothing is unpacked from a file that fails
-   * the check. Throws, saying why, when anything is wrong.
+   * it is signed by that extension's key (main/crx.ts), and unpacks it into
+   * the waiting folder. Nothing is unpacked from a file that fails the check.
+   * Throws, saying why, when anything is wrong.
    */
   private async fetchAndUnpack(id: string): Promise<string> {
     const url = new URL('https://clients2.google.com/service/update2/crx');
@@ -827,9 +972,7 @@ export class Extensions {
     const entries = zip.getEntries();
     if (entries.length > 20_000 || entries.reduce((n, e) => n + e.header.size, 0) > MAX_EXTENSION_BYTES * 4)
       throw new Error('the extension is too big');
-    const home = join(this.folder, id);
-    const fresh = join(home, `.new-${Date.now().toString(36)}`);
-    rmSync(fresh, { recursive: true, force: true });
+    const fresh = join(this.waiting, `${id}-${crypto.randomUUID()}`);
     try {
       for (const entry of entries) {
         // A name that would land outside the extension's own folder is refused, and the whole extension with it.
@@ -848,24 +991,40 @@ export class Extensions {
       writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
       const version = text(manifest['version']);
       if (!/^[0-9.]{1,40}$/.test(version)) throw new Error('the extension has no version');
-      const path = join(home, `${version}_0`);
-      // The version in use is never written over: an update must be another version.
-      if (this.session.extensions.getAllExtensions().some((e) => e.path === path))
-        throw new Error('that version is the one in use');
-      rmSync(path, { recursive: true, force: true });
-      renameSync(fresh, path);
-      return path;
+      return fresh;
     } catch (err) {
       rmSync(fresh, { recursive: true, force: true });
       throw err;
     }
   }
 
-  /** Switches on an extension that was downloaded, after the person agreed. */
+  /** Moves an unpacked extension from the waiting folder to where installed ones are kept, and gives its new place. */
+  private settle(id: string, version: string, from: string): string {
+    const path = join(this.folder, id, `${version}_0`);
+    // The version in use is never written over: an update must be another version.
+    if (this.session.extensions.getAllExtensions().some((e) => e.path === path))
+      throw new Error('that version is the one in use');
+    rmSync(path, { recursive: true, force: true });
+    mkdirSync(dirname(path), { recursive: true });
+    renameSync(from, path);
+    return path;
+  }
+
+  /** Switches on an extension that was downloaded, after the person agreed. Only now is it among the installed ones. */
   async enable(downloaded: DownloadedExtension): Promise<void> {
     if (this.unguarded) throw new Error('extensions cannot be used with this version of the extension library');
     this.justAdded.add(downloaded.id);
-    const extension = await this.session.extensions.loadExtension(downloaded.path);
+    // Versions left by an earlier run and not in use: the start would choose the newest among them, not this one.
+    if (!this.ids().includes(downloaded.id)) rmSync(join(this.folder, downloaded.id), { recursive: true, force: true });
+    const path = this.settle(downloaded.id, downloaded.version, downloaded.path);
+    let extension;
+    try {
+      extension = await this.session.extensions.loadExtension(path);
+    } catch (err) {
+      // One this browser cannot run is not tried again at every start.
+      rmSync(path, { recursive: true, force: true });
+      throw err;
+    }
     const manifest = extension.manifest as { manifest_version?: number; background?: { service_worker?: string } };
     if (manifest.manifest_version === 3 && manifest.background?.service_worker) {
       // Refused when the worker is already on its way up, which is the usual case just after loading.
@@ -877,9 +1036,7 @@ export class Extensions {
 
   /** Throws away an extension that was downloaded and refused. */
   discard(downloaded: DownloadedExtension): void {
-    // Its folder is <extensions>/<id>/<version>; an extension already in use under the same id is left alone.
-    if (this.ids().includes(downloaded.id)) rmSync(downloaded.path, { recursive: true, force: true });
-    else rmSync(dirname(downloaded.path), { recursive: true, force: true });
+    rmSync(downloaded.path, { recursive: true, force: true });
   }
 
   async remove(id: string): Promise<void> {
@@ -964,8 +1121,9 @@ export class Extensions {
       this.hooks.note(`extensions: ${old.id} ${version} would be able to do more; not taken`);
       return;
     }
+    const settled = this.settle(old.id, version, path);
     this.session.extensions.removeExtension(old.id);
-    await this.session.extensions.loadExtension(path);
+    await this.session.extensions.loadExtension(settled);
     rmSync(old.path, { recursive: true, force: true });
     this.held.delete(old.id);
     this.hooks.note(`extensions: ${old.id} updated to ${version}`);

@@ -67,7 +67,8 @@ extensions ask for only as a fallback.
   them.
 - Extensions do not run in private tabs or in apps that keep their own
   sign-ins.
-- An extension cannot open a page by itself in the first 20 seconds after
-  Crumpet Browser starts.
+- An extension cannot open a page by itself, its settings and its panel
+  included, in the first 20 seconds after Crumpet Browser starts.
+- An extension cannot open a window. Closing "its window" shuts its panel.
 - Without the engine's sandbox (some systems make Crumpet Browser run so), an
   extension's worker gets none of the added interfaces.

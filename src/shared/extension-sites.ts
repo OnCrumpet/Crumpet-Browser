@@ -95,6 +95,25 @@ export function onSites(sites: readonly SitePattern[], url: unknown): boolean {
   return !!u && sites.some((p) => fitsPattern(p, u, false));
 }
 
+/**
+ * True when every address `pattern` stands for, path and all, is among those
+ * `had` stand for, so that an extension that had those gains nothing by it.
+ */
+export function covered(had: readonly SitePattern[], pattern: SitePattern): boolean {
+  return (pattern.scheme ? [pattern.scheme] : (['http', 'https'] as const)).every((scheme) =>
+    had.some(
+      (p) =>
+        (p.scheme === null || p.scheme === scheme) &&
+        (p.host === '' ||
+          (p.host === pattern.host && (p.under || !pattern.under)) ||
+          (p.under && pattern.host.endsWith(`.${p.host}`))) &&
+        (p.port === '' || p.port === pattern.port) &&
+        // A `*` in the path asked about is taken as written: it fits only where a `*` was.
+        fitsWildcards(p.path, pattern.path),
+    ),
+  );
+}
+
 /** True when an address fits one of `patterns` with its path, as an extension looks for a tab by address. */
 export function fitsAddress(patterns: unknown, url: unknown): boolean {
   const u = parsed(url);

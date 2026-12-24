@@ -197,6 +197,7 @@ export default async function run() {
   });
   const nothing = visitor('Fixture that asks for nothing', {});
   const pressed = visitor('Fixture for the tab in front', { permissions: ['activeTab'] });
+  const sees = visitor('Fixture that sees every tab', { permissions: ['tabs'] });
   const places = await serveFixtures({
     ...Object.fromEntries(
       ['/', '/login', '/elsewhere'].map((path) => [
@@ -235,7 +236,7 @@ export default async function run() {
       url: `${at('other.test')}/`,
       args: ['--host-resolver-rules=MAP *.test 127.0.0.1'],
       seed: (data) => {
-        for (const { id, manifest } of [oneSite, nothing, pressed]) {
+        for (const { id, manifest } of [oneSite, nothing, pressed, sees]) {
           const to = join(data, 'Extensions', id, '1.0.0_0');
           mkdirSync(to, { recursive: true });
           for (const f of ['rules.json', 'panel.html'])
@@ -447,6 +448,239 @@ export default async function run() {
         [[[null, null]], false],
       );
       await shut(panel);
+
+      // Two extensions, one after the other in the same tab: the first asked to hear of every tab.
+      const tabPage = async ({ id }, query) => {
+        const url = `chrome-extension://${id}/panel.html?${query}`;
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true }); void chrome.tabs.update(tab.id, { url: 'panel.html?${query}' });`,
+        );
+        return app.view((u) => u === url, 40);
+      };
+      panel = await openPanel(sees);
+      const first = await tabPage(sees, 'first');
+      check('an address inside its own folder opens as its own page', !!first, true);
+      await ask(first, 'chrome.tabs.onUpdated.addListener(() => undefined);');
+      check(
+        'an extension cannot open a page of another, nor an address wrapped so that it is not looked at',
+        await ask(
+          panel,
+          `const [tab] = await chrome.tabs.query({ active: true });
+           const to = async (url) => ((await chrome.tabs.update(tab.id, { url })) ? 'opened' : 'refused');
+           return [await to('chrome-extension://${nothing.id}/panel.html'), await to([['data:text/html,made-up']]), await to([['http://other.test/']])];`,
+        ),
+        ['refused', 'refused', 'refused'],
+      );
+      await shut(panel);
+      panel = await openPanel(nothing);
+      const second = await tabPage(nothing, 'second');
+      check(
+        'a page hears nothing of what the extension before it in the tab asked to hear',
+        await ask(
+          second,
+          `const heard = [];
+           chrome.tabs.onUpdated.addListener((_id, change, tab) => heard.push(JSON.stringify([change, tab])));
+           await new Promise((done) => setTimeout(done, 300));
+           document.title = 'A title of its own';
+           await new Promise((done) => setTimeout(done, 500));
+           return [heard.length > 0, heard.filter((h) => h.includes('A title of its own')).length];`,
+        ),
+        [true, 0],
+      );
+      check(
+        'and no page is told of every extension’s button, or presses one, by naming no extension',
+        await ask(
+          panel,
+          `const as = (name, ...args) => electron.invokeExtension('', name, {}, ...args).then((v) => (v === undefined ? 'refused' : 'answered'));
+           return [await as('browserAction.getState'), await as('browserAction.activate', { eventType: 'click', extensionId: '${sees.id}', tabId: -1 })];`,
+        ),
+        ['refused', 'refused'],
+      );
+      await shut(panel);
+    },
+  );
+  // An extension that shuts windows and tabs, opens its own panel, and talks to a program on the machine.
+  const busy = visitor('Fixture that opens and shuts', {
+    permissions: ['nativeMessaging'],
+    options_page: 'panel.html?settings',
+  });
+  await scenario(
+    'an extension that opens and shuts things',
+    {
+      url: `${places.origin}/`,
+      seed: (data) => {
+        const to = join(data, 'Extensions', busy.id, '1.0.0_0');
+        mkdirSync(to, { recursive: true });
+        copyFileSync(join(root, 'test/fixtures/extension-one-site/panel.html'), join(to, 'panel.html'));
+        writeFileSync(join(to, 'manifest.json'), JSON.stringify(busy.manifest));
+        // The program: says back what it was told, and how many bytes that was, with 300,000 letters after it.
+        const program = join(data, 'made-up-program');
+        writeFileSync(
+          program,
+          `#!${process.execPath}
+process.stdin.once('data', (d) => {
+  const said = JSON.parse(d.subarray(4, 4 + d.readUInt32LE(0)).toString());
+  const answer = Buffer.from(JSON.stringify({ said, pad: 'é'.repeat(300000) }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(answer.length);
+  process.stdout.write(Buffer.concat([length, answer]));
+});
+`,
+          { mode: 0o755 },
+        );
+        mkdirSync(join(data, 'NativeMessagingHosts'), { recursive: true });
+        writeFileSync(
+          join(data, 'NativeMessagingHosts/made.up.json'),
+          JSON.stringify({
+            name: 'made.up',
+            description: 'made up',
+            path: program,
+            type: 'stdio',
+            allowed_origins: [`chrome-extension://${busy.id}/`],
+          }),
+        );
+      },
+    },
+    async (app) => {
+      const started = Date.now();
+      const page = await app.page(places.origin);
+      const chrome = await app.chrome();
+      const own = `chrome-extension://${busy.id}/panel.html`;
+      const ask = (view, code) => view.evaluate(`(async () => { ${code} })()`);
+      const openPanel = async (from) => {
+        await from.press('ContextMenu', 600);
+        for (let i = 0; i < 40 && !(await chrome.focused())?.startsWith('menu-extension-'); i++)
+          await chrome.press('ArrowDown', 80);
+        await chrome.press('Enter', 600);
+        return app.view((u) => u === own, 40);
+      };
+      const panelThere = () => app.view((u) => u === own, 1).then(Boolean);
+      const gone = () => until(panelThere, (v) => !v, 20);
+
+      let panel = await openPanel(page);
+      if (process.platform !== 'win32')
+        check(
+          'a long answer from a program on this machine arrives whole, and so do accented letters both ways',
+          await ask(
+            panel,
+            `const answer = await chrome.runtime.sendNativeMessage('made.up', { word: 'pässwörd€' });
+             return [answer?.said?.word, answer?.pad?.length, answer?.pad?.replaceAll('é', '')];`,
+          ),
+          ['pässwörd€', 300000, ''],
+        );
+      check(
+        'an extension that shuts its window shuts its panel, and the browser goes on',
+        [
+          await Promise.race([
+            ask(panel, 'const w = await chrome.windows.getCurrent(); void chrome.windows.remove(w.id);').then(
+              () => 'asked',
+              () => 'asked',
+            ),
+            sleep(1500).then(() => 'asked'),
+          ]),
+          await gone(),
+          await page.evaluate('document.visibilityState'),
+        ],
+        ['asked', false, 'visible'],
+      );
+      panel = await openPanel(page);
+      const first = await ask(panel, 'const [tab] = await chrome.tabs.query({ active: true }); return tab.id;');
+      await ask(panel, `void chrome.tabs.update(${first}, { url: 'panel.html?in-a-tab' });`);
+      const inTab = await app.view((u) => u === `${own}?in-a-tab`, 40);
+      await Promise.race([panel.press('Escape', 600).catch(() => undefined), sleep(1500)]);
+      check('Back shuts the panel', await gone(), false);
+      const starting = Date.now() - started < 15000;
+      if (starting) {
+        await ask(inTab, 'void chrome.runtime.openOptionsPage(); void chrome.action.openPopup();');
+        await sleep(1000);
+        check(
+          'just after the start an extension opens neither its settings nor its panel by itself',
+          [await inTab.evaluate('location.search'), await panelThere()],
+          ['?in-a-tab', false],
+        );
+      }
+      await sleep(Math.max(0, 24000 - (Date.now() - started)));
+      await ask(
+        inTab,
+        `await chrome.action.setPopup({ popup: ${JSON.stringify(`${places.origin}/login`)} });
+         await chrome.action.openPopup();`,
+      );
+      panel = await app.view((u) => u === own, 40);
+      check(
+        'later it may open its panel, which is always a page of its own, beside the page like any other',
+        [!!panel, await app.view((u) => u.endsWith('/login'), 1).then(Boolean)],
+        [true, false],
+      );
+      await panel.press('ArrowDown', 400);
+      check('the remote works it', await panel.focused(), 'only');
+      await Promise.race([panel.press('Escape', 600).catch(() => undefined), sleep(1500)]);
+      check('and Back shuts it', await gone(), false);
+
+      // Two tabs: it closes the one behind, then asks to close the only one left.
+      const ctrl = async (view, letter) => {
+        const key = letter.toUpperCase().charCodeAt(0);
+        await view.keyDown(letter, {
+          code: `Key${letter.toUpperCase()}`,
+          windowsVirtualKeyCode: key,
+          nativeVirtualKeyCode: key,
+          modifiers: 2,
+        });
+        await view.keyUp(letter);
+        await sleep(800);
+      };
+      await ctrl(inTab, 't');
+      await ctrl(chrome, 'l');
+      await chrome.press('Escape', 200);
+      await chrome.type(places.origin.replace('http://', ''));
+      await chrome.press('Enter', 500);
+      const second = await app.page(places.origin);
+      await until(
+        () => second.evaluate('document.visibilityState'),
+        (v) => v === 'visible',
+      );
+      await sleep(600);
+      panel = await openPanel(second);
+      const count = 'return (await chrome.tabs.query({})).length;';
+      const before = await ask(panel, count);
+      await ask(panel, `void chrome.tabs.remove(${first});`);
+      check(
+        'a tab it closes is closed, and the one in front stays',
+        [
+          before,
+          await until(
+            () => ask(panel, count),
+            (v) => v === 1,
+            20,
+          ),
+          await until(
+            () => app.view((u) => u.includes('in-a-tab'), 1).then(Boolean),
+            (v) => !v,
+            20,
+          ),
+          await second.evaluate('document.visibilityState'),
+        ],
+        [2, 1, false, 'visible'],
+      );
+      // The panel goes with it, so the page that asked may never answer.
+      await Promise.race([
+        ask(panel, 'const [tab] = await chrome.tabs.query({}); void chrome.tabs.remove(tab.id);').catch(
+          () => undefined,
+        ),
+        sleep(1500),
+      ]);
+      check(
+        'the only tab stays, behind Home',
+        [
+          await until(
+            () => chrome.evaluate('!!document.getElementById("home")'),
+            (v) => v,
+            20,
+          ),
+          await chrome.evaluate('!!document.getElementById("resume")'),
+        ],
+        [true, true],
+      );
     },
   );
   places.close();
@@ -502,6 +736,21 @@ export default async function run() {
           await fetched('/refused-only-when-switched-on'),
         ],
         ['refused', 'answered 200', 'answered 404', 'answered 404'],
+      );
+      // Its own pages are for it and for the person, however a website tries to get there.
+      const settingsPage = `chrome-extension://${fixtureExtensionId}/options.html?from=a-website`;
+      await page.evaluate(`void window.open(${JSON.stringify(settingsPage)})`);
+      await sleep(800);
+      await page.evaluate(`void (location.href = ${JSON.stringify(settingsPage)})`);
+      // Longer than a page that could not be reached is left before it is tried again.
+      await sleep(7000);
+      check(
+        'a website cannot open a page of an extension',
+        [
+          await app.view((u) => u.includes('from=a-website') && u.startsWith('chrome-extension:'), 1).then(Boolean),
+          await page.evaluate('location.pathname'),
+        ],
+        [false, '/home.html'],
       );
       // Its toolbar button is a row of the menu; its panel opens beside the page, which stays the tab in front.
       await page.press('ContextMenu', 500);
