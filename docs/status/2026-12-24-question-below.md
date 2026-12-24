@@ -5,5 +5,6 @@
   the decision of the day.
 - **Tried on arte.tv** in German, signed out, in a virtual machine, by script
   with real key presses: reaching it, going through its answers, declining,
-  and going on from the top of the page.
+  and going on from the top of the page. On twitch.tv and zdf.de the first
+  arrow was looked at: neither has such a question, and nothing went wrong.
 - **Not verified:** a real remote or TV; other sites with such a question.
