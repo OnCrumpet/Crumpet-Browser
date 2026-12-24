@@ -62,8 +62,21 @@ export interface BrowserDeps {
   downloadsFlag: string | undefined;
   /** The --zoom= option, which wins over everything. */
   zoomOverride: string | undefined;
-  /** Resolves when the protected-playback component is ready (or has been given up on). */
+  /** Resolves when the protected-playback component is ready (or has been given up on, or done without). */
   ready: Promise<void>;
+  /** The component that plays protected video, which is downloaded only once the person has agreed (shared/protected-video.ts). */
+  protectedVideo: {
+    /** False in an engine that has no such component. */
+    available: boolean;
+    /** True when this start has to ask. */
+    ask: boolean;
+    /** What is chosen now, for Settings. */
+    on: () => boolean;
+    /** Whether a yes closes and opens the browser by itself. */
+    restarts: boolean;
+    /** Carries out the answer; null is "not now", which asks again at the next start. */
+    answer: (allow: boolean | null) => void;
+  };
   /** The profiles on this machine. */
   profiles: ProfileStore;
   /** The lists of harmful sites: whether an address is on one. False until they have been fetched. */

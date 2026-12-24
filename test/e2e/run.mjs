@@ -27,6 +27,7 @@ import speech from './scenarios/speech.mjs';
 import keyring from './scenarios/keyring.mjs';
 import phone from './scenarios/phone.mjs';
 import seeking from './scenarios/seeking.mjs';
+import protectedVideo from './scenarios/protected-video.mjs';
 
 const subjects = [
   arrows,
@@ -47,6 +48,7 @@ const subjects = [
   phone,
   seeking,
   speech,
+  protectedVideo,
   keyring,
 ];
 for (const run of subjects) await run();

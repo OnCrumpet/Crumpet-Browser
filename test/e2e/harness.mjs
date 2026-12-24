@@ -368,7 +368,8 @@ export async function launch({
   // Searches go to a name that can never resolve, so a test never contacts a search engine.
   writeFileSync(
     join(userData, 'config.json'),
-    JSON.stringify({ search: 'https://search.invalid/find?q=%s', ...config }),
+    // Protected video is agreed to, or every run would start with that question; its own scenario leaves it unsaid.
+    JSON.stringify({ search: 'https://search.invalid/find?q=%s', protectedVideo: true, ...config }),
   );
   // Files a scenario wants in the data folder before the app starts.
   if (seed) seed(userData);
@@ -510,8 +511,35 @@ export async function launch({
   /** The website view, once it shows an address starting with `prefix`. */
   app.page = (prefix, tries) => app.view((u) => u.startsWith(prefix), tries);
   app.exited = new Promise((r) => child.once('exit', () => r(true)));
+  /**
+   * Waits for the app to close and open again by itself, as it does once
+   * protected video is agreed to. From then on the views are the new copy's.
+   * False when it does not come back within a minute.
+   */
+  app.startedAgain = async () => {
+    const file = join(userData, 'DevToolsActivePort');
+    const before = readFileSync(file, 'utf8');
+    await app.exited;
+    for (const view of open.splice(0)) view.close();
+    port = null;
+    const now = await until(
+      () => readFileSync(file, 'utf8'),
+      (text) => text !== before && text.includes('/devtools/'),
+      600,
+    );
+    if (now === before) return false;
+    app.second = now.trim().split('\n');
+    return true;
+  };
   app.close = async () => {
     for (const view of open) view.close();
+    // A copy that the first one started is not this run's child: it is asked to close.
+    if (app.second) {
+      const browser = await connect(`ws://127.0.0.1:${app.second[0]}${app.second[1]}`).catch(() => null);
+      await browser?.send('Browser.close').catch(() => undefined);
+      browser?.close();
+      await sleep(2000);
+    }
     child.kill();
     // Given three seconds to go, then made to.
     const gone = await Promise.race([app.exited, sleep(3000).then(() => false)]);

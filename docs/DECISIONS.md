@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: the component for protected video is downloaded only after a yes (proposed)](#2026-12-24-the-component-for-protected-video-is-downloaded-only-after-a-yes-proposed)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -121,6 +122,48 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: the component for protected video is downloaded only after a yes (proposed)
+
+Proposed by the agent for the Crumpet Box, which is to be sold; Andrew decides
+by merging it or not. The last sentence of Hard rule 12
+("the one it cannot turn off") would then need new words, which are his to give.
+
+**Why.** Until now the engine fetched Widevine from Google at the first start,
+without asking. Google's licence for it asks for an agreement to distribute it
+(the text comes with the component and is in Chromium,
+`third_party/widevine/LICENSE`). Asking first makes plain that the person
+fetches it. Brave asks too (brave-core pull request 7228). [That it changes
+what the licence allows is not claimed: no source says so.]
+
+**Measured** (castLabs Electron 45.5.0, Linux, 2026-12-24):
+
+- The engine registers the component about 0.05 s after it is ready and
+  fetches it by itself, also when nobody calls `components.whenReady()`.
+- `components.updatesEnabled = false`, set as soon as the app is ready, stops
+  the download. Turned on again in the same run, the component stays "not
+  installed": a yes needs a new start. castLabs' documentation says the same:
+  with updates off before it is installed, "it will never be installed".
+- With the component already there, that switch stops updating but the
+  component still loads and works, though its status says "not-installed".
+- `app.relaunch()` on Linux: the new copy inherits `CHROME_DESKTOP`, which the
+  engine put in its own environment, and ends at once ("GPU process isn't
+  usable"). Without that variable it starts. With `execPath` given and no
+  `args`, it is started with none.
+
+| Question | Choice | Why |
+|---|---|---|
+| When to ask | At the first start, before a site asked for is opened | Later would mean watching pages for the moment they ask for protected playback, and the shell keeps its hands off that interface (rule 2) |
+| Where the highlight starts | On yes, unlike every other question | No page can time this one, and a quick OK on no would quietly stop films from playing |
+| Back | "Not now": the next start asks again | As for the other questions |
+| A no | Kept. Browsing works; Settings, under Privacy and site data, changes it | |
+| A yes | Crumpet Browser closes and opens again by itself, with the same site. In a Flatpak it says to do so by hand | A Flatpak's sandbox ends with the program [not tried in one] |
+| Copies from before this | Not asked: they go on as they were | A question there would stop films that play today until it is answered |
+| Turned off once it is there | It stays, still plays, and is no longer updated. Settings says so | Removing it means the shell handling the component's files, which the rule check refuses. Left for Andrew |
+| Started only to hand something back to another program | Not asked in that run | The program is waiting |
+
+From castLabs' version 46 nothing is fetched until the app asks for it
+[sourced: its documentation; not tried], and the new start may then not be needed.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 

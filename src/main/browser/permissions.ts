@@ -1,13 +1,15 @@
 // Permissions: a site gets nothing until the person says yes for that site
 // (Hard rule 13). Also answerPrompt, which carries out the answer to every
 // kind of question on screen: a permission, a profile, an extension, a
-// download, a password, the speech model, an account to hand back.
+// download, a password, the speech model, protected video, an account to
+// hand back.
 import { rmSync } from 'node:fs';
 import { voiceModelSize } from '../../shared/voice';
 import { DECLINED, HAND_BACKS, signInAnswer, steamAnswer } from '../handback';
 import { siteKey } from '../../shared/address';
 import { hasPermission, mayAsk, permissionDecision, withAnswers } from '../../shared/permissions';
 import { type Profile } from '../../shared/profile';
+import { PROTECTED_VIDEO_WORDS } from '../../shared/protected-video';
 import { harmKey } from '../../shared/harmful';
 import type { Core } from './core';
 
@@ -146,6 +148,18 @@ export function createPermissions(core: Core): PermissionsPart {
           if (ok) core.speak();
           else core.notify('The speech model could not be fetched. Is this machine online?');
         });
+      return;
+    }
+    if (asked.what === 'protectedVideo') {
+      core.layout();
+      if (allow) {
+        core.deps.protectedVideo.answer(true);
+        if (!core.deps.protectedVideo.restarts) core.notify(PROTECTED_VIDEO_WORDS.nextTime);
+        return;
+      }
+      // Back is "not now": the next start asks again. A no is kept.
+      core.deps.protectedVideo.answer(remember ? false : null);
+      if (remember) core.notify(PROTECTED_VIDEO_WORDS.saidNo);
       return;
     }
     if (asked.what === 'password') {

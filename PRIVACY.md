@@ -62,7 +62,7 @@ neither publisher is one you sign in to through them.]
 | The icon of each site on Home | The site itself | When you open the site, and again after a week | Settings, Privacy |
 | Search suggestions: **what you type in the address field, as you type it** | Your search site | Only if you turn it on (off as shipped) | Settings, Search and starting |
 | The speech model | download.moonshine.ai | Once, and only after you agree, the first time you use "Speak" | Do not agree |
-| The component that plays protected video (Widevine). The browser engine fetches this itself and keeps it up to date | Google | When the engine decides | **Cannot be turned off** |
+| The component that plays protected video (Widevine). The browser engine fetches it and keeps it up to date | Google | Only after you agree, which you are asked at the first start; then when the engine decides | Say no, or Settings, Privacy. A copy already downloaded stays, and still plays, but is no longer updated |
 
 What you say to "Speak" is worked out on your machine and never sent
 anywhere. The dictionaries a browser would download for spell-checking are

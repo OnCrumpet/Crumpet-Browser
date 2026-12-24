@@ -20,6 +20,7 @@ import { listsInUse } from '../shared/privacy';
 import { bringForward } from '../shared/bring-forward';
 import { waylandImeOff } from '../shared/osk';
 import { PRODUCT } from '../shared/product';
+import { protectedVideoAt } from '../shared/protected-video';
 import { changeSetting, resetSettings } from '../shared/settings';
 import { TEST_ONLY_SWITCHES, testSwitchesCount } from '../shared/switches';
 import { FORMER, mayTakeOver } from '../shared/takeover';
@@ -130,6 +131,8 @@ const value = (name: string): string | undefined =>
 interface Components {
   whenReady(): Promise<unknown>;
   status(): unknown;
+  /** The engine's own switch for downloading and updating. Kept in the data folder from one run to the next. */
+  updatesEnabled: boolean;
 }
 const components = (electron as unknown as { components?: Components }).components;
 
@@ -162,6 +165,9 @@ async function main(): Promise<void> {
     app.quit();
     return;
   }
+
+  // Whether this data folder has been used before; asked now, before the engine writes to a fresh one.
+  const usedBefore = existsSync(join(app.getPath('userData'), 'Local State'));
 
   // Before the browser starts: its switches cannot be changed afterwards.
   const loaded = loadConfig();
@@ -229,6 +235,15 @@ async function main(): Promise<void> {
   // a search, a sign-in.
   app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
   await app.whenReady();
+  // The component that plays protected video is downloaded only once the
+  // person has agreed (shared/protected-video.ts). The engine looks at this
+  // switch a moment after it is ready and not again in the same run (measured
+  // on 45.5.0, docs/DECISIONS.md, 2026-12-24): so it is set here, before
+  // anything is waited for, and a yes given later needs a new start.
+  const protectedVideo = components
+    ? protectedVideoAt({ setting: config.protectedVideo, usedBefore, engineFetches: components.updatesEnabled })
+    : 'no';
+  if (components) components.updatesEnabled = protectedVideo === 'yes';
   session.defaultSession.setSpellCheckerEnabled(false);
   // With the desktop's keyring in use, it is opened before there is a browser.
   // A locked keyring answers the engine with a window of its own, which a
@@ -312,7 +327,12 @@ async function main(): Promise<void> {
   const COMPONENT_WAIT_MS = 45_000;
   const componentsReady = (async (): Promise<void> => {
     let widevine: unknown = 'unavailable: not a castLabs Electron build';
-    if (components) {
+    if (components && protectedVideo !== 'yes') {
+      widevine =
+        protectedVideo === 'ask'
+          ? 'not downloaded: the person has not been asked yet'
+          : 'not downloaded: the person said no';
+    } else if (components) {
       try {
         const timedOut = await Promise.race([
           components.whenReady().then(() => false),
@@ -532,6 +552,15 @@ async function main(): Promise<void> {
   }
 
   const startAsk = handBackFrom(argv, options.automation);
+  // Started only to hand something back: another program is waiting for that
+  // answer, so the question about protected video is left for the next start.
+  const askProtectedVideo = protectedVideo === 'ask' && !startAsk;
+  let protectedVideoAnswered = (): void => undefined;
+  const settled = askProtectedVideo
+    ? new Promise<void>((resolve) => (protectedVideoAnswered = resolve))
+    : Promise.resolve();
+  // A Flatpak's sandbox ends with the program, and would take the new start with it.
+  const canRestart = packaging !== 'flatpak';
   // A media key the desktop took for itself is pressed in the page in front, as the key would be there.
   const media = startMediaControls((what) => browser.mediaAsk(what));
   const browser = createBrowser({
@@ -558,7 +587,28 @@ async function main(): Promise<void> {
     size: /^\d{3,5}x\d{3,5}$/.test(value('size') ?? '')
       ? ((value('size') as string).split('x').map(Number) as [number, number])
       : undefined,
-    ready: componentsReady,
+    ready: Promise.all([componentsReady, settled]).then(() => undefined),
+    protectedVideo: {
+      available: components !== undefined,
+      ask: askProtectedVideo,
+      on: () => config.protectedVideo ?? protectedVideo === 'yes',
+      restarts: canRestart,
+      answer: (allow) => {
+        const next = allow === null ? null : changeSetting(rawConfig, 'protectedVideo', allow);
+        if (next) saveConfig(next);
+        if (allow !== true || !canRestart) return protectedVideoAnswered();
+        console.log('[longboard] protected video: agreed to; starting again to download the component');
+        // An AppImage is started by its own file: the folder it runs from goes
+        // when it closes. The arguments are always given: without them the
+        // new copy got none (measured on 45.5.0), nor the site it was to open.
+        // And the engine puts this in its own environment: a copy that starts
+        // with it already there ends at once, "GPU process isn't usable"
+        // (measured on 45.5.0; its helper starts a thread too early).
+        delete process.env['CHROME_DESKTOP'];
+        app.relaunch({ execPath: process.env['APPIMAGE'] || process.execPath, args: argv });
+        app.quit();
+      },
+    },
     profiles,
     harmful: { listsPage: (url) => harmfulStore.filters?.listsPage(url) === true },
     adBlock: {

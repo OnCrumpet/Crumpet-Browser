@@ -3,6 +3,7 @@ import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
+import { PROTECTED_VIDEO_WORDS } from '../../shared/protected-video';
 import { button, el, heading, icon, note, progressBar, row } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
@@ -291,7 +292,8 @@ export function aboutPanel(s: ChromeState): Node[] {
 
 /**
  * A question from the shell that needs a yes or a no. The no always has the
- * id 'prompt-deny', which is where render() puts the highlight first.
+ * id 'prompt-deny', which is where render() puts the highlight first (but for
+ * the question about protected video).
  */
 export function promptPanel(s: ChromeState): Node[] {
   const answer = (allow: boolean) => (): void => tell({ kind: 'answer', allow });
@@ -331,6 +333,16 @@ export function promptPanel(s: ChromeState): Node[] {
       el('p', { text: HARMFUL_WORDS.more }),
       no(HARMFUL_WORDS.no),
       yes(HARMFUL_WORDS.yes),
+    ];
+  }
+  if (s.prompt?.what === 'protectedVideo') {
+    return [
+      heading(PROTECTED_VIDEO_WORDS.title, 'download'),
+      lead(PROTECTED_VIDEO_WORDS.lead),
+      el('p', { text: PROTECTED_VIDEO_WORDS.more(s.prompt.restarts) }),
+      el('p', { text: PROTECTED_VIDEO_WORDS.without }),
+      yes(PROTECTED_VIDEO_WORDS.yes),
+      no(PROTECTED_VIDEO_WORDS.no),
     ];
   }
   if (s.prompt?.what === 'voiceModel') {

@@ -53,6 +53,22 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-24: asked before Widevine is downloaded (not released, a proposal)
+
+What was measured and chosen is in DECISIONS, 2026-12-24.
+
+**Verified**, from source on Linux x64 without a sandbox or graphics chip, with
+the real download from Google: a fresh folder asks and fetches nothing; after a
+yes the browser opens again by itself, on the site it was started with, and
+`createMediaKeys` works there; a copy from before the question is not asked and
+goes on working; turned off once installed, it still works. The end-to-end suite
+presses no, Back and yes with the arrows and OK; all of it passes from source
+(1002 checks; the media controls and keyring scenarios skipped, as this machine
+has neither). In the packaged program and in an AppImage built here, a yes opens
+it again and Widevine works.
+
+**Not verified:** a remote on a TV; the Flatpak; Windows; ARM; a protected film after a yes; what a streaming service shows after a no.
+
 ## 2026-12-23: 0.5.3 made ready
 
 What is in it is in `RELEASE-NOTES.md`; the entries below say what each part

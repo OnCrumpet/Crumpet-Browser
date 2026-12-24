@@ -21,7 +21,7 @@ export const BACKGROUND =
   `Once a day it asks GitHub whether there is a newer release of ${PRODUCT.name}; Settings, under New versions, can stop that. ` +
   "Before installing one it asks GitHub for the new version's build record, and Sigstore (tuf-repo-cdn.sigstore.dev) for its public list of signing keys when the copy kept here is out of date, to check that this project's own release workflow built the file; nothing about you is sent with either. " +
   'If you have added extensions, it asks the Chrome Web Store once a day for newer versions of them; Settings, under Extensions, can stop that. ' +
-  'The browser engine itself downloads the component that plays protected video (Widevine) from Google and keeps it up to date; that one cannot be turned off here.';
+  'If you agree to it, the browser engine downloads the component that plays protected video (Widevine) from Google and keeps it up to date; Settings, under Privacy, can stop that.';
 
 /** Said on the first website of a run, until the menu has been opened on a website once. */
 export const MENU_TIP = 'For the menu, press Up twice at the top of the page';

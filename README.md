@@ -30,7 +30,8 @@ up per site.
 - **Any website.** News, search, shops, video, music, web apps. Not a list
   of supported services: a whole browser, built on Chromium.
 - **Streaming services play.** Protected video plays through the browser's
-  standard component (Widevine), as it does in other browsers.
+  standard component (Widevine), as it does in other browsers. You are asked
+  before it is downloaded from Google.
 - **An on-screen keyboard** comes up when you press OK on a text field, and
   you can also type from your phone or speak. Back, or its hide key, puts it
   away.

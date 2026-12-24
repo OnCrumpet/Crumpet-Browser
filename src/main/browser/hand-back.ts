@@ -66,6 +66,8 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       if (!asked.download.arrived) asked.download.item.cancel();
       rmSync(asked.download.temp, { force: true });
     } else if (asked.what === 'extension') core.extensions.discard(asked.extension);
+    // Not now: what waited for the answer goes on without the component.
+    else if (asked.what === 'protectedVideo') core.deps.protectedVideo.answer(null);
     // A question that went unanswered is a no, and the program waiting is told.
     else if (asked.what === 'handBack') writeHandBack(asked.ask, DECLINED);
   };
