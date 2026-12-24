@@ -41,6 +41,12 @@ android/app  (Kotlin)                      assets/crumpet/  (the repository's Ty
   addresses, shows Home, the page, or a panel beside the page, gives the
   remote's keys to the view in front, and presses keys, types and moves
   the pointer when the layer asks, as the desktop's shell does.
+- **What a page asks** (a list, a date, a message, a server's password, a
+  file) comes from the engine to `Questions.kt`, which shows Android's own
+  dialogs. A page that cannot be opened is `ErrorPage.kt`'s.
+- **What Android takes away** is put back by `MainActivity`: the page after
+  its process or the whole app was ended (`openOwedPage`), Home and the menu
+  after theirs was (`openScreens`).
 - **What the menu offers** is said by the Android shell
   (`ChromeState.shell.offers`); the menu shows only those entries.
 

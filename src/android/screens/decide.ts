@@ -28,9 +28,11 @@ export const ANDROID_OFFERS: readonly MenuAction[] = [
 
 /** What the Android app fetches by itself, for About (Hard rule 12). */
 export const ANDROID_FETCHES =
-  'Nothing. This first Android version fetches no filter lists, profiles or new versions by itself, ' +
-  "and the engine's own lists of harmful sites are switched off. Protected video uses the TV's own " +
-  'decoder, which Android looks after.';
+  "From Mozilla, who make the engine: lists that keep it safe, such as the websites' certificates that have been " +
+  'withdrawn and the extensions that are blocked, a few times a day. Mozilla sees your network address, not the ' +
+  "sites you visit. These cannot be switched off. The engine's lists of harmful sites and of trackers, and its " +
+  'tests of the connection, are switched off, and this first Android version fetches no filter lists, profiles or ' +
+  "new versions by itself. Protected video uses the device's own decoder, which Android looks after.";
 
 /** What the Android shell holds; everything on its screens is drawn from this. */
 export interface AndroidModel {
@@ -40,6 +42,22 @@ export interface AndroidModel {
   recents: RecentSite[];
   saved: SavedPage[];
   version: string;
+}
+
+/** True for an address that is a website, the only kind kept on Home. */
+const isWeb = (url: string): boolean => /^https?:\/\//i.test(url);
+
+/** Where the screens start. After their process ended, or Android ended the app, a website may be what is in front: the app says so in their address. */
+export const startSurface = (hash: string): AndroidModel['surface'] => (hash === '#page' ? 'page' : 'home');
+
+/**
+ * Whether the page the app now tells of is one the person has just come to,
+ * to be kept among Home's recent sites. An address that could not be opened
+ * is not; opened at a second try, it is.
+ */
+export function arrivedAt(before: PageInfo | null, now: PageInfo): boolean {
+  if (now.failed || !isWeb(now.url)) return false;
+  return before?.url !== now.url || before.failed;
 }
 
 /** Home fills the screen; a panel over a website is a strip at its side; a website alone has the screen to itself. */
@@ -64,9 +82,6 @@ export function backOnScreens(at: {
   if (at.keyboardUp || at.typing || at.panel || at.surface === 'page' || at.hasPage) return 'layer';
   return 'leave';
 }
-
-/** True for an address that is a website, the only kind kept on Home. */
-const isWeb = (url: string): boolean => /^https?:\/\//i.test(url);
 
 /** The state Crumpet Browser's own screens draw, from what the Android shell holds. */
 export function chromeStateFor(model: AndroidModel): ChromeState {

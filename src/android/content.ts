@@ -8,9 +8,10 @@
 // [Not yet on Android: profiles, frames' own layers, pointer mode, saved
 // sign-ins, the reader view and the picture-size answers of
 // shared/video-truth.ts, which need the page's own world.]
-import { startLayer } from '../layer/index';
+import { startLayer, type Layer } from '../layer/index';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import type { BridgeMessage } from '../shared/actions';
+import { openLine } from './line';
 import { connectNative, toPage } from './native';
 import { typeInto } from './typing';
 
@@ -36,20 +37,10 @@ function forApp(msg: BridgeMessage): BridgeMessage {
 }
 
 const start = (): void => {
-  const port = connectNative();
-  if (!port) return;
-  const layer = startLayer({
-    doc: document,
-    options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
-    rules: rulesFromUntrusted(null, document),
-    send: (msg) => {
-      if (msg.kind === 'typeText') typeInto(document, msg.text);
-      else port.postMessage(forApp(msg));
-    },
-  });
-  port.onMessage.addListener((raw) => {
+  let layer: Layer | null = null;
+  const line = openLine(window, connectNative, (raw) => {
     const m = toPage(raw);
-    if (!m) return;
+    if (!m || !layer) return;
     if (m.do === 'action') layer.dispatch(m.action);
     else if (m.do === 'back') layer.back();
     else if (m.do === 'notice') layer.notice(m.text);
@@ -57,9 +48,19 @@ const start = (): void => {
     else if (m.do === 'front') layer.front(m.on);
     else layer.away();
   });
+  if (!line) return;
+  layer = startLayer({
+    doc: document,
+    options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
+    rules: rulesFromUntrusted(null, document),
+    send: (msg) => {
+      if (msg.kind === 'typeText') typeInto(document, msg.text);
+      else line.send(forApp(msg));
+    },
+  });
   if (document.readyState !== 'complete') {
     layer.loading(true);
-    window.addEventListener('load', () => layer.loading(false), { once: true });
+    window.addEventListener('load', () => layer?.loading(false), { once: true });
   }
 };
 
