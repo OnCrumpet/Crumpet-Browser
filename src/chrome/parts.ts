@@ -195,7 +195,7 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
   b.disabled = o.disabled === true;
   if (o.icon) b.append(icon(o.icon));
   const text = el('span', { cls: 'text' }, [el('span', { cls: 'label', text: label })]);
-  const sub = o.sub ? el('span', { id: `${id}-sub`, cls: 'sub', text: o.sub }) : null;
+  const sub = o.sub ? el('span', { id: `sub-${id}`, cls: 'sub', text: o.sub }) : null;
   if (sub) text.append(sub);
   b.append(text);
   if (o.value !== undefined) b.append(el('span', { cls: 'value', text: o.value }));
