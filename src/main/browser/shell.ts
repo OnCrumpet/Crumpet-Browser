@@ -203,6 +203,8 @@ export function createShell(
         // gives pages nothing: the view stays sandboxed and isolated.
         nodeIntegrationInSubFrames: true,
         additionalArguments: options.automation ? ['--longboard-automation'] : [],
+        // A page that puts up one message box after another can be told to stop.
+        safeDialogs: true,
         // Video and sound start by themselves unless the person said otherwise in Settings; then a press is needed first.
         ...(config.autoplay === false ? { autoplayPolicy: 'document-user-activation-required' as const } : {}),
         ...(partition ? { partition } : {}),
@@ -219,6 +221,8 @@ export function createShell(
       wiredSessions.add(ses);
       for (const wire of sessionWiring) wire(ses);
     }
+    // Every part listens to every view for itself; more than ten to one event is not a leak.
+    view.webContents.setMaxListeners(40);
     for (const wire of wiring) wire(view.webContents);
     return view;
   };
