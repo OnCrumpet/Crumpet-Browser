@@ -309,7 +309,7 @@ export function questionBelow(doc: Document, view: Window): Element | null {
   const pressed = 'button, [role="button"], input[type="submit"], input[type="button"]';
   if (!deepQueryAll(bar, pressed).some((c) => isVisible(c, view))) return null;
   const fields =
-    'video, textarea, select, input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="submit"], [type="button"], [type="image"], [type="reset"])';
+    'video, textarea, select, input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="image"], [type="reset"])';
   if (deepQueryAll(bar, fields).some((f) => isVisible(f, view))) return null;
   return hasWords(bar, view, 40) ? bar : null;
 }
@@ -322,7 +322,7 @@ function hasWords(el: Element, view: Window, least: number): boolean {
     if (node.nodeType === 3) found += (node.nodeValue ?? '').replace(/\s+/g, ' ').trim().length;
     if (node.nodeType !== 1) return;
     const e = node as Element;
-    if (e.matches('script, style, template, noscript, button, [role="button"], a[href]')) return;
+    if (e.matches('button, [role="button"], a[href]')) return;
     const style = view.getComputedStyle(e);
     if (style.display === 'none' || style.visibility === 'hidden') return;
     const given = e instanceof HTMLSlotElement ? e.assignedNodes() : [];

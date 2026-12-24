@@ -1875,7 +1875,9 @@ describe('a question across the bottom of the window', () => {
   };
 
   it('is known as a form, in a fixed box over the whole window, and as a web component', () => {
-    put(`<form><input type="hidden" name="t"><p>${words}</p>${button('yes', 200)}</form>`);
+    put(
+      `<form><input type="hidden" name="t"><p>${words}</p><input type="submit" data-rect="600,${window.innerHeight - 200},140,40"></form>`,
+    );
     expect(questionBelow(document, window)?.id).toBe('q');
     put(`<p>${words}</p>${button('yes', 200)}`);
     const q = document.getElementById('q')!;
@@ -1949,6 +1951,11 @@ describe('a question across the bottom of the window', () => {
     document.getElementById('c2')!.outerHTML = card('again', 0, 200) + card('below', 0, 300);
     nav.move('down');
     expect(at(nav)).toBe('below');
+    const other = answering();
+    other.focus(document.getElementById('c1'));
+    document.getElementById('q')!.remove();
+    other.move('right');
+    expect(at(other)).toBe('c1');
   });
 
   it('keeps the highlight in it when the page draws it again', () => {
