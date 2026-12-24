@@ -237,10 +237,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.heldAnswer(wc, wc.mainFrame, msg.id, msg.kind === 'phoneOk');
         break;
       case 'loginSeen': {
-        const at = event.senderFrame?.url ?? '';
-        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !loginPlace(at)) break;
-        core.loginForms.set(wc, at);
-        if (core.passwords.users(loginPlace(at)).length)
+        const place = loginPlace(event.senderFrame?.url ?? '');
+        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !place) break;
+        core.loginForms.set(wc, place);
+        if (core.passwords.users(place).length)
           core.notify('A sign-in is saved for this site: open the menu to fill it in');
         break;
       }

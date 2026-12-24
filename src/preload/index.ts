@@ -10,6 +10,7 @@ import { installPurchaseGuard } from '../layer/guard/purchase-guard';
 import { startLayer, type Layer } from '../layer/index';
 import { isTextEntry } from '../layer/parts/core';
 import { fillLogin, watchLogins } from '../layer/logins';
+import { loginPlace } from '../shared/passwords';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
@@ -350,9 +351,11 @@ const start = (): void => {
       seen: () => send({ kind: 'loginSeen' }),
       sent: (login) => send({ kind: 'credentials', ...login }),
     });
-    ipcRenderer.on('longboard:fill', (_event, login: { user?: unknown; password?: unknown }) => {
-      if (login && typeof login.user === 'string' && typeof login.password === 'string')
-        fillLogin(document, login.user, login.password);
+    ipcRenderer.on('longboard:fill', (_event, login: { user?: unknown; password?: unknown; place?: unknown }) => {
+      // The shell sends this to the site it is for; what is on screen is asked once more here.
+      if (!login || typeof login.place !== 'string' || login.place !== loginPlace(location.href)) return;
+      if (typeof login.user !== 'string' || typeof login.password !== 'string') return;
+      if (!fillLogin(document, login.user, login.password)) layer.notice('There is no sign-in form on this page now');
     });
   }
   ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => layer.downloading(glance));

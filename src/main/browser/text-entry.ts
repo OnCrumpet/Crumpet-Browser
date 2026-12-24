@@ -17,7 +17,7 @@ export interface TextEntryPart {
   passwords: Passwords;
   /** True when saved sign-ins are offered: the setting is on, a keyring is there, and this is not a scripted run. */
   loginsOn: () => boolean;
-  /** The address of the page whose sign-in form was seen, for each view that has one showing. */
+  /** The place (shared/passwords.ts) of the page whose sign-in form was seen, for each view with such a page. */
   loginForms: WeakMap<Electron.WebContents, string>;
   /** A sign-in just typed that the person may ask to keep; held in memory for a few minutes and then dropped. */
   typed: WeakMap<Electron.WebContents, { place: string; user: string; password: string; at: number }>;
@@ -80,6 +80,8 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   void passwords.ready.then(() => setImmediate(() => !core.win.isDestroyed() && core.refreshChrome()));
   const loginsOn = (): boolean => core.config.passwords !== false && !core.options.automation && passwords.available();
   const loginForms = new WeakMap<WebContents, string>();
+  // A form belongs to its page: another page, at the same site too, has to show one of its own.
+  core.eachPage((wc) => wc.on('did-navigate', () => loginForms.delete(wc)));
   const typed = new WeakMap<WebContents, { place: string; user: string; password: string; at: number }>();
   const TYPED_KEPT_MS = 5 * 60_000;
   const typedNow = (wc: WebContents): { place: string; user: string; password: string } | null => {

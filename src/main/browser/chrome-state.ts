@@ -6,7 +6,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { app, net, type WebContents } from 'electron';
 import { voiceModelSize } from '../../shared/voice';
-import { loginPlace } from '../../shared/passwords';
+import { offeredAt } from '../../shared/passwords';
 import { usesKeyring } from '../../shared/keyring';
 import { HAND_BACKS } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
@@ -141,10 +141,9 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           })(core.sites[core.pageSite() ?? '']?.answers ?? {}),
           secure:
             /^https:/i.test(core.page.getURL()) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(core.page.getURL()),
-          logins:
-            core.loginsOn() && core.loginForms.get(core.page) === core.page.getURL()
-              ? core.passwords.users(loginPlace(core.page.getURL()))
-              : [],
+          logins: core.loginsOn()
+            ? core.passwords.users(offeredAt(core.loginForms.get(core.page), core.page.getURL()))
+            : [],
           keepPassword: core.loginsOn() ? (core.typedNow(core.page)?.user ?? null) : null,
           saved: core.saved.some((p) => p.url === core.page.getURL()),
           extensionButtons: ((place) =>

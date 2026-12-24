@@ -5,7 +5,7 @@ import { accessSync, constants as fsConstants, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJson } from '../store';
 import { app, ipcMain } from 'electron';
-import { loginPlace } from '../../shared/passwords';
+import { offeredAt } from '../../shared/passwords';
 import { searchUrl, siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from '../../shared/chrome';
 import { removeRecent, removeSaved } from '../../shared/home';
@@ -359,17 +359,19 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         break;
       case 'fillLogin': {
-        const at = core.surface === 'page' ? core.page.getURL() : '';
         const user = msg.user;
         const to = core.page;
-        if (!core.loginsOn() || typeof user !== 'string' || core.loginForms.get(to) !== at) break;
+        const offered = (): string | null => offeredAt(core.loginForms.get(to), to.getURL());
+        const place = core.surface === 'page' ? offered() : null;
+        if (!core.loginsOn() || typeof user !== 'string' || !place) break;
         core.panel = null;
         core.layout();
-        void core.passwords.reveal(loginPlace(at), user).then((password) => {
-          // Only into the page it was asked for, if that page is still the one there.
-          if (password === null || to.isDestroyed() || to.getURL() !== at) return;
-          to.send('longboard:fill', { user, password });
+        void core.passwords.reveal(place, user).then((password) => {
+          // Only into the site it was asked for, while a page of it with a form is still the one there.
+          if (password === null || to.isDestroyed() || offered() !== place) return;
           core.notify("Filled in. Press the site's own button to sign in");
+          // After those words: the page says so in their place when its form has gone meanwhile.
+          to.send('longboard:fill', { user, password, place });
         });
         break;
       }

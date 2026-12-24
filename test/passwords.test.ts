@@ -5,6 +5,7 @@ import {
   emptyVault,
   listLogins,
   loginPlace,
+  offeredAt,
   parseVault,
   removeLogin,
   setNever,
@@ -33,6 +34,19 @@ describe('where a sign-in belongs', () => {
   it('does not treat a name that ends the same as the same place', () => {
     expect(loginPlace('https://a.example.evil.test/')).not.toBe(loginPlace('https://a.example/'));
     expect(loginPlace('https://sub.a.example/')).not.toBe(loginPlace('https://a.example/'));
+  });
+});
+
+describe('where a kept sign-in is offered', () => {
+  const form = loginPlace('https://a.example/')!;
+  it('is the page its form was seen on, also after the site changed the address without loading a page', () => {
+    expect(offeredAt(form, 'https://a.example/')).toBe('https://a.example');
+    expect(offeredAt(form, 'https://a.example/login?next=/x#form')).toBe('https://a.example');
+  });
+  it('is nowhere else, and nowhere when no form was seen', () => {
+    for (const url of ['https://b.example/', 'http://a.example/', 'https://a.example:8443/', ''])
+      expect(offeredAt(form, url)).toBeNull();
+    expect(offeredAt(undefined, 'https://a.example/')).toBeNull();
   });
 });
 
