@@ -13,6 +13,7 @@ import type { DownloadGlance } from '../shared/downloads';
 import { ipcRenderer } from 'electron';
 
 import { startLayer } from '../layer/index';
+import { slideOrJump } from '../layer/generic/scroll';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
 import { PRODUCT } from '../shared/product';
@@ -158,7 +159,7 @@ const read = (dir: 'up' | 'down'): boolean => {
   const middle = { top: 0, bottom: shown.height };
   const by = unreadStep(dir, shown, behind ? middle : here, ahead ?? null);
   leftAt = by !== 0 ? from : null;
-  if (by !== 0) panel.scrollBy({ top: by, behavior: 'smooth' });
+  if (by !== 0) panel.scrollBy({ top: by, behavior: slideOrJump(window) });
   else if (behind) ui.layer?.focus(from);
   else return false;
   return true;
@@ -196,7 +197,7 @@ const start = (): void => {
         const panel = document.getElementById('panel');
         if (!panel || (dir !== 'up' && dir !== 'down')) return false;
         if (movesWords()) {
-          panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: 'smooth' });
+          panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: slideOrJump(window) });
           return true;
         }
         const all = controlsOf(panel);
