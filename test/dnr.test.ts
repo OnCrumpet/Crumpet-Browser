@@ -8,7 +8,7 @@ import {
   RuleList,
   shippedLists,
   siteOf,
-  urlFilterToRegExp,
+  fitsUrlFilter,
   wordOfFilter,
   type RuleRequest,
 } from '../src/shared/dnr';
@@ -37,7 +37,7 @@ const allow = (condition: Record<string, unknown>, priority = 1): unknown => ({
 
 describe('address patterns in the short form', () => {
   it('ties || to a host and the names under it', () => {
-    const re = urlFilterToRegExp('||ads.example^', false);
+    const re = { test: (url: string) => fitsUrlFilter('||ads.example^', url) };
     expect(re.test('https://ads.example/x.js')).toBe(true);
     expect(re.test('https://cdn.ads.example/x.js')).toBe(true);
     expect(re.test('https://ads.example:8080/x.js')).toBe(true);
@@ -45,17 +45,60 @@ describe('address patterns in the short form', () => {
     expect(re.test('https://badads.example/x.js')).toBe(false);
   });
   it('reads |, * and ^, and takes the rest as written', () => {
-    expect(urlFilterToRegExp('|https://a.example/', false).test('https://a.example/x')).toBe(true);
-    expect(urlFilterToRegExp('|https://a.example/', false).test('http://x/?u=https://a.example/')).toBe(false);
-    expect(urlFilterToRegExp('.gif|', false).test('https://a.example/p.gif')).toBe(true);
-    expect(urlFilterToRegExp('.gif|', false).test('https://a.example/p.gif?x')).toBe(false);
-    expect(urlFilterToRegExp('/ad*/banner', false).test('https://a.example/ads/1/banner')).toBe(true);
-    expect(urlFilterToRegExp('track.js?id=', false).test('https://a.example/track.js?id=1')).toBe(true);
-    expect(urlFilterToRegExp('track.js?id=', false).test('https://a.example/trackXjs?id=1')).toBe(false);
+    expect(fitsUrlFilter('|https://a.example/', 'https://a.example/x')).toBe(true);
+    expect(fitsUrlFilter('|https://a.example/', 'http://x/?u=https://a.example/')).toBe(false);
+    expect(fitsUrlFilter('.gif|', 'https://a.example/p.gif')).toBe(true);
+    expect(fitsUrlFilter('.gif|', 'https://a.example/p.gif?x')).toBe(false);
+    expect(fitsUrlFilter('/ad*/banner', 'https://a.example/ads/1/banner')).toBe(true);
+    expect(fitsUrlFilter('track.js?id=', 'https://a.example/track.js?id=1')).toBe(true);
+    expect(fitsUrlFilter('track.js?id=', 'https://a.example/trackXjs?id=1')).toBe(false);
+  });
+  it('answers as an expression made from the pattern would', () => {
+    const slow = (filter: string): RegExp => {
+      const [, head = '', body = '', tail = ''] = /^(\|{0,2})(.*?)(\|?)$/.exec(filter)!;
+      return new RegExp(
+        { '': '', '|': '^', '||': '^[a-z][a-z0-9+.-]*://(?:[^/?#]*\\.)?' }[head]! +
+          body
+            .replace(/[.+?${}()|[\]\\]/g, '\\$&')
+            .replace(/\*/g, '.*')
+            .replace(/\^/g, '(?:[^A-Za-z0-9_.%-]|$)') +
+          (tail ? '$' : ''),
+        'i',
+      );
+    };
+    // Every pattern and address of a few letters that could trip it: made up from a small, fixed run of numbers.
+    let seed = 7;
+    const pick = (from: readonly string[]): string => from[(seed = (seed * 48271) % 2147483647) % from.length]!;
+    const some = (from: readonly string[], most: number): string =>
+      Array.from({ length: seed % (most + 1) }, () => pick(from)).join('');
+    let fits = 0;
+    for (let i = 0; i < 40_000; i++) {
+      const filter =
+        pick(['', '', '|', '||']) +
+        pick(['a', '^', 'b']) +
+        some(['a', 'b', '.', '/', '^', '*', 'ab'], 6) +
+        pick(['', '|']);
+      const url = `http://${pick(['a', 'b'])}${some(['a', 'b', '.'], 5)}/${some(['a', 'b', '.', '/', '?', 'ab'], 9)}`;
+      const expected = slow(filter).test(url);
+      if (expected) fits += 1;
+      if (fitsUrlFilter(filter, url) !== expected) expect.fail(`${filter} on ${url}: not ${expected}`);
+    }
+    expect(fits).toBeGreaterThan(5000);
+  });
+  it('is not held up by a long address, or a pattern full of *', () => {
+    const from = performance.now();
+    const long = `https://a.example/${'ads/banner.swf/'.repeat(100_000)}`;
+    expect(fitsUrlFilter('/ads/*/banner*.swf|', long)).toBe(false);
+    expect(fitsUrlFilter(`${'*a'.repeat(900)}#`, long)).toBe(false);
+    expect(fitsUrlFilter('||a.example^', long)).toBe(true);
+    const rules = [list(block({ regexFilter: '/ads/.*\\.swf$' }), block({ requestDomains: ['ads.example'] }))];
+    expect(refusedBy(rules, ask(long), 0)).toBe(false);
+    expect(refusedBy(rules, ask(`https://ads.example/${'a'.repeat(100_000)}`), 0)).toBe(true);
+    expect(performance.now() - from).toBeLessThan(1000);
   });
   it('ignores case unless told not to', () => {
-    expect(urlFilterToRegExp('/Ads/', false).test('https://a.example/ads/x')).toBe(true);
-    expect(urlFilterToRegExp('/Ads/', true).test('https://a.example/ads/x')).toBe(false);
+    expect(fitsUrlFilter('/Ads/', 'https://a.example/ads/x')).toBe(true);
+    expect(fitsUrlFilter('/Ads/', 'https://a.example/ads/x', true)).toBe(false);
   });
 });
 

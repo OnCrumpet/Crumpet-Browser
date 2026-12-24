@@ -12,6 +12,7 @@ import {
   looksLikeFilterList,
   parseFilterLists,
   parseVerified,
+  withoutReasons,
 } from '../src/shared/adblock';
 import { FilterSet, FilterStore } from '../src/main/adblock';
 import { parseSites } from '../src/shared/sites';
@@ -158,6 +159,32 @@ describe('the request filter', () => {
   });
   it('survives nonsense', () => {
     expect(set.refuses('not an address', page, 'script')).toBe(false);
+  });
+  it('is not held up by a long address made to be slow', () => {
+    const slow = FilterSet.parse('/site=*/size=*/viewid=\n||ads.example^');
+    const url = `https://x.example/viewid/site/size/${'/site=a/size=a'.repeat(4000)}`;
+    const from = performance.now();
+    expect(slow.refuses(url, page, 'image')).toBe(false);
+    expect(performance.now() - from).toBeLessThan(1000);
+    // A site's own address is found however much follows it.
+    expect(slow.refuses(`https://ads.example/${'a'.repeat(100_000)}`, page, 'image')).toBe(true);
+    expect(slow.listsPage(`https://ads.example/${'a'.repeat(100_000)}`)).toBe(true);
+  });
+  it('reads a line that says why a site is listed, whatever the reason and wherever it stands', () => {
+    for (const [line, read] of [
+      ['||one.example^$doc,reason=malicious', '||one.example^$doc'],
+      ['||one.example^$reason=malicious,doc', '||one.example^$doc'],
+      ['||one.example^$doc,reason="Not them, whoever",to=com', '||one.example^$doc,to=com'],
+      ['||one.example^$doc,reason=The real one: https://two.example/, not this', '||one.example^$doc'],
+      ['||one.example^$reason=malicious', '||one.example^'],
+    ] as const)
+      expect(withoutReasons(`! a list\n${line}\n||last.example^`)).toBe(`! a list\n${read}\n||last.example^`);
+    for (const line of ['! $reason=x', '/a?reason=b', '/a?reason=b$doc', '||a.example^$doc'])
+      expect(withoutReasons(line)).toBe(line);
+    const set = FilterSet.parse('||one.example^$doc,reason=malicious\n||two.example^$doc,to=com');
+    expect(set.listsPage('https://one.example/x')).toBe(true);
+    // Another word it does not know narrows the line, so that line is still left out.
+    expect(set.listsPage('https://two.example/x')).toBe(false);
   });
   it('can be saved and read back', () => {
     const again = FilterSet.load(set.save());
