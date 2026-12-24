@@ -3,7 +3,7 @@ import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
-import { button, el, heading, icon, note, progressBar, row } from '../parts';
+import { button, el, heading, icon, note, progressBar, row, stepButton } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 
@@ -132,8 +132,20 @@ export function readerPanel(s: ChromeState): Node[] {
     el('div', { cls: 'pair', id: 'reader-bar' }, [
       button('reader-close', 'Close reader view', () => tell({ kind: 'menu', action: 'close' }), false, 'back'),
       el('span', { cls: 'spacer' }),
-      button('reader-smaller', 'Smaller words', size(-1), readerSize === 0, 'minus'),
-      button('reader-bigger', 'Bigger words', size(1), readerSize === READER_SIZES.length - 1, 'plus'),
+      stepButton(
+        'reader-smaller',
+        'Smaller words',
+        size(-1),
+        readerSize === 0 ? 'these are the smallest' : null,
+        'minus',
+      ),
+      stepButton(
+        'reader-bigger',
+        'Bigger words',
+        size(1),
+        readerSize === READER_SIZES.length - 1 ? 'these are the biggest' : null,
+        'plus',
+      ),
     ]),
     article,
   ];

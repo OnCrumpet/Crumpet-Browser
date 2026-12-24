@@ -87,4 +87,60 @@ export default async function everyone() {
         );
       },
     );
+
+  await scenario('sizes pressed to their end', { url: `${site.origin}/article.html` }, async (app) => {
+    const page = await app.page(site.origin);
+    const chrome = await app.chrome();
+    await sleep(1000);
+    await page.press('ContextMenu', 500);
+    await reach(chrome, 'menu-site');
+    await chrome.press('Enter', 400);
+    await reach(chrome, 'menu-reader');
+    await chrome.press('Enter', 1000);
+    await reach(chrome, 'reader-bigger', 'ArrowRight', 4);
+    for (let i = 0; i < 6; i++) await chrome.press('Enter', 200);
+    check(
+      'the largest words in the reader view, and more presses close nothing',
+      [await chrome.focused(), await chrome.evaluate('document.getElementById("reader-bigger")?.ariaLabel')],
+      ['reader-bigger', 'Bigger words: these are the biggest'],
+    );
+    await chrome.press('ArrowLeft', 200);
+    await chrome.press('Enter', 300);
+    check(
+      'and one smaller again',
+      [await chrome.focused(), await chrome.evaluate('document.getElementById("reader-bigger")?.ariaDisabled')],
+      ['reader-smaller', null],
+    );
+    await chrome.press('Escape', 500);
+
+    // The highlight is light: what is on it has to be dark (4.5 to 1 is what WCAG asks of small words).
+    const contrast = (of, pseudo) =>
+      chrome.evaluate(`(() => {
+        const lum = (c) => {
+          const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const e = document.querySelector(${JSON.stringify(of)});
+        const on = e.closest('button, input');
+        const [a, b] = [getComputedStyle(e, ${JSON.stringify(pseudo ?? null)}).color, getComputedStyle(on).backgroundColor].map(lum).sort((x, y) => y - x);
+        return (a + 0.05) / (b + 0.05);
+      })()`);
+    await page.press('ContextMenu', 500);
+    await reach(chrome, 'menu-address', 'ArrowUp');
+    await sleep(200);
+    check(
+      'the hint in the highlighted address field can be read',
+      (await contrast('#menu-address', '::placeholder')) > 4.5,
+      true,
+    );
+    await reach(chrome, 'menu-home');
+    await chrome.press('Enter', 600);
+    await reach(chrome, 'resume', 'ArrowDown', 4);
+    await sleep(300);
+    check(
+      'and the site under the title of the page left behind Home',
+      [await chrome.focused(), (await contrast('#resume .sub')) > 4.5],
+      ['resume', true],
+    );
+  });
 }

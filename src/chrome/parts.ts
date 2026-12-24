@@ -142,6 +142,30 @@ export function button(
   return b;
 }
 
+/**
+ * A button that goes one step along something with an end: a size, how much
+ * is marked. `end` says why there is no further step, or is null while there
+ * is one. At the end it is switched off and passed over like any other, but
+ * not while it has the highlight, as it has when it was the one pressed:
+ * switched off then, it lost the highlight to another button, and a press too
+ * many of "Bigger words" closed the article. It stays, greyed, and does nothing.
+ */
+export function stepButton(
+  id: string,
+  text: string,
+  onPress: () => void,
+  end: string | null,
+  pic?: IconName,
+): HTMLButtonElement {
+  if (end === null) return button(id, text, onPress, false, pic);
+  const held = document.querySelector('[data-longboard-focus]')?.id === id;
+  const b = button(id, text, () => undefined, !held, pic);
+  b.classList.add('ended');
+  b.setAttribute('aria-disabled', 'true');
+  b.setAttribute('aria-label', `${text}: ${end}`);
+  return b;
+}
+
 export interface RowOptions {
   icon?: IconName;
   /** A line under the label that says what the row is for. */

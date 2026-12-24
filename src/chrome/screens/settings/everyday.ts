@@ -1,7 +1,7 @@
 // The pages of Settings about everyday use: searching and starting, size and
 // video, where downloads go, and the remote's buttons.
 import { LANGUAGE_CHOICES, PAGE_SIZES } from '../../../shared/settings';
-import { button, el, heading, note, row } from '../../parts';
+import { button, el, heading, note, row, stepButton } from '../../parts';
 import { tell } from '../ui';
 import { back, flip, pick, set, sure, type Settings } from './rows';
 
@@ -63,11 +63,16 @@ export function displayPage(st: Settings): Node[] {
     heading('Size and video', 'text'),
     el('h2', { text: 'Size of every site' }),
     el('div', { cls: 'pair' }, [
-      button('set-size-down', 'Smaller', set('pageSize', step(-1)), at === 0),
+      stepButton('set-size-down', 'Smaller', set('pageSize', step(-1)), at === 0 ? 'this is the smallest' : null),
       Object.assign(button('set-size-reset', `${Math.round(st.pageSize * 100)}%`, set('pageSize', null)), {
         ariaLabel: `Usual size (now ${Math.round(st.pageSize * 100)}%)`,
       }),
-      button('set-size-up', 'Bigger', set('pageSize', step(1)), at === PAGE_SIZES.length - 1),
+      stepButton(
+        'set-size-up',
+        'Bigger',
+        set('pageSize', step(1)),
+        at === PAGE_SIZES.length - 1 ? 'this is the biggest' : null,
+      ),
     ]),
     note('Each site can also be made bigger or smaller from the menu.'),
     el('h2', { text: 'Look and video' }),

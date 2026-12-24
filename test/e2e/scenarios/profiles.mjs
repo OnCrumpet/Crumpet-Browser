@@ -783,9 +783,9 @@ export default async function run() {
       'div.strip: 2 on this page, shown with a dashed box',
     );
     check(
-      'with nothing wider left, the highlight goes back to the top of the panel',
-      [await chrome.evaluate('document.getElementById("edit-wider").disabled'), await chrome.focused()],
-      [true, 'edit-include'],
+      'with nothing wider left, the button says so and keeps the highlight',
+      [await chrome.evaluate('document.getElementById("edit-wider").ariaLabel'), await chrome.focused()],
+      ['Wider: nothing larger here', 'edit-wider'],
     );
     await reach('edit-row');
     await chrome.press('Enter', 500);

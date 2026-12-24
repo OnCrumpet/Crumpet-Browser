@@ -156,6 +156,9 @@
   #panel input { outline: none; }
   #panel input::placeholder { color: var(--text-3); }
   #panel button:disabled { color: #5d6675; background: #171c24; }
+  /* Pressed to the end of its sizes: greyed like the ones above, while it still has the highlight. */
+  #panel button.ended { color: #5d6675; background: #171c24; }
+  #panel button.ended[data-longboard-focus] { color: #5d6675 !important; }
   #panel button.row { display: flex; align-items: center; gap: calc(1.6 * var(--u)); }
   #panel .row .text { flex: 1; min-width: 0; }
   #panel .row .label { display: block; }
