@@ -1835,7 +1835,7 @@ describe('a question across the bottom of the window', () => {
     expect(questionBelow(document, window)).toBeNull();
     put(`<p>${words}</p>`);
     expect(questionBelow(document, window)).toBeNull();
-    put(`<p>${words}</p><textarea></textarea>${button('yes', 200)}`);
+    put(`<p>${words}</p><textarea data-rect="0,400,300,60"></textarea>${button('yes', 200)}`);
     expect(questionBelow(document, window)).toBeNull();
     put(`<p>${words}</p>${button('yes', 200)}`, 1);
     expect(questionBelow(document, window)).toBeNull();
@@ -1857,5 +1857,107 @@ describe('a question across the bottom of the window', () => {
     document.getElementById('q')!.remove();
     fresh.move('down');
     expect(fresh.focused?.id).toBe('c1');
+  });
+
+  const h = (): number => window.innerHeight;
+  const both = (): string => `<p>${words}</p>${button('yes', 200)}${button('no', 120)}`;
+  const at = (nav: SpatialNavigator): string | undefined => nav.focused?.id;
+  /** c1, with the question gone into from it and "no" reached. */
+  const answering = (): SpatialNavigator => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    document.getElementById('c1')!.insertAdjacentHTML('beforebegin', card('under', 0, h() - 180));
+    nav.move('down');
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+    return nav;
+  };
+
+  it('is known as a form, in a fixed box over the whole window, and as a web component', () => {
+    put(`<form><input type="hidden" name="t"><p>${words}</p>${button('yes', 200)}</form>`);
+    expect(questionBelow(document, window)?.id).toBe('q');
+    put(`<p>${words}</p>${button('yes', 200)}`);
+    const q = document.getElementById('q')!;
+    const over = document.createElement('div');
+    over.style.position = 'fixed';
+    over.setAttribute('data-rect', `0,0,${window.innerWidth},${h()}`);
+    q.replaceWith(over);
+    over.append(q);
+    expect(questionBelow(document, window)?.id).toBe('q');
+    put('');
+    const root = document.getElementById('q')!.attachShadow({ mode: 'open' });
+    root.innerHTML = `<p>${words}</p>${button('yes', 200)}`;
+    Object.assign(root, { elementFromPoint: () => null });
+    expect(questionBelow(document, window)?.id).toBe('q');
+  });
+
+  it('is not a bar whose only words are its styles or are hidden', () => {
+    put(`<style>${'.a { color: red } '.repeat(5)}</style><p style="display: none">${words}</p>${button('yes', 200)}`);
+    expect(questionBelow(document, window)).toBeNull();
+  });
+
+  it('gives the highlight back to what had it, and it stays there when nothing lies the way of the next key', () => {
+    const nav = answering();
+    document.getElementById('q')!.remove();
+    nav.move('right');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('gives it back as well when the question is hidden, or slid off the screen', () => {
+    const hidden = answering();
+    document.getElementById('q')!.style.display = 'none';
+    hidden.leaveHidden();
+    expect(at(hidden)).toBe('c2');
+    const slid = answering();
+    for (const el of document.querySelectorAll('#q, #q button')) el.setAttribute('data-rect', `0,${h() + 50},300,40`);
+    slid.move('right');
+    expect(at(slid)).toBe('c2');
+  });
+
+  it('is not pressed upon someone who went past it, and is there again for the opposite key', () => {
+    put(both());
+    // jsdom has no scrolling element: a page that goes on for a long way, and then one that ends here.
+    const long = { scrollHeight: 9000 };
+    Object.defineProperty(document, 'scrollingElement', { value: long, configurable: true });
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    nav.move('up');
+    expect(at(nav)).toBe('c2');
+    nav.move('down');
+    expect(at(nav)).toBe('yes');
+    nav.focus(document.getElementById('c1'));
+    nav.move('down');
+    nav.move('down');
+    expect(at(nav)).toBe('under');
+    // Where the page cannot be scrolled any further, what lies under it cannot be shown.
+    long.scrollHeight = h();
+    nav.focus(document.getElementById('c2'));
+    nav.move('down');
+    expect(at(nav)).toBe('yes');
+    Reflect.deleteProperty(document, 'scrollingElement');
+  });
+
+  it('leaves the highlight alone when it goes while the highlight is elsewhere', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    nav.move('up');
+    expect(at(nav)).toBe('c2');
+    document.getElementById('q')!.remove();
+    document.getElementById('c2')!.outerHTML = card('again', 0, 200) + card('below', 0, 300);
+    nav.move('down');
+    expect(at(nav)).toBe('below');
+  });
+
+  it('keeps the highlight in it when the page draws it again', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    const q = document.getElementById('q')!;
+    q.replaceWith(q.cloneNode(true));
+    nav.move('down');
+    expect(at(nav)).toBe('no');
   });
 });

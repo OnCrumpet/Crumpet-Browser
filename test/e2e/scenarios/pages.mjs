@@ -1286,6 +1286,26 @@ export default async function run() {
       false,
     ]);
     check('and the page then starts at its beginning', await walk('ArrowDown'), ['c0']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    // Unanswered: the page is walked down past it, and what is highlighted stands clear above it.
+    const rows = [];
+    let hidden = 0;
+    for (let i = 0; i < 4; i++) {
+      await press('ArrowDown', 900);
+      rows.push(await focused());
+      hidden += await evaluate(
+        '+(document.querySelector("[data-longboard-focus]").getBoundingClientRect().bottom > document.getElementById("question").getBoundingClientRect().top + 1)',
+      );
+    }
+    check(
+      'unanswered, it is not gone into again on the way down',
+      rows.filter((id) => !/^c\d+$/.test(id)),
+      [],
+    );
+    check('every press goes on, from the first row it covers', rows, ['c5', 'c8', 'c11', 'c14']);
+    check('and nothing highlighted is left under it', hidden, 0);
   });
 
   await scenario(

@@ -25,6 +25,7 @@
 <main></main>
 <a href="#tab" id="tab">M</a>
 <script>
+  history.scrollRestoration = 'manual';
   document.querySelector('main').innerHTML = Array.from({ length: 24 }, (_, i) => `<a href="#c${i}" id="c${i}">Karte ${i}</a>`).join('');
   const below = document.createElement('div');
   if (location.search === '?player') {

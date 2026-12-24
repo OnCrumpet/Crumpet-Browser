@@ -76,6 +76,24 @@ describe('arriving on a page', () => {
     expect(on()).toBe('play');
   });
 
+  it('waits for a question across the bottom of the window, which the first press goes to', () => {
+    const h = window.innerHeight;
+    const words = 'This made-up page asks whether it may remember something about you.';
+    const question = `<div id="q" style="position: fixed" data-rect="0,${h / 2},${window.innerWidth},${h / 2}"><p>${words}</p><button id="yes" data-rect="600,${h - 100},140,40">yes</button></div>`;
+    const original = document.elementFromPoint;
+    document.elementFromPoint = (_x, y) => (y >= h / 2 ? document.getElementById('q') : null);
+    start(title(true));
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('play');
+    // It is often drawn after the page.
+    document.body.insertAdjacentHTML('beforeend', question);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBeNull();
+    press('down');
+    expect(on()).toBe('yes');
+    document.elementFromPoint = original;
+  });
+
   it('does so on a page that was loaded too', () => {
     start(title(true));
     vi.advanceTimersByTime(1000);
