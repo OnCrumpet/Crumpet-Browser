@@ -24,7 +24,9 @@ The reasoning for each is in `docs/LEGAL-GUARDRAILS.md`.
 2. **DRM is left alone.** Protected playback goes through the browser's
    standard EME interface with the unmodified CDM. Never extract keys, patch or
    wrap the CDM, inspect or replay licence traffic, record or download streams,
-   or work around a resolution or output restriction.
+   or work around a resolution or output restriction. The desktop enlarging
+   the finished picture better on its way to the screen is not that, as long as
+   the browser, the CDM and the stream are left as they are (Andrew, 2026-12-24).
 3. **Honest identity, with one kind of exception.** Everywhere it has no
    measured reason to do otherwise, Crumpet Browser says what it is: the embedded
    Chromium's real user agent, without the toolkit's tokens and with
