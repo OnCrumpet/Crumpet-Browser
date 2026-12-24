@@ -1686,6 +1686,15 @@ describe('a row that hides what overflows and is moved by its own arrows', () =>
     expect(clipRowOf(at('c1'), window)?.id).toBe('row');
   });
 
+  it('does not take a page that hides what overflows for a row, nor a button near its edge for an arrow', () => {
+    // Spotify's page: the body is as tall as the window and hides what overflows.
+    at('row').setAttribute('data-rect', '0,0,960,540');
+    expect(rowArrow(at('row'), 'right', window)).toBeNull();
+    expect(clipRowOf(at('c1'), window)).toBeNull();
+    at('row').setAttribute('style', 'overflow-x: clip');
+    expect(rowArrow(at('row'), 'right', window)).toBeNull();
+  });
+
   it('does not take an arrow outside the row for its own, however close', () => {
     at('more').remove();
     const outside = document.createElement('button');
