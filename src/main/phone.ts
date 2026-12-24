@@ -5,12 +5,15 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { createSocket } from 'node:dgram';
 import {
+  hasAddress,
   homeAddress,
   MAX_SEALED,
   newPhoneKey,
   openPhoneMessage,
   PHONE_PAGE,
+  PhoneNumbers,
   phoneUrl,
   type PhoneMessage,
 } from '../shared/phone';
@@ -24,11 +27,34 @@ const SECURITY = {
     "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
-/** The server a phone talks to. One phone session at a time; `start` makes a new key. */
+/**
+ * The address this machine reaches the internet from, or null when it is not
+ * known in a moment. Nothing is sent: connecting such a socket only has the
+ * system choose the way there (192.0.2.1 is an address kept for examples).
+ */
+function outwardAddress(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const socket = createSocket('udp4');
+    let over = false;
+    const done = (address: string | null): void => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      socket.close();
+      resolve(address);
+    };
+    const timer = setTimeout(() => done(null), 500);
+    socket.once('error', () => done(null));
+    socket.connect(9, '192.0.2.1', () => done(socket.address().address));
+  });
+}
+
+/** The server a phone talks to. Several phones may use it in turn, all with the one key; `start` makes a new one. */
 export class PhoneTyping {
   private server: Server | null = null;
   private key = '';
-  private lastN = 0;
+  private numbers = new PhoneNumbers();
+  private starting: Promise<boolean> | null = null;
   private address = '';
   private port = 0;
   private heard = false;
@@ -58,12 +84,22 @@ export class PhoneTyping {
 
   /**
    * Starts listening on this machine's home-network address. False when
-   * there is no network. `only` and `key` are for a scripted run, which
+   * there is no network. Already listening, it stays so, unless the machine
+   * no longer has that address (another network, a cable in place of Wi-Fi):
+   * then it starts again, with a new code to scan. `only` and `key` are for a scripted run, which
    * names the address to listen on and brings its own key.
    */
-  async start(only?: string, key?: string): Promise<boolean> {
-    if (this.server) return true;
-    const address = only ?? homeAddress(networkInterfaces());
+  start(only?: string, key?: string): Promise<boolean> {
+    // Asked for twice at once, it is one start.
+    return (this.starting ??= this.begin(only, key).finally(() => (this.starting = null)));
+  }
+
+  private async begin(only?: string, key?: string): Promise<boolean> {
+    if (this.server) {
+      if (hasAddress(networkInterfaces(), this.address)) return true;
+      this.stop();
+    }
+    const address = only ?? homeAddress(networkInterfaces(), await outwardAddress());
     if (!address) return false;
     let scriptBytes: Buffer;
     try {
@@ -84,7 +120,7 @@ export class PhoneTyping {
     this.address = address;
     this.port = typeof at === 'object' && at ? at.port : 0;
     this.key = key ?? newPhoneKey();
-    this.lastN = 0;
+    this.numbers = new PhoneNumbers();
     this.heard = false;
     return true;
   }
@@ -120,12 +156,14 @@ export class PhoneTyping {
         if (over) return;
         // The phone numbers its messages from its clock (src/phone/index.ts): a number past
         // tomorrow is refused, so one message cannot shut the phone out for good.
-        const opened = this.key ? openPhoneMessage(this.key, body, this.lastN, (Date.now() + 86_400_000) * 1000) : null;
+        const opened = this.key
+          ? openPhoneMessage(this.key, body, (phone) => this.numbers.after(phone), (Date.now() + 86_400_000) * 1000)
+          : null;
         if (!opened) {
           res.writeHead(403, SECURITY).end();
           return;
         }
-        this.lastN = opened.n;
+        this.numbers.take(opened.phone, opened.n);
         res.writeHead(204, SECURITY).end();
         const first = !this.heard;
         this.heard = true;
