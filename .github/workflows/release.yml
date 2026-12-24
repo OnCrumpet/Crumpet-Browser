@@ -46,7 +46,7 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run check
-      - run: npx electron-builder --linux --${{ matrix.arch }} --publish never
+      - run: npx electron-builder --config scripts/packaging.cjs --linux --${{ matrix.arch }} --publish never
       # The keyring scenarios bring a throw-away keyring on a bus of their
       # own (test/e2e/keyring-services.mjs); these are the programs that
       # stand for it. Without them those scenarios say they were skipped.
@@ -68,7 +68,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
       - name: Build the Flatpak bundle
-        run: npx electron-builder --linux flatpak --${{ matrix.arch }} --publish never
+        run: npx electron-builder --config scripts/packaging.cjs --linux flatpak --${{ matrix.arch }} --publish never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crumpet-browser-linux-${{ matrix.arch }}
@@ -123,7 +123,7 @@ jobs:
         env:
           EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
           EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
-        run: npx electron-builder --win --${{ matrix.arch }} --publish never
+        run: npx electron-builder --config scripts/packaging.cjs --win --${{ matrix.arch }} --publish never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crumpet-browser-windows-${{ matrix.arch }}
