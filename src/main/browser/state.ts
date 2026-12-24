@@ -39,6 +39,7 @@ export interface StatePart {
     | { what: 'download'; download: Download }
     | { what: 'password'; place: string; user: string; password: string }
     | { what: 'voiceModel' }
+    | { what: 'protectedVideo' }
     | { what: 'harmful'; url: string; remember: boolean }
     | {
         what: 'handBack';

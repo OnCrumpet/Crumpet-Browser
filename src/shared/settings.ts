@@ -55,6 +55,7 @@ export const SETTING_NAMES = [
   'extensionUpdates',
   'passwords',
   'keyring',
+  'protectedVideo',
   'searchSuggestions',
   'keys',
 ] as const;

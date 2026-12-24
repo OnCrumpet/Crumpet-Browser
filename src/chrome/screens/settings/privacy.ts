@@ -126,6 +126,17 @@ export function privacyPage(st: Settings): Node[] {
       set('siteIcons', st.siteIcons ? false : null),
       'From each site itself, when you open it, and again after a week. Off: each tile shows its letter',
     ),
+    ...(st.protectedVideo === null
+      ? []
+      : [
+          flip(
+            'set-protected-video',
+            'Download Widevine, for protected films and series',
+            st.protectedVideo,
+            set('protectedVideo', !st.protectedVideo),
+            'Most streaming services need it. From Google, and kept up to date. Off: a copy already here still plays, but is no longer updated. Takes effect the next time it starts',
+          ),
+        ]),
     el('h2', { text: 'What is kept' }),
     flip('set-history', 'Keep a history of pages opened', st.history, set('history', st.history ? false : null)),
     flip(

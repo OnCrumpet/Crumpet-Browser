@@ -57,6 +57,7 @@ const SETTING_KEYS = [
   'extensionUpdates',
   'passwords',
   'keyring',
+  'protectedVideo',
   'searchSuggestions',
 ] as const;
 
@@ -132,6 +133,12 @@ export interface UserConfig {
    * (shared/keyring.ts). Read when Crumpet Browser starts.
    */
   keyring?: boolean;
+  /**
+   * Whether the engine may download the component that plays protected video
+   * (Widevine) from Google and keep it up to date. Unset: the person has not
+   * been asked yet (shared/protected-video.ts). Read when Crumpet Browser starts.
+   */
+  protectedVideo?: boolean;
   /** True sends what is typed in the address field to the search site for suggestions; an address with %s asks there instead. Off as shipped. */
   searchSuggestions?: boolean | string;
   /** New versions: "install" them (the usual), only "tell", or "off" to never look. */
@@ -223,6 +230,7 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
     'extensionUpdates',
     'passwords',
     'keyring',
+    'protectedVideo',
   ] as const) {
     if (r[name] === undefined) continue;
     if (typeof r[name] === 'boolean') config[name] = r[name];

@@ -130,8 +130,12 @@ function draw(): void {
     // its request for when OK is about to be pressed for something else.
     // Any other panel starts on its first button, not a text field: landing
     // on a field would put the keyboard up before anything was asked for.
+    // The question about protected video is Crumpet Browser's own, asked at
+    // the start and not by a page; its no is remembered and stops films from
+    // playing, so a quick OK must not give it.
     const first =
-      document.getElementById('prompt-deny') ?? [...panel.querySelectorAll('button')].find((b) => !b.disabled);
+      document.getElementById(s.prompt?.what === 'protectedVideo' ? 'prompt-allow' : 'prompt-deny') ??
+      [...panel.querySelectorAll('button')].find((b) => !b.disabled);
     if (first) ui.layer.focus(first);
   } else {
     const first = document.querySelector('.tiles button') ?? document.getElementById('go');

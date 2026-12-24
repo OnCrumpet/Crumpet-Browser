@@ -119,6 +119,13 @@ export function createBrowser(deps: BrowserDeps): Browser {
   } else {
     core.layout();
   }
+  // Before anything is downloaded, and before a site asked for at the start
+  // is opened: a yes starts the browser again, so there is nothing to lose yet.
+  if (core.deps.protectedVideo.ask) {
+    core.pending = { what: 'protectedVideo' };
+    core.panel = 'prompt';
+    core.layout();
+  }
   return {
     win: core.win,
     awayFromFullScreen: core.awayFromFullScreen,
