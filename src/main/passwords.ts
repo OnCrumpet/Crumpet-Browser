@@ -3,7 +3,6 @@
 // ever decrypted to be handed to the page it was saved at, when the person
 // asks. The file is passwords.json in Crumpet Browser's own folder, readable only
 // by the person; nothing here is logged, synced or sent anywhere.
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   addLogin,
   emptyVault,
@@ -14,6 +13,7 @@ import {
   usersAt,
   type Vault,
 } from '../shared/passwords';
+import { forgetBroken, readJson, writeJson } from './store';
 
 /** The system's keyring, as Electron's safeStorage gives it. A stand-in is used by the unit tests. */
 export interface Keyring {
@@ -34,12 +34,10 @@ export class Passwords {
   constructor(
     private readonly file: string,
     private readonly keyring: Keyring,
+    /** Told when the file is there and cannot be read: the start is then with nothing saved. */
+    onProblem?: (why: string) => void,
   ) {
-    try {
-      this.vault = parseVault(JSON.parse(readFileSync(file, 'utf8')));
-    } catch {
-      // no file yet, or one that cannot be read: start with nothing saved
-    }
+    this.vault = parseVault(readJson(file, onProblem));
     this.ready = Promise.resolve()
       .then(() => keyring.available())
       .then(
@@ -53,14 +51,11 @@ export class Passwords {
     return this.ok;
   }
 
-  private write(next: Vault): void {
+  /** False when it could not be written: the list then stays as it is on the disk, and the person is told. */
+  private write(next: Vault): boolean {
+    if (!writeJson(this.file, next, { irreplaceable: true, mode: 0o600 })) return false;
     this.vault = next;
-    writeFileSync(this.file, JSON.stringify(next, null, 2), { mode: 0o600 });
-    try {
-      chmodSync(this.file, 0o600);
-    } catch {
-      // a filesystem without permissions
-    }
+    return true;
   }
 
   /** The user names saved for a place, newest first. */
@@ -78,7 +73,7 @@ export class Passwords {
     return listLogins(this.vault);
   }
 
-  /** Keeps a sign-in. False when there is no keyring, or no room. */
+  /** Keeps a sign-in. False when there is no keyring or no room, or the file could not be written. */
   async save(place: string, user: string, password: string, now: number): Promise<boolean> {
     await this.ready;
     if (!this.available()) return false;
@@ -90,8 +85,7 @@ export class Passwords {
     }
     const next = addLogin(this.vault, place, user, secret, now);
     if (!next) return false;
-    this.write(next);
-    return true;
+    return this.write(next);
   }
 
   /** The password saved for a user at a place, or null. The only way a password leaves the vault. */
@@ -106,15 +100,19 @@ export class Passwords {
     }
   }
 
-  remove(place: string, user: string): void {
-    this.write(removeLogin(this.vault, place, user));
+  // Each of these is false when it could not be written down.
+  remove(place: string, user: string): boolean {
+    return this.write(removeLogin(this.vault, place, user));
   }
 
-  setNever(place: string, never: boolean): void {
-    this.write(setNever(this.vault, place, never));
+  setNever(place: string, never: boolean): boolean {
+    return this.write(setNever(this.vault, place, never));
   }
 
-  removeAll(): void {
-    this.write(emptyVault());
+  removeAll(): boolean {
+    if (!this.write(emptyVault())) return false;
+    // One that could not be read, and was kept beside it, holds passwords too.
+    forgetBroken(this.file);
+    return true;
   }
 }

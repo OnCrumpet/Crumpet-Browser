@@ -42,6 +42,8 @@ export interface MovingPart {
   hoverOn: (target: Element) => void;
   /** After a press on a button that says it is collapsed: if it still says so a moment later, the pointer is rested on it. */
   hoverIfStillCollapsed: (target: Element) => void;
+  /** After a press on something in such a menu: if nothing else in it shows a moment later, the menu is let go of. */
+  leaveMenuIfShut: (pressed: Element) => void;
   /**
    * A link that is also the button of a collapsed menu: Enter opens the menu
    * instead of following the link, so the menu's entries can be reached. The
@@ -111,6 +113,9 @@ export function createMoving(
   core.hoverHost = null;
   core.hoverTrigger = null;
   core.hoverTimer = undefined;
+  /** The address the page had when that menu was opened. */
+  let hoverAt = '';
+  let shutTimer: number | undefined;
   const unhover = (): void => {
     if (!core.hoverHost) return;
     core.hoverHost = null;
@@ -121,6 +126,7 @@ export function createMoving(
     const r = target.getBoundingClientRect();
     core.hoverHost = target.parentElement ?? target;
     core.hoverTrigger = target;
+    hoverAt = core.view.location.href;
     core.ignorePointerUntil = Date.now() + 500;
     core.send({ kind: 'hover', x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
   };
@@ -133,6 +139,18 @@ export function createMoving(
       if (core.view.location.href !== page) return;
       if (target.isConnected && target.getAttribute('aria-expanded') === 'false') hoverOn(target);
     }, 300);
+  };
+  // A page changed in place keeps its bar, and with it the box the menu was
+  // in: the highlight stayed shut in there with only the button, and Down
+  // did nothing (2026-12-24). A menu that still shows something is still open.
+  const leaveMenuIfShut = (pressed: Element): void => {
+    const host = core.hoverHost;
+    if (!host || !deepContains(host, pressed) || pressed === core.hoverTrigger) return;
+    core.view.clearTimeout(shutTimer);
+    shutTimer = core.view.setTimeout(() => {
+      if (core.hoverHost !== host) return;
+      if (!core.nav.candidates().some((el) => el !== core.hoverTrigger && deepContains(host, el))) unhover();
+    }, 500);
   };
   const opensMenuFirst = (target: Element): boolean =>
     target instanceof HTMLAnchorElement && target.getAttribute('aria-expanded') === 'false' && core.hoverHost === null;
@@ -154,6 +172,8 @@ export function createMoving(
     return edge;
   };
   const moveInPage = (dir: Direction): void => {
+    // Another page in the same document: the menu opened on the one before is done with.
+    if (core.hoverHost && core.view.location.href !== hoverAt) unhover();
     if ((dir === 'up' || dir === 'down') && core.hooks?.read?.(dir)) return;
     // A slider takes left and right itself, as the keys they are.
     const slider = core.nav.focused;
@@ -269,13 +289,22 @@ export function createMoving(
     // "skip" link hidden in the top bar moves to a place lower down when it
     // gets the cursor; Up went to it and back without end, and the top was
     // never reached.) Such a thing is not landed on again, and Up is tried
-    // once more from where it started.
+    // once more from where it started. Measured as things lie now, too: a
+    // list that scrolls by itself has moved both by the time it is asked,
+    // and what is above in it is above all the same. (Its entries were taken
+    // for such things, and could not be reached again: Crumpet Browser's own
+    // Settings, 2026-12-24.)
+    const isUp = (el: Element, from: Element): boolean => {
+      const top = el.getBoundingClientRect().top;
+      const now = from.getBoundingClientRect();
+      return top + core.view.scrollY < wasAt - 1 || (now.height > 0 && top < now.top - 1);
+    };
     for (
       let tries = 0;
       tries < 3 && moved && dir === 'up' && cameFrom?.isConnected && core.nav.focused && core.nav.focused !== cameFrom;
       tries++
     ) {
-      if (core.nav.focused.getBoundingClientRect().top + core.view.scrollY < wasAt - 1) break;
+      if (isUp(core.nav.focused, cameFrom)) break;
       // Back into a question at the bottom of the window that Down had led out of.
       if (core.nav.asking()) break;
       core.jumpers.add(core.nav.focused);
@@ -456,6 +485,7 @@ export function createMoving(
     unhover,
     hoverOn,
     hoverIfStillCollapsed,
+    leaveMenuIfShut,
     opensMenuFirst,
     topEdge,
     upAtTop,

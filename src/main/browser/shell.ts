@@ -34,6 +34,8 @@ export interface ShellPart {
   sitesFile: string;
   /** Makes the logger `readJson` is given for a file that cannot be read. */
   complain: (file: string) => (why: string) => void;
+  /** The person's own files that were there and could not be read, for the notice at start (shared/settings.ts). */
+  unreadable: string[];
   /** Sites opened lately, newest first, for Home. */
   recents: RecentSite[];
   /** The sites taken off "Sites to try" (shared/starters.ts). */
@@ -94,17 +96,24 @@ export function createShell(
   const homeFile = join(dataDir, 'home.json');
   const sitesFile = join(dataDir, 'sites.json');
   const complain = (file: string) => (why: string) => console.error(`[longboard] ${file} could not be read: ${why}`);
-  const home = readJson(homeFile, complain('home.json'));
+  const unreadable = core.deps.configUnreadable ? ['config.json'] : [];
+  const lost = (file: string) => (why: string) => {
+    complain(file)(why);
+    unreadable.push(file);
+  };
+  const home = readJson(homeFile, lost('home.json'));
   core.recents = parseRecents(home);
   /** Pages the person asked to keep on Home. */
   core.saved = parseSaved(home);
   core.notOffered = parseRemoved(home);
-  const sites: Record<string, SiteSettings> = parseSites(readJson(sitesFile, complain('sites.json')));
+  const sites: Record<string, SiteSettings> = parseSites(readJson(sitesFile, lost('sites.json')));
   const appsFile = join(dataDir, 'apps.json');
   const iconsDir = join(dataDir, 'icons');
-  core.apps = parseApps(readJson(appsFile, complain('apps.json')));
+  core.apps = parseApps(readJson(appsFile, lost('apps.json')));
   const iconData = new Map<string, string | null>();
   const iconOf = (id: string): string | null => {
+    // Switched off, a site's tile shows its letter, whether its icon was fetched before or not.
+    if (core.config.siteIcons === false && id.startsWith('site-')) return null;
     if (!iconData.has(id)) {
       let data: string | null = null;
       try {
@@ -145,6 +154,11 @@ export function createShell(
     allowed: (url) => !blockReason(url, core.navRules()),
     note: (line) => console.log(`[longboard] ${line}`),
     say: (text) => core.notify(text),
+    closeTab: (tab) => core.closeTabOf(tab),
+    openPanel: (id, page) => core.openExtensionPanel(id, page),
+    closePanel: (id) => {
+      if (core.partition === `panel:${id}`) core.closeExtensionPanel();
+    },
   });
 
   const hardened = { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } as const;
@@ -207,6 +221,8 @@ export function createShell(
         // gives pages nothing: the view stays sandboxed and isolated.
         nodeIntegrationInSubFrames: true,
         additionalArguments: options.automation ? ['--longboard-automation'] : [],
+        // A page that puts up one message box after another can be told to stop.
+        safeDialogs: true,
         // Video and sound start by themselves unless the person said otherwise in Settings; then a press is needed first.
         ...(config.autoplay === false ? { autoplayPolicy: 'document-user-activation-required' as const } : {}),
         ...(partition ? { partition } : {}),
@@ -223,6 +239,8 @@ export function createShell(
       wiredSessions.add(ses);
       for (const wire of sessionWiring) wire(ses);
     }
+    // Every part listens to every view for itself; more than ten to one event is not a leak.
+    view.webContents.setMaxListeners(40);
     for (const wire of wiring) wire(view.webContents);
     return view;
   };
@@ -237,6 +255,7 @@ export function createShell(
     homeFile,
     sitesFile,
     complain,
+    unreadable,
     sites,
     appsFile,
     iconsDir,

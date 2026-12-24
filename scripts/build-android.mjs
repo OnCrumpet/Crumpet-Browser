@@ -27,12 +27,16 @@ const common = {
 
 // The words in every language: all of them for the screens, the layer's few for a website (src/android/words.ts).
 const { texts } = await gather();
-const words = (layer) => ({
-  CRUMPET_WORDS: JSON.stringify(Object.fromEntries(LANGUAGES.map((x) => [x, tableFor(x, texts, layer)]))),
-});
+const tables = (only) => JSON.stringify(Object.fromEntries(LANGUAGES.map((x) => [x, tableFor(x, texts, only)])));
+const words = (only) => ({ CRUMPET_WORDS: tables(only) });
 
 // The layer on every website.
-await build({ ...common, define: words(true), entryPoints: ['src/android/content.ts'], outfile: `${OUT}/content.js` });
+await build({
+  ...common,
+  define: words('layer'),
+  entryPoints: ['src/android/content.ts'],
+  outfile: `${OUT}/content.js`,
+});
 
 // Home, the menu and About: the desktop's screens, talking to the Android shell in place of Electron's.
 await build({
@@ -41,8 +45,11 @@ await build({
   outfile: `${OUT}/screens.js`,
   alias: { electron: fileURLToPath(new URL('../src/android/screens/electron.ts', import.meta.url)) },
   loader: { '.css': 'text' },
-  define: { CRUMPET_VERSION: JSON.stringify(version), ...words(false) },
+  define: { CRUMPET_VERSION: JSON.stringify(version), ...words() },
 });
+
+// The app's own few (android/.../Words.kt).
+await writeFile(`${OUT}/words.json`, tables('app'));
 
 await copyFile('src/layer/ui/tv.css', `${OUT}/tv.css`);
 await copyFile('LICENSE', `${OUT}/LICENSE`);

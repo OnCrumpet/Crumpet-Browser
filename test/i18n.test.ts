@@ -61,4 +61,12 @@ describe('the words on the screens', () => {
     expect(first.length).toBeGreaterThan(600);
     for (const t of TRANSLATED) expect(keys(t)).toEqual(first);
   });
+
+  it("are gathered from the Android app's Kotlin and from what the preload says on a site, too", async () => {
+    const script = '../scripts/i18n.mjs';
+    const { gather } = (await import(script)) as { gather: () => Promise<{ texts: Map<string, unknown> }> };
+    const { texts } = await gather();
+    expect(texts.get('This page could not be opened')).toMatchObject({ app: true, layer: false });
+    expect(texts.get('There is no sign-in form on this page now')).toMatchObject({ app: false, layer: true });
+  });
 });

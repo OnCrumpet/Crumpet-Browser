@@ -15,22 +15,19 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run i18n && npm run test && npm run build && npm run build:android && node scripts/check-rules.mjs",
     "start": "npm run build && electron . --dev",
     "e2e": "npm run build && node test/e2e/run.mjs",
-    "dist": "npm run build && electron-builder --linux",
-    "dist:win": "npm run build && electron-builder --win",
+    "dist": "npm run build && electron-builder --config scripts/packaging.cjs --linux",
+    "dist:win": "npm run build && electron-builder --config scripts/packaging.cjs --win",
     "tv": "npm run build && electron .",
     "scorecard": "npm run build && node test/scorecard/run.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "e2e:package": "npm run build && electron-builder --linux dir --publish never && LONGBOARD_APP=\"$(ls -d release/linux*-unpacked)/crumpet-browser\" node test/e2e/run.mjs"
+    "e2e:package": "npm run build && electron-builder --config scripts/packaging.cjs --linux dir --publish never && LONGBOARD_APP=\"$(ls -d release/linux*-unpacked)/crumpet-browser\" node test/e2e/run.mjs"
   },
   "build": {
     "appId": "io.github.oncrumpet.browser",
     "productName": "Crumpet Browser",
     "artifactName": "Crumpet-Browser-${arch}.${ext}",
-    "electronDownload": {
-      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
-    },
     "files": [
       "dist/**",
       "!dist/**/*.map",

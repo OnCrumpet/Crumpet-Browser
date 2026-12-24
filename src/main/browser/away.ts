@@ -1,5 +1,6 @@
 // The window losing the screen to another program, and getting it back.
 import { tvShell } from '../../platform';
+import type { WebContents } from 'electron';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -18,8 +19,35 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   // silenced; a fullscreen window is minimised (on a TV's desktop, hidden). Sound returns with the
   // window; playback waits for the person.
   core.awayTimer = undefined;
+  // A page's own message box ("Are you sure?") is a window of this same
+  // program, which the desktop gives the focus to. That is not leaving: with
+  // the window taken off the screen for it, the browser was gone and the
+  // question with it. Electron has no public event for such a box; this one
+  // is its own, by which it puts the box up. Should a later engine not have
+  // it, the browser behaves as it did before (the end-to-end test "a page
+  // that asks to confirm" would say so). The page stands still while its box
+  // is up, so that it runs again is how the end of it is known.
+  const asking = new Set<WebContents>();
+  core.eachPage((wc) => {
+    const answered = (): void => {
+      if (!asking.delete(wc)) return;
+      // The desktop gives the focus back in a moment; if it went to another program meanwhile, that is leaving.
+      setTimeout(() => {
+        if (!core.win.isDestroyed() && !core.win.isFocused() && core.win.isFullScreen() && core.awayAt === 0) away();
+      }, 700);
+    };
+    (wc as NodeJS.EventEmitter).on('-run-dialog', (box: { frame?: Electron.WebFrameMain; dialogType?: string }) => {
+      // (`prompt()` has no box: Electron answers it with nothing.)
+      if (!box?.frame || box.dialogType === 'prompt') return;
+      asking.add(wc);
+      void box.frame.executeJavaScript('0').then(answered, answered);
+    });
+    wc.on('did-navigate', answered);
+    wc.on('render-process-gone', answered);
+    wc.once('destroyed', answered);
+  });
   const away = (): void => {
-    if (core.page.isDestroyed()) return;
+    if (core.page.isDestroyed() || asking.size > 0) return;
     core.page.send('longboard:away');
     core.page.setAudioMuted(true);
     // Everything else on the page stops too, once the window has really lost

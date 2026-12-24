@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const electronPath = createRequire(import.meta.url)('electron');
 // LONGBOARD_APP=<path to a packaged longboard binary> runs the same checks
-// against a package (after `npx electron-builder --linux dir`) instead of
+// against a package (after `npx electron-builder --config scripts/packaging.cjs --linux dir`) instead of
 // the source tree, which is how the package's own settings get tested.
 const packaged = process.env.LONGBOARD_APP ? resolve(process.env.LONGBOARD_APP) : null;
 const appBinary = packaged ?? electronPath;

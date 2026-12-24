@@ -737,7 +737,8 @@ choices, and assumptions where Andrew has not said otherwise.
   person, does (README).
 - **Sizes on Crumpet Browser's screens are a share of the shorter side**
   (`vmin` for `vh`): the same on a TV, and a phone standing upright gets
-  sizes for its width. Upright, the welcome cards stack.
+  sizes for its width. Upright, the welcome cards stack. *(Corrected on
+  2026-12-24: not the same over a site.)*
 
 ## 2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser
 
@@ -1705,6 +1706,9 @@ its window and has to be picked again afterwards).
 
 ## 2026-12-03: extensions gone over again: a panel beside the page, rules that block are acted on
 
+**Corrected 2026-12-24:** access to sites means the sites asked for, not every
+site; see that day's entry.
+
 Andrew, 2026-12-03: "lets figure out some solutions to our extension support
 being rather lackluster", then, to the six things proposed, "Do all of them".
 He was told again that the store's terms speak of Chrome and forbid
@@ -1722,7 +1726,7 @@ agent's choices (assumptions)** unless marked.
 | Welcome pages at every start | A page an extension opens by itself in the first 20 seconds after the extensions are loaded is refused, unless the person added that extension in this run | **Measured:** three of twelve opened their welcome page in front of the page asked for, on a second start. The engine tells every extension it was "just installed" each time it is loaded from its folder |
 | Rules that block (`declarativeNetRequest`) | Longboard reads them itself and refuses what they say to block: the lists an extension ships, switched on as its manifest and the extension say, and the rules it adds while running. "Allow" rules and "allow everything this page asks for" are honoured with their priorities (`shared/dnr.ts`) | The engine keeps such rules and never acts on them (measured 2026-11-19). **Measured after, with uBlock Origin Lite from the store and Longboard's own blocking off:** three ad and tracker addresses refused, two ordinary ones answered; with no extension all five answered |
 | How Longboard learns the rules | The shipped lists from the extension's own files. What is switched on and what was added: the extension's worker or page reports it after each call that changes them, and a worker once as it starts, through the call the helper library already gives extensions. The shell hears only an extension that asked to block by rules, speaking from its own worker or page. The last report is written to `extension-rules.json` so the rules are in force at the next start before the worker is | No interface of the engine gives the shell another program's rules. **Nothing new is exposed** to any page or worker (Hard rule 13; `exposeInMainWorld` was tried first, the rule check refused it, and it was taken out) |
-| Rules that send a request elsewhere | **Acted on** (redirect to an address, to a file of the extension's own, by an expression, or by changing parts of the address; and "upgrade to https"), for an extension that asked for access to sites, as in Chrome. Never to a script or a file on this machine. The page itself may be sent elsewhere only to an address the person could open; a request is sent on once, not round and round. Rules that rewrite headers are still not acted on | **Andrew, 2026-12-03:** "An extension you added yourself should be allowed to so that yes". First built without (the agent's caution over Hard rule 5); rule 5 now says it is about Longboard's own blocking. The shell's request handler can therefore say "refuse" or "go there instead"; for Longboard's own blocking it still only refuses |
+| Rules that send a request elsewhere | **Acted on** (redirect to an address, to a file of the extension's own, by an expression, or by changing parts of the address; and "upgrade to https"), for an extension that asked for access to sites (*corrected 2026-12-24: to the sites concerned; this said "as in Chrome" and was not*). Never to a script or a file on this machine. The page itself may be sent elsewhere only to an address the person could open; a request is sent on once, not round and round. Rules that rewrite headers are still not acted on | **Andrew, 2026-12-03:** "An extension you added yourself should be allowed to so that yes". First built without (the agent's caution over Hard rule 5); rule 5 now says it is about Longboard's own blocking. The shell's request handler can therefore say "refuse" or "go there instead"; for Longboard's own blocking it still only refuses |
 | The page itself | Never refused by an extension's rule | As with Longboard's own blocking: the page the person asked for always opens |
 | The site's ad-blocking switch | Does not govern an extension's rules; the extension has its own switches | The switch is Longboard's blocking (rule 5). What an extension blocks is the extension's doing, which the person chose by adding it |
 | Cost | 0.04 ms a request against uBlock Origin Lite's 18,150 rules in force (it was 1.1 ms before rules were filed by host and by a word of their pattern) | Measured in Node on this machine, 10,000 requests |
@@ -1997,6 +2001,7 @@ Each item is the agent's choice (assumptions), from the review's evidence.
   advertisement's) no longer puts a page in place of the site. What asked
   is known only by the referrer it gives; an opener that gives none is
   taken as the page's own, so this narrows the hole and does not close it.
+  *(Closed on 2026-12-24.)*
 - **Frames and the harmful-site lists:** a frame is kept from a site on the
   lists. The parental lock is still not applied to frames: sites on Home
   embed players and sign-in boxes from other names, and would break.
@@ -2139,6 +2144,9 @@ and then macOS, and the licence server's answer (403) was read. Andrew,
 
 ## 2026-12-01: what an extension may do is what its manifest asked for; updates go through Longboard's own checks
 
+**Corrected 2026-12-24:** access to sites means the sites asked for, not every
+site; see that day's entry.
+
 From the review of 2026-12-01, chosen by Andrew ("Gate APIs, verify
 updates").
 
@@ -2161,7 +2169,7 @@ check on the invented extension):
 - Cookies need "cookies" in the manifest; the frame-by-frame navigation
   interface needs "webNavigation"; which pages are open (address, title,
   icon), in answers and in change notices, needs "tabs" or access to sites.
-  These are Chrome's own rules.
+  (This said "These are Chrome's own rules". Chrome's go by the site: 2026-12-24.)
 - Cookies, tabs, windows and navigation answer only an extension's own
   pages and worker, never a script it puts into a website, nor a caller
   claiming another extension's id.

@@ -60,6 +60,7 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
   const dropQuestion = (): void => {
     const asked = core.pending;
     if (!asked) return;
+    if (asked.what === 'login') core.signInRefused(asked.from);
     core.pending = null;
     if (asked.what === 'permission') for (const answer of asked.answer) answer(false);
     else if (asked.what === 'download') {
@@ -68,6 +69,8 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     } else if (asked.what === 'extension') core.extensions.discard(asked.extension);
     // A question that went unanswered is a no, and the program waiting is told.
     else if (asked.what === 'handBack') writeHandBack(asked.ask, DECLINED);
+    else if (asked.what === 'window') core.windowRefused(asked.from);
+    else if (asked.what === 'certificate' || asked.what === 'login') asked.answer(null);
   };
 
   const writeHandBack = (ask: HandBack, line: string): void => {

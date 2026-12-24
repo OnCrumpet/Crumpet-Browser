@@ -255,7 +255,10 @@ change.
    in the outline. Delete the keys you do not need.
 3. Put the file in the data folder's `profiles` folder and open the site
    again. A file Crumpet Browser cannot use is named in the terminal with the
-   reason.
+   reason. The file may have any name. The editor saves its changes as
+   `<id>.json` with the version raised, and of two files with one `id` only
+   the later version is used: raise `version` when you change yours by hand
+   after that.
 4. When it works, export it or open a pull request on the catalogue.
 
 Catalogue profiles are free for anyone to reuse: CC0-1.0 **[Decision,

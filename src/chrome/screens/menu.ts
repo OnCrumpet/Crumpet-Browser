@@ -1,6 +1,6 @@
 // The menu panel, and its second page about the site in front.
 import { offers, type ChromeState, type MenuAction } from '../../shared/chrome';
-import { badge, button, el, heading, icon, note, row, titled } from '../parts';
+import { badge, button, el, heading, icon, keptField, note, row, titled } from '../parts';
 import { addressField } from './home';
 import { render } from './render';
 import { tell, ui } from './ui';
@@ -133,7 +133,7 @@ export function menuPanel(s: ChromeState): Node[] {
     warn.id = 'not-secure';
     items.push(warn);
   }
-  items.push(addressField('menu-address'));
+  items.push(keptField('menu-address', () => addressField('menu-address')));
   // A saved sign-in for the form on this page, or a password just typed that can be kept: first, so one press does it.
   if (page && onPage) {
     page.logins

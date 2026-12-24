@@ -6,6 +6,7 @@ import { HARMFUL_WORDS } from '../../shared/harmful';
 import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
+import { onToNext } from './settings/rows';
 import { l, ln } from '../../shared/i18n';
 
 /** Find words on the page in front: a field, and next and previous. What was typed stays while the panel is open. */
@@ -210,7 +211,8 @@ function historyRows(s: ChromeState): Node[] {
   const items: Node[] = [];
   let day = '';
   let shown = 0;
-  all.forEach((v, i) => {
+  // Rows go by the page's address, not by their place: a page that arrives meanwhile moves the places.
+  all.forEach((v) => {
     const hay = `${v.title} ${v.site} ${v.url}`.toLowerCase();
     if (!words.every((w) => hay.includes(w)) || shown >= 80) return;
     shown += 1;
@@ -219,14 +221,17 @@ function historyRows(s: ChromeState): Node[] {
       // The two of these words that are the program's own (shared/history.ts, dayHeading).
       items.push(day === l('Today') || day === l('Yesterday') ? head : systemsWords(head));
     }
-    const open = row(`visit-${i}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
+    const open = row(`visit-${v.url}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
       sub: v.site,
       named: true,
       value: v.time,
       cls: 'grow',
       say: v.text,
     });
-    const forget = button(`visit-forget-${i}`, '', () => tell({ kind: 'forgetVisit', url: v.url }));
+    const forget = button(`forget-visit-${v.url}`, '', () => {
+      onToNext('forget-visit-', `forget-visit-${v.url}`);
+      tell({ kind: 'forgetVisit', url: v.url });
+    });
     forget.append(icon('close'));
     forget.setAttribute('aria-label', l('Take out of the history: {site}', { site: v.title || v.site }));
     items.push(el('div', { cls: 'pair' }, [open, forget]));
@@ -377,6 +382,14 @@ export function aboutPanel(s: ChromeState): Node[] {
  * id 'prompt-deny', which is where render() puts the highlight first.
  */
 export function promptPanel(s: ChromeState): Node[] {
+  const said = questionOf(s);
+  // The answers stay in sight at the foot while a long question is read above them.
+  const from = said.findIndex((n) => n instanceof HTMLButtonElement);
+  return [...said.slice(0, from), el('div', { id: 'prompt-answers', cls: 'list' }, said.slice(from))];
+}
+
+/** The words of the question on screen, and after them its answers. */
+function questionOf(s: ChromeState): Node[] {
   const answer = (allow: boolean) => (): void => tell({ kind: 'answer', allow });
   const lead = (text: string): HTMLElement => el('p', { cls: 'lead', text });
   const yes = (text: string): HTMLButtonElement => row('prompt-allow', text, answer(true), { icon: 'check' });
@@ -390,7 +403,13 @@ export function promptPanel(s: ChromeState): Node[] {
           version: s.prompt.version,
         }),
       ),
-      el('p', { text: l('It applies to: {sites}', { sites: s.prompt.hosts.join(', ') }) }),
+      el('p', {
+        text: s.prompt.more
+          ? ln(s.prompt.more, 'It applies to: {sites} and {n} more site', 'It applies to: {sites} and {n} more sites', {
+              sites: s.prompt.hosts.join(', '),
+            })
+          : l('It applies to: {sites}', { sites: s.prompt.hosts.join(', ') }),
+      }),
       el('p', {
         text: l(
           'A profile is settings, not a program: it tells {app} where things are on a site and cannot run anything. Your answer is remembered.',
@@ -425,6 +444,45 @@ export function promptPanel(s: ChromeState): Node[] {
       yes(l(HARMFUL_WORDS.yes)),
     ];
   }
+  if (s.prompt?.what === 'window') {
+    return [
+      heading(l('Open this site?'), 'globe'),
+      lead(l('{page} wants to open {site}.', { page: s.prompt.from || l('This page'), site: s.prompt.site })),
+      el('p', {
+        text: l(
+          'An advertisement can do this, to put another site in place of the one you are on. If you did not ask for it, stay here.',
+        ),
+      }),
+      yes(l('Open it')),
+      no(l('Stay here')),
+    ];
+  }
+  if (s.prompt?.what === 'certificate') {
+    const { site, choices } = s.prompt;
+    return [
+      heading(l('Say who you are?'), 'shield'),
+      lead(l('{site} asks for a certificate from this device.', { site })),
+      el('p', {
+        text: l(
+          'A certificate names you, often in full, and proves it is you. Work and government sites use them to sign you in. Send one only to a site you know.',
+        ),
+      }),
+      ...choices.map((c, i) =>
+        row(
+          `prompt-choice-${i}`,
+          l('Send "{name}"', { name: c.name }),
+          () => tell({ kind: 'answer', allow: true, choice: i }),
+          {
+            icon: 'check',
+            sub: l('From {issuer}', { issuer: c.issuer }),
+            say: l('Send "{name}", from {issuer}', { name: c.name, issuer: c.issuer }),
+          },
+        ),
+      ),
+      no(l('Do not send any')),
+    ];
+  }
+  if (s.prompt?.what === 'login') return loginPanel(s.prompt);
   if (s.prompt?.what === 'voiceModel') {
     return [
       heading(l('Fetch the speech model?'), 'mic'),
@@ -523,9 +581,74 @@ export function promptPanel(s: ChromeState): Node[] {
   return [
     heading(l('Allow this?'), 'shield'),
     lead(l('{site} wants to {wants}.', { site, wants })),
-    el('p', { text: l('Your answer is remembered for this site. The menu can forget it. Back asks again next time.') }),
+    el('p', {
+      text: l(
+        'Your answer is remembered for this site. Settings, under What sites may ask for, can forget it. Back asks again next time.',
+      ),
+    }),
     yes(l('Allow')),
     no(l('Do not allow')),
+  ];
+}
+
+/** A site that asks for a name and password and has no page for it: routers, printers and home servers do. */
+function loginPanel(asked: { site: string; secure: boolean; again: boolean }): Node[] {
+  const send = (): void => {
+    // Nothing entered yet: to the first field, not to the site.
+    if (!ui.login.user && !ui.login.password) {
+      ui.layer?.focus(user);
+      user.focus();
+      return;
+    }
+    const { user: name, password } = ui.login;
+    ui.login = { user: '', password: '' };
+    tell({ kind: 'login', user: name, password });
+  };
+  const field = (id: string, label: string, which: 'user' | 'password', enter: () => void): HTMLInputElement => {
+    const input = el('input', { id });
+    input.type = which === 'password' ? 'password' : 'text';
+    input.value = ui.login[which];
+    input.placeholder = label;
+    input.setAttribute('aria-label', label);
+    input.setAttribute('enterkeyhint', which === 'password' ? 'go' : 'next');
+    input.autocomplete = 'off';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+    input.addEventListener('input', () => (ui.login[which] = input.value));
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      input.blur();
+      enter();
+    });
+    return input;
+  };
+  const password = field('login-password', l('Password'), 'password', send);
+  const user = field('login-user', l('Name'), 'user', () => {
+    ui.layer?.focus(password);
+    password.focus();
+  });
+  return [
+    heading(l('Sign in'), 'lock'),
+    el('p', {
+      cls: 'lead',
+      text: asked.again
+        ? l('{site} did not take that name and password.', { site: asked.site })
+        : l('{site} asks for a name and password.', { site: asked.site }),
+    }),
+    ...(asked.secure
+      ? []
+      : [
+          el('p', {
+            cls: 'warn',
+            text: l('They are not sent privately: someone on the same network could read them.'),
+          }),
+        ]),
+    user,
+    password,
+    row('login-send', l('Sign in'), send, { icon: 'check' }),
+    row('login-cancel', l('Do not sign in'), () => tell({ kind: 'answer', allow: false }), { icon: 'close' }),
+    note(l('{app} does not keep them. The site stays signed in until {app} closes.')),
   ];
 }
 

@@ -71,6 +71,37 @@ export class Listener {
   }
 }
 
+/**
+ * Which time of listening is the one wanted now. Each has a number, given to
+ * the listening page and said back by it: the page may be opening the
+ * microphone, or working out what was said, when the person presses Speak
+ * again to stop, and what still comes of that is not wanted any more.
+ */
+export class Listening {
+  private count = 0;
+  private now: number | null = null;
+
+  /** True while it is listening or working out what was said. */
+  get on(): boolean {
+    return this.now !== null;
+  }
+  /** The number of the one wanted now, or null. */
+  get wanted(): number | null {
+    return this.now;
+  }
+  start(): number {
+    return (this.now = ++this.count);
+  }
+  /** Finished or stopped: nothing more of it counts. */
+  end(): void {
+    this.now = null;
+  }
+  /** Whether what the page says under this number is of the one wanted now. */
+  is(n: unknown): boolean {
+    return this.now !== null && n === this.now;
+  }
+}
+
 /** The loudness of a piece of sound: its root mean square. */
 export function loudness(samples: Float32Array): number {
   if (!samples.length) return 0;

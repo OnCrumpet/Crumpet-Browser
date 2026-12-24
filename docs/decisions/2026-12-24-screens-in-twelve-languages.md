@@ -14,6 +14,11 @@ system in Chinese, and Crumpet Browser was only in English.
   Market. `npm run i18n` is part of `npm run check` and fails when a table
   lacks a text. No library: the browser's own `Intl` has the plural rules and
   the joining of lists.
+- **On Android** the app's own words (a page that did not open, what a page
+  asks, its messages) stand in the Kotlin inside `l("...")` in the same way
+  (`Words.kt`), and are in the same tables; the build hands the app its few in
+  `assets/crumpet/words.json`. Android's own `strings.xml` would have been a
+  second set of tables that nothing checks.
 - **What stays English:** names of files and folders, the log, the few
   messages only a scripted run shows, and what comes from elsewhere (a
   profile's or an extension's own words).

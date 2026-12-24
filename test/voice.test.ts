@@ -3,6 +3,7 @@ import {
   heardText,
   LISTEN,
   Listener,
+  Listening,
   loudness,
   VOICE_MODEL_BYTES,
   VOICE_MODEL_FILES,
@@ -78,5 +79,18 @@ describe('the speech model', () => {
     }
     expect(VOICE_MODEL_BYTES).toBe(VOICE_MODEL_FILES.reduce((n, f) => n + f.size, 0));
     expect(voiceModelSize()).toBe('51 MB');
+  });
+});
+
+describe('which listening counts', () => {
+  it('is the one wanted now, and nothing of one that was stopped', () => {
+    const l = new Listening();
+    const first = l.start();
+    expect([l.on, l.is(first)]).toEqual([true, true]);
+    l.end();
+    // The microphone opened, or the words came, after the person had pressed again to stop.
+    expect([l.on, l.is(first), l.is(null), l.is(undefined)]).toEqual([false, false, false, false]);
+    const second = l.start();
+    expect([l.is(first), l.is(second), l.wanted]).toEqual([false, true, second]);
   });
 });
