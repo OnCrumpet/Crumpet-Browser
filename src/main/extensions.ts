@@ -38,6 +38,7 @@ import {
 import {
   cookieOnSites,
   fitsAddress,
+  fitsOwnPage,
   fitsWildcards,
   mayRedirectRequest,
   onSites,
@@ -274,7 +275,8 @@ export class Extensions {
           const frames = await original(event, ...args);
           return seesFrames(manifest) ? frames : withoutPages(frames);
         }
-        const sees = this.seenBy(event.extension?.id ?? '', manifest);
+        const self = event.extension?.id ?? '';
+        const sees = this.seenBy(self, manifest);
         if (name === 'tabs.insertCSS') {
           const tab = typeof args[0] === 'number' ? webContents.fromId(args[0]) : undefined;
           if (!tab || !this.mayChange(event.extension?.id ?? '', manifest, tab))
@@ -286,14 +288,16 @@ export class Extensions {
           const { url, title, ...rest } = args[0] as { url?: unknown; title?: unknown };
           const found = await original(event, rest, ...args.slice(1));
           if ((url ?? title ?? null) === null || !Array.isArray(found)) return withoutPages(found, sees);
+          // Its own pages it may always look for by address: it knows which those are.
+          const known = (tab: unknown): boolean => sees(tab) || fitsOwnPage(self, url, (tab as { url?: unknown }).url);
           return (found as Array<Record<string, unknown>>)
             .filter(
               (tab) =>
-                sees(tab) &&
-                ((url ?? null) === null || fitsAddress(url, tab['url'])) &&
+                known(tab) &&
+                ((url ?? null) === null || fitsAddress(url, tab['url']) || fitsOwnPage(self, url, tab['url'])) &&
                 (typeof title !== 'string' || fitsWildcards(title, text(tab['title']))),
             )
-            .map((tab, index) => withoutPages({ ...tab, index }, sees));
+            .map((tab, index) => withoutPages({ ...tab, index }, known));
         }
         return withoutPages(await original(event, ...args), sees);
       };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cookieOnSites,
   fitsAddress,
+  fitsOwnPage,
   fitsWildcards,
   mayRedirectRequest,
   onSites,
@@ -11,6 +12,25 @@ import {
 
 const sites = (...patterns: string[]): SitePattern[] => patterns.map(readSitePattern).filter((p) => p !== null);
 const on = (pattern: string, url: string): boolean => onSites(sites(pattern), url);
+
+describe("an extension's own pages", () => {
+  const id = 'a'.repeat(32);
+  const page = `chrome-extension://${id}/panel.html`;
+  it('are found by address, with or without the part after the #', () => {
+    expect(fitsOwnPage(id, page, page)).toBe(true);
+    expect(fitsOwnPage(id, [`chrome-extension://${id}/*`], `${page}?x#y`)).toBe(true);
+    expect(fitsOwnPage(id, page, `${page}#y`)).toBe(true);
+    expect(fitsOwnPage(id, page, `${page}?x`)).toBe(false);
+  });
+  it('and nothing else is: not a site, nor the page of another', () => {
+    const other = `chrome-extension://${'b'.repeat(32)}/panel.html`;
+    expect(fitsOwnPage(id, other, other)).toBe(false);
+    expect(fitsOwnPage(id, 'chrome-extension://*/*', page)).toBe(false);
+    expect(fitsOwnPage(id, '<all_urls>', page)).toBe(false);
+    expect(fitsOwnPage(id, `${page}*`, 'https://a.example/')).toBe(false);
+    expect(fitsOwnPage('', 'chrome-extension:///*', 'chrome-extension:///x')).toBe(false);
+  });
+});
 
 describe('the sites an extension asked for', () => {
   it('are told by scheme and host', () => {

@@ -613,6 +613,26 @@ export default async function run() {
       panel = await openPanel(nothing);
       const second = await tabPage(nothing, 'second');
       check(
+        'an extension finds its own page by address, though it asked for nothing, and no other extension does',
+        [
+          await ask(
+            panel,
+            `const at = async (path) => (await chrome.tabs.query({ url: chrome.runtime.getURL(path) })).map((t) => t.url);
+             return [await at('panel.html?second'), await at('*'), await at('panel.html'), (await chrome.tabs.query({ url: 'chrome-extension://${sees.id}/*' })).length];`,
+          ),
+          await ask(second, 'return (await chrome.tabs.query({ url: "http://other.test/*" })).length;'),
+        ],
+        [
+          [
+            [`chrome-extension://${nothing.id}/panel.html?second`],
+            [`chrome-extension://${nothing.id}/panel.html?second`],
+            [],
+            0,
+          ],
+          0,
+        ],
+      );
+      check(
         'a page hears nothing of what the extension before it in the tab asked to hear',
         await ask(
           second,

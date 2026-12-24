@@ -114,6 +114,24 @@ export function covered(had: readonly SitePattern[], pattern: SitePattern): bool
   );
 }
 
+/** True for an address of an extension's own files. */
+const ownPage = (id: string, url: unknown): boolean =>
+  id !== '' && typeof url === 'string' && url.startsWith(`chrome-extension://${id}/`);
+
+/**
+ * True when an address is one of an extension's own pages and fits one of
+ * `patterns`. It may look for those by address too, to go back to its
+ * settings page rather than open a second one. A pattern for anything but its
+ * own files fits none.
+ */
+export function fitsOwnPage(id: string, patterns: unknown, url: unknown): boolean {
+  if (!ownPage(id, url)) return false;
+  const [address = ''] = (url as string).split('#');
+  return (Array.isArray(patterns) ? patterns : [patterns]).some(
+    (p) => ownPage(id, p) && fitsWildcards(p as string, address),
+  );
+}
+
 /** True when an address fits one of `patterns` with its path, as an extension looks for a tab by address. */
 export function fitsAddress(patterns: unknown, url: unknown): boolean {
   const u = parsed(url);
