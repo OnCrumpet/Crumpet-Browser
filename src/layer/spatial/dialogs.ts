@@ -282,7 +282,40 @@ export function coveringLayer(doc: Document): Element | null {
 }
 
 /**
- * Notices on screen that call themselves dialogs and are pinned to it: a
+ * A question the page has laid across the bottom of the window without
+ * calling it a dialog: something fixed there, in front of the page, that
+ * has words to read and a button. Told from what else lives at the bottom
+ * of a window by its shape: a music player's bar and a row of tabs are
+ * lower, and a field to write in is no question. No words are looked for,
+ * so it works in every language. (Seen on a broadcaster's site: its cookie
+ * question covered the lower half of the window, and twelve presses of Down
+ * went through the page behind it.)
+ */
+export function questionBelow(doc: Document, view: Window): Element | null {
+  if (typeof doc.elementFromPoint !== 'function' || view.innerWidth < 1 || view.innerHeight < 1) return null;
+  let bar: Element | null = null;
+  for (
+    let n = deepElementFromPoint(doc, view.innerWidth / 2, view.innerHeight * 0.92), i = 0;
+    n && n !== doc.body && n !== doc.documentElement && i < 60;
+    n = composedParent(n), i++
+  )
+    if (view.getComputedStyle(n).position === 'fixed') bar = n;
+  if (!bar) return null;
+  const r = bar.getBoundingClientRect();
+  if (r.width < view.innerWidth * 0.6 || r.height < view.innerHeight * 0.15 || r.height > view.innerHeight * 0.8)
+    return null;
+  if (deepQueryAll(bar, 'video, input:not([type="checkbox"]):not([type="radio"]), textarea, select').length)
+    return null;
+  const controls = deepQueryAll(bar, 'button, [role="button"], a[href]');
+  if (!controls.some((c) => !c.matches('a') && isVisible(c, view))) return null;
+  const long = (el: Element): number => (el.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+  const outermost = controls.filter((c) => !controls.some((o) => o !== c && deepContains(o, c)));
+  return long(bar) - outermost.reduce((sum, c) => sum + long(c), 0) >= 40 ? bar : null;
+}
+
+/**
+ * Notices on screen that call themselves dialogs, or ask a question across
+ * the bottom of the window (`questionBelow`), and are pinned to it: a
  * cookie notice across the bottom, a sign-up prompt in a corner. Not what
  * `openDialog` or `coveringLayer` answer for; those hold the highlight.
  */
@@ -295,6 +328,8 @@ export function pinnedNotices(doc: Document, view: Window): Element[] {
     if (!isPinned(el, view) || !isVisible(el, view)) continue;
     out.push(el);
   }
+  const question = questionBelow(doc, view);
+  if (question && !out.some((el) => deepContains(question, el) || deepContains(el, question))) out.push(question);
   return out;
 }
 

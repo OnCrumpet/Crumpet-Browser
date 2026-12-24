@@ -10,6 +10,7 @@ import {
   isWatchAction,
   openDialog,
   openMenuOf,
+  questionBelow,
 } from '../src/layer/spatial/dialogs';
 import { FOCUS_ATTR, SpatialNavigator } from '../src/layer/spatial/navigator';
 import { edgeControl, rowArrow, scrollWithinList } from '../src/layer/spatial/scrolling';
@@ -1794,5 +1795,67 @@ describe('a card whose only link is its title', () => {
     expect(cardAround(at('t2'), window)).toBeNull();
     expect(cardAround(at('plain'), window)).toBeNull();
     expect(cardAround(at('t3'), window)).toBeNull();
+  });
+});
+
+// Shape seen on a broadcaster's site: a cookie question over the lower half of the window, with nothing in its markup
+// that says what it is.
+describe('a question across the bottom of the window', () => {
+  const original = document.elementFromPoint;
+  afterEach(() => {
+    document.elementFromPoint = original;
+  });
+  const words = 'This made-up page asks whether it may remember something about you.';
+  const put = (inner: string, share = 0.45): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const top = Math.round(h * (1 - share));
+    document.body.innerHTML = `${card('c1', 0, 80)}${card('c2', 0, 200)}
+      <div id="q" style="position: fixed" data-rect="0,${top},${w},${h - top}">${inner}</div>`;
+    document.elementFromPoint = (x, y) =>
+      y >= top
+        ? document.getElementById('q')
+        : ([...document.querySelectorAll('a')].find((a) => {
+            const r = a.getBoundingClientRect();
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+          }) ?? document.body);
+  };
+  const button = (id: string, down: number): string =>
+    `<button id="${id}" data-rect="600,${window.innerHeight - down},140,40">${id}</button>`;
+
+  it('is known by its shape', () => {
+    put(`<p>${words}</p>${button('yes', 200)}`);
+    expect(questionBelow(document, window)?.id).toBe('q');
+  });
+
+  it('is not a low bar, nor one without words, without a button, with a field, or over the whole window', () => {
+    put(`<p>${words}</p>${button('yes', 40)}`, 0.09);
+    expect(questionBelow(document, window)).toBeNull();
+    put(button('yes', 200));
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p>`);
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p><textarea></textarea>${button('yes', 200)}`);
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p>${button('yes', 200)}`, 1);
+    expect(questionBelow(document, window)).toBeNull();
+  });
+
+  it('comes first, once, is gone through, and gives the highlight back when it is answered', () => {
+    put(`<p>${words}</p>${button('yes', 200)}${button('no', 120)}`);
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    expect(nav.focused?.id).toBe('yes');
+    nav.move('down');
+    expect(nav.focused?.id).toBe('no');
+    nav.clear();
+    nav.move('down');
+    expect(nav.focused?.id).toBe('c1');
+    put(`<p>${words}</p>${button('yes', 200)}${button('no', 120)}`);
+    const fresh = new SpatialNavigator(document);
+    fresh.move('down');
+    document.getElementById('q')!.remove();
+    fresh.move('down');
+    expect(fresh.focused?.id).toBe('c1');
   });
 });

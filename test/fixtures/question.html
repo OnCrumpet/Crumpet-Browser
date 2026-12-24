@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a question across the bottom of the window</title>
+<!-- A made-up page for testing. It imitates no real service. A bar at the top, cards going on below the window, a
+     tab pinned to the window's edge, and a question laid over the lower half of the window that says nowhere in its
+     markup what it is. With ?player there is a low bar like a music player's there instead, which is no question. -->
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 20px system-ui, sans-serif; }
+  header { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: 60px; background: #222; }
+  header a, main a { color: #9cf; }
+  main { padding: 90px 40px; }
+  main a { display: inline-block; width: 26vw; height: 24vh; margin: 0 12px 24px 0; background: #246; }
+  #tab { position: fixed; z-index: 1; right: 0; bottom: 60px; width: 40px; height: 160px; background: #eee; color: #111; }
+  #question { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 46vh; background: #fff; color: #111; }
+  #question p { margin: 40px; width: 50vw; }
+  #question button { position: absolute; right: 90px; width: 160px; height: 56px; }
+  #agree { top: 40px; } #decline { top: 120px; }
+  #bar { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 9vh; background: #333; }
+</style>
+</head>
+<body>
+<header><a href="#top" id="top">Start</a></header>
+<main></main>
+<a href="#tab" id="tab">M</a>
+<script>
+  document.querySelector('main').innerHTML = Array.from({ length: 24 }, (_, i) => `<a href="#c${i}" id="c${i}">Karte ${i}</a>`).join('');
+  const below = document.createElement('div');
+  if (location.search === '?player') {
+    below.innerHTML = '<div id="bar"><span>Ein Lied mit einem langen Namen, von einer erfundenen Gruppe</span><button id="play">P</button></div>';
+  } else {
+    below.innerHTML = '<div id="question"><p>Diese erfundene Seite fragt, ob sie sich etwas merken darf. Beide Antworten sind in Ordnung.</p><button id="agree">Ja</button><button id="decline">Nein</button></div>';
+    for (const b of below.querySelectorAll('button')) b.addEventListener('click', () => { document.title = b.id; below.remove(); });
+  }
+  document.body.append(below);
+</script>
+</body>
+</html>
