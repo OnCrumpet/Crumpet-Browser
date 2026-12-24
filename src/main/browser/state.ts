@@ -6,7 +6,7 @@
 import { type WebContents } from 'electron';
 import { type HandBack } from '../handback';
 import { rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { siteKey } from '../../shared/address';
 import { type Panel } from '../../shared/chrome';
 import { type PickedStep } from '../../shared/editor';
@@ -137,7 +137,11 @@ export function createState(
     return choice.kind === 'use' ? choice : choice.kind === 'ask' ? choice.fallback : null;
   };
 
-  const downloadsDir = (): string => core.deps.downloadsFlag ?? core.config.downloads ?? core.deps.downloads;
+  // (A path of another system's, from a config.json carried over, is no folder here.)
+  const downloadsDir = (): string => {
+    const chosen = core.config.downloads;
+    return core.deps.downloadsFlag ?? (chosen !== undefined && isAbsolute(chosen) ? chosen : core.deps.downloads);
+  };
   /** History: the pages opened, newest first (shared/history.ts). */
   const historyFile = join(core.dataDir, 'history.json');
   core.visits = parseHistory(readJson(historyFile, core.complain('history.json')));

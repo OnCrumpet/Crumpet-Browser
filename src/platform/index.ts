@@ -12,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { access } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, win32 } from 'node:path';
 import { PRODUCT } from '../shared/product';
@@ -59,6 +60,33 @@ export function removableFolders(): string[] {
     }
   }
   return out;
+}
+
+/**
+ * Windows' drives ("C:\", "D:\"), for choosing a folder: each is a tree of
+ * its own, and going up from a folder never leads to another. Nothing
+ * elsewhere. A network drive that is away can take long to say so; one that
+ * has not answered in a moment is left out. [The question itself was not
+ * tried on Windows.]
+ */
+export async function driveRoots(
+  platform: string = process.platform,
+  there: (path: string) => Promise<unknown> = (path) => access(path),
+  waitMs = 1500,
+): Promise<string[]> {
+  if (platform !== 'win32') return [];
+  const roots = [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`);
+  const found = await Promise.all(
+    roots.map((root) => {
+      const late = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), waitMs).unref());
+      const answer = there(root).then(
+        () => true,
+        () => false,
+      );
+      return Promise.race([answer, late]);
+    }),
+  );
+  return roots.filter((_, i) => found[i]);
 }
 
 /**

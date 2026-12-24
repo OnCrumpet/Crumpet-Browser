@@ -173,6 +173,20 @@ export function normaliseKey(spec: string): string | null {
   return null; // only Ctrl is supported as a modifier
 }
 
+/**
+ * True for the full path of a folder as a system writes it: "/home/x/Films",
+ * "D:\Films" or "D:/Films", "\\server\films". Which system this is,
+ * is the shell's to know.
+ */
+export function isFullPath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    path.length <= 1000 &&
+    !path.includes('\u0000') &&
+    /^(\/|[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/])/.test(path)
+  );
+}
+
 /** Validates untrusted config data. Returns what could be used and a note for each thing that could not. */
 export function parseConfig(raw: unknown): { config: UserConfig; problems: string[] } {
   const config: UserConfig = { keys: {} };
@@ -253,13 +267,7 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
     else problems.push('"siteIcons" must be true or false');
   }
   if (r['downloads'] !== undefined) {
-    if (
-      typeof r['downloads'] === 'string' &&
-      r['downloads'].startsWith('/') &&
-      r['downloads'].length <= 1000 &&
-      !r['downloads'].includes('\u0000')
-    )
-      config.downloads = r['downloads'];
+    if (isFullPath(r['downloads'])) config.downloads = r['downloads'];
     else problems.push('"downloads" must be the full path of a folder');
   }
   if (r['language'] !== undefined) {

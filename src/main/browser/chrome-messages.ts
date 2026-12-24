@@ -219,6 +219,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         break;
       case 'folder':
         if (core.panel !== 'settings') break;
+        if (core.pickAt === null && msg.path !== null) core.lookForDrives();
         if (msg.path === null) core.pickAt = null;
         else if (core.isFolder(msg.path)) core.pickAt = msg.path;
         // The chooser opens on the folder in use; when that is not there yet, on the home folder.
