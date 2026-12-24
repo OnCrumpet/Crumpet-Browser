@@ -44,10 +44,12 @@ const CSS = `
 .mark.row { border-color: #5dade2; }
 .mark.player { border-color: #f4d03f; }
 .toast {
-  position: fixed; left: 50%; bottom: 7vmin; transform: translate(-50%, 1.2vmin);
-  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 3vmin/1.3 system-ui, sans-serif;
-  padding: 1.8vmin 3.2vmin; border-radius: 10vmin; max-width: 80vw; text-align: center; opacity: 0;
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
+  /* Crumpet Browser's own screens say how big theirs are: beside a website their view is only a strip of the screen. */
+  --unit: var(--longboard-unit, 1vmin);
+  position: fixed; left: 50%; bottom: calc(7 * var(--unit)); transform: translate(-50%, calc(1.2 * var(--unit)));
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 calc(3 * var(--unit))/1.3 system-ui, sans-serif;
+  padding: calc(1.8 * var(--unit)) calc(3.2 * var(--unit)); border-radius: calc(10 * var(--unit)); max-width: 80vw; text-align: center; opacity: 0;
+  box-shadow: 0 0 0 calc(.2 * var(--unit)) #2b3441, 0 var(--unit) calc(4 * var(--unit)) rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .seek {
@@ -185,6 +187,7 @@ export class Overlay {
     doc.documentElement.append(host);
     this.host = host;
     this.root = root;
+    this.stayInPage();
     // Anything that scrolls may be carrying the target (a row, a list); the
     // page's own scrolling needs nothing, since the ring scrolls with it.
     doc.addEventListener(
@@ -220,9 +223,42 @@ export class Overlay {
         new MutationObserver((records) => {
           if (records.some((r) => r.target instanceof HTMLDialogElement && r.target.open && r.target.matches(':modal')))
             lift();
-        }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
+        }).observe(doc, { subtree: true, attributes: true, attributeFilter: ['open'] });
       }
     }
+  }
+
+  /**
+   * A page may throw its whole tree away and draw it again, and what the
+   * layer draws goes with it, unseen: the arrows still moved a highlight
+   * nobody could see. (React 18, given the whole document, does so when it
+   * finds an element it did not make: this one. 2026-12-24.) So when the
+   * layer's element has left the page it is put back, on the root there is now.
+   */
+  private stayInPage(): void {
+    if (typeof MutationObserver !== 'function') return;
+    const view = this.doc.defaultView;
+    let waiting = false;
+    let last = -Infinity;
+    const back = (): void => {
+      waiting = false;
+      const root = this.doc.documentElement;
+      if (!root || this.host.isConnected) return;
+      last = view?.performance.now() ?? 0;
+      root.append(this.host);
+      if (this.host.hasAttribute('popover')) this.raise();
+      this.wake();
+    };
+    const look = (): void => {
+      if (this.doc.documentElement) watcher.observe(this.doc.documentElement, { childList: true });
+      if (this.host.isConnected || waiting || !view) return;
+      waiting = true;
+      // Once a second at most: a page that means to have nothing there would otherwise be fought without end.
+      view.setTimeout(back, Math.max(0, last + 1000 - view.performance.now()));
+    };
+    const watcher = new MutationObserver(look);
+    watcher.observe(this.doc, { childList: true });
+    look();
   }
 
   /** Puts the overlay back in front of whatever else is in the browser's top layer. */
