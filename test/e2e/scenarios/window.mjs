@@ -1,4 +1,5 @@
 // The window as a whole: starting up, pages standing still, saved pages, icons, reader view, the parental lock.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
@@ -6,6 +7,34 @@ import { scenario, site, siteMenu, asks, port } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  if (process.platform === 'linux') {
+    await scenario('every process ended at once, as a service manager does', {}, async (app) => {
+      await app.chrome();
+      const { pid } = app.child;
+      const left = new Promise((done) => app.child.on('exit', (code, signal) => done(signal ?? code)));
+      const pids = [pid];
+      for (let i = 0; i < pids.length; i++) {
+        try {
+          pids.push(
+            ...execFileSync('pgrep', ['-P', String(pids[i])], { encoding: 'utf8' })
+              .trim()
+              .split('\n')
+              .map(Number),
+          );
+        } catch {
+          // it started none
+        }
+      }
+      check('there are more processes than the first', pids.length > 2, true);
+      // Held for a moment, so that the others are always gone before it hears of anything. On a
+      // slow machine that happened by itself, and it crashed.
+      process.kill(pid, 'SIGSTOP');
+      for (const each of pids) process.kill(each, 'SIGTERM');
+      await sleep(500);
+      process.kill(pid, 'SIGCONT');
+      check('it closes as it should, and does not crash', await Promise.race([left, sleep(8000)]), 0);
+    });
+  }
   await scenario('the keyboard in the menu beside a website', { url: `${site.origin}/article.html` }, async (app) => {
     const page = await app.page(`${site.origin}/article.html`);
     const chrome = await app.chrome();
