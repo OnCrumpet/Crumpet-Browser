@@ -59,6 +59,18 @@ export function blockReason(
   return null;
 }
 
+/**
+ * Whether the page at `here` may lead to `url`. An extension's own pages are
+ * reached from that extension's pages alone, and by the person (its button,
+ * Settings): the engine keeps websites away from them, and an address the
+ * shell itself loads is not looked at by the engine.
+ */
+export function mayLeadTo(here: string, url: string): boolean {
+  if (!/^chrome-extension:/i.test(url.trim())) return true;
+  const extension = extensionOfPage(url);
+  return extension !== null && extensionOfPage(here) === extension;
+}
+
 const MAX_DESCRIPTION = 80;
 
 /** Host and path only. Queries and fragments can carry tokens, so they are never shown or logged. */
@@ -208,6 +220,19 @@ export function certificatePageUrl(description: string): string {
       label: 'What the browser reported',
       value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || 'no details',
     },
+  );
+}
+
+/** Chromium's code for a page the browser itself refused: the engine's own rules, or an extension's. */
+const ERR_BLOCKED_BY_CLIENT = -20;
+export const isRefusedHere = (code: number): boolean => code === ERR_BLOCKED_BY_CLIENT;
+/** The page shown then. Not tried again: the answer would be the same, and the shell must not get round it. */
+export function refusedPageUrl(url: string): string {
+  return noticePage(
+    'page blocked',
+    'This page was blocked',
+    ['The browser, or an extension added to it, does not let this page open from where it was asked for.'],
+    { label: 'Blocked address', value: describeBlockedUrl(url) },
   );
 }
 

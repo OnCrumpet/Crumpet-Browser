@@ -737,6 +737,21 @@ process.stdin.once('data', (d) => {
         ],
         ['refused', 'answered 200', 'answered 404', 'answered 404'],
       );
+      // Its own pages are for it and for the person, however a website tries to get there.
+      const settingsPage = `chrome-extension://${fixtureExtensionId}/options.html?from=a-website`;
+      await page.evaluate(`void window.open(${JSON.stringify(settingsPage)})`);
+      await sleep(800);
+      await page.evaluate(`void (location.href = ${JSON.stringify(settingsPage)})`);
+      // Longer than a page that could not be reached is left before it is tried again.
+      await sleep(7000);
+      check(
+        'a website cannot open a page of an extension',
+        [
+          await app.view((u) => u.includes('from=a-website') && u.startsWith('chrome-extension:'), 1).then(Boolean),
+          await page.evaluate('location.pathname'),
+        ],
+        [false, '/home.html'],
+      );
       // Its toolbar button is a row of the menu; its panel opens beside the page, which stays the tab in front.
       await page.press('ContextMenu', 500);
       await reach('menu-extension-0');

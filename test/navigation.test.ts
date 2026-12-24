@@ -1,3 +1,4 @@
+import { mayLeadTo } from '../src/main/navigation';
 import { describe, expect, it } from 'vitest';
 import {
   blockReason,
@@ -186,5 +187,20 @@ describe('starting page', () => {
     const page = decodeURIComponent(startingPageUrl());
     expect(page).toContain('Starting');
     expect(page).toContain('first run');
+  });
+});
+
+describe('where a page may lead', () => {
+  const id = 'abcdefghijklmnopabcdefghijklmnop';
+  const other = 'ponmlkjihgfedcbaponmlkjihgfedcba';
+  it('is to an extension’s page only from that extension’s own', () => {
+    expect(mayLeadTo(`chrome-extension://${id}/a.html`, `chrome-extension://${id}/b.html?x`)).toBe(true);
+    for (const here of ['https://news.example/', `chrome-extension://${other}/a.html`, 'data:text/html,x', ''])
+      expect(mayLeadTo(here, `chrome-extension://${id}/b.html`), here).toBe(false);
+    expect(mayLeadTo('https://news.example/', `Chrome-Extension://${id}/b.html`)).toBe(false);
+  });
+  it('is anywhere else as before', () => {
+    expect(mayLeadTo('https://news.example/', 'https://shop.example/')).toBe(true);
+    expect(mayLeadTo(`chrome-extension://${id}/a.html`, 'https://shop.example/')).toBe(true);
   });
 });

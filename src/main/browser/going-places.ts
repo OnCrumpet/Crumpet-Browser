@@ -15,8 +15,11 @@ import {
   describeBlockedUrl,
   isCertificateError,
   isLoadFailure,
+  isRefusedHere,
+  mayLeadTo,
   noticePageUrl,
   offlinePageUrl,
+  refusedPageUrl,
   retriesFor,
   retryDelaySeconds,
 } from '../navigation';
@@ -522,6 +525,10 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         void core.page.loadURL(certificatePageUrl(description)).catch(() => undefined);
         return;
       }
+      if (isRefusedHere(code)) {
+        void core.page.loadURL(refusedPageUrl(url)).catch(() => undefined);
+        return;
+      }
       retryAttempt += 1;
       const more = retryAttempt <= retriesFor(code);
       const wait = retryDelaySeconds(retryAttempt);
@@ -601,7 +608,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const NOTICE_GAP_MS = 5000;
   /** Returns true when `url` may load. A refusal is always logged and shown, never silent. */
   const allowed = (url: string): boolean => {
-    const reason = blockReason(url, core.navRules());
+    const reason = mayLeadTo(core.page.getURL(), url) ? blockReason(url, core.navRules()) : 'not-web';
     if (!reason) return true;
     // A page can send its visitor on before it has finished arriving, and
     // after a refusal there the engine never says the page is ready. The
