@@ -414,6 +414,22 @@ export default async function run() {
         ],
         [[[null, null]], [0, 0]],
       );
+      // The library's own way in takes the id of whoever it is said to be for.
+      check(
+        'nor can it ask or listen in the name of another',
+        await ask(
+          panel,
+          `const heard = [];
+           const as = (id, name, ...args) => electron.invokeExtension(id, name, {}, ...args).then((v) => (v === undefined ? 'refused' : 'answered'));
+           electron.addExtensionListener(${JSON.stringify(oneSite.id)}, 'tabs.onUpdated', () => heard.push('other'));
+           const [tab] = await chrome.tabs.query({ active: true });
+           await chrome.tabs.update(tab.id, { muted: true });
+           await chrome.tabs.update(tab.id, { muted: false });
+           await new Promise((done) => setTimeout(done, 300));
+           return [await as(chrome.runtime.id, 'permissions.getAll'), await as(${JSON.stringify(oneSite.id)}, 'permissions.getAll'), await as(${JSON.stringify(oneSite.id)}, 'commands.getAll'), heard];`,
+        ),
+        ['answered', 'refused', 'refused', []],
+      );
       check('nor can it style the page', (await paint(panel)) === PAINTED, false);
       await shut(panel);
 

@@ -150,6 +150,12 @@ An extension that asked for every site, as most that block or restyle do,
 loses nothing. One that worked on sites it had not asked for stops doing so.
 Nobody is asked anything anew, and nothing kept on disk changes.
 
+**Who is speaking.** Every interface, and every request to hear of something,
+is now answered only when it comes from a page, frame or worker of the
+extension it names; it was so for cookies, tabs, windows and navigation
+since 2026-12-01, and for asking, not for listening. If a later version of
+the library keeps these elsewhere, no extension is loaded, as with the guard.
+
 The matching is `shared/extension-sites.ts`, with unit tests; the end-to-end
 scenario "an extension is kept to the sites it asked for" runs three made-up
 extensions on two made-up sites.

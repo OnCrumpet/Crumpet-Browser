@@ -195,6 +195,11 @@ export class Extensions {
       const where = event.type === 'frame' ? (event.sender?.getURL?.() ?? '') : (event.sender?.scope ?? '');
       return where.startsWith(`chrome-extension://${id}/`);
     };
+    if (!this.guardSpeakers(router as Record<string, unknown>)) {
+      this.hooks.note('extensions: who is speaking could not be checked, so extensions are not loaded');
+      this.unguarded = true;
+      return;
+    }
     const allowedUrl = (event: ExtEvent, url: unknown): boolean =>
       typeof url !== 'string' ||
       url === '' ||
@@ -326,6 +331,55 @@ export class Extensions {
         else send(id, name, ...noticeWithoutPages(name, args, this.seenBy(id, manifest)));
       }
     };
+  }
+  /**
+   * Every interface, and every notice asked for, is for the extension that
+   * is really speaking: the library goes by the id it is sent. What comes
+   * from anywhere but that extension's own page, frame or worker is not
+   * answered. False when the library keeps these elsewhere.
+   */
+  private guardSpeakers(router: Record<string, unknown>): boolean {
+    type Heard = {
+      type: string;
+      sender?: Electron.WebContents;
+      senderFrame?: Electron.WebFrameMain | null;
+      serviceWorker?: { scope?: string };
+    };
+    type Call = (event: Heard, id: string | undefined, name: string, ...args: unknown[]) => unknown;
+    const delegate = router['delegate'] as Record<string, unknown> | undefined;
+    const message = router['onExtensionMessage'];
+    const add = router['addListener'];
+    const drop = router['removeListener'];
+    const fromWorker = ['onAddListener', 'onRemoveListener'].map((key) => [key, delegate?.[key]] as const);
+    if (!delegate || ![message, add, drop, ...fromWorker.map(([, f]) => f)].every((f) => typeof f === 'function'))
+      return false;
+    const speaks = (id: string, where: string | undefined): boolean =>
+      isExtensionId(id) && !!where?.startsWith(`chrome-extension://${id}/`);
+    router['onExtensionMessage'] = (...call: Parameters<Call>): unknown => {
+      const [event, id, name] = call;
+      // Without an id nobody is spoken for: the few interfaces that take none are the library's own.
+      if (id && !speaks(id, event.type === 'frame' ? event.senderFrame?.url : event.serviceWorker?.scope))
+        return Promise.reject(new Error(`${name} was asked for by another than the extension it names`));
+      return (message as Call).apply(router, call);
+    };
+    // A page's listener is told apart by the page, a worker's only where it arrives. Refused without an
+    // error: nothing waits for an answer here, and one thrown would stop the browser with a message.
+    type Listener = { type: string; host?: Electron.WebContents };
+    for (const [key, original] of [
+      ['addListener', add],
+      ['removeListener', drop],
+    ] as const)
+      router[key] = (listener: Listener, id: string, name: string) => {
+        if (listener.type === 'frame' && !speaks(id, listener.host?.getURL())) return;
+        (original as (l: Listener, id: string, name: string) => void).call(router, listener, id, name);
+      };
+    for (const [key, original] of fromWorker)
+      delegate[key] = (...call: Parameters<Call>) => {
+        const [event, id = ''] = call;
+        if (event.type !== 'frame' && !speaks(id, event.serviceWorker?.scope)) return;
+        (original as Call)(...call);
+      };
+    return true;
   }
   /** Which tabs an extension may be told the pages of. */
   private seenBy(id: string, manifest: unknown): (tab: unknown) => boolean {
