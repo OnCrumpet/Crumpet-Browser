@@ -178,6 +178,13 @@ class MainActivity : Activity() {
         params.gravity = Gravity.END
         screensView.layoutParams = params
         screensView.translationX = if (what == "page") width.toFloat() * 2 else 0f
+        // Out of a screen reader's way when out of sight. [Not tried with TalkBack.]
+        fun reach(view: View, covered: Boolean) {
+            view.importantForAccessibility =
+                if (covered) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        reach(pageView, Covered.page(what, upright))
+        reach(screensView, Covered.screens(what))
         if (what == "page") pageView.requestFocus() else screensView.requestFocus()
         menuButton?.visibility = if (what == "page") View.VISIBLE else View.GONE
         page.setFocused(what == "page")
