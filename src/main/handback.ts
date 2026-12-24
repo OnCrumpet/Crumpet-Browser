@@ -19,6 +19,7 @@
 // which that program swaps for a key to the account: a way to act as the
 // account there, and the question says so in those words.
 
+import { createHash, randomBytes } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { msg } from '../shared/i18n';
 
@@ -27,6 +28,7 @@ export const HAND_BACKS = {
   'steam-library': { kind: 'list', site: 'Steam', wants: msg('the list of games and tools you own on Steam') },
   'gog-sign-in': { kind: 'signIn', site: 'GOG', wants: msg('to be signed in to your GOG account') },
   'epic-sign-in': { kind: 'signIn', site: 'Epic Games', wants: msg('to be signed in to your Epic Games account') },
+  'amazon-sign-in': { kind: 'signIn', site: 'Amazon', wants: msg('to be signed in to your Amazon account') },
 } as const;
 export type HandBackName = keyof typeof HAND_BACKS;
 
@@ -39,6 +41,19 @@ export interface Addresses {
   done?: string;
   /** Where at that address the code is: in the address itself, or in the answer the address gives. */
   codeIn?: 'address' | 'answer';
+  /** What the code is called in the address, where that is not `code`. */
+  codeName?: string;
+}
+
+/**
+ * What is made up here for one sign-in at a site that wants proof afterwards that
+ * the program with the code is the one that asked (Amazon): the number this
+ * device goes by there, and a secret of which the sign-in page is told only the
+ * SHA-256. The code is worth nothing without them, so they go with it.
+ */
+export interface MadeUp {
+  serial: string;
+  verifier: string;
 }
 
 export interface HandBack {
@@ -47,6 +62,8 @@ export interface HandBack {
   to: string;
   /** The site's addresses: Steam's own, except in a scripted run pointed at a stand-in on this machine. */
   at: Addresses;
+  /** What was made up for this one sign-in, where the site wants that. */
+  made?: MadeUp;
   /** True when this copy of Crumpet Browser was started for this request and nothing else. */
   alone?: boolean;
   /** When the request was taken up, on this machine's clock. */
@@ -163,11 +180,53 @@ export const EPIC: Addresses = {
   codeIn: 'answer',
 };
 
+/**
+ * Amazon's own addresses for signing its Amazon Games app in, as Nile and Heroic
+ * open them: the sign-in page (`amazonSignIn` below), which afterwards goes on to
+ * Amazon's front page with a one-time code in the address. The number after `#`
+ * is the kind of device that app is. [From Nile 1.2.0's source; the same as
+ * Crumpet Market's own sign-in window. Not tried with a real account, here or there.]
+ */
+export const AMAZON: Addresses = {
+  signIn: 'https://www.amazon.com/ap/signin',
+  home: 'https://www.amazon.com/',
+  owned: '',
+  done: 'https://www.amazon.com/',
+  codeName: 'openid.oa2.authorization_code',
+};
+
+/** The address of Amazon's sign-in page for one sign-in: it is told the secret's SHA-256, never the secret. */
+export function amazonSignIn(made: MadeUp): string {
+  const openid = 'http://specs.openid.net/auth/2.0';
+  const url = new URL(AMAZON.signIn);
+  for (const [name, value] of Object.entries({
+    'openid.ns': openid,
+    'openid.claimed_id': `${openid}/identifier_select`,
+    'openid.identity': `${openid}/identifier_select`,
+    'openid.mode': 'checkid_setup',
+    'openid.oa2.scope': 'device_auth_access',
+    'openid.ns.oa2': 'http://www.amazon.com/ap/ext/oauth/2',
+    'openid.oa2.response_type': 'code',
+    'openid.oa2.code_challenge_method': 'S256',
+    'openid.oa2.client_id': `device:${Buffer.from(`${made.serial}#A2UMVHOX7UP4V7`).toString('hex')}`,
+    language: 'en_US',
+    marketPlaceId: 'ATVPDKIKX0DER',
+    'openid.return_to': 'https://www.amazon.com',
+    'openid.pape.max_auth_age': '0',
+    'openid.assoc_handle': 'amzn_sonic_games_launcher',
+    pageId: 'amzn_sonic_games_launcher',
+    'openid.oa2.code_challenge': createHash('sha256').update(made.verifier).digest('base64url'),
+  }))
+    url.searchParams.set(name, value);
+  return url.href;
+}
+
 /** Each request's own addresses. */
 const ADDRESSES: Record<HandBackName, Addresses> = {
   'steam-library': STEAM,
   'gog-sign-in': GOG,
   'epic-sign-in': EPIC,
+  'amazon-sign-in': AMAZON,
 };
 
 /**
@@ -200,8 +259,12 @@ export function handBackFrom(args: readonly string[], automation = false): HandB
     ? standInAt(args.find((a) => a.startsWith('--hand-back-site='))?.slice('--hand-back-site='.length))
     : null;
   const own = ADDRESSES[what as HandBackName];
-  const at = standIn && own.codeIn ? { ...standIn, codeIn: own.codeIn } : (standIn ?? own);
-  return { what: what as HandBackName, to, at };
+  const at = standIn
+    ? { ...standIn, ...(own.codeIn && { codeIn: own.codeIn }), ...(own.codeName && { codeName: own.codeName }) }
+    : own;
+  if (what !== 'amazon-sign-in') return { what: what as HandBackName, to, at };
+  const made = { serial: randomBytes(16).toString('hex').toUpperCase(), verifier: randomBytes(32).toString('hex') };
+  return { what, to, at: standIn ? at : { ...at, signIn: amazonSignIn(made) }, made };
 }
 
 /** Whether this address is one of Steam's store pages past its sign-in page: the moment to look at who is signed in. */
@@ -280,7 +343,7 @@ export function steamAnswer(steamid: string, userdata: unknown): string | null {
  */
 export function signInCode(url: string, at: Addresses): string | null {
   if (at.codeIn === 'answer' || !atDone(url, at)) return null;
-  const code = new URL(url).searchParams.get('code') ?? '';
+  const code = new URL(url).searchParams.get(at.codeName ?? 'code') ?? '';
   return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
 }
 
@@ -313,9 +376,9 @@ export function signInCodeInAnswer(body: string): { code: string } | 'nobody' | 
   }
 }
 
-/** The line written for a yes to a sign-in: the code, and nothing else. */
-export function signInAnswer(code: string): string | null {
-  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? JSON.stringify({ code }) : null;
+/** The line written for a yes to a sign-in: the code, with what was made up for it if anything was, and nothing else. */
+export function signInAnswer(code: string, made?: MadeUp): string | null {
+  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? JSON.stringify({ code, ...made }) : null;
 }
 
 /** The line written for a no. */

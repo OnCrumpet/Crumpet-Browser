@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AMAZON,
+  amazonSignIn,
   afterAnswer,
   askedMark,
   DECLINED,
@@ -158,6 +160,29 @@ describe('a sign-in asked for by another program', () => {
     expect(signInCodeInAnswer('{"redirectUrl":"x","authorizationCode":null,"sid":null}')).toBe('nobody');
     for (const odd of ['<html>', 'null', '{}', '{"authorizationCode":"short"}', `{"authorizationCode":"${code}!"}`])
       expect(signInCodeInAnswer(odd)).toBe('unreadable');
+  });
+
+  it('makes up for Amazon what proves later who asked, anew each time', () => {
+    const args = ['--hand-back=amazon-sign-in', '--hand-back-to=/home/me/.cache/x/amazon.json'];
+    const ask = handBackFrom(args);
+    const made = ask?.made ?? { serial: '', verifier: '' };
+    expect(made.serial).toMatch(/^[0-9A-F]{32}$/);
+    expect(made.verifier).toMatch(/^[0-9a-f]{64}$/);
+    expect(handBackFrom(args)?.made).not.toEqual(made);
+    expect(ask?.at.signIn).toBe(amazonSignIn(made));
+    expect(ask?.at.signIn).not.toContain(made.verifier);
+    // The secret and its proof are RFC 7636's own example.
+    const url = new URL(amazonSignIn({ serial: '0A', verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' }));
+    expect(url.searchParams.get('openid.oa2.code_challenge')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect(url.searchParams.get('openid.oa2.client_id')).toBe('device:3041234132554d56484f58375550345637');
+    expect(
+      signInCode('https://www.amazon.com/?openid.mode=id_res&openid.oa2.authorization_code=ANabcdefgh', AMAZON),
+    ).toBe('ANabcdefgh');
+    expect(signInCode('https://www.amazon.com/', AMAZON)).toBeNull();
+    expect(signInCode('https://www.amazon.com/?code=ANabcdefgh', AMAZON)).toBeNull();
+    expect(signInCode('https://www.amazon.de/?openid.oa2.authorization_code=ANabcdefgh', AMAZON)).toBeNull();
+    expect(signInCode(url.href, AMAZON)).toBeNull();
+    expect(JSON.parse(signInAnswer('ANabcdefgh', made) ?? '')).toEqual({ code: 'ANabcdefgh', ...made });
   });
 
   it('keeps where the code is on a stand-in in a scripted run', () => {

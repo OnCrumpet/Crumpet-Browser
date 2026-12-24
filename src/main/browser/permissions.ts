@@ -103,7 +103,7 @@ export function createPermissions(core: Core): PermissionsPart {
       // A sign-in: the one-time code the site gave, and nothing else. It was held
       // in memory since the site handed it over, and is written only now.
       if (HAND_BACKS[asked.ask.what].kind === 'signIn') {
-        const line = asked.code ? signInAnswer(asked.code) : null;
+        const line = asked.code ? signInAnswer(asked.code, asked.ask.made) : null;
         core.writeHandBack(asked.ask, line ?? DECLINED);
         core.notify(
           line
