@@ -935,6 +935,20 @@ export class SpatialNavigator {
   /** The answer the highlight went out of such a question from, to what, and the key that leads back. */
   private wentOut: { from: Element; to: Element; back: Direction } | null = null;
 
+  /** Moves a pane that scrolls by itself on, and the highlight to what came into view. */
+  private scrollPane(pane: Element, from: Element, dir: 'up' | 'down'): boolean {
+    const view = this.doc.defaultView!;
+    pane.scrollBy({ top: (dir === 'down' ? 0.8 : -0.8) * pane.clientHeight, behavior: 'instant' });
+    measured?.clear();
+    const inside = this.candidates(true).filter(
+      (el) => el !== from && deepContains(pane, el) && shownIn(el, pane, view) >= 0.99,
+    );
+    const j = pickNext(toRect(from), inside.map(toRect), dir);
+    if (j !== -1) return this.focus(inside[j] ?? null, { scroll: false });
+    if (shownIn(from, pane, view) < 0.5) this.focusOnScreen(dir, pane);
+    return true;
+  }
+
   /** Whether the highlight is in a question across the bottom of the window. */
   asking(): boolean {
     return this.asked !== null;
@@ -1109,19 +1123,20 @@ export class SpatialNavigator {
         )
       : [];
     const more = pickNext(toRect(from), answers.map(toRect), dir) !== -1;
+    // The words it is written in, where they scroll by themselves.
+    const pane = within && dir === 'down' ? paneWithMore(from, this.doc, view, dir) : null;
     if (more) others = answers;
+    else if (pane && deepContains(question!, pane)) return this.scrollPane(pane, from, 'down');
     // Down out of it, unanswered, is on to the page: to where the highlight
     // was before, or to the page's beginning, not to what lies below the
     // window, past everything the person has not seen yet. Once: someone who
     // comes to it again has been there. (Not out of one that covers the
-    // middle of the window, above which next to nothing shows, nor while the
-    // words it is written in have more to show.)
+    // middle of the window, above which next to nothing shows.)
     else if (
       within &&
       dir === 'down' &&
       !this.leftOnce.has(question) &&
-      question.getBoundingClientRect().top > view.innerHeight / 2 &&
-      !paneWithMore(from, this.doc, view, dir)
+      question.getBoundingClientRect().top > view.innerHeight / 2
     ) {
       this.leftOnce.add(question);
       const back = this.asked?.from;
@@ -1397,15 +1412,7 @@ export class SpatialNavigator {
         }
       }
       if (pane && !deepContains(pane, target) && !firstTime) {
-        pane.scrollBy({ top: (dir === 'down' ? 0.8 : -0.8) * pane.clientHeight, behavior: 'instant' });
-        measured?.clear();
-        const inside = this.candidates(true).filter(
-          (el) => el !== from && deepContains(pane, el) && shownIn(el, pane, view) >= 0.99,
-        );
-        const j = pickNext(toRect(from), inside.map(toRect), dir);
-        if (j !== -1) return this.focus(inside[j] ?? null, { scroll: false });
-        if (shownIn(from, pane, view) < 0.5) this.focusOnScreen(dir, pane);
-        return true;
+        return this.scrollPane(pane, from, dir);
       }
     }
     // A held key stops at the last row and does not run on into the page's

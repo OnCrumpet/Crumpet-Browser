@@ -2073,11 +2073,30 @@ describe('a question across the bottom of the window', () => {
       clientHeight: { value: 250 },
       scrollBy: { value: scrolled },
     });
-    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    document.body.insertAdjacentHTML('beforeend', card('edge', 0, h() - 40));
     const nav = new SpatialNavigator(document);
     nav.focus(document.getElementById('policy'));
     nav.move('down');
     expect(at(nav)).toBe('policy');
     expect(scrolled).toHaveBeenCalled();
+  });
+
+  it('leads down to the beginning also where the page scrolls in a box of its own', () => {
+    put(both());
+    const app = document.createElement('div');
+    app.style.overflowY = 'auto';
+    app.append(...document.body.childNodes);
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    Object.defineProperties(app, {
+      scrollHeight: { value: 4000 },
+      clientHeight: { value: h() },
+      scrollBy: { value: vi.fn() },
+    });
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'c1']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
   });
 });
