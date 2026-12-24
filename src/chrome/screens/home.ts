@@ -105,7 +105,8 @@ function tile(
   said = mark,
 ): HTMLButtonElement {
   const t = button(id, '', onPress);
-  t.className = 'tile';
+  // About what two lines hold.
+  t.className = name.length > 28 ? 'tile long' : 'tile';
   t.append(
     badge(pic, name),
     el('span', { cls: 'site', text: name }),

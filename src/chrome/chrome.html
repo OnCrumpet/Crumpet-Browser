@@ -116,6 +116,9 @@
   .tile .mono { width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); border-radius: calc(1.8 * var(--u)); margin-bottom: auto; font-size: calc(4.2 * var(--u)); line-height: calc(7.6 * var(--u)); }
   .tile .site { font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .tile .sub { font: var(--t-small); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: calc(3.1 * var(--u)); }
+  /* A long name is cut after two lines. With the highlight on it, the icon makes room for four: two saved pages may differ only at the end of their names. */
+  .tile.long[data-longboard-focus] .mono { width: calc(3.1 * var(--u)); height: calc(3.1 * var(--u)); border-radius: calc(0.7 * var(--u)); padding: 0; font-size: calc(1.9 * var(--u)); line-height: calc(3.1 * var(--u)); }
+  .tile.long[data-longboard-focus] .site { font-size: calc(2.3 * var(--u)); -webkit-line-clamp: 4; }
   .tile { position: relative; }
   /* Never over the icon: the width left beside it (padding calc(2 * var(--u)) each side, the icon calc(7.6 * var(--u)), a calc(2 * var(--u)) gap). */
   .tile .mark { position: absolute; top: calc(2 * var(--u)); right: calc(2 * var(--u)); padding: calc(0.4 * var(--u)) calc(1.1 * var(--u)); border-radius: calc(10 * var(--u)); background: rgba(95, 208, 216, .16); color: var(--accent); font: var(--t-label); max-width: calc(100% - calc(13.6 * var(--u))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
