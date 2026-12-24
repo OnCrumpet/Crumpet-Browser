@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
 - [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
@@ -122,6 +123,26 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: the navigator reads less of the page, and how late that may make it
+
+**Measured** on one machine that was busy with other work, a made-up page of
+3,000 cards, main thread of the page, before and after this change: at rest 0.84
+and 0.89 % busy before, 0.49 % after (twice each). A press of Down took 122 to
+165 ms of work before (five runs of 40 presses) and 84 to 167 ms after (five runs):
+less on the whole, with one run that was not, so no figure is claimed for it.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+| Question | Choice | Why |
+|---|---|---|
+| A control's box, asked for by five or six rules while the targets are listed | Read once for each listing | Listing moves nothing. Outside a listing it is read afresh |
+| Which controls lie on which (the backdrop rule) | Found by the order of their tops, not by asking about every pair | The same answer, checked against every pair on made-up pages |
+| What is round a control off the screen (a list of its own, something fixed) | Remembered for one listing, unless the walk outwards was given up at its limit | The same answer for each, whichever is asked first |
+| Shadow roots of the page | Between whole looks, only what the page has added is gone through | A page that stands still is asked about several times a second (is there a video?) |
+| How old a whole look may be | 4 s when looking for a player; 1.5 s, as before, when the targets are listed for a press | Only a plain element given a shadow root some time after it was added is found by a whole look alone. Ten seconds was tried: 0.32 % at rest and not 0.49 %, not worth the wait |
+| A component (a name with a dash) drawn after it was added | Looked at again twice a second | It was up to 1.5 s before |
+| Looking for things that only show the hand cursor | At once when the page was added to or scrolled; otherwise half a second after the last look, never left out | A held key asked for a look ten times a second. What shows by a change of style alone is found half a second after a press, not before it: as before, it can be reached by the press after |
 
 ## 2026-12-24: game controllers are asked about only while the system has one (Linux)
 
