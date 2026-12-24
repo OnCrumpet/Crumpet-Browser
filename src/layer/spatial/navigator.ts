@@ -5,7 +5,7 @@
 import type { Direction } from '../../shared/actions';
 import type { ProfileGroup } from '../../shared/profile';
 import { scrollBy } from '../generic/scroll';
-import { boxOf } from './box';
+import { boxOf, readingOnce, rectOf } from './box';
 import {
   cardAround,
   isLongSlider,
@@ -17,9 +17,9 @@ import {
   zoomTarget,
 } from './controls';
 import { uncovered, underBar } from './covered';
-import { composedParent, deepClosest, deepContains, deepQueryAll } from './deep';
+import { composedParent, deepClosest, deepContains, deepQueryAll, HOSTS_KEPT_MS, pageChanges } from './deep';
 import { MENU_ENTRY, openMenuOf, pinnedNotices } from './dialogs';
-import { aligned, pickInitial, pickNext, type Rect } from './geometry';
+import { aligned, covers, insideOf, pickInitial, pickNext, type Rect } from './geometry';
 import { pageScrolls, paneWithMore, rowOf, scrollWithinList } from './scrolling';
 import {
   acrossTheWindow,
@@ -84,6 +84,9 @@ const MAYBE_CLICKABLE =
 /** How many such elements are looked at in one pass: the look costs a style lookup each. */
 const MAX_STYLE_LOOKS = 2500;
 
+/** The time between two looks on a page that has not changed. */
+export const LOOK_AGAIN_MS = 500;
+
 /** For a `label[for]`: the checkbox or radio it stands for, or null when it labels something else. */
 function labelledToggle(label: Element): HTMLInputElement | null {
   const id = label.getAttribute('for');
@@ -145,14 +148,6 @@ export interface NavigatorOptions {
   growPicturesOnly?: boolean;
 }
 
-/** True when `outer` wholly contains `inner` and is at least four times its area. */
-function covers(outer: Rect, inner: Rect): boolean {
-  if (inner.left < outer.left || inner.right > outer.right || inner.top < outer.top || inner.bottom > outer.bottom)
-    return false;
-  const area = (r: Rect): number => (r.right - r.left) * (r.bottom - r.top);
-  return area(outer) >= 4 * area(inner);
-}
-
 /**
  * A link over this share of the screen, with a control on top of it, is a
  * backdrop. A large card is not: seen on a search engine, a news card a
@@ -207,6 +202,9 @@ export class SpatialNavigator {
   /** Elements already looked at for the hand cursor. */
   private readonly looked = new WeakSet<Element>();
   private handsLooked = false;
+  /** When the last look was made, and what the page's changes counted then. */
+  private lookedAt = 0;
+  private lookedAtChange = -1;
   /** The move being made goes straight to its target (see `move`). */
   private straight = false;
   private lookWaiting = false;
@@ -328,6 +326,10 @@ export class SpatialNavigator {
    * enough to build that held keys queue up.
    */
   candidates(near = false): Element[] {
+    return readingOnce(() => this.list(near));
+  }
+
+  private list(near: boolean): Element[] {
     const view = this.doc.defaultView;
     if (!view) return [];
     const above = -2 * view.innerHeight;
@@ -338,7 +340,8 @@ export class SpatialNavigator {
     const exclude = this.validSelector(this.opts.exclude);
     const seen = new Set<Element>();
     const faded = new Map<Element, boolean>();
-    const found = deepQueryAll(scope ?? this.doc, selector);
+    const around = new Map<Element, 'scrolls' | 'fixed' | 'page'>();
+    const found = deepQueryAll(scope ?? this.doc, selector, HOSTS_KEPT_MS);
     if (this.opts.looksClickable)
       found.push(...this.handCursorTargets(scope ?? this.doc, near ? { above, below } : null));
     for (const el of found) {
@@ -348,21 +351,21 @@ export class SpatialNavigator {
       if (exclude && deepClosest(el, exclude)) continue;
       // A frame too small to hold anything worth pointing at is a tracker or a spacer.
       if (el instanceof HTMLIFrameElement) {
-        const box = el.getBoundingClientRect();
+        const box = rectOf(el);
         if (box.width < 120 || box.height < 60) continue;
       }
       if (near) {
-        const r = el.getBoundingClientRect();
+        const r = rectOf(el);
         if (r.bottom < above || r.top > below) continue;
       }
       if (!this.shows(el, view, faded)) continue;
-      if (outOfReach(el, view)) continue;
+      if (outOfReach(el, view, around)) continue;
       // Too small to aim at or to see a ring on from a couch (a carousel's
       // row of dots, six to nine pixels high on Steamboat's service).
       // A slider is the exception: it is as thin as its track (a player's
       // progress bar is three or four pixels high on a public video site, and
       // it is the control someone watching wants most).
-      const size = el.getBoundingClientRect();
+      const size = rectOf(el);
       if (Math.min(size.width, size.height) < 10 && !isLongSlider(el)) continue;
       seen.add(el);
     }
@@ -382,7 +385,7 @@ export class SpatialNavigator {
       seen.delete(el);
       if (!(el instanceof HTMLInputElement) || (el.type !== 'checkbox' && el.type !== 'radio')) continue;
       for (const label of el.labels ?? []) {
-        const r = label.getBoundingClientRect();
+        const r = rectOf(label);
         const style = view.getComputedStyle(label);
         if (
           r.width >= 4 &&
@@ -427,6 +430,7 @@ export class SpatialNavigator {
     const rects = inner.map(toRect);
     const screen = view.innerWidth * view.innerHeight;
     const pinned = new Map<Element, boolean>();
+    const inside = insideOf(rects);
     const front = inner.filter((el, i) => {
       // A link that runs on from one line of text to the next is never a
       // backdrop: the box round both lines takes in the other links on
@@ -446,10 +450,7 @@ export class SpatialNavigator {
       // inside two of the cards' boxes, and Up from the row below could
       // reach only the third.)
       const lyingOn = (box: Rect): number =>
-        rects.filter(
-          (other, j) =>
-            j !== i && covers(box, other) && isPinned(inner[j]!, view, pinned) === isPinned(el, view, pinned),
-        ).length;
+        inside(box).filter((j) => j !== i && isPinned(inner[j]!, view, pinned) === isPinned(el, view, pinned)).length;
       let onTop = lyingOn(mine);
       if (onTop === 0) return true;
       // Only what lies on the part of it that shows. (Seen on a film
@@ -467,7 +468,7 @@ export class SpatialNavigator {
     const rank = (el: Element): number =>
       (view.getComputedStyle(el).opacity === '0' ? 0 : 2) + (el.matches('a[href]') ? 1 : 0);
     for (const el of front) {
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       const spot = [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v / 6)).join(',');
       const held = bySpot.get(spot);
       // An entry of an open menu lying exactly over the button that opened it is what shows there.
@@ -523,7 +524,7 @@ export class SpatialNavigator {
       }
       if (root !== this.doc && !deepContains(root as Element, el)) continue;
       if (band) {
-        const r = el.getBoundingClientRect();
+        const r = rectOf(el);
         if (r.bottom < band.above || r.top > band.below) continue;
       }
       out.push(el);
@@ -535,6 +536,12 @@ export class SpatialNavigator {
   private lookSoon(): void {
     const view = this.doc.defaultView;
     if (!view || this.lookWaiting) return;
+    // Nothing added and nothing scrolled since the last look: another would
+    // most likely find the same, and a held key asks ten times a second. But
+    // a page can show something by a change of style alone, which is not
+    // counted, so the look is put off and not left out.
+    const still = pageChanges(this.doc) === this.lookedAtChange;
+    const wait = still ? Math.max(0, this.lookedAt + LOOK_AGAIN_MS - view.performance.now()) : 0;
     this.lookWaiting = true;
     const run = (): void => {
       if (!this.lookWaiting) return;
@@ -544,8 +551,11 @@ export class SpatialNavigator {
     // In an idle moment, and in any case soon: the idle call was seen never
     // to come in a frame showing a video full screen (2026-11-22), which
     // left controls made after the first look unseen for good.
-    if (typeof view.requestIdleCallback === 'function') view.requestIdleCallback(run, { timeout: 400 });
-    view.setTimeout(run, typeof view.requestIdleCallback === 'function' ? 450 : 120);
+    const idle = typeof view.requestIdleCallback === 'function';
+    if (!idle) view.setTimeout(run, Math.max(120, wait));
+    else if (wait > 0) view.setTimeout(() => view.requestIdleCallback(run, { timeout: 400 }), wait);
+    else view.requestIdleCallback(run, { timeout: 400 });
+    if (idle) view.setTimeout(run, wait + 450);
   }
 
   /**
@@ -559,6 +569,8 @@ export class SpatialNavigator {
     const view = this.doc.defaultView;
     if (!view || !this.opts.looksClickable) return;
     this.handsLooked = true;
+    this.lookedAt = view.performance.now();
+    this.lookedAtChange = pageChanges(this.doc);
     const known = [FOCUSABLE, ...(this.opts.extraFocusable ?? [])].join(',');
     const above = -2 * view.innerHeight;
     const below = 3 * view.innerHeight;

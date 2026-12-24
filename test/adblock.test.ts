@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import {
   pageOfRequest,
@@ -13,7 +14,7 @@ import {
   parseFilterLists,
   parseVerified,
 } from '../src/shared/adblock';
-import { FilterSet, FilterStore } from '../src/main/adblock';
+import { FilterSet, FilterStore, readAside } from '../src/main/adblock';
 import { parseSites } from '../src/shared/sites';
 
 const verified = ['video.example', 'clips.example.org'];
@@ -167,12 +168,15 @@ describe('the request filter', () => {
 });
 
 describe('the filters on this machine', () => {
+  /** What the thread does, done here. */
+  const asWritten = async (text: string): Promise<Uint8Array> => FilterSet.parse(text).save();
   const make = () => {
     const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
     const notes: string[] = [];
     const asked: string[] = [];
     let clock = 1_000_000;
     const store = new FilterStore({
+      read: asWritten,
       folder,
       lists: ['https://lists.example/one.txt'],
       fetchBytes: async (url) => {
@@ -186,6 +190,7 @@ describe('the filters on this machine', () => {
   };
   const reader = (folder: string, body = '', notes: string[] = []) =>
     new FilterStore({
+      read: asWritten,
       folder,
       lists: ['https://lists.example/one.txt'],
       fetchBytes: async () => Buffer.from(body),
@@ -238,6 +243,71 @@ describe('the filters on this machine', () => {
     expect(ad(failing)).toBe(true);
     expect(notes.at(-1)).toMatch(/lists not updated .*did not send a filter list/);
   });
+  it('reads the lists itself, and says so, when the thread for it fails in any way', async () => {
+    const failures: Record<string, ((text: string) => Promise<Uint8Array>) | undefined> = {
+      // Its file is not beside the program, as here, where nothing has been built into this folder.
+      missing: undefined,
+      'gives nothing usable': async () => new Uint8Array([1, 2, 3]),
+      fails: async () => {
+        throw new Error('no memory for it');
+      },
+    };
+    for (const [how, read] of Object.entries(failures)) {
+      const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
+      const notes: string[] = [];
+      const store = new FilterStore({
+        ...(read ? { read } : {}),
+        folder,
+        lists: ['https://lists.example/one.txt'],
+        fetchBytes: async () => Buffer.from(LIST),
+        now: () => 1,
+        note: (line) => notes.push(line),
+      });
+      expect([how, await store.refresh(), ad(store)]).toEqual([how, true, true]);
+      expect(notes[0]).toMatch(/could not be read on a thread of their own/);
+      const again = reader(folder);
+      again.load();
+      expect([how, ad(again)]).toEqual([how, true]);
+    }
+  });
+  it('keeps what was asked for last when two refreshes overlap, and never mixes their files', async () => {
+    for (const slow of ['one.txt', 'two.txt']) {
+      const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
+      let lists = ['https://lists.example/one.txt'];
+      const done: string[] = [];
+      const store = new FilterStore({
+        read: async (text) => {
+          done.push('reading');
+          await new Promise((r) => setTimeout(r, 10));
+          done.push('read');
+          return asWritten(text);
+        },
+        folder,
+        get lists() {
+          return lists;
+        },
+        fetchBytes: async (url) => {
+          if (url.endsWith(slow)) await new Promise((r) => setTimeout(r, 40));
+          return Buffer.from(url.endsWith('two.txt') ? LIST.replaceAll('ads.example', 'other.example') : LIST);
+        },
+        now: () => 1,
+        note: () => undefined,
+      });
+      const first = store.refresh();
+      // The person changes the lists while the first are on their way.
+      lists = ['https://lists.example/two.txt'];
+      const second = store.refresh();
+      expect([slow, await first, await second]).toEqual([slow, slow === 'two.txt', true]);
+      // Never two at once.
+      expect(done.join().replaceAll('reading,read', '').replaceAll(',', '')).toBe('');
+      expect([slow, ad(store)]).toEqual([slow, false]);
+      expect(readFileSync(join(folder, 'lists.txt'), 'utf8')).toContain('other.example');
+      expect(JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'))).toEqual({ fetchedAt: 1, lists });
+      const again = reader(folder);
+      again.load();
+      expect(again.filters?.refuses('https://other.example/a.js', 'https://news.example/', 'script')).toBe(true);
+    }
+  });
 });
 
 describe('which page a request belongs to while a new page is arriving', () => {
@@ -266,5 +336,32 @@ describe('which page a request belongs to while a new page is arriving', () => {
     expect(pageOfRequest(old, next, { topDocument: false, referrer: 'https://news.example/today' })).toBe(old);
     // Another port is another site as far as its switch goes.
     expect(pageOfRequest(old, 'http://127.0.0.1:8001/a', top('http://127.0.0.1:8002/a'))).toBe(old);
+  });
+});
+
+describe('the thread that reads the lists', () => {
+  it('is built from its own file, reads them as the shell would, and is in every package', async () => {
+    const program = join(mkdtempSync(join(tmpdir(), 'longboard-thread-')), 'filter-worker.js');
+    await build({
+      entryPoints: ['src/main/filter-worker.ts'],
+      outfile: program,
+      bundle: true,
+      minify: true,
+      target: 'es2022',
+      platform: 'node',
+      format: 'cjs',
+      logLevel: 'error',
+    });
+    const bytes = await readAside(LIST, program);
+    expect(Buffer.from(bytes).equals(Buffer.from(FilterSet.parse(LIST).save()))).toBe(true);
+    // scripts/build.mjs puts it beside the program, and everything there is packaged, on every system.
+    expect(readFileSync('scripts/build.mjs', 'utf8')).toContain("outfile: 'dist/filter-worker.js'");
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { build: { files: string[] } };
+    expect(pkg.build.files).toContain('dist/**');
+  });
+  it('that ends without an answer is a failure, not a wait for ever', async () => {
+    const program = join(mkdtempSync(join(tmpdir(), 'longboard-thread-')), 'silent.js');
+    writeFileSync(program, '');
+    await expect(readAside(LIST, program)).rejects.toThrow('without an answer');
   });
 });

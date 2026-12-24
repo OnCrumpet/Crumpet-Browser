@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
-import { composedParent, deepActiveElement, deepClosest, deepContains, deepQueryAll } from '../src/layer/spatial/deep';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  composedParent,
+  deepActiveElement,
+  deepClosest,
+  deepContains,
+  deepQueryAll,
+  HOSTS_KEPT_MS,
+  pageChanges,
+  WHOLE_LOOK_MS,
+} from '../src/layer/spatial/deep';
 import { SpatialNavigator } from '../src/layer/spatial/navigator';
 import { forgetShadowHosts as forgetHosts } from '../src/layer/spatial/deep';
 import { beforeEach as beforeEachForget } from 'vitest';
@@ -83,5 +92,99 @@ describe('navigation into shadow roots', () => {
     outer.setAttribute('aria-hidden', 'true');
     const nav = new SpatialNavigator(document);
     expect(nav.candidates().map((el) => el.id)).toEqual(['page']);
+  });
+});
+
+describe('shadow roots on a page that changes', () => {
+  let now = 0;
+  beforeEach(() => {
+    now = 1_000_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    document.body.innerHTML = '<p id="first">x</p><p id="last">x</p>';
+    forgetHosts(document);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  /** What the page has done is told to the layer a moment after. */
+  const told = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+  const draw = (el: Element, id: string): void => {
+    el.attachShadow({ mode: 'open' }).innerHTML = `<video id="${id}"></video>`;
+  };
+  const videos = (oldest?: number): string[] => deepQueryAll(document, 'video', oldest).map((el) => el.id);
+
+  it('finds one that is added, at once, wherever in what is added it lies', async () => {
+    expect(videos()).toEqual([]);
+    const div = document.createElement('div');
+    div.innerHTML = '<section><div></div></section>';
+    draw(div.querySelector('div')!, 'inside');
+    document.body.append(div);
+    await told();
+    expect(videos()).toEqual(['inside']);
+    div.remove();
+    await told();
+    expect(videos()).toEqual([]);
+    // Put back: found again.
+    document.body.append(div);
+    await told();
+    expect(videos()).toEqual(['inside']);
+  });
+
+  it('gives them in the order of the page, not in the order they came', async () => {
+    const late = document.createElement('div');
+    draw(late, 'two');
+    document.getElementById('last')!.append(late);
+    expect(videos()).toEqual(['two']);
+    const early = document.createElement('div');
+    draw(early, 'one');
+    document.getElementById('first')!.append(early);
+    await told();
+    expect(videos()).toEqual(['one', 'two']);
+  });
+
+  it('finds a component drawn some time after it was put there', async () => {
+    document.getElementById('first')!.innerHTML = '<x-there></x-there>';
+    expect(videos()).toEqual([]);
+    document.getElementById('last')!.innerHTML = '<x-later></x-later>';
+    await told();
+    expect(videos()).toEqual([]);
+    draw(document.querySelector('x-there')!, 'there');
+    draw(document.querySelector('x-later')!, 'later');
+    now += 500;
+    expect(videos()).toEqual(['there', 'later']);
+  });
+
+  it('finds a plain element drawn late at the next whole look, which comes sooner for a listing of targets', () => {
+    expect(videos()).toEqual([]);
+    draw(document.getElementById('first')!, 'plain');
+    now += HOSTS_KEPT_MS - 1;
+    expect(videos(HOSTS_KEPT_MS)).toEqual([]);
+    now += 1;
+    expect(videos()).toEqual([]);
+    expect(videos(HOSTS_KEPT_MS)).toEqual(['plain']);
+    draw(document.getElementById('last')!, 'plainer');
+    now += WHOLE_LOOK_MS;
+    expect(videos()).toEqual(['plain', 'plainer']);
+  });
+
+  it('looks at the whole again, a moment later, when a great deal is added at once', async () => {
+    expect(videos()).toEqual([]);
+    for (let i = 0; i < 1000; i++) document.body.append(document.createElement('div'));
+    draw(document.body.lastElementChild!, 'thousandth');
+    await told();
+    now += HOSTS_KEPT_MS;
+    expect(videos()).toEqual(['thousandth']);
+  });
+
+  it('counts what is added and what scrolls, for whoever wants to know that nothing has', async () => {
+    videos();
+    await told();
+    const before = pageChanges(document);
+    await told();
+    expect(pageChanges(document)).toBe(before);
+    document.body.append(document.createElement('div'));
+    await told();
+    const added = pageChanges(document);
+    expect(added).toBeGreaterThan(before);
+    document.getElementById('first')!.dispatchEvent(new Event('scroll'));
+    expect(pageChanges(document)).toBeGreaterThan(added);
   });
 });

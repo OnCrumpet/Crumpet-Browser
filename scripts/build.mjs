@@ -10,6 +10,8 @@ import { pinyinList } from './pinyin.mjs';
 const common = {
   bundle: true,
   sourcemap: true,
+  // Less for a small TV box to read at each start. The maps beside the files, which are not packaged, lead back to the source.
+  minify: true,
   logLevel: 'info',
   target: 'es2022',
 };
@@ -23,12 +25,24 @@ await build({
   ...common,
   entryPoints: ['src/main/index.ts'],
   outfile: 'dist/main.js',
+  // An error is told in the terminal by its class's name. (Not for the preloads: they hand functions to a page's world as
+  // text, and this would put a helper into them that is not there.)
+  keepNames: true,
   platform: 'node',
   format: 'cjs',
   // The year this copy was built in, which Crumpet Browser states as its year to a site with an interface for TVs (main/useragent.ts).
   define: { LONGBOARD_BUILD_YEAR: JSON.stringify(String(new Date().getUTCFullYear())) },
   // The two extension libraries stay as they are in node_modules: they find their own preload file from where they sit.
   external: ['electron', 'electron-chrome-extensions', 'electron-chrome-web-store'],
+});
+
+// The shell's thread for reading filter lists (main/adblock.ts starts it, from beside the program).
+await build({
+  ...common,
+  entryPoints: ['src/main/filter-worker.ts'],
+  outfile: 'dist/filter-worker.js',
+  platform: 'node',
+  format: 'cjs',
 });
 
 // The page view's preload (the layer) and the chrome view's (Crumpet Browser's own screens).
@@ -52,7 +66,6 @@ for (const [entry, outfile] of [
 await build({
   ...common,
   sourcemap: false,
-  minify: true,
   entryPoints: ['src/phone/index.ts'],
   outfile: 'dist/phone.js',
   platform: 'browser',

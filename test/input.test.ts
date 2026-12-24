@@ -173,11 +173,13 @@ describe('a game controller that comes, goes and comes back while the browser ru
     let looks: (() => void) | null = null;
     const listeners = new Map<string, () => void>();
     let plugged = false;
+    let asked = 0;
     const pressed = new Set<number>();
     const view = {
       navigator: {
-        getGamepads: () =>
-          plugged
+        getGamepads: () => {
+          asked++;
+          return plugged
             ? [
                 {
                   id: 'a made-up pad',
@@ -187,7 +189,8 @@ describe('a game controller that comes, goes and comes back while the browser ru
                   axes: [0, 0],
                 },
               ]
-            : [null],
+            : [null];
+        },
       },
       performance: { now: () => 0 },
       requestAnimationFrame: (f: () => void) => {
@@ -202,7 +205,7 @@ describe('a game controller that comes, goes and comes back while the browser ru
         looks = null;
       },
       addEventListener: (type: string, f: () => void) => listeners.set(type, f),
-      removeEventListener: () => undefined,
+      removeEventListener: (type: string) => listeners.delete(type),
     } as unknown as Window;
     const frameNow = (): void => {
       const f = frame;
@@ -217,6 +220,9 @@ describe('a game controller that comes, goes and comes back while the browser ru
       look: () => looks?.(),
       fire: (type: string) => listeners.get(type)?.(),
       reading: () => frame !== null,
+      /** How often the engine has been asked about controllers. */
+      asked: () => asked,
+      hears: (type: string) => listeners.has(type),
     };
   }
 
@@ -259,6 +265,68 @@ describe('a game controller that comes, goes and comes back while the browser ru
     w.plug(true);
     w.fire('focus');
     expect(w.reading()).toBe(true);
+  });
+
+  it('is not asked about at all while the shell knows there is none, and is read once the shell says one came', () => {
+    const w = window2();
+    let here: boolean | null = false;
+    const done: string[] = [];
+    const polling = startPolling(
+      w.view,
+      () => 'browse',
+      (a) => done.push(a.type),
+      {},
+      undefined,
+      () => true,
+      undefined,
+      () => here !== false,
+    );
+    w.frameNow();
+    w.look();
+    w.fire('focus');
+    w.frameNow();
+    expect([w.asked(), w.reading(), w.hears('gamepadconnected')]).toEqual([0, false, false]);
+
+    // The system has it a moment before the engine does: the look once a second finds it then.
+    here = true;
+    polling.again();
+    w.frameNow();
+    expect([w.reading(), w.hears('gamepadconnected')]).toEqual([false, true]);
+    w.plug(true);
+    w.look();
+    w.pressed.add(Btn.A);
+    w.frameNow();
+    expect(done).toEqual(['select']);
+
+    // Taken out: not asked about once more, though the engine still has it. (One question
+    // after the listener has gone kept the engine reading for good: 251 wake-ups a second.)
+    here = false;
+    polling.again();
+    const before = w.asked();
+    w.frameNow();
+    expect([w.reading(), w.hears('gamepadconnected')]).toEqual([false, false]);
+    w.plug(false);
+    w.look();
+    w.fire('focus');
+    w.frameNow();
+    expect([w.asked(), w.reading()]).toEqual([before, false]);
+
+    // The shell can no longer say: the view looks for itself, as it does with no word from the shell.
+    here = null;
+    polling.again();
+    expect([w.reading(), w.hears('gamepadconnected')]).toEqual([true, true]);
+  });
+
+  it('is left alone after the layer has stopped, whatever the shell says then', () => {
+    const w = window2();
+    const polling = startPolling(
+      w.view,
+      () => 'browse',
+      () => undefined,
+    );
+    polling();
+    polling.again();
+    expect(w.hears('gamepadconnected')).toBe(false);
   });
 
   it('stops looking when the layer stops', () => {

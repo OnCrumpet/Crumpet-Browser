@@ -116,6 +116,8 @@ export interface LayerOptions {
   logins?: boolean;
   /** Gamepad button mappings from the user's config file. */
   buttons?: Record<string, ActionName>;
+  /** False while the shell knows that no game controller is plugged in: the engine is then not asked about them. */
+  pads?: boolean;
   /** The shell's own Escape is known by time, not by the number pad (shared/player-keys.ts, InjectedKeys). The Android shell's. */
   escapeByTime?: boolean;
   /** The system brings up a keyboard of its own under a finger, so Crumpet Browser's stays down for one. The Android shell's. */

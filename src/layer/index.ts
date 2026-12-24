@@ -54,7 +54,9 @@ export function startLayer(deps: LayerDeps): Layer {
 
   /** What the shell has said: this view is the one in front, or is behind another. */
   let toldFront: boolean | undefined;
-  startPolling(
+  /** Whether a game controller is plugged in, where the shell knows. */
+  let padsHere: boolean | null = core.options.pads ?? null;
+  const polling = startPolling(
     core.view,
     core.mode,
     core.dispatch,
@@ -65,6 +67,7 @@ export function startLayer(deps: LayerDeps): Layer {
     },
     () => toldFront,
     () => core.oskOpen,
+    () => padsHere !== false,
   );
 
   // A desktop that takes a remote's track keys for itself (KDE Plasma does)
@@ -162,6 +165,10 @@ export function startLayer(deps: LayerDeps): Layer {
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
+    pads: (here) => {
+      padsHere = here;
+      polling.again();
+    },
     front: (on) => {
       toldFront = on ?? undefined;
       // Another view is in front (the menu, a question, Home): the keyboard

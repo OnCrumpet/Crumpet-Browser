@@ -84,6 +84,8 @@ ipcRenderer.on('longboard:icon', (_event, job: { id: number; dataUrl: string; si
 });
 // Whether this view is the one in front. Null: the shell cannot say, and the layer goes by what the window hears.
 ipcRenderer.on('longboard:front', (_event, on: unknown) => ui.layer?.front(on === null ? null : on === true));
+// Whether a game controller is plugged in. Null: the shell cannot say, and the layer looks for itself.
+ipcRenderer.on('longboard:pads', (_event, here: unknown) => ui.layer?.pads(typeof here === 'boolean' ? here : null));
 // Button mappings changed in Settings. The layer reads this object at every
 // key, so it is emptied and refilled in place, never replaced.
 ipcRenderer.on('longboard:keys', (_event, keys: unknown) => {

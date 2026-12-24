@@ -82,6 +82,8 @@ export interface Layer {
   upAtTop: (again: boolean) => void;
   /** The shell's answer after the highlight was asked into a frame: taken (`in`), nothing there to take it (`none`), or what had it is gone (`lost`). */
   frameIn: (state: 'in' | 'none' | 'lost', player?: boolean) => void;
+  /** Whether a game controller is plugged in has changed. Null: the shell can no longer say, and the layer looks for itself. */
+  pads: (here: boolean | null) => void;
   /** The shell says whether this view is the one in front (a game controller's buttons are acted on only there). Behind another, the keyboard is put away. */
   front: (on: boolean | null) => void;
   /** In a frame's own layer: the highlight has gone back to the page round the frame. */
