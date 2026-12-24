@@ -63,7 +63,8 @@
   /* Off on the highlighted (light) row: a dark track, so the white knob shows (was 1.9:1). */
   button[data-longboard-focus] .switch { background: #3b4452; box-shadow: none; }
   button[data-longboard-focus] .switch.on { background: #09848f; }
-  input[data-longboard-focus]::placeholder { color: var(--focus-ink-2); }
+  /* With the panel's name in front: the rule for hints in a panel is stronger otherwise, and pale words stay on the light field. */
+  #panel input[data-longboard-focus]::placeholder { color: var(--focus-ink-2); }
 
   /* ---- Home. 5% is kept clear at every edge for TVs that cut the picture off. ---- */
   #cover { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--u)); }
@@ -102,6 +103,7 @@
   #resume .label, #resume .sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #resume .label { font-weight: 600; }
   #resume .sub { font: var(--t-small); color: var(--text-2); }
+  #resume[data-longboard-focus] .sub { color: var(--focus-ink-2); }
 
   h2 { margin: calc(1 * var(--u)) 0 calc(-1 * var(--u)); font: var(--t-label); color: var(--text-3); text-transform: uppercase; letter-spacing: .1em; }
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(2.4 * var(--u)); }
