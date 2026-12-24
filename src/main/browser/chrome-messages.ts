@@ -10,7 +10,7 @@ import { searchUrl, siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from '../../shared/chrome';
 import { removeRecent, removeSaved } from '../../shared/home';
 
-import { isPin, waitAfter } from '../../shared/lock';
+import { isPin, waitAfter, waitWords } from '../../shared/lock';
 import { checkPin, makeLock } from '../lock';
 import { cleanDomain, editStartsOff } from '../../shared/adblock';
 import { BUTTON_ACTIONS, unmapButtons } from '../../shared/settings';
@@ -91,7 +91,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         if (Date.now() < core.pinNotBefore) {
           core.layout();
-          core.notify(`Wait ${Math.ceil((core.pinNotBefore - Date.now()) / 1000)} seconds before trying again`);
+          core.notify(`Wait ${waitWords(core.pinNotBefore - Date.now())} before trying again`);
           break;
         }
         if (!core.lock || !checkPin(core.lock, msg.digits)) {
@@ -101,7 +101,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.layout();
           core.notify(
             core.pinNotBefore > Date.now()
-              ? `Wrong PIN. Wait ${Math.ceil(waitAfter(core.pinFailures) / 1000)} seconds before trying again`
+              ? `Wrong PIN. Wait ${waitWords(waitAfter(core.pinFailures))} before trying again`
               : 'Wrong PIN',
           );
           break;

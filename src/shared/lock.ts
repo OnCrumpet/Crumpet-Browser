@@ -47,6 +47,13 @@ export function waitAfter(failures: number): number {
   return 30 * 60_000;
 }
 
+/** That wait in words: in minutes from a minute up, never less than it is. */
+export function waitWords(ms: number): string {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  const [n, unit] = seconds < 60 ? [seconds, 'second'] : [Math.ceil(seconds / 60), 'minute'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
 /** The sites on Home, as the lock sees them: one name per app and saved page. */
 export function homeSites(places: ReadonlyArray<{ url: string }>): string[] {
   return [...new Set(places.map((p) => siteKey(p.url)).filter((k): k is string => k !== null))];

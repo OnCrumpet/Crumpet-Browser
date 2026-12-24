@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeSites, isPin, onHomeSite, parseLock, waitAfter } from '../src/shared/lock';
+import { homeSites, isPin, onHomeSite, parseLock, waitAfter, waitWords } from '../src/shared/lock';
 import { checkPin, makeLock } from '../src/main/lock';
 import { blockReason, blockedMessage, noticePageUrl } from '../src/main/navigation';
 
@@ -38,6 +38,20 @@ describe('the PIN', () => {
     expect(waitAfter(3)).toBe(30_000);
     expect(waitAfter(5)).toBeGreaterThan(waitAfter(4));
     expect(waitAfter(50)).toBe(30 * 60_000);
+  });
+});
+
+describe('the wait, in words', () => {
+  it('is in seconds under a minute and in minutes from there, and never less than it is', () => {
+    expect([30_000, 900, 0, 59_001, 299_500, 61_000, 30 * 60_000].map(waitWords)).toEqual([
+      '30 seconds',
+      '1 second',
+      '1 second',
+      '1 minute',
+      '5 minutes',
+      '2 minutes',
+      '30 minutes',
+    ]);
   });
 });
 

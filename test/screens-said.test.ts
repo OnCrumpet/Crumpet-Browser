@@ -114,4 +114,8 @@ describe('the PIN screen', () => {
     expect(document.querySelectorAll('#pin-dots i.in')).toHaveLength(2);
     expect(at('pin-dots').textContent).not.toMatch(/[79]/);
   });
+  it('gives a long wait in minutes', () => {
+    draw({ panel: 'pin', pin: { title: 'Enter the PIN', note: '', waitSeconds: 1800 } });
+    expect(at('pin-wait').textContent).toBe('Too many wrong tries. Wait 30 minutes before trying again.');
+  });
 });

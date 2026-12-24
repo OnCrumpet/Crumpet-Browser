@@ -1,6 +1,7 @@
 // The smaller panels: find in page, the PIN, reader view, tabs, history, downloads, About, questions, typing from a phone.
 import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../shared/about';
 import { type ChromeState } from '../../shared/chrome';
+import { waitWords } from '../../shared/lock';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
 import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
@@ -99,7 +100,7 @@ export function pinPanel(s: ChromeState): Node[] {
       el('p', {
         id: 'pin-wait',
         cls: 'where warn',
-        text: `Too many wrong tries. Another is taken in ${p.waitSeconds} seconds.`,
+        text: `Too many wrong tries. Wait ${waitWords(p.waitSeconds * 1000)} before trying again.`,
       }),
     );
   items.push(pad, last);
