@@ -74,6 +74,8 @@ export function createScrub(core: LayerCore): ScrubPart {
    * (seen on a PeerTube site, 2026-12-19).
    */
   let moved: boolean | 'waiting' | null = null;
+  /** Where the video was last set for this seek (`player.seek: "video"`). */
+  let setTo: number | undefined;
   /** The site's own preview is open (`player.seek: "preview"`): its play key has yet to be pressed. */
   let previewOpen = false;
   let lastSkipAt = 0;
@@ -91,7 +93,10 @@ export function createScrub(core: LayerCore): ScrubPart {
       Math.max(50, PREVIEW_PLAY_DELAY_MS - (Date.now() - lastSkipAt)),
     );
   };
+  /** The newest wait for an answer. Each press has the whole time to itself: an older wait's end says nothing about it. */
+  let wait = 0;
   const watchAnswer = (v: HTMLVideoElement): void => {
+    const mine = ++wait;
     moved = 'waiting';
     const heard = (): void => {
       moved = true;
@@ -99,11 +104,11 @@ export function createScrub(core: LayerCore): ScrubPart {
     v.addEventListener('seeking', heard, { once: true });
     // Its bar is tried before it is given up on: brought up halfway, so that it shows by then.
     core.view.setTimeout(() => {
-      if (moved === 'waiting' && !journey && !barFor(v, v.currentTime)) showBar();
+      if (mine === wait && moved === 'waiting' && !journey && !barFor(v, v.currentTime)) showBar();
     }, ANSWER_MS / 2);
     core.view.setTimeout(() => {
       v.removeEventListener('seeking', heard);
-      if (moved !== 'waiting') return;
+      if (mine !== wait || moved !== 'waiting') return;
       const to = scrub.view()?.target;
       if (!journey && to !== undefined && barFor(v, to)) {
         moved = true;
@@ -276,8 +281,10 @@ export function createScrub(core: LayerCore): ScrubPart {
       if (previewOpen && scrub.asked) playPreviewSoon();
     } else if (core.rules.seekByVideo) {
       if (scrub.take(Date.now(), 1) !== 0) {
+        // Once for each place: the press and what is left of it when the presses stop come to the same one.
         const to = scrub.view()?.target;
-        if (to !== undefined) v.currentTime = to;
+        if (to !== undefined && to !== setTo) v.currentTime = to;
+        setTo = to;
       }
     } else {
       const by = scrub.take(Date.now(), siteStep);
@@ -318,6 +325,7 @@ export function createScrub(core: LayerCore): ScrubPart {
       journey = null;
       bar = onBar ?? null;
       moved = null;
+      setTo = undefined;
       if (stepFor !== v) {
         siteStep = 10;
         learn(v);
