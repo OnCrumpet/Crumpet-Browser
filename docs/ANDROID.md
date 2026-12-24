@@ -124,7 +124,11 @@ Fire TV stick is ARM and takes `armeabi-v7a` or `arm64-v8a`.
   repository's secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file,
   base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD`. Without them a release carries no Android
-  packages and says so in the job's log. See "What Andrew decides" below.
+  packages and says so in the job's log. Gradle always leaves them unsigned
+  (`app-<processor>-release-unsigned.apk`); they are signed in a job of its
+  own (`sign-android` in `.github/workflows/release.yml`), on a machine that
+  runs only Android's `zipalign` and `apksigner`, so no library a build runs
+  is ever on the same machine as the key. See "What Andrew decides" below.
 
 ## New versions
 

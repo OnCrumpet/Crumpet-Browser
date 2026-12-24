@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: releases: the Android key on a machine of its own, and the engine held to its own checksums](#2026-12-24-releases-the-android-key-on-a-machine-of-its-own-and-the-engine-held-to-its-own-checksums)
 - [2026-12-24: an extension is kept to the sites it asked for](#2026-12-24-an-extension-is-kept-to-the-sites-it-asked-for)
 - [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
@@ -123,6 +124,25 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: releases: the Android key on a machine of its own, and the engine held to its own checksums
+
+The agent's choices, in answer to a review of how releases are made.
+
+- **The Android key.** Gradle runs its plugins and every library they bring.
+  It now builds without the key, and the packages are signed in a second job
+  that checks out nothing and runs only Android's `zipalign` and `apksigner`.
+  The release waits for that job.
+- **The engine.** electron-builder downloads castLabs' engine and checked it
+  against a list from the same page. It is now held to the checksums that
+  come with castLabs' `electron` package, which `package-lock.json` pins
+  (`scripts/packaging.cjs`; a config of its own, because `package.json`
+  cannot read a file). electron-builder 26.18 silently drops the checksums
+  when they are given together with `mirrorOptions`; so after an update of
+  electron-builder, pack once with a wrong checksum and see it refused.
+- **Left as it is:** Widevine's signing on Windows happens between packing
+  and making the installer, so its account would be on the machine that
+  builds. There is no account yet; to be looked at again when there is.
 
 ## 2026-12-24: an extension is kept to the sites it asked for
 
