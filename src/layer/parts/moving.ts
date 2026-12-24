@@ -153,6 +153,7 @@ export function createMoving(
     return edge;
   };
   const moveInPage = (dir: Direction): void => {
+    if ((dir === 'up' || dir === 'down') && core.hooks?.read?.(dir)) return;
     // A slider takes left and right itself, as the keys they are.
     const slider = core.nav.focused;
     if (

@@ -178,6 +178,9 @@
   #panel .bar { height: .8vmin; margin: -.4vmin 0 1vmin; border-radius: 1vmin; background: var(--raised); overflow: hidden; }
   #panel .bar i { display: block; height: 100%; background: var(--accent); }
 
+  /* About's one button stays in sight while the words above it are read. It covers the panel's padding too, or the words would show there. */
+  #about-foot { position: sticky; bottom: -5vmin; margin-bottom: -5vmin; padding: 1.4vmin 0 5vmin; background: var(--surface); border-top: .2vmin solid var(--line); }
+
   #scan-code { display: block; width: 62%; margin: 1vmin auto 2vmin; border-radius: 1.2vmin; }
   #panel .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1vmin; }
   #panel .pinpad button { width: auto; min-width: 0; min-height: 9vmin; padding: 0; text-align: center; font-size: 3.4vmin; }

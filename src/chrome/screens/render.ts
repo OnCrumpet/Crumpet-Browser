@@ -124,7 +124,7 @@ function draw(): void {
   if (!ui.layer || ui.typing) return;
   const same = keep ? document.getElementById(keep) : null;
   const inScope = same && (!panel || panel.contains(same)) && !(same as HTMLButtonElement).disabled;
-  if (inScope) ui.layer.focus(same);
+  if (inScope) ui.layer.focus(same, { scroll: s.panel !== 'about' });
   else if (panel) {
     // A question starts on the answer that changes nothing: a page can time
     // its request for when OK is about to be pressed for something else.
@@ -132,7 +132,8 @@ function draw(): void {
     // on a field would put the keyboard up before anything was asked for.
     const first =
       document.getElementById('prompt-deny') ?? [...panel.querySelectorAll('button')].find((b) => !b.disabled);
-    if (first) ui.layer.focus(first);
+    // About is read from its top; its one button, at the foot, is in sight all the while.
+    if (first) ui.layer.focus(first, { scroll: s.panel !== 'about' });
   } else {
     const first = document.querySelector('.tiles button') ?? document.getElementById('go');
     if (first) ui.layer.focus(first);

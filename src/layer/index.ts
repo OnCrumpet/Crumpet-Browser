@@ -297,6 +297,6 @@ export function startLayer(deps: LayerDeps): Layer {
     typeIn: core.typeIn,
     candidates: () => core.nav.candidates(),
     focusFirstIn: (container) => core.nav.focusFirstIn(container),
-    focus: (el) => core.nav.focus(el),
+    focus: (el, how) => core.nav.focus(el, how),
   };
 }

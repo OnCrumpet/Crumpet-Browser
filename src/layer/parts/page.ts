@@ -20,7 +20,7 @@ import { deepContains, deepQueryAll } from '../spatial/deep';
 import { coveringLayer, openDialog } from '../spatial/dialogs';
 import { SpatialNavigator, type NavigatorOptions } from '../spatial/navigator';
 import { HOST_TAG, Overlay } from '../ui/overlay';
-import type { LayerCore } from './core';
+import type { LayerCore, LayerDeps } from './core';
 
 /** What this part adds for the other parts to use. */
 export interface PagePart {
@@ -29,7 +29,7 @@ export interface PagePart {
   options: LayerOptions;
   rules: SiteRules;
   send: (msg: BridgeMessage) => void;
-  hooks: { back?: () => boolean; edge?: (dir: 'up' | 'down' | 'left' | 'right') => boolean } | undefined;
+  hooks: LayerDeps['hooks'] | undefined;
   frame: { exit: (how: 'up' | 'down' | 'left' | 'right' | 'back') => void; field: (el: Element) => void } | undefined;
   /** The page's window. */
   view: Window & typeof globalThis;

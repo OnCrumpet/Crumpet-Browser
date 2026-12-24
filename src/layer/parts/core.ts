@@ -32,6 +32,8 @@ export interface LayerDeps {
     back?: () => boolean;
     /** A press with nowhere to go in that direction. Return true when something was done about it. */
     edge?: (dir: 'up' | 'down' | 'left' | 'right') => boolean;
+    /** Asked before an arrow moves the highlight. Return true when words were brought into view instead. */
+    read?: (dir: 'up' | 'down') => boolean;
   };
   /**
    * Set when this layer runs inside an embedded frame. It then has no
@@ -110,8 +112,8 @@ export interface Layer {
   candidates: () => Element[];
   /** Puts the highlight on the first control inside `container`. */
   focusFirstIn: (container: Element) => boolean;
-  /** Puts the highlight on `el`. */
-  focus: (el: Element) => boolean;
+  /** Puts the highlight on `el`, and brings it into view unless `scroll` is false. */
+  focus: (el: Element, how?: { scroll?: boolean }) => boolean;
   /** Puts the highlight on a text field and brings up the on-screen keyboard. */
   typeIn: (field: Element) => void;
   /** Pointer mode: where the shell has put the pointer, or null when it is off. */

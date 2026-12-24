@@ -16,6 +16,7 @@ import { startLayer } from '../layer/index';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
 import { PRODUCT } from '../shared/product';
+import { unreadStep, type Span } from '../shared/reading';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
 import { render } from './screens/render';
@@ -115,6 +116,57 @@ ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
   if (typeof text === 'string') ui.layer?.notice(text.slice(0, 200));
 });
 
+/** The open panel's controls that can have the highlight, from top to bottom. */
+const controlsOf = (panel: HTMLElement): HTMLElement[] => [
+  ...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input'),
+];
+
+/** The control that kept the highlight while reading on scrolled the panel, which may have left it out of sight. */
+let leftAt: HTMLElement | null = null;
+
+/** Up or Down where words would be passed over: they are scrolled into view first (shared/reading.ts). */
+const read = (dir: 'up' | 'down'): boolean => {
+  const panel = document.getElementById('panel');
+  const from = panel?.querySelector<HTMLElement>('[data-longboard-focus]');
+  if (!panel || !from || movesWords()) return false;
+  const top = panel.getBoundingClientRect().top;
+  const span = (el: HTMLElement): Span => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top - top, bottom: r.bottom - top };
+  };
+  const shown = {
+    height: panel.clientHeight,
+    above: panel.scrollTop,
+    below: panel.scrollHeight - panel.clientHeight - panel.scrollTop,
+    words: {
+      top: (panel.firstElementChild?.getBoundingClientRect().top ?? top) - top,
+      bottom: (panel.lastElementChild?.getBoundingClientRect().bottom ?? top) - top,
+    },
+  };
+  const here = span(from);
+  const spans = controlsOf(panel)
+    .filter((el) => el !== from)
+    .map(span);
+  // Out of sight because of reading on, and not because a quick press found the panel still
+  // sliding: the control with the highlight is itself the next stop on the way back to it.
+  const behind = from === leftAt && (dir === 'down' ? here.top >= shown.height : here.bottom <= 0);
+  const ahead = behind
+    ? here
+    : dir === 'down'
+      ? spans.find((s) => s.top >= here.bottom - 2)
+      : spans.reverse().find((s) => s.bottom <= here.top + 2);
+  const middle = { top: 0, bottom: shown.height };
+  const by = unreadStep(dir, shown, behind ? middle : here, ahead ?? null);
+  leftAt = by !== 0 ? from : null;
+  if (by !== 0) panel.scrollBy({ top: by, behavior: 'smooth' });
+  else if (behind) ui.layer?.focus(from);
+  else return false;
+  return true;
+};
+
+/** The reader view, and About: nothing to move to above or below their buttons, so the arrows move the words. */
+const movesWords = (): boolean => ui.state?.panel === 'reader' || ui.state?.panel === 'about';
+
 const start = (): void => {
   document.title = PRODUCT.name;
   // A remote's number buttons, or a keyboard's, enter the PIN directly.
@@ -138,16 +190,16 @@ const start = (): void => {
     rules: { ...genericRules(), generic: false },
     send,
     hooks: {
+      read,
       // A list on a TV goes round: up from the top is the bottom, down from the bottom is the top.
       edge: (dir) => {
         const panel = document.getElementById('panel');
         if (!panel || (dir !== 'up' && dir !== 'down')) return false;
-        // The reader view has nothing to move to above or below its buttons: the arrows move the words.
-        if (ui.state?.panel === 'reader') {
+        if (movesWords()) {
           panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: 'smooth' });
           return true;
         }
-        const all = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input')];
+        const all = controlsOf(panel);
         const to = dir === 'up' ? all[all.length - 1] : all[0];
         if (!to || all.length < 2) return false;
         ui.layer?.focus(to);

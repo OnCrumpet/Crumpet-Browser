@@ -285,7 +285,10 @@ export function aboutPanel(s: ChromeState): Node[] {
       : []),
     el('h2', { text: `What ${PRODUCT.name} fetches by itself` }),
     el('p', { text: s.shell?.fetches ?? BACKGROUND }),
-    row('about-close', 'Close', () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
+    // Always in sight, at the foot of the panel: the arrows move the words (index.ts), and the highlight stays here.
+    el('div', { id: 'about-foot' }, [
+      row('about-close', 'Close', () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
+    ]),
   ];
 }
 
