@@ -33,7 +33,11 @@ up per site.
   standard component (Widevine), as it does in other browsers.
 - **An on-screen keyboard** comes up when you press OK on a text field, and
   you can also type from your phone or speak. Back, or its hide key, puts it
-  away.
+  away. Beside Latin letters it has Chinese (pinyin), Korean, Japanese kana,
+  Russian, Arabic and Hindi, when Crumpet Browser is in that language.
+- **In twelve languages**, following the system's: Arabic, Chinese, English,
+  French, German, Hindi, Italian, Japanese, Korean, Portuguese, Russian and
+  Spanish.
 - **Any site can be an app.** Add a site to Home and to your TV's app list
   and it opens like one, with a full-screen loading screen in between.
 - **A pointer when you need one.** One button gives you an on-screen cursor

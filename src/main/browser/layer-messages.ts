@@ -11,6 +11,7 @@ import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
 import { typableText } from '../../shared/osk';
+import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
 import { type Profile } from '../../shared/profile';
@@ -19,6 +20,10 @@ import { watchPads, type PadsHere } from '../../platform/pads';
 import { parseArticle } from '../../shared/reader';
 import { parseIconLinks } from '../../shared/icons';
 import type { Core } from './core';
+import { isNotice } from './core';
+import { l } from '../../shared/i18n';
+import { chineseFor } from '../pinyin';
+import { pageWords, screenWords } from '../words';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayerMessagesPart {
@@ -128,10 +133,14 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       surface: wc === core.chrome ? 'chrome' : 'page',
       keys: core.config.keys,
       buttons: core.config.buttons ?? {},
+      size: screenSize(sizeOf(core.config, core.deps.systemSize)),
       // Left out when it cannot be said: the layer then looks for itself.
       ...(core.pads === null ? {} : { pads: core.pads }),
       logins: wc !== core.chrome && core.loginsOn() && !core.isPrivate(place),
     };
+    const words = wc === core.chrome ? screenWords() : pageWords();
+    if (words) layerOptions.words = words;
+    if (words?.language === 'zh') layerOptions.pinyin = true;
     const boot: BootData & { state?: ChromeState } = { options: layerOptions, profile: null };
     if (wc === core.chrome) boot.state = core.chromeState();
     else {
@@ -261,7 +270,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !place) break;
         core.loginForms.set(wc, place);
         if (core.passwords.users(place).length)
-          core.notify('A sign-in is saved for this site: open the menu to fill it in');
+          core.notify(l('A sign-in is saved for this site: open the menu to fill it in'));
         break;
       }
       case 'credentials': {
@@ -284,7 +293,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           // After a moment: the page is usually on its way to the next one.
           setTimeout(() => {
             if (!wc.isDestroyed() && wc === core.page && core.typedNow(wc))
-              core.notify('To keep that password, open the menu');
+              core.notify(l('To keep that password, open the menu'));
           }, 2500);
         });
         break;
@@ -299,6 +308,12 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (core.frameField && wc === core.page && core.attached)
           core.page.debugger.sendCommand('Input.insertText', { text }).catch(() => undefined);
         else void wc.insertText(text);
+        break;
+      }
+      case 'pinyin': {
+        // Looked up here and nowhere else: the letters are neither kept nor logged.
+        if (typeof msg.typed !== 'string' || !/^[a-z]{1,40}$/.test(msg.typed)) break;
+        wc.send('longboard:pinyin', msg.typed, chineseFor(msg.typed));
         break;
       }
       case 'revealControls': {
@@ -341,7 +356,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           const text = `# Saved by Crumpet Browser's profile editor on ${new Date().toISOString().slice(0, 10)}.\n# Structure only: no text, names or addresses.\n#### page\n${String(msg.outline).slice(0, 2_000_000)}\n`;
           const file = core.deps.profiles.saveLocal(core.edit.draft, text);
           core.endEdit(true);
-          core.notify(file ? `Profile saved as ${file}` : 'The profile could not be saved');
+          core.notify(file ? l('Profile saved as {file}', { file }) : l('The profile could not be saved'));
           break;
         }
         const dir = join(core.dataDir, 'diagnostics');
@@ -363,7 +378,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || core.surface !== 'page') break;
         const article = parseArticle(msg.article);
         if (!article) {
-          core.notify('No article to read was found on this page');
+          core.notify(l('No article to read was found on this page'));
           break;
         }
         core.reading = { ...article, site: siteName(core.page.getURL()) };
@@ -395,6 +410,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           core.frameAt = hoverPoint({ x: msg.at?.x, y: msg.at?.y }, core.page.getZoomFactor(), viewSize(core.page));
           core.askIntoFrame(core.page.mainFrame, msg.stay === true);
         }
+        break;
+      case 'noticeLink':
+        // Only compared with the notice's own links (navigation.ts), never opened.
+        if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
         if (msg.up === true) core.keyboardUp.add(wc);
@@ -437,7 +456,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || !core.edit) break;
         const chain = parsePicked(msg.chain);
         if (chain.length === 0) {
-          core.notify('Nothing there can be marked');
+          core.notify(l('Nothing there can be marked'));
           break;
         }
         core.edit.chain = chain;

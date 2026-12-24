@@ -7,11 +7,12 @@ import { addSaved, removeSaved } from '../../shared/home';
 import { removableFolders } from '../../platform';
 import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
-import { PRODUCT } from '../../shared/product';
 import { forgetBroken } from '../store';
 import { clearCopies, clearStored, keptSessions } from '../clear-sites';
+import { PROFILE_FILE } from '../../shared/profile';
 import type { Core } from './core';
 import { isNotice } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface MenuPart {
@@ -113,17 +114,17 @@ export function createMenu(core: Core): MenuPart {
         core.layout();
         const current = core.surface === 'page' ? core.profileFor(core.page.getURL()) : null;
         const file = current ? core.deps.profiles.exportProfile(current.profile) : null;
-        core.notify(file ? `Profile saved as ${file}` : 'There is no profile to export here');
+        core.notify(file ? l('Profile saved as {file}', { file }) : l('There is no profile to export here'));
         break;
       }
       case 'addExtension': {
         const id = core.surface === 'page' ? storeExtensionId(core.page.getURL()) : null;
         if (!id || core.extensions.ids().includes(id) || core.pending) break;
         // An extension can see everything that is browsed: with a parental lock, adding one needs the PIN.
-        core.withPin('Enter the PIN to add an extension', () => {
+        core.withPin(l('Enter the PIN to add an extension'), () => {
           core.panel = null;
           core.layout();
-          core.notify('Fetching the extension from the Chrome Web Store');
+          core.notify(l('Fetching the extension from the Chrome Web Store'));
           core.extensions.download(id).then(
             (extension) => {
               if (core.pending) return core.extensions.discard(extension);
@@ -133,7 +134,7 @@ export function createMenu(core: Core): MenuPart {
             },
             (err) => {
               console.error(`[longboard] extension could not be fetched: ${String(err).slice(0, 200)}`);
-              core.notify('That extension could not be fetched from the store');
+              core.notify(l('That extension could not be fetched from the store'));
             },
           );
         });
@@ -145,8 +146,8 @@ export function createMenu(core: Core): MenuPart {
         const taken = core.deps.profiles.importFrom([join(core.dataDir, 'import'), ...removableFolders()]);
         core.notify(
           taken.length
-            ? `Imported: ${taken.join(', ')}. You will be asked before each is used.`
-            : 'No profile files (*.longboard-profile.json) were found',
+            ? l('Imported: {names}. You will be asked before each is used.', { names: taken.join(', ') })
+            : l('No profile files (*{ending}) were found', { ending: PROFILE_FILE }),
         );
         break;
       }
@@ -226,7 +227,7 @@ export function createMenu(core: Core): MenuPart {
         core.layout();
         break;
       case 'settings':
-        core.withPin('Enter the PIN to open Settings', () => {
+        core.withPin(l('Enter the PIN to open Settings'), () => {
           core.panel = 'settings';
           core.pickAt = null;
           core.capturing = null;
@@ -241,12 +242,12 @@ export function createMenu(core: Core): MenuPart {
           core.lockViews();
           core.panel = null;
           core.layout();
-          core.notify('Locked: only the sites on Home open now');
+          core.notify(l('Locked: only the sites on Home open now'));
         } else {
-          core.withPin('Enter the PIN to unlock every site', () => {
+          core.withPin(l('Enter the PIN to unlock every site'), () => {
             core.unlocked = true;
             core.layout();
-            core.notify(`Unlocked until you lock again or ${PRODUCT.name} closes`);
+            core.notify(l('Unlocked until you lock again or {app} closes'));
           });
         }
         break;
@@ -271,7 +272,7 @@ export function createMenu(core: Core): MenuPart {
       case 'phoneOff':
         core.phone.stop();
         core.closePhone();
-        core.notify('Typing from a phone is off');
+        core.notify(l('Typing from a phone is off'));
         break;
       case 'savePassword': {
         const held = core.surface === 'page' ? core.typedNow(core.page) : null;
@@ -291,7 +292,7 @@ export function createMenu(core: Core): MenuPart {
         // Its site's own icon is fetched for the tile.
         if (action === 'savePage') core.refreshIcons(core.page);
         core.layout();
-        core.notify(action === 'savePage' ? 'This page is kept on Home' : 'This page is no longer on Home');
+        core.notify(action === 'savePage' ? l('This page is kept on Home') : l('This page is no longer on Home'));
         break;
       }
       case 'quit':
@@ -306,7 +307,7 @@ export function createMenu(core: Core): MenuPart {
     else delete core.sites[key];
     core.saveSites();
     core.layout();
-    core.notify('Forgotten. This site will ask again; load the page again for it to take effect');
+    core.notify(l('Forgotten. This site will ask again; load the page again for it to take effect'));
     return true;
   };
   const clearSiteData = async (): Promise<boolean> => {
@@ -326,11 +327,11 @@ export function createMenu(core: Core): MenuPart {
         // Cookies and everything sites have stored: signs out of every site, apps with their own sign-ins included.
         void clearStored(webSessions()).then(() => {
           if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
-          core.notify('Cleared. You are signed out of every site');
+          core.notify(l('Cleared. You are signed out of every site'));
         });
         break;
       case 'clearCache':
-        void clearCopies(webSessions()).then(() => core.notify('Cleared the saved copies of pages and pictures'));
+        void clearCopies(webSessions()).then(() => core.notify(l('Cleared the saved copies of pages and pictures')));
         break;
       case 'clearAll':
         // Everything Crumpet Browser and sites have kept about what was opened. Saved pages, apps and settings stay.
@@ -348,7 +349,7 @@ export function createMenu(core: Core): MenuPart {
             core.page.reload();
           }
           core.layout();
-          core.notify('Cleared: history, recent sites, and what sites had stored');
+          core.notify(l('Cleared: history, recent sites, and what sites had stored'));
         });
         break;
       case 'clearHistory':
@@ -358,7 +359,7 @@ export function createMenu(core: Core): MenuPart {
         // Those closed lately could be opened again from Tabs.
         core.closedTabs.length = 0;
         core.layout();
-        core.notify('Cleared the history');
+        core.notify(l('Cleared the history'));
         break;
       case 'clearHome':
         core.recents = [];
@@ -366,7 +367,7 @@ export function createMenu(core: Core): MenuPart {
         // One that could not be read, and was kept beside it, names such sites too.
         forgetBroken(core.homeFile);
         core.layout();
-        core.notify('Cleared the recently opened sites');
+        core.notify(l('Cleared the recently opened sites'));
         break;
       case 'forgetSites':
         for (const key of Object.keys(core.sites)) delete core.sites[key];
@@ -374,29 +375,29 @@ export function createMenu(core: Core): MenuPart {
         core.saveSites();
         core.applyZoom();
         core.layout();
-        core.notify("Forgotten: every site's answers, size and ad-blocking switch");
+        core.notify(l("Forgotten: every site's answers, size and ad-blocking switch"));
         break;
       case 'updateFilters':
-        core.notify('Downloading the filter list');
+        core.notify(l('Downloading the filter list'));
         void core.deps.adBlock.refresh().then((ok) => {
           if (core.panel === 'settings') core.layout();
-          core.notify(ok ? 'The filter list is up to date' : 'The filter list could not be downloaded');
+          core.notify(ok ? l('The filter list is up to date') : l('The filter list could not be downloaded'));
         });
         break;
       case 'updateCatalogue':
-        core.notify('Looking for reviewed profiles');
+        core.notify(l('Looking for reviewed profiles'));
         void core.deps.settings.refreshCatalogue().then((ok) => {
           if (core.panel === 'settings') core.layout();
-          core.notify(ok ? 'Reviewed profiles are up to date' : 'Reviewed profiles could not be downloaded');
+          core.notify(ok ? l('Reviewed profiles are up to date') : l('Reviewed profiles could not be downloaded'));
         });
         break;
       case 'removeVoiceModel':
         core.voice.removeModel();
         core.layout();
-        core.notify('The speech model is removed');
+        core.notify(l('The speech model is removed'));
         break;
       case 'checkUpdate':
-        core.notify('Looking for a new version');
+        core.notify(l('Looking for a new version'));
         void core.deps.settings.lookForUpdate().then(() => {
           if (core.panel === 'settings') core.layout();
           core.notify(core.deps.settings.update().words);
@@ -409,7 +410,7 @@ export function createMenu(core: Core): MenuPart {
         core.applyZoom();
         core.applyPrivacy();
         core.layout();
-        core.notify('Settings are back to the usual');
+        core.notify(l('Settings are back to the usual'));
         break;
     }
   };
@@ -426,7 +427,7 @@ export function createMenu(core: Core): MenuPart {
     }
     if (id === toldAbout || core.extensions.ids().includes(id)) return;
     toldAbout = id;
-    core.notify('To add this extension, open the menu and choose "Add this extension"');
+    core.notify(l('To add this extension, open the menu and choose "Add this extension"'));
   };
   core.eachPage((wc) => {
     // A page just arrived at has no layer to show a notice yet: once it is built, and a moment for the layer to start.

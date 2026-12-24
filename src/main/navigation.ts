@@ -5,6 +5,7 @@ import { looksLikeSpendUrl } from '../layer/guard/purchase-guard';
 import { PRODUCT } from '../shared/product';
 import { onHomeSite } from '../shared/lock';
 import { extensionOfPage } from '../shared/extensions';
+import { direction, l, uiLanguage } from '../shared/i18n';
 
 /** Why an address is not opened. Each has its own words in `blockedMessage`. */
 export type BlockReason = 'not-web' | 'credentials' | 'automation-spend' | 'not-secure' | 'locked' | 'harmful';
@@ -79,9 +80,9 @@ export function describeBlockedUrl(url: string): string {
   try {
     u = new URL(url);
   } catch {
-    return '(unreadable address)';
+    return l('(unreadable address)');
   }
-  if (!u.host) return `(${u.protocol} address)`;
+  if (!u.host) return l('({protocol} address)', { protocol: u.protocol });
   // An address refused only for not being https looks allowed without its scheme.
   const text = (u.protocol === 'https:' ? '' : `${u.protocol}//`) + u.host + u.pathname;
   return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION)}…` : text;
@@ -90,12 +91,12 @@ export function describeBlockedUrl(url: string): string {
 /** One line, shown as a toast over the page that stays on screen. */
 export function blockedMessage(reason: BlockReason): string {
   if (reason === 'automation-spend') return 'Blocked: automation mode never opens purchase or sign-up pages';
-  if (reason === 'credentials') return 'Blocked: that address carries a user name or password';
-  if (reason === 'locked') return 'Locked: only the sites on Home can be opened. The menu can unlock with the PIN';
-  if (reason === 'harmful') return 'Not opened: that site is on a list of sites that may be harmful';
+  if (reason === 'credentials') return l('Blocked: that address carries a user name or password');
+  if (reason === 'locked') return l('Locked: only the sites on Home can be opened. The menu can unlock with the PIN');
+  if (reason === 'harmful') return l('Not opened: that site is on a list of sites that may be harmful');
   if (reason === 'not-secure')
-    return 'Not opened: that page is not sent privately (http). Settings can allow such pages';
-  return `Blocked: ${PRODUCT.name} only opens web addresses`;
+    return l('Not opened: that page is not sent privately (http). Settings can allow such pages');
+  return l('Blocked: {app} only opens web addresses');
 }
 
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -107,13 +108,13 @@ function noticePage(
   paragraphs: readonly string[],
   detail?: { label: string; value: string },
   calm = false,
-  actions: readonly { label: string; href: string }[] = [],
+  actions: readonly { label: string; href: string; held?: boolean }[] = [],
 ): string {
   // Links the highlight can land on: the page is otherwise only words, and a
   // remote with no Menu key had nothing to press. Web addresses only.
   const links = actions.filter((a) => /^https?:\/\//i.test(a.href));
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${uiLanguage()}" dir="${direction(uiLanguage())}">
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(PRODUCT.name)}: ${escapeHtml(title)}</title>
@@ -139,13 +140,20 @@ function noticePage(
   <h1>${escapeHtml(heading)}</h1>
 ${paragraphs.map((p) => `  <p>${escapeHtml(p)}</p>`).join('\n')}
 ${detail ? `  <p class="detail">${escapeHtml(detail.label)}: <code>${escapeHtml(detail.value)}</code></p>` : ''}
-${links.length ? `  <p class="actions">${links.map((a) => `<a href="${escapeHtml(a.href)}">${escapeHtml(a.label)}</a>`).join('')}</p>` : ''}
-  ${calm ? '' : '<p class="hint"><kbd>Back</kbd> goes back <kbd>Up</kbd><kbd>Up</kbd> or <kbd>Menu</kbd> opens the menu <kbd>Ctrl+Q</kbd> quits</p>'}
+${links.length ? `  <p class="actions">${links.map((a) => `<a href="${escapeHtml(a.href)}"${a.held ? ' data-held' : ''}>${escapeHtml(a.label)}</a>`).join('')}</p>` : ''}
+  ${calm ? '' : `<p class="hint">${hint()}</p>`}
 </main>
 </body>
 </html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
+
+/** The line under a notice that says which buttons lead on; each `[key]` in it is drawn as a key. */
+const hint = (): string =>
+  escapeHtml(l('[Back] goes back. [Up] twice or [Menu] opens the menu. [Ctrl+Q] quits.')).replace(
+    /\[([^\]]+)\]/g,
+    '<kbd>$1</kbd>',
+  );
 
 /**
  * A page to show when a navigation is refused before anything has loaded, so
@@ -157,16 +165,26 @@ export function noticePageUrl(reason: BlockReason, url: string): string {
       ? `${PRODUCT.name} was started with --automation, which refuses any page that looks like a purchase, subscription or sign-up flow. ` +
         `To use such a page, quit and start ${PRODUCT.name} without --automation.`
       : reason === 'credentials'
-        ? `The address carries a user name or password in front of the site name. ${PRODUCT.name} does not open such addresses.`
+        ? l(
+            'The address carries a user name or password in front of the site name. {app} does not open such addresses.',
+          )
         : reason === 'locked'
-          ? `${PRODUCT.name} is locked: only the sites on Home can be opened. Open the menu and choose "Unlock every site" to give the PIN.`
+          ? l(
+              '{app} is locked: only the sites on Home can be opened. Open the menu and choose "Unlock every site" to give the PIN.',
+            )
           : reason === 'harmful'
-            ? 'This site is on a public list of sites that may be harmful. Open its address from Home or the menu to be asked whether to open it anyway. Settings, under Privacy, has the switch.'
+            ? l(
+                'This site is on a public list of sites that may be harmful. Open its address from Home or the menu to be asked whether to open it anyway. Settings, under Privacy, has the switch.',
+              )
             : reason === 'not-secure'
-              ? 'This page is sent over plain http, where anyone on the way can read or change it. Settings, under Privacy, has "Open only pages sent privately" turned on; turn it off to open pages like this one.'
-              : `${PRODUCT.name} only opens web addresses (http and https). Files on this machine and internal pages are not opened.`;
-  return noticePage('page blocked', 'This page was blocked', [why], {
-    label: 'Blocked address',
+              ? l(
+                  'This page is sent over plain http, where anyone on the way can read or change it. Settings, under Privacy, has "Open only pages sent privately" turned on; turn it off to open pages like this one.',
+                )
+              : l(
+                  '{app} only opens web addresses (http and https). Files on this machine and internal pages are not opened.',
+                );
+  return noticePage(l('page blocked'), l('This page was blocked'), [why], {
+    label: l('Blocked address'),
     value: describeBlockedUrl(url),
   });
 }
@@ -178,9 +196,9 @@ export function noticePageUrl(reason: BlockReason, url: string): string {
  */
 export function startingPageUrl(): string {
   return noticePage(
-    'starting',
-    'Starting',
-    ['Getting the playback component ready. On the first run this is a download and can take a moment.'],
+    l('starting'),
+    l('Starting'),
+    [l('Getting the playback component ready. On the first run this is a download and can take a moment.')],
     undefined,
     true,
   );
@@ -189,14 +207,17 @@ export function startingPageUrl(): string {
 /** Shown in place of a page whose process has ended, most often for want of memory. `url` is what "Try again" opens. */
 export function crashedPageUrl(site: string, url: string): string {
   return noticePage(
-    'page stopped working',
-    'This page stopped working',
+    l('page stopped working'),
+    l('This page stopped working'),
     [
-      `${site || 'The page'} ended by itself. It may have needed more memory than this device could give it. Other pages are not affected.`,
+      l(
+        '{page} ended by itself. It may have needed more memory than this device could give it. Other pages are not affected.',
+        { page: site || l('The page') },
+      ),
     ],
     undefined,
     false,
-    [{ label: 'Try again', href: url }],
+    [{ label: l('Try again'), href: url }],
   );
 }
 
@@ -225,14 +246,16 @@ export function isCertificateError(code: number): boolean {
 /** The page shown for a site whose certificate cannot be trusted. Not retried. */
 export function certificatePageUrl(description: string): string {
   return noticePage(
-    'not secure',
-    'This site is not secure',
+    l('not secure'),
+    l('This site is not secure'),
     [
-      `The site's security certificate could not be verified, so the page was not opened. ${PRODUCT.name} has no way around this, on purpose.`,
+      l(
+        "The site's security certificate could not be verified, so the page was not opened. {app} has no way around this, on purpose.",
+      ),
     ],
     {
-      label: 'What the browser reported',
-      value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || 'no details',
+      label: l('What the browser reported'),
+      value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || l('no details'),
     },
   );
 }
@@ -243,10 +266,10 @@ export const isRefusedHere = (code: number): boolean => code === ERR_BLOCKED_BY_
 /** The page shown then. Not tried again: the answer would be the same, and the shell must not get round it. */
 export function refusedPageUrl(url: string): string {
   return noticePage(
-    'page blocked',
-    'This page was blocked',
-    ['The browser, or an extension added to it, does not let this page open from where it was asked for.'],
-    { label: 'Blocked address', value: describeBlockedUrl(url) },
+    l('page blocked'),
+    l('This page was blocked'),
+    [l('The browser, or an extension added to it, does not let this page open from where it was asked for.')],
+    { label: l('Blocked address'), value: describeBlockedUrl(url) },
   );
 }
 
@@ -263,33 +286,49 @@ export function retriesFor(code: number): number {
   return code === ERR_NAME_NOT_RESOLVED ? 3 : Number.POSITIVE_INFINITY;
 }
 
+/** Whether a notice's link is the one the page said the highlight was on. The page gives it as the engine writes it out. */
+function sameLink(href: string, held: string | null): boolean {
+  try {
+    return held !== null && new URL(href).href === held;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The page shown while a site cannot be reached: `nextTrySeconds` until the
  * next try, or null when no more are made. `retry` and `search` are links
- * the highlight can land on.
+ * the highlight can land on; `held` is the one it was on when the notice was
+ * last up, for it to start there again: a person slow with a remote lost
+ * their place at every try.
  */
 export function offlinePageUrl(
   description: string,
   nextTrySeconds: number | null,
   links: { retry?: string; search?: string } = {},
+  held: string | null = null,
 ): string {
   return noticePage(
-    'cannot connect',
-    'Cannot reach this site',
+    l('cannot connect'),
+    l('Cannot reach this site'),
     [
-      'Check the address and the network connection.',
+      l('Check the address and the network connection.'),
       nextTrySeconds === null
-        ? 'No site by that name could be found, so it is not being tried again.'
-        : `Trying again in ${Math.round(nextTrySeconds)} seconds, and it will keep trying.`,
+        ? l('No site by that name could be found, so it is not being tried again.')
+        : l('Trying again in {nextTrySeconds} seconds, and it will keep trying.', {
+            nextTrySeconds: Math.round(nextTrySeconds),
+          }),
     ],
     {
-      label: 'What the browser reported',
-      value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || 'no details',
+      label: l('What the browser reported'),
+      value: description.replace(/[^A-Za-z0-9_ :.-]/g, '').slice(0, 60) || l('no details'),
     },
     false,
     [
-      ...(links.retry ? [{ label: 'Try again now', href: links.retry }] : []),
-      ...(links.search ? [{ label: 'Search for it instead', href: links.search }] : []),
+      ...(links.retry ? [{ label: l('Try again now'), href: links.retry, held: sameLink(links.retry, held) }] : []),
+      ...(links.search
+        ? [{ label: l('Search for it instead'), href: links.search, held: sameLink(links.search, held) }]
+        : []),
     ],
   );
 }

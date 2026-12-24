@@ -17,6 +17,7 @@ import { Scrub, clock, distance } from '../../shared/scrub';
 import { barPoint, isSeekBar, playerScope, tracksPlayback } from '../player';
 import { deepContains, deepElementFromPoint } from '../spatial/deep';
 import type { LayerCore } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds for the other parts to use. */
 export interface ScrubPart {
@@ -122,7 +123,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     const say = (): void => {
       moved = false;
       draw();
-      core.overlay.toast('The video did not move: its player did not answer the remote here');
+      core.overlay.toast(l('The video did not move: its player did not answer the remote here'));
     };
   };
 

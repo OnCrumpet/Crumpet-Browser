@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { actionFor, ACTION_NAMES, normaliseKey, parseConfig } from '../src/shared/config';
+import {
+  actionFor,
+  ACTION_NAMES,
+  normaliseKey,
+  panelWidth,
+  parseConfig,
+  screenSize,
+  sizeOf,
+  systemSize,
+} from '../src/shared/config';
 import { keyToAction } from '../src/layer/input/keys';
 import { Btn, buttonToAction } from '../src/layer/input/gamepad';
 import { driveRoots } from '../src/platform';
@@ -152,5 +161,29 @@ describe('gamepad button overrides', () => {
     const bad = parseConfig({ hardwareDecode: 'yes' });
     expect(bad.config.hardwareDecode).toBeUndefined();
     expect(bad.problems.join()).toMatch(/hardwareDecode/);
+  });
+});
+
+describe("the TV's own text size", () => {
+  it('is what CRUMPET_SIZE says, within its range', () => {
+    expect(systemSize('1.3')).toBe(1.3);
+    expect(systemSize('0.8')).toBe(0.8);
+    expect(systemSize('0.2')).toBe(0.8);
+    expect(systemSize('12')).toBe(1.6);
+  });
+
+  it('is the usual one when it is not set or makes no sense', () => {
+    for (const raw of [undefined, '', 'large', '-1', '1e3', '1.3x', 'NaN']) expect(systemSize(raw)).toBe(1);
+  });
+
+  it("gives way to the person's own choice", () => {
+    expect(sizeOf({}, 1.6)).toBe(1.6);
+    expect(sizeOf({ pageSize: 1 }, 1.6)).toBe(1);
+    expect(sizeOf({ pageSize: 2 }, 1)).toBe(2);
+    expect(screenSize(2)).toBe(1.6);
+  });
+
+  it('never gives the menu most of the screen', () => {
+    for (const size of [0.5, 1, 1.6, 3]) expect(panelWidth(size)).toBeLessThanOrEqual(0.6);
   });
 });

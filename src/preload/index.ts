@@ -15,8 +15,10 @@ import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
 import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
+import { l } from '../shared/i18n';
 import { correctAudioAnswers } from '../shared/audio-truth';
 import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
+import { cutAtWord } from '../shared/notice';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
 import type { GoThere } from '../shared/site-windows';
@@ -356,8 +358,9 @@ const start = (): void => {
     if (a && typeof a === 'object' && (a.type === 'move' || a.type === 'select' || a.type === 'back'))
       layer.dispatch(a.type === 'move' ? { type: 'move', dir: a.dir } : { type: a.type });
   });
+  ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => layer.pinyin(typed, words));
   ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
-    if (typeof text === 'string') layer.notice(text.slice(0, 200));
+    if (typeof text === 'string') layer.notice(cutAtWord(text));
   });
   // Saved sign-ins, only where the shell says they are on (never in a scripted run, Hard rule 10):
   // the shell is told there is a sign-in form and what was typed into it when it is sent, and may fill it in.
@@ -370,7 +373,8 @@ const start = (): void => {
       // The shell sends this to the site it is for; what is on screen is asked once more here.
       if (!login || typeof login.place !== 'string' || login.place !== loginPlace(location.href)) return;
       if (typeof login.user !== 'string' || typeof login.password !== 'string') return;
-      if (!fillLogin(document, login.user, login.password)) layer.notice('There is no sign-in form on this page now');
+      if (!fillLogin(document, login.user, login.password))
+        layer.notice(l('There is no sign-in form on this page now'));
     });
   }
   ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => layer.downloading(glance));

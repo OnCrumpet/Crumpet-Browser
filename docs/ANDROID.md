@@ -43,7 +43,8 @@ android/app  (Kotlin)                      assets/crumpet/  (the repository's Ty
   the pointer when the layer asks, as the desktop's shell does.
 - **What a page asks** (a list, a date, a message, a server's password, a
   file) comes from the engine to `Questions.kt`, which shows Android's own
-  dialogs. A page that cannot be opened is `ErrorPage.kt`'s.
+  dialogs. A page that cannot be opened is `ErrorPage.kt`'s. Their words are
+  in the language Android is set to (`Words.kt`, from the tables in `src/i18n/`).
 - **What Android takes away** is put back by `MainActivity`: the page after
   its process or the whole app was ended (`openOwedPage`), Home and the menu
   after theirs was (`openScreens`).

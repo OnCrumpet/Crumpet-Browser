@@ -9,6 +9,7 @@
 // in the part of the address after "#", which a browser keeps to itself, and
 // reaches the phone through the camera, from the code on the TV's screen.
 import nacl from 'tweetnacl';
+import { direction, l, msg, uiLanguage } from './i18n';
 
 /** The buttons on the phone's page. */
 export type PhoneKey = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'menu' | 'delete' | 'enter' | 'playPause';
@@ -216,14 +217,29 @@ export function homeAddress(interfaces: NetInterfaces, outward: string | null = 
 /** The address the phone opens, with the key after the "#". */
 export const phoneUrl = (address: string, port: number, key: string): string => `http://${address}:${port}/#${key}`;
 
-/** The page the phone is given. It has no secrets in it: the key is in the phone's own address bar. */
-export const PHONE_PAGE = `<!doctype html>
-<html lang="en">
+/** What the page's own script says (src/phone/index.ts), put into the page in the person's language. */
+export const PHONE_TEXTS = [
+  msg('This address has no key. Scan the code on the TV again.'),
+  msg('Connected to the TV'),
+  msg('The TV did not accept that. Scan the code on the TV again.'),
+  msg('The TV did not answer.'),
+  msg('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?'),
+] as const;
+
+const html = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/**
+ * The page the phone is given, in the TV's language. It has no secrets in it:
+ * the key is in the phone's own address bar. The words its script says come
+ * along as data, which a browser never runs.
+ */
+export const phonePage = (): string => `<!doctype html>
+<html lang="${uiLanguage()}" dir="${direction(uiLanguage())}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<title>Crumpet Browser remote</title>
+<title>${html(l('{app} remote'))}</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -232,7 +248,8 @@ export const PHONE_PAGE = `<!doctype html>
   h1 { margin: 4px 0 0; font-size: 20px; }
   #state { margin: 0; color: #b7bfcb; font-size: 15px; min-height: 21px; }
   #state.bad { color: #f2bd6b; }
-  textarea { width: 100%; min-height: 92px; padding: 12px; border: 2px solid #2b3441; border-radius: 12px; background: #141920; color: inherit; font: inherit; resize: vertical; }
+  textarea { width: 100%; min-height: 92px; padding: 12px; border: 2px solid #8d97a6; border-radius: 12px; background: #141920; color: inherit; font: inherit; resize: vertical; }
+  textarea::placeholder { color: #b7bfcb; opacity: 1; }
   textarea:focus { outline: none; border-color: #5fd0d8; }
   button { min-height: 54px; border: 0; border-radius: 12px; background: #1d242e; color: inherit; font: 600 17px system-ui, sans-serif; touch-action: manipulation; }
   button:active { background: #f1f3f6; color: #0b0e13; }
@@ -246,17 +263,18 @@ export const PHONE_PAGE = `<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Crumpet Browser remote</h1>
-  <p id="state">Connecting to the TV</p>
-  <textarea id="text" placeholder="Type or dictate here, then Send" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-  <div class="row"><button id="send" class="main">Send</button><button data-key="delete">Delete</button><button data-key="enter">Enter</button></div>
-  <div class="pad">
-    <button data-key="back">Back</button><button data-key="up" aria-label="Up">&#9650;</button><button data-key="menu">Menu</button>
-    <button data-key="left" aria-label="Left">&#9664;</button><button data-key="ok" class="main">OK</button><button data-key="right" aria-label="Right">&#9654;</button>
-    <button class="gap" tabindex="-1" aria-hidden="true"></button><button data-key="down" aria-label="Down">&#9660;</button><button data-key="playPause" aria-label="Play or pause">&#9654;&#10074;&#10074;</button>
+  <h1>${html(l('{app} remote'))}</h1>
+  <p id="state" role="status">${html(l('Connecting to the TV'))}</p>
+  <textarea id="text" aria-label="${html(l('Text for the TV'))}" placeholder="${html(l('Type or dictate here, then Send'))}" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+  <div class="row"><button id="send" class="main">${html(l('Send'))}</button><button data-key="delete">${html(l('Delete'))}</button><button data-key="enter">${html(l('Enter'))}</button></div>
+  <div class="pad" dir="ltr">
+    <button data-key="back">${html(l('Back'))}</button><button data-key="up" aria-label="${html(l('Up'))}">&#9650;</button><button data-key="menu">${html(l('Menu'))}</button>
+    <button data-key="left" aria-label="${html(l('Left'))}">&#9664;</button><button data-key="ok" class="main">OK</button><button data-key="right" aria-label="${html(l('Right'))}">&#9654;</button>
+    <button class="gap" tabindex="-1" aria-hidden="true"></button><button data-key="down" aria-label="${html(l('Down'))}">&#9660;</button><button data-key="playPause" aria-label="${html(l('Play or pause'))}">&#9654;&#10074;&#10074;</button>
   </div>
-  <small>What you send goes into the text field that is selected on the TV. It is sealed with a key from the code you scanned, so someone only listening on your network cannot read it. Someone able to change what travels on your network could: this page itself comes to your phone unsealed.</small>
+  <small>${html(l('What you send goes into the text field that is selected on the TV. It is sealed with a key from the code you scanned, so someone only listening on your network cannot read it. Someone able to change what travels on your network could: this page itself comes to your phone unsealed.'))}</small>
 </main>
+<script id="words" type="application/json">${JSON.stringify(PHONE_TEXTS.map((text) => l(text))).replace(/</g, '\\u003c')}</script>
 <script src="/app.js"></script>
 </body>
 </html>

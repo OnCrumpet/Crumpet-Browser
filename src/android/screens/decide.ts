@@ -2,9 +2,11 @@
 // (test/android.test.ts): how much of the screen Crumpet Browser's own
 // screens take, what Back does, and the state the screens are drawn from.
 import { siteName } from '../../shared/address';
-import type { ChromeState, MenuAction, Panel } from '../../shared/chrome';
+import { PANEL_WIDTH, type ChromeState, type MenuAction, type Panel } from '../../shared/chrome';
 import type { RecentSite, SavedPage } from '../../shared/home';
+import { startersFor } from '../../shared/starters';
 import type { PageInfo, Showing } from '../native';
+import { l, uiLanguage } from '../../shared/i18n';
 
 /**
  * The menu entries the Android shell carries out. The menu shows these and
@@ -27,12 +29,10 @@ export const ANDROID_OFFERS: readonly MenuAction[] = [
 ];
 
 /** What the Android app fetches by itself, for About (Hard rule 12). */
-export const ANDROID_FETCHES =
-  "From Mozilla, who make the engine: lists that keep it safe, such as the websites' certificates that have been " +
-  'withdrawn and the extensions that are blocked, a few times a day. Mozilla sees your network address, not the ' +
-  "sites you visit. These cannot be switched off. The engine's lists of harmful sites and of trackers, and its " +
-  'tests of the connection, are switched off, and this first Android version fetches no filter lists, profiles or ' +
-  "new versions by itself. Protected video uses the device's own decoder, which Android looks after.";
+export const androidFetches = (): string =>
+  l(
+    "From Mozilla, who make the engine: lists that keep it safe, such as the websites' certificates that have been withdrawn and the extensions that are blocked, a few times a day. Mozilla sees your network address, not the sites you visit. These cannot be switched off. The engine's lists of harmful sites and of trackers, and its tests of the connection, are switched off, and this first Android version fetches no filter lists, profiles or new versions by itself. Protected video uses the device's own decoder, which Android looks after.",
+  );
 
 /** What the Android shell holds; everything on its screens is drawn from this. */
 export interface AndroidModel {
@@ -41,7 +41,11 @@ export interface AndroidModel {
   page: PageInfo | null;
   recents: RecentSite[];
   saved: SavedPage[];
+  /** The sites taken off "Sites to try". */
+  notOffered: string[];
   version: string;
+  /** The screen is higher than it is wide: a panel then has no room beside the page and lies over it (MainActivity.kt, show). */
+  upright: boolean;
 }
 
 /** True for an address that is a website, the only kind kept on Home. */
@@ -90,15 +94,22 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
     surface: model.surface,
     panel: model.panel,
     cover: null,
+    size: 1,
+    stripShare: model.upright ? 1 : PANEL_WIDTH,
     version: model.version,
     // The Android app is never started with the desktop engine's `--no-sandbox`, the only thing this reports.
     unsandboxed: false,
-    shell: { offers: ANDROID_OFFERS, fetches: ANDROID_FETCHES },
+    shell: { offers: ANDROID_OFFERS, fetches: androidFetches() },
     home: {
       apps: [],
       recents: model.recents.map((r) => ({ ...r, profile: null, icon: null })),
       saved: model.saved.map((s) => ({ ...s, icon: null })),
       privateTab: false,
+      starters: startersFor({
+        language: uiLanguage(),
+        onHome: [...model.recents, ...model.saved].map((x) => x.url),
+        removed: model.notOffered,
+      }).map(({ url, name, line }) => ({ url, name, line })),
     },
     page: page
       ? {

@@ -21,6 +21,9 @@ export type Panel =
   | 'pin'
   | 'phone';
 
+/** Share of the window's width the menu panel takes over a website. */
+export const PANEL_WIDTH = 0.38;
+
 /** Everything Crumpet Browser's own screens are told to draw. The shell sends it whole after each change. */
 export interface ChromeState {
   /** What fills the window behind any panel. */
@@ -28,6 +31,10 @@ export interface ChromeState {
   panel: Panel | null;
   /** A site is arriving in place of another: its name, while the whole window is covered so the site being left is not seen. Null otherwise. */
   cover: string | null;
+  /** How large these screens are drawn: 1 is the usual (shared/config.ts, screenSize). */
+  size: number;
+  /** The share of the window's width a panel beside a website has (shared/config.ts, panelWidth), or 1 where it lies over the page. */
+  stripShare: number;
   version: string;
   /**
    * True when the engine runs without its sandbox (`--no-sandbox`). The
@@ -53,6 +60,8 @@ export interface ChromeState {
     recents: Array<RecentSite & { profile: 'reviewed' | 'own' | null; icon: string | null }>;
     /** Pages the person asked to keep on Home. */
     saved: Array<{ url: string; title: string; icon: string | null }>;
+    /** Sites offered to somebody who has not been to them (shared/starters.ts). */
+    starters: Array<{ url: string; name: string; line: string }>;
     /** True when the tab in front is a private one: nothing opened in it is kept. */
     privateTab: boolean;
   };
@@ -97,7 +106,7 @@ export interface ChromeState {
     /** True when the person switched this site's profile off. */
     profileOff: boolean;
     /** The app this site was added as, if it was. */
-    app: { id: string; name: string } | null;
+    app: { id: string; name: string; ownSession: boolean } | null;
     /** Whether the TV's app list can be written to on this system. */
     canAddToAppList: boolean;
     /** What that list is called here: "the TV's app list", "the Start menu". */
@@ -139,6 +148,8 @@ export interface ChromeState {
     searchSuggestions: boolean;
     canSuggest: boolean;
     pageSize: number;
+    /** Whether Home offers sites to try. */
+    siteSuggestions: boolean;
     adBlocking: {
       mode: BlockingMode;
       /** The whole line about the lists: which, when fetched, and from where (shared/privacy.ts). */
@@ -367,6 +378,7 @@ export type ChromeMessage =
   | { kind: 'open'; input: string }
   /** Open a Home tile. */
   | { kind: 'openRecent'; url: string }
+  | { kind: 'openStarter'; url: string }
   | { kind: 'openApp'; id: string }
   /** Stop a download that is under way. */
   | { kind: 'cancelDownload'; id: number }
@@ -412,6 +424,7 @@ export type ChromeMessage =
   | { kind: 'extensionEntry'; key: string }
   /** Take a tile off Home. Removing an app does what `removeApp` in the menu does. */
   | { kind: 'removeRecent'; url: string }
+  | { kind: 'removeStarter'; url: string }
   | { kind: 'removeApp'; id: string }
   /** The profile editor's buttons. */
   | { kind: 'edit'; action: EditAction }
@@ -471,6 +484,17 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   'save',
   'discard',
 ];
+
+/**
+ * What sizes on Crumpet Browser's own screens are given in, as CSS: a
+ * hundredth of the window's shorter side. Beside a website the view is as
+ * high as the window and only `share` of its width, so its own shorter side
+ * says nothing: words there were two thirds of the size they have over Home.
+ * Never less than `--u-least`, which chrome.html sets for a screen that is touched.
+ */
+export function sizeUnit(strip: boolean, share: number): string {
+  return `max(var(--u-least, 0px), ${strip ? `min(1vh, ${Math.round(1e4 / share) / 1e4}vw)` : '1vmin'})`;
+}
 
 /** True when the shell drawing these screens carries out this menu entry. */
 export function offers(s: ChromeState, action: MenuAction): boolean {

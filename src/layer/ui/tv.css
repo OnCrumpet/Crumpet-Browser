@@ -17,6 +17,13 @@
   z-index: 3;
 }
 
+/* The system says to show less movement: larger at once, without growing. */
+@media (prefers-reduced-motion: reduce) {
+  [data-longboard-zoom] {
+    transition: none !important;
+  }
+}
+
 /*
  * In the player, a button the site has disabled cannot be used, and a remote
  * cannot reach it. It is hidden rather than left looking like something to

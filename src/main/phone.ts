@@ -12,7 +12,7 @@ import {
   MAX_SEALED,
   newPhoneKey,
   openPhoneMessage,
-  PHONE_PAGE,
+  phonePage,
   PhoneNumbers,
   phoneUrl,
   type PhoneMessage,
@@ -138,7 +138,7 @@ export class PhoneTyping {
   private answer(req: IncomingMessage, res: ServerResponse, script: Buffer): void {
     const path = (req.url ?? '').split('?')[0];
     if (req.method === 'GET' && path === '/') {
-      res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8' }).end(PHONE_PAGE);
+      res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8' }).end(phonePage());
     } else if (req.method === 'GET' && path === '/app.js') {
       res.writeHead(200, { ...SECURITY, 'content-type': 'text/javascript; charset=utf-8' }).end(script);
     } else if (req.method === 'POST' && path === '/send') {

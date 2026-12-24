@@ -5,6 +5,7 @@ import type { Rect } from '../spatial/geometry';
 import { openDialog } from '../spatial/dialogs';
 import type { LayerCore } from './core';
 import { isTextEntry } from './core';
+import { acrossTheWindow } from '../spatial/visibility';
 
 /** How often the page is looked at for the place to start, and for how long: a title's page fills in over a few seconds. */
 const LOOK_MS = 250;
@@ -40,22 +41,50 @@ export function createArriving(core: LayerCore): ArrivingPart {
   // themselves, and a frame has it only when it is sent there.
   if (core.hooks || core.frame) return { stopArriving };
 
+  /** Notices' buttons the highlight has been taken to once: someone who went past one is not sent back on every page. */
+  const offered = new WeakSet<Element>();
+  /** The button that closes a notice the profile knows, once it stands still on the screen. It comes before the page's own start, as it does for a first key press. */
+  const closer = (): Element | null => {
+    const el = core.visibleMatch(core.rules.selectors.dismiss);
+    if (!el || offered.has(el) || !acrossTheWindow(el, core.view)) return null;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= core.view.innerHeight ? el : null;
+  };
+
   const arrive = (): void => {
     stopArriving();
     const until = Date.now() + LOOK_MOST_MS;
     let seen: Element | null = null;
+    /** Where the highlight was put from here, while a notice may still come. */
+    let placed: Element | null = null;
     timer = core.view.setInterval(() => {
       if (Date.now() > until) return stopArriving();
-      const start = core.rules.initial;
+      // A notice of Crumpet Browser's own that is drawn again marks the link the highlight was on (main/navigation.ts).
+      const start = core.view.location.protocol === 'data:' ? '[data-held]' : core.rules.initial;
       if (!start || core.doc.hidden) return;
       if (core.pointerOn || core.oskOpen || core.inPlayer() || openDialog(core.doc)) return;
-      if (isTextEntry(deepActiveElement(core.doc)) || !core.nav.nowhere()) return;
+      if (isTextEntry(deepActiveElement(core.doc)) || (!core.nav.nowhere() && core.nav.focused !== placed)) return;
+      const close = closer();
+      if (close) {
+        if (close === seen) {
+          stopArriving();
+          offered.add(close);
+          core.nav.focus(close);
+        }
+        seen = close;
+        return;
+      }
+      if (placed && core.nav.focused === placed) return;
       // The quick question first: listing what can be reached is slow on a long page.
       if (!deepQueryAll(core.doc, start).length) return;
       const first = core.nav.candidates(true).find((el) => el.matches(start)) ?? null;
       // Seen twice in the same place: a page still being drawn replaces what it has just drawn.
       if (first && first === seen) {
-        stopArriving();
+        // A notice is often drawn a second or two after the page. (Seen on a music
+        // site: the highlight was on its first link by then, and the notice's X was
+        // five presses away or more.) Until a key is pressed, it can still move there.
+        if (core.rules.selectors.dismiss.length) placed = first;
+        else stopArriving();
         core.nav.focus(first);
       }
       seen = first;

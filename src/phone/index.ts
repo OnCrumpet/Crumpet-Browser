@@ -2,7 +2,7 @@
 // itself and says how what is sent is sealed). This is its script, served
 // by Crumpet Browser from this machine. It runs in the phone's own browser and has
 // nothing to do with Crumpet Browser's own screens.
-import { InTurn, newPhoneId, sealPhoneMessage, type PhoneKey, type PhoneMessage } from '../shared/phone';
+import { InTurn, newPhoneId, PHONE_TEXTS, sealPhoneMessage, type PhoneKey, type PhoneMessage } from '../shared/phone';
 
 const key = location.hash.slice(1);
 const state = document.getElementById('state') as HTMLElement;
@@ -14,6 +14,10 @@ const turns = new InTurn();
 /** How long the TV is given to answer. What waits behind a message that is never answered waits as long. */
 const ANSWER_MS = 6000;
 
+/** The words in the TV's language, in the order of PHONE_TEXTS. */
+const words = JSON.parse(document.getElementById('words')?.textContent ?? '[]') as string[];
+const said = (text: (typeof PHONE_TEXTS)[number]): string => words[PHONE_TEXTS.indexOf(text)] ?? text;
+
 const say = (text: string, bad = false): void => {
   state.textContent = text;
   state.className = bad ? 'bad' : '';
@@ -24,7 +28,7 @@ const send = (message: PhoneMessage): Promise<boolean> => turns.run(() => sendNo
 async function sendNow(message: PhoneMessage): Promise<boolean> {
   const sealed = sealPhoneMessage(key, ++n, message, phone);
   if (!sealed) {
-    say('This address has no key. Scan the code on the TV again.', true);
+    say(said('This address has no key. Scan the code on the TV again.'), true);
     return false;
   }
   const stop = new AbortController();
@@ -38,15 +42,17 @@ async function sendNow(message: PhoneMessage): Promise<boolean> {
       signal: stop.signal,
     });
     if (answer.status === 204) {
-      say('Connected to the TV');
+      say(said('Connected to the TV'));
       return true;
     }
     say(
-      answer.status === 403 ? 'The TV did not accept that. Scan the code on the TV again.' : 'The TV did not answer.',
+      answer.status === 403
+        ? said('The TV did not accept that. Scan the code on the TV again.')
+        : said('The TV did not answer.'),
       true,
     );
   } catch {
-    say('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?', true);
+    say(said('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?'), true);
   } finally {
     window.clearTimeout(timer);
   }

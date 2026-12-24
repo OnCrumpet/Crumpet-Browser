@@ -26,6 +26,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import io.github.oncrumpet.browser.Words.l
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
@@ -123,10 +124,10 @@ class Questions(
 
     override fun onRepostConfirmPrompt(session: GeckoSession, prompt: PromptDelegate.RepostConfirmPrompt): GeckoResult<PromptResponse> = ask(prompt) { q ->
         q.show(
-            titled("Send it again?")
-                .setMessage("This page came from a form. Loading it again sends the form again, which can repeat an order or a message.")
-                .setPositiveButton("Send again") { _, _ -> q.answer(prompt.confirm(AllowOrDeny.ALLOW)) }
-                .setNegativeButton("Cancel") { _, _ -> q.answer(prompt.confirm(AllowOrDeny.DENY)) }
+            titled(l("Send it again?"))
+                .setMessage(l("This page came from a form. Loading it again sends the form again, which can repeat an order or a message."))
+                .setPositiveButton(l("Send again")) { _, _ -> q.answer(prompt.confirm(AllowOrDeny.ALLOW)) }
+                .setNegativeButton(l("Cancel")) { _, _ -> q.answer(prompt.confirm(AllowOrDeny.DENY)) }
                 .create(),
         )
     }
@@ -139,7 +140,7 @@ class Questions(
         return ask(prompt) { q ->
             val dialog = titled(prompt.title).setMessage(text ?: "")
             if (asking.offerToStop())
-                dialog.setNeutralButton("Stop this page asking") { _, _ ->
+                dialog.setNeutralButton(l("Stop this page asking")) { _, _ ->
                     asking.quiet = true
                     q.nothing()
                 }
@@ -148,14 +149,14 @@ class Questions(
     }
 
     override fun onAlertPrompt(session: GeckoSession, prompt: PromptDelegate.AlertPrompt): GeckoResult<PromptResponse> =
-        message(prompt, prompt.message) { q, dialog -> q.show(dialog.setPositiveButton("OK") { _, _ -> q.nothing() }.create()) }
+        message(prompt, prompt.message) { q, dialog -> q.show(dialog.setPositiveButton(l("OK")) { _, _ -> q.nothing() }.create()) }
 
     override fun onButtonPrompt(session: GeckoSession, prompt: PromptDelegate.ButtonPrompt): GeckoResult<PromptResponse> =
         message(prompt, prompt.message) { q, dialog ->
             q.show(
                 dialog
-                    .setPositiveButton("OK") { _, _ -> q.answer(prompt.confirm(PromptDelegate.ButtonPrompt.Type.POSITIVE)) }
-                    .setNegativeButton("Cancel") { _, _ -> q.answer(prompt.confirm(PromptDelegate.ButtonPrompt.Type.NEGATIVE)) }
+                    .setPositiveButton(l("OK")) { _, _ -> q.answer(prompt.confirm(PromptDelegate.ButtonPrompt.Type.POSITIVE)) }
+                    .setNegativeButton(l("Cancel")) { _, _ -> q.answer(prompt.confirm(PromptDelegate.ButtonPrompt.Type.NEGATIVE)) }
                     .create(),
             )
         }
@@ -165,8 +166,8 @@ class Questions(
             val field = field(prompt.defaultValue, null, InputType.TYPE_CLASS_TEXT)
             q.show(
                 dialog.setView(column(field))
-                    .setPositiveButton("OK") { _, _ -> q.answer(prompt.confirm(field.text.toString())) }
-                    .setNegativeButton("Cancel") { _, _ -> q.nothing() }
+                    .setPositiveButton(l("OK")) { _, _ -> q.answer(prompt.confirm(field.text.toString())) }
+                    .setNegativeButton(l("Cancel")) { _, _ -> q.nothing() }
                     .create(),
             )
         }
@@ -196,24 +197,24 @@ class Questions(
         if (has(AuthOptions.Flags.CROSS_ORIGIN_SUB_RESOURCE)) return none(prompt)
         return ask(prompt) { q ->
             // Shown as typed, and not guessed at or learned by the keyboard.
-            val name = field(options.username, "Name", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-            val password = field(options.password, "Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            val name = field(options.username, l("Name"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+            val password = field(options.password, l("Password"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
             val onlyPassword = has(AuthOptions.Flags.ONLY_PASSWORD)
             val text = listOfNotNull(
-                "That was not accepted.".takeIf { has(AuthOptions.Flags.PREVIOUS_FAILED) },
+                l("That was not accepted.").takeIf { has(AuthOptions.Flags.PREVIOUS_FAILED) },
                 prompt.message,
-                "This address is not encrypted: others on the network could read what you type.".takeIf { options.uri?.startsWith("http://") == true },
+                l("This address is not encrypted: others on the network could read what you type.").takeIf { options.uri?.startsWith("http://") == true },
             ).joinToString("\n\n")
             val host = options.uri?.let { Uri.parse(it).host }
             q.show(
-                titled(prompt.title?.takeIf { it.isNotBlank() } ?: host?.let { "Sign in to $it" })
+                titled(prompt.title?.takeIf { it.isNotBlank() } ?: host?.let { l("Sign in to {site}", "site" to it) })
                     .setMessage(text)
                     .setView(if (onlyPassword) column(password) else column(name, password))
-                    .setPositiveButton("Sign in") { _, _ ->
+                    .setPositiveButton(l("Sign in")) { _, _ ->
                         val typed = password.text.toString()
                         q.answer(if (onlyPassword) prompt.confirm(typed) else prompt.confirm(name.text.toString(), typed))
                     }
-                    .setNegativeButton("Cancel") { _, _ -> q.nothing() }
+                    .setNegativeButton(l("Cancel")) { _, _ -> q.nothing() }
                     .create(),
             )
         }
@@ -228,11 +229,11 @@ class Questions(
             val builder = AlertDialog.Builder(activity).setAdapter(LinesAdapter(activity, lines, several), null)
             of.title?.takeIf { it.isNotBlank() }?.let { builder.setTitle(it) }
             if (several) {
-                builder.setPositiveButton("OK") { dialog, _ ->
+                builder.setPositiveButton(l("OK")) { dialog, _ ->
                     val checked = (dialog as AlertDialog).listView.checkedItemPositions
                     q.answer(of.confirm(lines.filterIndexed { i, line -> !line.heading && checked.get(i) }.map { it.id }.toTypedArray()))
                 }
-                builder.setNegativeButton("Cancel") { _, _ -> q.nothing() }
+                builder.setNegativeButton(l("Cancel")) { _, _ -> q.nothing() }
             }
             val dialog = builder.create()
             q.show(dialog) { list(it as PromptDelegate.ChoicePrompt) }
@@ -281,7 +282,7 @@ class Questions(
         fun answer(at: LocalDateTime) = q.answer(prompt.confirm(Answers.written(kind, at)))
         // A field can also be emptied, which the picker has no other way to say.
         fun shown(dialog: AlertDialog) {
-            dialog.setButton(DialogInterface.BUTTON_NEUTRAL, "Clear") { _, _ -> q.answer(prompt.confirm("")) }
+            dialog.setButton(DialogInterface.BUTTON_NEUTRAL, l("Clear")) { _, _ -> q.answer(prompt.confirm("")) }
             q.show(dialog)
         }
         fun time(on: LocalDateTime) = shown(
@@ -310,9 +311,9 @@ class Questions(
     override fun onColorPrompt(session: GeckoSession, prompt: PromptDelegate.ColorPrompt): GeckoResult<PromptResponse> = ask(prompt) { q ->
         val field = field(prompt.defaultValue, "#rrggbb", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         q.show(
-            titled("A colour, as #rrggbb").setView(column(field))
-                .setPositiveButton("OK") { _, _ -> Answers.colour(field.text.toString())?.let { q.answer(prompt.confirm(it)) } ?: q.nothing() }
-                .setNegativeButton("Cancel") { _, _ -> q.nothing() }
+            titled(l("A colour, as #rrggbb")).setView(column(field))
+                .setPositiveButton(l("OK")) { _, _ -> Answers.colour(field.text.toString())?.let { q.answer(prompt.confirm(it)) } ?: q.nothing() }
+                .setNegativeButton(l("Cancel")) { _, _ -> q.nothing() }
                 .create(),
         )
     }
@@ -323,7 +324,7 @@ class Questions(
     override fun onFilePrompt(session: GeckoSession, prompt: PromptDelegate.FilePrompt): GeckoResult<PromptResponse> {
         if (!inFront()) return none(prompt)
         if (prompt.type == PromptDelegate.FilePrompt.Type.FOLDER) {
-            notice("Sending a whole folder is not in Crumpet Browser for Android yet")
+            notice(l("Sending a whole folder is not in {app} for Android yet"))
             return none(prompt)
         }
         // A page names kinds of file as "image/*" or as ".pdf". If one of them is unknown here, all files are offered.
@@ -345,7 +346,7 @@ class Questions(
             )
         }
         if (opened) return result
-        notice("This device has nothing to choose a file with")
+        notice(l("This device has nothing to choose a file with"))
         return none(prompt)
     }
 }

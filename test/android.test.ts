@@ -4,7 +4,7 @@ import { openLine } from '../src/android/line';
 import { toPage, toScreens, type NativePort } from '../src/android/native';
 import {
   ANDROID_OFFERS,
-  ANDROID_FETCHES,
+  androidFetches,
   androidOffers,
   arrivedAt,
   backOnScreens,
@@ -13,7 +13,7 @@ import {
   startSurface,
   type AndroidModel,
 } from '../src/android/screens/decide';
-import { offers } from '../src/shared/chrome';
+import { offers, PANEL_WIDTH } from '../src/shared/chrome';
 
 const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   surface: 'home',
@@ -21,7 +21,9 @@ const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   page: null,
   recents: [],
   saved: [],
+  notOffered: [],
   version: '0.4.4',
+  upright: false,
   ...over,
 });
 const page = {
@@ -71,6 +73,10 @@ describe('chromeStateFor', () => {
     const s = chromeStateFor(model({ surface: 'page', page, saved: [{ url: page.url, title: 'A page' }] }));
     expect(s.page).toMatchObject({ site: 'example.org', title: 'A page', canGoBack: true, secure: true, saved: true });
     expect(chromeStateFor(model({ page: { ...page, url: 'http://example.org/' } })).page?.secure).toBe(false);
+  });
+  it('says how much of the screen a panel has: a strip on a TV, all of an upright phone', () => {
+    expect(chromeStateFor(model()).stripShare).toBe(PANEL_WIDTH);
+    expect(chromeStateFor(model({ upright: true })).stripShare).toBe(1);
   });
   it('has no page for an address that is not a website', () => {
     expect(chromeStateFor(model({ page: { ...page, url: 'about:blank' } })).page).toBeNull();
@@ -217,8 +223,8 @@ describe('what the app declares and says of itself', () => {
     expect(asked.map((m) => m[1])).toEqual(['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_LOCAL_NETWORK']);
   });
   it('says that the engine asks Mozilla for lists, and switches off what it says is off', () => {
-    expect(ANDROID_FETCHES).toContain('Mozilla');
-    expect(ANDROID_FETCHES).not.toMatch(/^Nothing/);
+    expect(androidFetches()).toContain('Mozilla');
+    expect(androidFetches()).not.toMatch(/^Nothing/);
     const engine = read(`${app}java/io/github/oncrumpet/browser/Engine.kt`);
     expect(engine).toContain('"browser.safebrowsing.update.enabled"');
     expect(engine).toContain('"network.connectivity-service.enabled"');

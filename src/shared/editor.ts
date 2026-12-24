@@ -4,6 +4,7 @@
 // what it produces is validated like any other profile before it is saved.
 import { siteKey } from './address';
 import { validateProfile, type Profile } from './profile';
+import { l } from './i18n';
 
 /** What an element can be marked as. Choosing a mark again takes it off. */
 export const EDIT_MARKS = ['include', 'exclude', 'row', 'player'] as const;
@@ -69,7 +70,7 @@ export function startDraft(url: string, current: Profile | null): Profile | null
         id,
         name: site,
         version: '1.0.0',
-        authors: ['made on this TV'],
+        authors: [l('made on this TV')],
         licence: 'CC0-1.0',
         match: { hosts: [site, `*.${site}`] },
         evidence: { outline: `${id}.outline.txt` },

@@ -28,6 +28,7 @@ import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.widget.FrameLayout
 import org.json.JSONObject
+import io.github.oncrumpet.browser.Words.l
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
@@ -109,6 +110,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Words.read(this)
         val runtime = Engine.runtime(this)
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
 
@@ -126,7 +128,7 @@ class MainActivity : Activity() {
         questions = Questions(
             this,
             inFront = { showing == "page" && started },
-            site = { Uri.parse(pageInfo.url).host ?: "This page" },
+            site = { Uri.parse(pageInfo.url).host ?: l("This page") },
             menu = { tellScreens(JSONObject().put("do", "key").put("what", "menu")) },
             choose = ::chooseFile,
             notice = ::notice,
@@ -356,6 +358,13 @@ class MainActivity : Activity() {
         params.gravity = Gravity.END
         screensView.layoutParams = params
         screensView.translationX = if (what == "page") width.toFloat() * 2 else 0f
+        // Out of a screen reader's way when out of sight. [Not tried with TalkBack.]
+        fun reach(view: View, covered: Boolean) {
+            view.importantForAccessibility =
+                if (covered) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        reach(pageView, Covered.page(what, upright))
+        reach(screensView, Covered.screens(what))
         if (what == "page") pageView.requestFocus() else screensView.requestFocus()
         menuButton?.visibility = if (what == "page") View.VISIBLE else View.GONE
         if (page.isOpen) page.setFocused(what == "page")
@@ -663,7 +672,7 @@ class MainActivity : Activity() {
                 // An empty one, which the site means to fill in itself, has
                 // nothing to show here, and would take the site's own page away.
                 if (isWeb(uri)) page.loadUri(uri)
-                else notice("This site tried to open another window, which Crumpet Browser for Android cannot do yet")
+                else notice(l("This site tried to open another window, which {app} for Android cannot do yet"))
                 return null
             }
 
@@ -707,7 +716,7 @@ class MainActivity : Activity() {
             }
 
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
-                notice("Downloads are not in Crumpet Browser for Android yet")
+                notice(l("Downloads are not in {app} for Android yet"))
             }
 
             // The engine's process for the page went away: start again where

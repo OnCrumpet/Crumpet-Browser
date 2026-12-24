@@ -13,7 +13,7 @@ import {
 } from '../src/main/useragent';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aboutTitle, NOTICE } from '../src/shared/about';
+import { aboutTitle, notice } from '../src/shared/about';
 import { PRODUCT } from '../src/shared/product';
 
 function html(markup: string): HTMLElement {
@@ -200,7 +200,7 @@ describe('about panel', () => {
 
   it('carries the required notice, word for word as in the guardrails and the README', () => {
     for (const file of ['docs/LEGAL-GUARDRAILS.md', 'README.md']) {
-      expect(flat(readFileSync(join(__dirname, '..', file), 'utf8'))).toContain(NOTICE);
+      expect(flat(readFileSync(join(__dirname, '..', file), 'utf8'))).toContain(notice());
     }
   });
 

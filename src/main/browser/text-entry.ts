@@ -11,6 +11,7 @@ import { Voice } from '../voice';
 import { resolveAddress } from '../../shared/address';
 import { cdpKey, playerKeyInfo } from '../../shared/player-keys';
 import type { Core } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface TextEntryPart {
@@ -122,7 +123,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     if (!takes) {
       // Said with no text field selected: it is where to go, or what to search for.
       if (held.from === 'voice') openTyped(held.text);
-      else core.notify('Choose a text field on the TV first, then send again');
+      else core.notify(l('Choose a text field on the TV first, then send again'));
       return;
     }
     if (Date.now() - held.at > 3000) return;
@@ -150,7 +151,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     void phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
       if (core.win.isDestroyed()) return;
       if (!ok) {
-        core.notify('Typing from a phone needs this machine to be on your home network');
+        core.notify(l('Typing from a phone needs this machine to be on your home network'));
         return;
       }
       phoneFor = from ? { wc: from, panel: over, field } : null;
@@ -240,7 +241,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       if (core.panel === 'phone' && phoneFor) closePhone();
       else if (first) core.refreshChrome();
       else return;
-      core.notify('A phone is connected');
+      core.notify(l('A phone is connected'));
     },
   );
   // Recognised on this machine. The model is fetched once, when the person
@@ -253,19 +254,19 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     fetch: (url) => net.fetch(url, { credentials: 'omit', cache: 'no-store' }),
     event: (e) => {
       if (core.win.isDestroyed()) return;
-      if (e.kind === 'listening') core.notify('Listening. Speak now');
-      else if (e.kind === 'working') core.notify('Working out what you said');
-      else if (e.kind === 'stopped') core.notify('Stopped listening');
+      if (e.kind === 'listening') core.notify(l('Listening. Speak now'));
+      else if (e.kind === 'working') core.notify(l('Working out what you said'));
+      else if (e.kind === 'stopped') core.notify(l('Stopped listening'));
       else if (e.kind === 'heard') {
         if (e.text) typeHeld(e.text, 'voice');
-        else core.notify('Nothing could be made out');
+        else core.notify(l('Nothing could be made out'));
       } else
         core.notify(
           e.why === 'microphone'
-            ? 'No microphone could be used on this machine'
+            ? l('No microphone could be used on this machine')
             : e.why === 'nothing'
-              ? 'Nothing was heard'
-              : 'The speech engine could not start',
+              ? l('Nothing was heard')
+              : l('The speech engine could not start'),
         );
     },
   });

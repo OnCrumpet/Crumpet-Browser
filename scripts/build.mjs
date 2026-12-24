@@ -1,8 +1,11 @@
 // Builds dist/: bundles each entry point and copies the two files that are
 // used as they are. Each output is a single file so the sandboxed preloads
 // never need `require` at runtime.
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
+
+import { gather, LANGUAGES, tableFor } from './i18n.mjs';
+import { pinyinList } from './pinyin.mjs';
 
 const common = {
   bundle: true,
@@ -99,3 +102,14 @@ await build({
 
 await copyFile('src/layer/ui/tv.css', 'dist/tv.css');
 await copyFile('src/chrome/chrome.html', 'dist/chrome.html');
+
+// The words of the other languages, one file each, and beside it the few that go to websites (main/words.ts reads them).
+const { texts } = await gather();
+await mkdir('dist/i18n', { recursive: true });
+for (const language of LANGUAGES) {
+  await writeFile(`dist/i18n/${language}.json`, JSON.stringify(tableFor(language, texts)));
+  await writeFile(`dist/i18n/${language}.layer.json`, JSON.stringify(tableFor(language, texts, 'layer')));
+}
+
+// The word list for typing Chinese (main/pinyin.ts reads it).
+await writeFile('dist/pinyin.txt', pinyinList('.'));

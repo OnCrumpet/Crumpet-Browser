@@ -604,7 +604,7 @@ export default async function run() {
       check(
         'a language for sites can be chosen from a list by name',
         [await text('set-language'), file().language],
-        ['Language sites are asked for: English (United States)', 'en-US'],
+        ['Language: English (United States)', 'en-US'],
       );
       await chrome.press('Escape', 400);
 

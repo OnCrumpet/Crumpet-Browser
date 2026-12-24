@@ -619,7 +619,16 @@ export function entryFor(
   return null;
 }
 
+/** What the name of a profile file ends with. */
+export const PROFILE_FILE = '.crumpet-profile.json';
+/** What it ended with until 0.5.3, when the program's old name was still in it. Such files are still taken in. */
+const FORMER_PROFILE_FILE = '.longboard-profile.json';
+
 /** The file name a profile is exported under. */
 export function exportName(profile: Profile): string {
-  return `${profile.id}.longboard-profile.json`;
+  return `${profile.id}${PROFILE_FILE}`;
 }
+
+/** Whether a file found on a stick is looked at as a profile, by its name. */
+export const isProfileFile = (name: string): boolean =>
+  name.endsWith(PROFILE_FILE) || name.endsWith(FORMER_PROFILE_FILE);

@@ -33,11 +33,14 @@ import { keepsTabs, parseTabs, tabForApp, tabsToKeep, type KeptTab } from '../..
 import type { Core } from './core';
 import { isNotice, SCREENS_URL } from './core';
 import { goesWithPage } from './site-asks';
+import { l, ln } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface GoingPlacesPart {
   /** Loads a page that failed once more, after a wait. */
   retryTimer: NodeJS.Timeout | undefined;
+  /** The link the highlight is on, on a notice that is up (the layer says); null for none. */
+  noticeLink: string | null;
   /** The menu has been opened on a website: the tip about how to open it is not shown again. */
   menuLearned: () => void;
   /** Puts the website view in front, awake and with its sound on. */
@@ -105,8 +108,9 @@ export interface GoingPlacesPart {
   forgetVisitTo: (wc: WebContents) => void;
 }
 
-export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'lastTab'> {
+export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'noticeLink' | 'lastTab'> {
   core.retryTimer = undefined;
+  core.noticeLink = null;
   let retryAttempt = 0;
   let lastNoticeAt = 0;
   /** True once a real page has been shown. Until then a refused navigation would leave the view blank. */
@@ -143,7 +147,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       const to = core.page;
       menuTipTimer = setTimeout(() => {
         if (core.surface === 'page' && !core.panel && core.page === to && !to.isDestroyed())
-          to.send('longboard:notice', MENU_TIP);
+          to.send('longboard:notice', l(MENU_TIP));
       }, 2500);
     }
   };
@@ -154,7 +158,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if (op === 'reopen' && !again) return;
     if (op === 'new' || op === 'private' || op === 'reopen') {
       if (tabPlaces().length >= MAX_TABS) {
-        core.notify(`${MAX_TABS} tabs are open. Close one first`);
+        core.notify(ln(MAX_TABS, '{n} tab is open. Close it first', '{n} tabs are open. Close one first'));
         return;
       }
       if (core.surface === 'page') core.setPointer(false);
@@ -167,7 +171,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         open(again, true);
       } else
         core.notify(
-          op === 'private' ? 'A private tab. Nothing opened here is kept' : 'A new tab. Open an address or a tile',
+          op === 'private'
+            ? l('A private tab. Nothing opened here is kept')
+            : l('A new tab. Open an address or a tile'),
         );
       return;
     }
@@ -192,7 +198,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if (op !== 'close') return;
     const others = tabPlaces().filter((t) => t !== id);
     if (!others.length) {
-      core.notify('The only tab cannot be closed');
+      core.notify(l('The only tab cannot be closed'));
       return;
     }
     let next: KeptTab | undefined;
@@ -420,7 +426,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     const reason = blockReason(url, core.navRules());
     if (reason === 'locked') {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
-      core.withPin(`${siteName(url)} is not on Home. Enter the PIN to unlock every site`, () => {
+      core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;
         open(url, remember, inSession);
       });
@@ -524,7 +530,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       closeExtensionPanel();
       core.panel = null;
       core.layout();
-      core.notify(`"${item.name}" was pressed`);
+      core.notify(l('"{name}" was pressed', { name: item.name }));
       return;
     }
     showPanel(id, url);
@@ -572,12 +578,20 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       const more = retryAttempt <= retriesFor(code);
       const wait = retryDelaySeconds(retryAttempt);
       const name = siteName(url);
+      // Nothing is held over to the first notice about an address: the person has not seen it yet.
+      const held = retryAttempt > 1 ? core.noticeLink : null;
+      core.noticeLink = null;
       void core.page
         .loadURL(
-          offlinePageUrl(description, more ? wait : null, {
-            retry: url,
-            ...(code === -105 && name ? { search: searchUrl(name, core.config.search) } : {}),
-          }),
+          offlinePageUrl(
+            description,
+            more ? wait : null,
+            {
+              retry: url,
+              ...(code === -105 && name ? { search: searchUrl(name, core.config.search) } : {}),
+            },
+            held,
+          ),
         )
         // A notice replaced by the next thing the person opened was not wanted any more.
         .catch(() => undefined);

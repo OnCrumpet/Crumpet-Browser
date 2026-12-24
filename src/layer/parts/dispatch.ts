@@ -14,6 +14,7 @@ import { deepActiveElement } from '../spatial/deep';
 import { coveredByScreen, MENU_ENTRY, openDialog } from '../spatial/dialogs';
 import type { LayerCore } from './core';
 import { isTextEntry } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds for the other parts to use. */
 export interface DispatchPart {
@@ -50,6 +51,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
    * field in a frame.
    */
   const keyboardAway = (to: 'keyboard' | 'keyboardAndEscape'): void => {
+    core.finishTyping();
     core.closeOsk();
     if (to === 'keyboardAndEscape') core.pressKey('close');
   };
@@ -118,7 +120,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
     if (core.oskOpen) {
       if (a.type === 'move') {
         // Up from the top row leaves the keyboard for the page.
-        if (!core.osk.move(a.dir) && a.dir === 'up') {
+        // (Not with a word half typed: that would be lost with it.)
+        if (!core.osk.move(a.dir) && a.dir === 'up' && !core.osk.typed) {
           // (A field inside a frame keeps the cursor: the keys go back to the frame.)
           const inFrame = core.frameTyping;
           core.closeOsk();
@@ -339,7 +342,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
           outline: `# ${rulesReport(core.rules, core.doc)}\n${buildOutline(core.doc.documentElement)}`,
           url: sanitizeUrl(core.view.location.href),
         });
-        core.overlay.toast('Page outline saved (structure only, no text)');
+        core.overlay.toast(l('Page outline saved (structure only, no text)'));
         break;
       case 'menu':
         core.closeOsk();

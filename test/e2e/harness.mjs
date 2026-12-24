@@ -307,10 +307,12 @@ async function attach(target) {
     toastText: () => overlay(({ cls, text }) => (/\btoast\b/.test(cls) && /\bshow\b/.test(cls) ? text() : undefined)),
     keyboardShown: async () =>
       (await overlay(({ cls }) => (/\bosk\b/.test(cls) ? /\bshow\b/.test(cls) : undefined))) === true,
-    /** The middle of the keyboard's key with this word on it (view pixels), or null. */
+    /** The middle of the keyboard's key with this word on it, or of the highlighted key when no word is given (view pixels), or null. */
     keyboardKey: async (word) => {
       const id = await overlay(({ cls, node, text }) =>
-        /(^| )key( |$)/.test(cls) && text() === word ? node.nodeId : undefined,
+        /(^| )key( |$)/.test(cls) && (word === undefined ? /(^| )on( |$)/.test(cls) : text() === word)
+          ? node.nodeId
+          : undefined,
       );
       if (!id) return null;
       const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
@@ -368,7 +370,8 @@ export async function launch({
   // Searches go to a name that can never resolve, so a test never contacts a search engine.
   writeFileSync(
     join(userData, 'config.json'),
-    JSON.stringify({ search: 'https://search.invalid/find?q=%s', ...config }),
+    // No sites to try on Home either, so that each scenario's Home holds only what it put there.
+    JSON.stringify({ search: 'https://search.invalid/find?q=%s', siteSuggestions: false, ...config }),
   );
   // Files a scenario wants in the data folder before the app starts.
   if (seed) seed(userData);
@@ -395,6 +398,8 @@ export async function launch({
       ...process.env,
       XDG_DATA_HOME: join(userData, 'xdg'),
       XDG_SESSION_TYPE: 'x11',
+      // In English whatever the machine speaks: the checks read the words. A scenario in another language names it.
+      LANGUAGE: 'en',
       ...(process.platform === 'win32' ? { APPDATA: join(userData, 'appdata') } : {}),
       ...(typeof env === 'function' ? env(userData) : env),
     };
@@ -544,3 +549,15 @@ export async function until(read, test, tries = 40, gap = 100) {
   }
   return value;
 }
+
+/**
+ * Waits until a page that was only just started takes keys. The engine drops
+ * them until it has drawn the page for the first time, and a page says that
+ * it is visible a few hundredths of a second before that (measured
+ * 2026-12-24: with only that waited for, 2 of 56 first presses were lost).
+ */
+export const takesKeys = (view) =>
+  until(
+    () => view.evaluate('performance.getEntriesByType("paint").length'),
+    (n) => n > 0,
+  );

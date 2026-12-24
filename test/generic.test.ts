@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { scrollBy, scrollerFor, SCROLL_SHARE } from '../src/layer/generic/scroll';
+import { scrollBy, scrollerFor, slideOrJump, SCROLL_SHARE } from '../src/layer/generic/scroll';
 import { findMainVideo, GENERIC_PLAYER_SHARE } from '../src/layer/player';
 import { boxOf, readingOnce, rectOf } from '../src/layer/spatial/box';
 import { LOOK_AGAIN_MS, SpatialNavigator } from '../src/layer/spatial/navigator';
@@ -235,6 +235,19 @@ describe('scrolling when there is nothing to move to', () => {
     scrollable(words, { scrollHeight: 900, clientHeight: 300 });
     expect(scrollerFor(document, document.getElementById('more'), 'down', layer)).toBe(words);
     scrollable(page, { scrollHeight: 0, clientHeight: 0 });
+  });
+});
+
+describe('how the page moves', () => {
+  const asking = (less: boolean): Window =>
+    ({
+      matchMedia: (q: string) => ({ matches: less && q === '(prefers-reduced-motion: reduce)' }),
+    }) as unknown as Window;
+  it('slides, unless a key is held', () => {
+    expect([slideOrJump(asking(false)), slideOrJump(asking(false), true)]).toEqual(['smooth', 'instant']);
+  });
+  it('jumps for a person whose system says to show less movement', () => {
+    expect(slideOrJump(asking(true))).toBe('instant');
   });
 });
 

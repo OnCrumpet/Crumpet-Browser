@@ -4,10 +4,12 @@ import { ipcRenderer } from 'electron';
 
 import { type Layer } from '../../layer/index';
 import { type BootData, type BridgeMessage } from '../../shared/actions';
+import { useWords } from '../../shared/i18n';
 import { type ChromeMessage, type ChromeState } from '../../shared/chrome';
 
 /** What the shell hands over as the view starts: the layer's options, and the first state if there is one. */
 export const boot = ipcRenderer.sendSync('longboard:boot') as BootData & { state?: ChromeState };
+useWords(boot.options.words);
 /** The layer's messages to the shell, the same ones it sends from a website. */
 export const send = (msg: BridgeMessage): void => ipcRenderer.send('longboard:msg', msg);
 /** What a screen asks the shell to do. The shell answers with a new state. */
@@ -64,7 +66,8 @@ export const ui: {
   menuFor:
     | { kind: 'recent'; url: string; name: string }
     | { kind: 'saved'; url: string; name: string }
-    | { kind: 'app'; id: string; name: string }
+    | { kind: 'starter'; url: string; name: string }
+    | { kind: 'app'; id: string; name: string; ownSession: boolean }
     | null;
   /** What was last typed into "find in page". */
   finding: string;

@@ -10,6 +10,7 @@ import { readForm, windowAnswer, type GoThere } from '../../shared/site-windows'
 import { blockReason } from '../navigation';
 import type { Core } from './core';
 import { framesIn, isNotice } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface SiteAsksPart {
@@ -97,7 +98,9 @@ export function createSiteAsks(core: Core): SiteAsksPart {
         // sends the form then, but only where it stays on the site it is on:
         // to another site it would count as the person's own doing there.
         if (website && new URL(from).origin !== new URL(url).origin) {
-          core.notify(`That form holds a file and goes to ${siteName(url)}, another site. It was not sent`);
+          core.notify(
+            l('That form holds a file and goes to {site}, another site. It was not sent', { site: siteName(url) }),
+          );
           return;
         }
         const type =

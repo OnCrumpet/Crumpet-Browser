@@ -4,6 +4,8 @@
 // Pure, so the rules are unit-tested; the shell wires them to the session.
 
 // Answers are kept per site, under the same key as a site's other settings.
+import { l, list, msg } from './i18n';
+
 export { siteKey } from '../shared/address';
 
 /**
@@ -11,14 +13,14 @@ export { siteKey } from '../shared/address';
  * asked the first time a site wants one, and the answer is kept for the site.
  */
 export const ASKABLE = {
-  camera: 'use the camera',
-  microphone: 'use the microphone',
-  location: 'know where this device is',
-  notifications: 'show notifications',
-  clipboard: 'read what was last copied',
-  midi: 'use MIDI instruments',
-  pointerLock: 'take over the pointer',
-  protectedPlayback: 'play protected (DRM) video',
+  camera: msg('use the camera'),
+  microphone: msg('use the microphone'),
+  location: msg('know where this device is'),
+  notifications: msg('show notifications'),
+  clipboard: msg('read what was last copied'),
+  midi: msg('use MIDI instruments'),
+  pointerLock: msg('take over the pointer'),
+  protectedPlayback: msg('play protected (DRM) video'),
 } as const;
 export type Askable = keyof typeof ASKABLE;
 export const ASKABLE_NAMES = Object.keys(ASKABLE) as Askable[];
@@ -121,19 +123,19 @@ export function withAnswers(
 
 /** "use the camera and use the microphone", for the question. */
 export function describeAsk(names: readonly Askable[]): string {
-  const parts = names.map((n) => ASKABLE[n]);
-  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const parts = names.map((n) => l(ASKABLE[n]));
+  return list(parts);
 }
 
 /** What a site was allowed and refused, in words; null when it was never answered. */
 export function answersInWords(answers: SitePermissions['answers']): string | null {
   const said = (which: 'granted' | 'denied'): string =>
     ASKABLE_NAMES.filter((n) => answers?.[n] === which)
-      .map((n) => ASKABLE[n])
+      .map((n) => l(ASKABLE[n]))
       .join(', ');
   const parts = [
-    said('granted') && `Allowed to: ${said('granted')}`,
-    said('denied') && `Not allowed to: ${said('denied')}`,
+    said('granted') && l('Allowed to: {things}', { things: said('granted') }),
+    said('denied') && l('Not allowed to: {things}', { things: said('denied') }),
   ].filter(Boolean);
   return parts.length ? parts.join('. ') : null;
 }

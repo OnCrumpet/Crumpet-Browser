@@ -13,13 +13,17 @@ import type { DownloadGlance } from '../shared/downloads';
 import { ipcRenderer } from 'electron';
 
 import { startLayer } from '../layer/index';
+import { slideOrJump } from '../layer/generic/scroll';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
+import { direction, uiLanguage } from '../shared/i18n';
+import { cutAtWord } from '../shared/notice';
 import { PRODUCT } from '../shared/product';
+import { unreadStep, type Span } from '../shared/reading';
 import { type Suggestion } from '../shared/suggest';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
-import { render, sizeForStrip } from './screens/render';
+import { render } from './screens/render';
 import { go } from './screens/settings/rows';
 import { boot, send, settingsParent, tell, ui } from './screens/ui';
 
@@ -50,6 +54,8 @@ ipcRenderer.on('longboard:chrome-state', (_event, next: ChromeState) => {
     ui.menuFor = focusedTile(ui.state);
   else if (next.panel !== 'menu') ui.menuFor = null;
   ui.state = next;
+  // The keyboard here is drawn by the layer, which goes by the options it started with.
+  boot.options.size = next.size;
   render();
 });
 // A site's own icon, to be drawn small and handed back as a PNG made here.
@@ -111,12 +117,66 @@ ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
   if (typeof id === 'number') ui.layer?.phoneText(id);
 });
 ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => ui.layer?.downloading(glance));
+ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => ui.layer?.pinyin(typed, words));
 ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
-  if (typeof text === 'string') ui.layer?.notice(text.slice(0, 200));
+  if (typeof text === 'string') ui.layer?.notice(cutAtWord(text));
 });
+
+/** The open panel's controls that can have the highlight, from top to bottom. */
+const controlsOf = (panel: HTMLElement): HTMLElement[] => [
+  ...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input'),
+];
+
+/** The control that kept the highlight while reading on scrolled the panel, which may have left it out of sight. */
+let leftAt: HTMLElement | null = null;
+
+/** Up or Down where words would be passed over: they are scrolled into view first (shared/reading.ts). */
+const read = (dir: 'up' | 'down'): boolean => {
+  const panel = document.getElementById('panel');
+  const from = panel?.querySelector<HTMLElement>('[data-longboard-focus]');
+  if (!panel || !from || movesWords()) return false;
+  const top = panel.getBoundingClientRect().top;
+  const span = (el: HTMLElement): Span => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top - top, bottom: r.bottom - top };
+  };
+  const shown = {
+    height: panel.clientHeight,
+    above: panel.scrollTop,
+    below: panel.scrollHeight - panel.clientHeight - panel.scrollTop,
+    words: {
+      top: (panel.firstElementChild?.getBoundingClientRect().top ?? top) - top,
+      bottom: (panel.lastElementChild?.getBoundingClientRect().bottom ?? top) - top,
+    },
+  };
+  const here = span(from);
+  const spans = controlsOf(panel)
+    .filter((el) => el !== from)
+    .map(span);
+  // Out of sight because of reading on, and not because a quick press found the panel still
+  // sliding: the control with the highlight is itself the next stop on the way back to it.
+  const behind = from === leftAt && (dir === 'down' ? here.top >= shown.height : here.bottom <= 0);
+  const ahead = behind
+    ? here
+    : dir === 'down'
+      ? spans.find((s) => s.top >= here.bottom - 2)
+      : spans.reverse().find((s) => s.bottom <= here.top + 2);
+  const middle = { top: 0, bottom: shown.height };
+  const by = unreadStep(dir, shown, behind ? middle : here, ahead ?? null);
+  leftAt = by !== 0 ? from : null;
+  if (by !== 0) panel.scrollBy({ top: by, behavior: slideOrJump(window) });
+  else if (behind) ui.layer?.focus(from);
+  else return false;
+  return true;
+};
+
+/** The reader view, and About: nothing to move to above or below their buttons, so the arrows move the words. */
+const movesWords = (): boolean => ui.state?.panel === 'reader' || ui.state?.panel === 'about';
 
 const start = (): void => {
   document.title = PRODUCT.name;
+  document.documentElement.lang = uiLanguage();
+  document.documentElement.dir = direction(uiLanguage());
   // A remote's number buttons, or a keyboard's, enter the PIN directly.
   document.addEventListener(
     'keydown',
@@ -130,8 +190,6 @@ const start = (): void => {
     true,
   );
   window.setInterval(drawClock, 5000);
-  // The view is made narrower or wider as panels open, before or after the state that says so.
-  window.addEventListener('resize', sizeForStrip);
   ui.layer = startLayer({
     doc: document,
     options: boot.options,
@@ -140,24 +198,27 @@ const start = (): void => {
     rules: { ...genericRules(), generic: false },
     send,
     hooks: {
+      read,
       // A list on a TV goes round: up from the top is the bottom, down from the bottom is the top.
       edge: (dir) => {
         const panel = document.getElementById('panel');
         if (!panel || (dir !== 'up' && dir !== 'down')) return false;
-        // The reader view has nothing to move to above or below its buttons: the arrows move the words.
-        if (ui.state?.panel === 'reader') {
-          panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: 'smooth' });
+        if (movesWords()) {
+          panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: slideOrJump(window) });
           return true;
         }
         // A question longer than the panel is read before it goes round: its answers stay in sight at the foot.
         if (ui.state?.panel === 'prompt') {
           const room = dir === 'up' ? panel.scrollTop : panel.scrollHeight - panel.clientHeight - panel.scrollTop;
           if (room > 4) {
-            panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.4, behavior: 'smooth' });
+            panel.scrollBy({
+              top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.4,
+              behavior: slideOrJump(window),
+            });
             return true;
           }
         }
-        const all = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input')];
+        const all = controlsOf(panel);
         const to = dir === 'up' ? all[all.length - 1] : all[0];
         if (!to || all.length < 2) return false;
         ui.layer?.focus(to);

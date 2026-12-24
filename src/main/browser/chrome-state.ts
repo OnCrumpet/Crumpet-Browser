@@ -21,13 +21,15 @@ import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
 import { BUTTON_ACTIONS, searchName } from '../../shared/settings';
 import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared/suggest';
+import { startersFor } from '../../shared/starters';
 import { visitLine } from '../../shared/history';
-import { isFullPath, NEVER_ASKABLE } from '../../shared/config';
+import { isFullPath, NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
 import { askedBySite } from './site-asks';
 import { isNotice } from './core';
+import { l, ln, uiLanguage } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ChromeStatePart {
@@ -91,6 +93,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     surface: core.surface,
     panel: core.panel,
     cover: core.surface === 'page' && !core.panel ? core.covering : null,
+    size: screenSize(sizeOf(core.config, core.deps.systemSize)),
+    stripShare: panelWidth(sizeOf(core.config, core.deps.systemSize)),
     version: app.getVersion(),
     unsandboxed: app.commandLine.hasSwitch('no-sandbox'),
     home: {
@@ -103,6 +107,15 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       })),
       saved: core.saved.map((p) => ({ ...p, icon: core.iconOf(core.siteIconId(p.url)) })),
       privateTab: core.isPrivate(core.partition),
+      // With the lock on, only what is on Home opens: nothing is offered that would then be refused.
+      starters:
+        core.config.siteSuggestions === false || (core.lock?.homeOnly && !core.unlocked)
+          ? []
+          : startersFor({
+              language: uiLanguage(),
+              onHome: [...core.recents, ...core.saved, ...core.apps].map((x) => x.url),
+              removed: core.notOffered,
+            }).map(({ url, name, line }) => ({ url, name, line })),
       recents: core.recents.map((r) => {
         const source = core.profileFor(r.url)?.source;
         return {
@@ -119,7 +132,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     },
     page: core.pageLoaded()
       ? {
-          site: siteName(core.page.getURL()) || 'this page',
+          site: siteName(core.page.getURL()) || l('this page'),
           title: isNotice(core.page.getURL()) ? '' : core.page.getTitle().slice(0, 120),
           canGoBack: core.backIndex() >= 0,
           canGoForward: core.page.navigationHistory.canGoForward(),
@@ -157,20 +170,22 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             if (!key) return null;
             const mode = core.deps.adBlock.mode();
             if (mode === 'off')
-              return { on: false, locked: true, note: 'Ad blocking is off everywhere. Settings can turn it on.' };
+              return { on: false, locked: true, note: l('Ad blocking is off everywhere. Settings can turn it on.') };
             const on = core.blockingAt(core.page.getURL());
             const chosen = typeof core.siteSettings(key)?.adBlocking === 'boolean';
             const count = core.refused.get(core.page) ?? 0;
             const note = !core.deps.adBlock.filters()
-              ? 'The filter list has not been downloaded yet, so nothing is refused.'
+              ? l('The filter list has not been downloaded yet, so nothing is refused.')
               : on
-                ? `${count === 1 ? '1 request' : `${count} requests`} refused on this page.`
+                ? ln(count, '{n} request refused on this page.', '{n} requests refused on this page.')
                 : !chosen && isVerified(key, core.deps.adBlock.verified())
-                  ? 'Off to start with: this site is on the list of sites where it starts off.'
-                  : 'Off for this site: your choice.';
+                  ? l('Off to start with: this site is on the list of sites where it starts off.')
+                  : l('Off for this site: your choice.');
             return { on, note, locked: false };
           })(core.pageSite()),
-          app: ((a) => (a ? { id: a.id, name: a.name } : null))(appFor(core.apps, core.page.getURL())),
+          app: ((a) => (a ? { id: a.id, name: a.name, ownSession: a.ownSession } : null))(
+            appFor(core.apps, core.page.getURL()),
+          ),
           canAddToAppList: hasAppList(),
           appListName: appListName(),
         }
@@ -185,14 +200,17 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             searchSuggestions:
               core.config.searchSuggestions === true || typeof core.config.searchSuggestions === 'string',
             canSuggest: canSuggest(core.config.searchSuggestions, core.config.search ?? DEFAULT_SEARCH),
-            pageSize: core.config.pageSize ?? 1,
+            siteSuggestions: core.config.siteSuggestions !== false,
+            pageSize: sizeOf(core.config, core.deps.systemSize),
             adBlocking: {
               mode: core.deps.adBlock.mode(),
               listsNote: filterListsNote(
                 core.config.filterLists,
                 core.config.blockTrackers === true,
                 ((at) =>
-                  at === null ? 'not downloaded yet' : `downloaded ${new Date(at).toISOString().slice(0, 10)}`)(
+                  at === null
+                    ? l('not downloaded yet')
+                    : l('downloaded {date}', { date: new Date(at).toISOString().slice(0, 10) }))(
                   core.deps.adBlock.fetchedAt(),
                 ),
               ),
@@ -207,7 +225,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             betterInNewer: core.deps.profiles.betterInNewer,
             hardwareDecode: core.config.hardwareDecode === true,
             neverAsk: core.config.neverAsk ?? [],
-            askable: NEVER_ASKABLE.map((name) => ({ name, words: ASKABLE[name] })),
+            askable: NEVER_ASKABLE.map((name) => ({ name, words: l(ASKABLE[name]) })),
             sitesAnswered: sitesAnswered(core.sites),
             sitesWithChoices: Object.keys(core.sites).length,
             downloads: core.downloadsDir(),
@@ -254,6 +272,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             language: core.config.language ?? null,
             buttons: BUTTON_ACTIONS.map((a) => ({
               ...a,
+              words: l(a.words),
               keys: Object.entries(core.config.keys)
                 .filter(([, action]) => action === a.action)
                 .map(([key]) => key),
@@ -320,8 +339,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
         ? null
         : 'set' in core.pinFor
           ? {
-              title: core.pinFor.first === null ? 'Choose a PIN: four digits' : 'Enter the same PIN again',
-              note: `If the PIN is forgotten, deleting lock.json in ${core.dataDir} removes the lock.`,
+              title: core.pinFor.first === null ? l('Choose a PIN: four digits') : l('Enter the same PIN again'),
+              note: l('If the PIN is forgotten, deleting lock.json in {dataDir} removes the lock.', {
+                dataDir: core.dataDir,
+              }),
               waitSeconds: 0,
             }
           : {
@@ -352,11 +373,11 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                 what: 'handBack',
                 kind: HAND_BACKS[core.pending.ask.what].kind,
                 site: HAND_BACKS[core.pending.ask.what].site,
-                wants: HAND_BACKS[core.pending.ask.what].wants,
+                wants: l(HAND_BACKS[core.pending.ask.what].wants),
                 to: core.pending.ask.to,
               }
             : core.pending.what === 'harmful'
-              ? { what: 'harmful', site: siteName(core.pending.url) || 'This site' }
+              ? { what: 'harmful', site: siteName(core.pending.url) || l('This site') }
               : core.pending.what === 'window' || core.pending.what === 'certificate' || core.pending.what === 'login'
                 ? askedBySite(core.pending)
                 : core.pending.what === 'voiceModel'
@@ -401,10 +422,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     }
     const up = dirname(path);
     const places = [
-      { name: 'Home folder', path: app.getPath('home') },
-      { name: 'Downloads', path: core.deps.downloads },
+      { name: l('Home folder'), path: app.getPath('home') },
+      { name: l('Downloads'), path: core.deps.downloads },
       ...removableFolders().map((p) => ({ name: `USB: ${basename(p)}`, path: p })),
-      ...drives.map((p) => ({ name: `Drive ${p}`, path: p })),
+      ...drives.map((p) => ({ name: l('Drive {name}', { name: p }), path: p })),
     ];
     return { path, up: up === path ? null : up, inside, places };
   };
