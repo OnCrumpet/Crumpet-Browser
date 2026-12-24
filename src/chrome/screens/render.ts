@@ -5,6 +5,7 @@ import { home } from './home';
 import { menuPanel } from './menu';
 import {
   aboutPanel,
+  downloadsGoOn,
   downloadsPanel,
   findPanel,
   historyPanel,
@@ -57,6 +58,7 @@ function asStrip(strip: boolean, s: ChromeState): void {
 function draw(): void {
   const s = ui.state;
   if (!s) return;
+  if (s.panel === 'downloads' && drawnPanel === 'downloads' && downloadsGoOn(s)) return;
   // Coming back up a page, the highlight goes to the row it went down from (settings/rows.ts).
   const keep = ui.focusNext ?? document.querySelector('[data-longboard-focus]')?.id;
   ui.focusNext = null;

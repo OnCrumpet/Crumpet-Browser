@@ -3,7 +3,7 @@ import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
-import { button, el, heading, icon, note, progressBar, row, stepButton } from '../parts';
+import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 
@@ -244,14 +244,50 @@ export function historyPanel(s: ChromeState): Node[] {
   return items;
 }
 
+type Download = ChromeState['downloads'][number];
+const underWay = (d: Download): boolean => d.state === 'going' || d.state === 'saving';
+/** How a download stands, in a line. */
+function downloadLine(d: Download): string {
+  const said = { saved: 'Saved', unsaved: 'Not saved', cancelled: 'Cancelled', failed: 'Failed' } as const;
+  return `${d.name}: ${underWay(d) ? d.progress : said[d.state as keyof typeof said]}`;
+}
+/** What the downloads panel is made of. While it stays the same, only words and bars in it change. */
+const downloadsShape = (s: ChromeState): string =>
+  JSON.stringify([s.surface, s.downloads.map((d) => [d.id, d.name, d.state, d.share !== null]), s.pastDownloads]);
+let drawnDownloads = '';
+
+/**
+ * Brings the open downloads panel up to date in place; false when it has to
+ * be drawn again. The shell sends how far each has got every second, and a
+ * panel drawn again is, to a screen reader, a new one: it started from the
+ * top each second and nothing else could be heard.
+ */
+export function downloadsGoOn(s: ChromeState): boolean {
+  if (downloadsShape(s) !== drawnDownloads) return false;
+  for (const d of s.downloads) {
+    const line = document.getElementById(`dl-line-${d.id}`);
+    if (!line) return false;
+    if (line.textContent !== downloadLine(d)) line.textContent = downloadLine(d);
+    const bar = document.getElementById(`dl-bar-${d.id}`);
+    if (bar && d.share !== null) setProgress(bar, d.progress, d.share);
+  }
+  return true;
+}
+
 /** What was downloaded in this run and how each one went. Crumpet Browser does not open the files. */
 export function downloadsPanel(s: ChromeState): Node[] {
-  const said = { saved: 'Saved', unsaved: 'Not saved', cancelled: 'Cancelled', failed: 'Failed' } as const;
+  drawnDownloads = downloadsShape(s);
   const items: Node[] = [heading('Downloads', 'download')];
   for (const d of s.downloads) {
-    const going = d.state === 'going' || d.state === 'saving';
-    items.push(note(`${d.name}: ${going ? d.progress : said[d.state as keyof typeof said]}`));
-    if (going && d.share !== null) items.push(progressBar(d.name, d.progress, d.share));
+    const going = underWay(d);
+    const line = note(downloadLine(d));
+    line.id = `dl-line-${d.id}`;
+    items.push(line);
+    if (going && d.share !== null) {
+      const bar = progressBar(d.name, d.progress, d.share);
+      bar.id = `dl-bar-${d.id}`;
+      items.push(bar);
+    }
     if (d.state === 'unsaved')
       items.push(
         row(`dl-save-${d.id}`, `Try to save ${d.name} again`, () => tell({ kind: 'saveDownload', id: d.id }), {

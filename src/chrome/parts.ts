@@ -229,17 +229,21 @@ export const note = (text: string, cls = ''): HTMLElement => el('p', { cls: `whe
 
 /** How far something has got, 0 to 1, as a bar. `text` says the same in words. */
 export function progressBar(name: string, text: string, share: number): HTMLElement {
-  const percent = Math.floor(share * 100);
-  const done = el('i');
-  done.style.width = `${percent}%`;
-  const bar = el('div', { cls: 'bar' }, [done]);
+  const bar = el('div', { cls: 'bar' }, [el('i')]);
   bar.setAttribute('role', 'progressbar');
   bar.setAttribute('aria-label', name);
   bar.setAttribute('aria-valuemin', '0');
   bar.setAttribute('aria-valuemax', '100');
+  setProgress(bar, text, share);
+  return bar;
+}
+
+/** Moves a bar made by progressBar on. */
+export function setProgress(bar: HTMLElement, text: string, share: number): void {
+  const percent = Math.floor(share * 100);
+  (bar.firstElementChild as HTMLElement).style.width = `${percent}%`;
   bar.setAttribute('aria-valuenow', String(percent));
   bar.setAttribute('aria-valuetext', text);
-  return bar;
 }
 
 /** The site's own icon, as the site served it; the first letter of its name when it gave none. */

@@ -280,6 +280,14 @@ export default async function run() {
       ),
       ['slow.bin', '50', '50%'],
     );
+    // Drawn anew every second, it was a new dialog every second to a screen reader.
+    await chrome.evaluate('document.getElementById("panel").dataset.same = "yes"; 0');
+    await sleep(2500);
+    check(
+      'the panel is not drawn again while only the amounts change',
+      await chrome.evaluate('document.getElementById("panel").dataset.same ?? null'),
+      'yes',
+    );
     check('nothing is in the downloads folder until it is whole', existsSync(join(folder, 'slow.bin')), false);
     asks.slow.pop().end('r'.repeat(100000));
     check(
