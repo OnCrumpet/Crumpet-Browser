@@ -1,6 +1,15 @@
 // The on-screen keyboard: opening it on a text field, and typing through the shell.
 import { l, msg, uiLanguage } from '../../shared/i18n';
-import { isSecretField, OSK_HEIGHT, OSK_HEIGHT_PICKS, oskPlace, OskModel, type OskPlace } from '../../shared/osk';
+import {
+  isSecretField,
+  OSK_HEIGHT,
+  OSK_HEIGHT_PICKS,
+  oskPlace,
+  oskSays,
+  OskModel,
+  type OskPage,
+  type OskPlace,
+} from '../../shared/osk';
 import { SCRIPTS, type Script } from '../../shared/osk-scripts';
 import type { PinyinWord } from '../../shared/pinyin';
 import { playerKeyInfo } from '../../shared/player-keys';
@@ -65,8 +74,16 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   /** The alphabet the person last chose here with its key; until then the field decides. */
   let chosen: boolean | undefined;
   core.frameTyping = false;
-  const drawOsk = (): void =>
-    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, l(oskSubmit), place);
+  /** The face the keyboard had when it was last drawn; null while it is away. */
+  let faceSaid: OskPage | null = null;
+  const drawOsk = (): void => {
+    const submit = l(oskSubmit);
+    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, submit, place);
+    // The cursor stays in the field, so a screen reader hears nothing of the
+    // highlight unless it is told (DECISIONS.md, 2026-12-24).
+    core.overlay.say(core.oskOpen ? oskSays(osk.key, osk.page, faceSaid, submit) : '');
+    faceSaid = core.oskOpen ? osk.page : null;
+  };
   const isSearchField = (el: Element): boolean => {
     try {
       if (el.matches([...core.rules.selectors.searchInput, ...GENERIC_SEARCH].join(','))) return true;

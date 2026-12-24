@@ -22,6 +22,8 @@ const send = (msg: BridgeMessage): void => ipcRenderer.send('longboard:msg', msg
 const tell = (msg: KeyringAnswer): void => ipcRenderer.send('longboard:keyring', msg);
 
 useWords(boot?.options.words);
+/** Shown on the button, and said, while the keyring is asked. */
+const BUSY = l('One moment');
 
 let ask: KeyringAsk | undefined = boot?.ask;
 let layer: Layer | undefined;
@@ -29,6 +31,13 @@ let layer: Layer | undefined;
 let shown = false;
 /** What is in the field, kept across a redraw and no longer. */
 let typed = '';
+
+/** What went wrong the last time, said by a screen reader as it comes up. */
+function problem(text: string): HTMLElement {
+  const said = note(text, 'warn');
+  said.setAttribute('role', 'alert');
+  return said;
+}
 
 function draw(): void {
   if (!ask) return;
@@ -77,7 +86,7 @@ function draw(): void {
         button('keyring-quit', l('Close {app}'), () => tell({ kind: 'quit' })),
         note(
           l(
-            "Open {app} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Passwords.",
+            "Open {app} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Privacy and site data.",
           ),
         ),
       ])
@@ -92,10 +101,10 @@ function draw(): void {
             : l('{app} locks your sign-ins and kept passwords with it. Enter its password to carry on.'),
         }),
         field,
-        ...(ask.problem ? [note(ask.problem, 'warn')] : []),
+        ...(ask.problem ? [problem(ask.problem)] : []),
         button(
           'keyring-open',
-          ask.busy ? l('One moment') : ask.making ? l('Make the keyring') : l('Unlock'),
+          ask.busy ? BUSY : ask.making ? l('Make the keyring') : l('Unlock'),
           go,
           ask.busy,
           ask.making ? 'plus' : 'unlock',
@@ -117,7 +126,7 @@ function draw(): void {
               ? []
               : [
                   l(
-                    "To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Passwords.",
+                    "To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Privacy and site data.",
                   ),
                 ]),
           ].join(' '),
@@ -127,7 +136,18 @@ function draw(): void {
   panel.style.cssText = 'left: 0; right: 0; width: 56vw; margin: 0 auto; box-shadow: none; justify-content: center;';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
+  // Named by its heading and described by what it asks for, as the browser's own panels are.
+  for (const [what, id, part] of [
+    ['aria-labelledby', 'keyring-title', panel.querySelector('h1')],
+    ['aria-describedby', 'keyring-why', panel.querySelector('.lead')],
+  ] as const) {
+    if (!part) continue;
+    part.id = id;
+    panel.setAttribute(what, id);
+  }
   document.body.replaceChildren(panel);
+  // While the keyring is asked nothing here can have the highlight, so nothing would be read out.
+  layer?.say(ask.busy ? BUSY : '');
   if (ask.waiting) {
     const to = document.getElementById(had ?? '') ?? document.getElementById('keyring-without');
     if (to) layer?.focus(to);

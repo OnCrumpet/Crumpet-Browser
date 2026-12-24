@@ -2,7 +2,7 @@
 // (test/android.test.ts): how much of the screen Crumpet Browser's own
 // screens take, what Back does, and the state the screens are drawn from.
 import { siteName } from '../../shared/address';
-import type { ChromeState, MenuAction, Panel } from '../../shared/chrome';
+import { PANEL_WIDTH, type ChromeState, type MenuAction, type Panel } from '../../shared/chrome';
 import type { RecentSite, SavedPage } from '../../shared/home';
 import { startersFor } from '../../shared/starters';
 import type { PageInfo, Showing } from '../native';
@@ -44,6 +44,8 @@ export interface AndroidModel {
   /** The sites taken off "Sites to try". */
   notOffered: string[];
   version: string;
+  /** The screen is higher than it is wide: a panel then has no room beside the page and lies over it (MainActivity.kt, show). */
+  upright: boolean;
 }
 
 /** Home fills the screen; a panel over a website is a strip at its side; a website alone has the screen to itself. */
@@ -80,6 +82,7 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
     panel: model.panel,
     cover: null,
     size: 1,
+    stripShare: model.upright ? 1 : PANEL_WIDTH,
     version: model.version,
     // The Android app is never started with the desktop engine's `--no-sandbox`, the only thing this reports.
     unsandboxed: false,

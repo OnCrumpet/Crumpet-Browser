@@ -157,6 +157,7 @@ export function startLayer(deps: LayerDeps): Layer {
     pinyin: (typed, words) => {
       if (typeof typed === 'string' && Array.isArray(words)) core.offerWords(typed, words as PinyinWord[]);
     },
+    say: (text) => core.overlay.say(text),
     loading: (on) => core.overlay.loading(on),
     downloading: (glance) =>
       core.overlay.downloading(core.doc.fullscreenElement || (core.inPlayer() && playingNow()) ? null : glance),
@@ -308,8 +309,9 @@ export function startLayer(deps: LayerDeps): Layer {
       return 'no';
     },
     typeIn: core.typeIn,
+    unit: (css) => core.overlay.unit(css),
     candidates: () => core.nav.candidates(),
     focusFirstIn: (container) => core.nav.focusFirstIn(container),
-    focus: (el) => core.nav.focus(el),
+    focus: (el, how) => core.nav.focus(el, how),
   };
 }

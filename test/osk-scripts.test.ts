@@ -112,6 +112,15 @@ describe('the keyboard in another alphabet', () => {
           }
   });
 
+  it('gives the same rows until something in them changes, so that a screen reader keeps its place', () => {
+    const osk = model('zh');
+    const before = osk.rows;
+    osk.pointAt(2, 3);
+    expect(osk.rows).toBe(before);
+    press(osk, 'n');
+    expect(osk.rows).not.toBe(before);
+  });
+
   it('starts on the first letter', () => {
     expect(model('ru').key.label).toBe('а');
     expect(model('ar').key.label).toBe('ا');

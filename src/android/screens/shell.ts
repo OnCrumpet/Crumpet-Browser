@@ -48,13 +48,24 @@ function keep(): void {
   }
 }
 
+/** Asked of the screen, not of this view, which is narrow beside a page on a wide screen too. */
+function isUpright(): boolean {
+  return screen.height > screen.width;
+}
+
 const model: AndroidModel = {
   surface: 'home',
   panel: null,
   page: null,
   ...load(),
   version: CRUMPET_VERSION,
+  upright: isUpright(),
 };
+// Turned round, or given its place at the page's side: the panel may have the other share of the screen now.
+window.addEventListener('resize', () => {
+  model.upright = isUpright();
+  update();
+});
 let showing: Showing | null = null;
 /** Whether the on-screen keyboard is up on these screens (the layer says). */
 let keyboardUp = false;

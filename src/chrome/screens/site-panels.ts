@@ -1,6 +1,6 @@
 // Panels about one site: adding it as an app, and the profile editor's controls.
 import { type ChromeState, type EditAction } from '../../shared/chrome';
-import { button, el, heading, note, row } from '../parts';
+import { el, heading, note, row, stepButton } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 import { sure } from './settings/rows';
@@ -98,8 +98,13 @@ export function editPanel(s: ChromeState): Node[] {
       mark('edit-row', l('This is a row'), picked.marks.row, 'row'),
       mark('edit-player', l('This is the player'), picked.marks.player, 'player'),
       el('div', { cls: 'pair' }, [
-        button('edit-narrower', l('Narrower'), press('narrower'), !picked.canNarrow),
-        button('edit-wider', l('Wider'), press('wider'), !picked.canWiden),
+        stepButton(
+          'edit-narrower',
+          l('Narrower'),
+          press('narrower'),
+          picked.canNarrow ? null : l('nothing smaller here'),
+        ),
+        stepButton('edit-wider', l('Wider'), press('wider'), picked.canWiden ? null : l('nothing larger here')),
       ]),
       row('edit-pick', l('Point at something else'), press('pickAgain'), { icon: 'pointer' }),
     );

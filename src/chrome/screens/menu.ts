@@ -4,7 +4,7 @@ import { badge, button, el, heading, icon, note, row, titled } from '../parts';
 import { addressField } from './home';
 import { render } from './render';
 import { tell, ui } from './ui';
-import { sure } from './settings/rows';
+import { sure, sureApp } from './settings/rows';
 import { l } from '../../shared/i18n';
 
 /** The site in front, at the top of the menu: its icon, the page's title, and whether the page was sent privately. */
@@ -37,7 +37,7 @@ export function menuPanel(s: ChromeState): Node[] {
     if (has('savePage'))
       items.push(
         page.saved
-          ? row('menu-unsave', l('Take this page off Home'), act('unsavePage'), { icon: 'star' })
+          ? row('menu-unsave', l('Remove this page from Home'), act('unsavePage'), { icon: 'star' })
           : row('menu-save', l('Keep this page on Home'), act('savePage'), { icon: 'star' }),
       );
     if (page.storeExtension)
@@ -218,12 +218,7 @@ export function menuPanel(s: ChromeState): Node[] {
     if (has('addApp'))
       items.push(
         page.app
-          ? sure(
-              'menu-remove-app',
-              l('Remove the app "{name}"', { name: page.app.name }),
-              l('Press again to remove "{name}" and its sign-ins', { name: page.app.name }),
-              act('removeApp'),
-            )
+          ? sureApp('menu-remove-app', page.app, act('removeApp'))
           : row('menu-add-app', l('Add this site as an app'), act('addApp'), {
               icon: 'apps',
               chevron: true,
@@ -311,8 +306,8 @@ export function menuPanel(s: ChromeState): Node[] {
       tileFor.kind === 'recent' || tileFor.kind === 'starter'
         ? sure(
             'menu-remove-tile',
-            l('Remove {name} from Home', { name: tileFor.name }),
-            l('Press again to remove {name}', { name: tileFor.name }),
+            l('Remove "{name}" from Home', { name: tileFor.name }),
+            l('Press again to remove "{name}"', { name: tileFor.name }),
             () => tell({ kind: tileFor.kind === 'recent' ? 'removeRecent' : 'removeStarter', url: tileFor.url }),
           )
         : tileFor.kind === 'saved'
@@ -322,12 +317,7 @@ export function menuPanel(s: ChromeState): Node[] {
               l('Press again to remove "{name}"', { name: tileFor.name }),
               () => tell({ kind: 'removeSaved', url: tileFor.url }),
             )
-          : sure(
-              'menu-remove-tile',
-              l('Remove the app "{name}"', { name: tileFor.name }),
-              l('Press again to remove "{name}" and its sign-ins', { name: tileFor.name }),
-              () => tell({ kind: 'removeApp', id: tileFor.id }),
-            ),
+          : sureApp('menu-remove-tile', tileFor, () => tell({ kind: 'removeApp', id: tileFor.id })),
     );
   }
   if (has('settings'))

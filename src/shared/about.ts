@@ -18,7 +18,7 @@ export const background = (): string =>
     ),
     l('Settings, under Profiles and apps, can stop it.'),
     l(
-      'For ad blocking it downloads a public filter list, EasyList, from its authors at easylist.to every four days, also whole (or, if config.json names filter lists of your own, those from their addresses instead).',
+      'For ad blocking it downloads a public filter list, EasyList (and EasyPrivacy, when trackers are refused as well), from its authors at easylist.to every four days, also whole (or, if config.json names filter lists of your own, those from their addresses instead).',
     ),
     l('Settings, under Ad blocking, "Off for every site", stops that download.'),
     l(

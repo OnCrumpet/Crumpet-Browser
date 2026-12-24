@@ -96,7 +96,7 @@ function noticePage(
   paragraphs: readonly string[],
   detail?: { label: string; value: string },
   calm = false,
-  actions: readonly { label: string; href: string }[] = [],
+  actions: readonly { label: string; href: string; held?: boolean }[] = [],
 ): string {
   // Links the highlight can land on: the page is otherwise only words, and a
   // remote with no Menu key had nothing to press. Web addresses only.
@@ -128,7 +128,7 @@ function noticePage(
   <h1>${escapeHtml(heading)}</h1>
 ${paragraphs.map((p) => `  <p>${escapeHtml(p)}</p>`).join('\n')}
 ${detail ? `  <p class="detail">${escapeHtml(detail.label)}: <code>${escapeHtml(detail.value)}</code></p>` : ''}
-${links.length ? `  <p class="actions">${links.map((a) => `<a href="${escapeHtml(a.href)}">${escapeHtml(a.label)}</a>`).join('')}</p>` : ''}
+${links.length ? `  <p class="actions">${links.map((a) => `<a href="${escapeHtml(a.href)}"${a.held ? ' data-held' : ''}>${escapeHtml(a.label)}</a>`).join('')}</p>` : ''}
   ${calm ? '' : `<p class="hint">${hint()}</p>`}
 </main>
 </body>
@@ -244,15 +244,27 @@ export function retriesFor(code: number): number {
   return code === ERR_NAME_NOT_RESOLVED ? 3 : Number.POSITIVE_INFINITY;
 }
 
+/** Whether a notice's link is the one the page said the highlight was on. The page gives it as the engine writes it out. */
+function sameLink(href: string, held: string | null): boolean {
+  try {
+    return held !== null && new URL(href).href === held;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The page shown while a site cannot be reached: `nextTrySeconds` until the
  * next try, or null when no more are made. `retry` and `search` are links
- * the highlight can land on.
+ * the highlight can land on; `held` is the one it was on when the notice was
+ * last up, for it to start there again: a person slow with a remote lost
+ * their place at every try.
  */
 export function offlinePageUrl(
   description: string,
   nextTrySeconds: number | null,
   links: { retry?: string; search?: string } = {},
+  held: string | null = null,
 ): string {
   return noticePage(
     l('cannot connect'),
@@ -271,8 +283,10 @@ export function offlinePageUrl(
     },
     false,
     [
-      ...(links.retry ? [{ label: l('Try again now'), href: links.retry }] : []),
-      ...(links.search ? [{ label: l('Search for it instead'), href: links.search }] : []),
+      ...(links.retry ? [{ label: l('Try again now'), href: links.retry, held: sameLink(links.retry, held) }] : []),
+      ...(links.search
+        ? [{ label: l('Search for it instead'), href: links.search, held: sameLink(links.search, held) }]
+        : []),
     ],
   );
 }

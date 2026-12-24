@@ -8,7 +8,7 @@ import {
   showingFor,
   type AndroidModel,
 } from '../src/android/screens/decide';
-import { offers } from '../src/shared/chrome';
+import { offers, PANEL_WIDTH } from '../src/shared/chrome';
 
 const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   surface: 'home',
@@ -18,6 +18,7 @@ const model = (over: Partial<AndroidModel> = {}): AndroidModel => ({
   saved: [],
   notOffered: [],
   version: '0.4.4',
+  upright: false,
   ...over,
 });
 const page = { url: 'https://example.org/a', title: 'A page', canGoBack: true, canGoForward: false, loading: false };
@@ -60,6 +61,10 @@ describe('chromeStateFor', () => {
     const s = chromeStateFor(model({ surface: 'page', page, saved: [{ url: page.url, title: 'A page' }] }));
     expect(s.page).toMatchObject({ site: 'example.org', title: 'A page', canGoBack: true, secure: true, saved: true });
     expect(chromeStateFor(model({ page: { ...page, url: 'http://example.org/' } })).page?.secure).toBe(false);
+  });
+  it('says how much of the screen a panel has: a strip on a TV, all of an upright phone', () => {
+    expect(chromeStateFor(model()).stripShare).toBe(PANEL_WIDTH);
+    expect(chromeStateFor(model({ upright: true })).stripShare).toBe(1);
   });
   it('has no page for an address that is not a website', () => {
     expect(chromeStateFor(model({ page: { ...page, url: 'about:blank' } })).page).toBeNull();

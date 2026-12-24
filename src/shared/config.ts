@@ -18,6 +18,7 @@
 // wins over the built-in one for that key.
 import type { Action } from './actions';
 import { isSearchTemplate } from './address';
+import { PANEL_WIDTH } from './chrome';
 import { isSuggestTemplate } from './suggest';
 import { UPDATE_MODES, type UpdateMode } from './update';
 import { BLOCKING_MODES, blockingMode, MAX_LISTS, parseDomains, parseFilterLists, type BlockingMode } from './adblock';
@@ -183,24 +184,8 @@ export const sizeOf = (config: Pick<UserConfig, 'pageSize'>, system: number): nu
 /** The same for Crumpet Browser's own screens, which stop fitting beyond the sizes a TV may name. */
 export const screenSize = (size: number): number => Math.min(SYSTEM_SIZE.most, Math.max(SYSTEM_SIZE.least, size));
 
-/** Share of the window's width the menu panel takes over a website. */
-const PANEL_WIDTH = 0.38;
 /** The same with everything drawn larger or smaller: wider with larger words, and never most of the screen (chrome.html, #panel). */
 export const panelWidth = (size: number): number => Math.min(0.6, PANEL_WIDTH * screenSize(size));
-
-/**
- * What Crumpet Browser's own screens are magnified by in a view of `view`
- * pixels, for everything to be drawn at `size`. Their measures are shares of
- * the view's shorter side. Beside a website the view is only the menu's
- * strip, narrower than the screen is high, and the same menu came out a
- * third smaller there than over Home (seen at 1920x1080, 2026-12-24): it is
- * brought back to the size it has in the whole window.
- */
-export function screenZoom(size: number, view: { width: number; height: number }, strip: boolean): number {
-  const short = Math.min(view.width, view.height);
-  if (!strip || !(short > 0)) return size;
-  return (size * Math.min(view.width / panelWidth(size), view.height)) / short;
-}
 
 const MAX_KEYS = 200;
 

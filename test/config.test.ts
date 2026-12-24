@@ -6,7 +6,6 @@ import {
   panelWidth,
   parseConfig,
   screenSize,
-  screenZoom,
   sizeOf,
   systemSize,
 } from '../src/shared/config';
@@ -139,16 +138,6 @@ describe("the TV's own text size", () => {
     expect(sizeOf({ pageSize: 1 }, 1.6)).toBe(1);
     expect(sizeOf({ pageSize: 2 }, 1)).toBe(2);
     expect(screenSize(2)).toBe(1.6);
-  });
-
-  it('makes the menu as large beside a website as over Home', () => {
-    const size = 1.3;
-    const strip = { width: Math.round(1920 * panelWidth(size)), height: 1080 };
-    // The menu's words are a share of the shorter side of its view.
-    const beside = screenZoom(size, strip, true) * Math.min(strip.width, strip.height);
-    const over = screenZoom(size, { width: 1920, height: 1080 }, false) * 1080;
-    expect(beside / over).toBeCloseTo(1, 2);
-    expect(screenZoom(size, { width: 0, height: 0 }, true)).toBe(size);
   });
 
   it('never gives the menu most of the screen', () => {

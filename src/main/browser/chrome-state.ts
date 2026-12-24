@@ -23,7 +23,7 @@ import { BUTTON_ACTIONS, searchName } from '../../shared/settings';
 import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared/suggest';
 import { startersFor } from '../../shared/starters';
 import { visitLine } from '../../shared/history';
-import { NEVER_ASKABLE, screenSize, sizeOf } from '../../shared/config';
+import { NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
@@ -91,6 +91,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     panel: core.panel,
     cover: core.surface === 'page' && !core.panel ? core.covering : null,
     size: screenSize(sizeOf(core.config, core.deps.systemSize)),
+    stripShare: panelWidth(sizeOf(core.config, core.deps.systemSize)),
     version: app.getVersion(),
     unsandboxed: app.commandLine.hasSwitch('no-sandbox'),
     home: {
@@ -191,7 +192,9 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                   : l('Off for this site: your choice.');
             return { on, note, locked: false };
           })(core.pageSite()),
-          app: ((a) => (a ? { id: a.id, name: a.name } : null))(appFor(core.apps, core.page.getURL())),
+          app: ((a) => (a ? { id: a.id, name: a.name, ownSession: a.ownSession } : null))(
+            appFor(core.apps, core.page.getURL()),
+          ),
           canAddToAppList: hasAppList(),
           appListName: appListName(),
         }

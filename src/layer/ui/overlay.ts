@@ -4,7 +4,8 @@
 // cannot affect them and theirs cannot leak out. The styles are a
 // constructed stylesheet, which a page's content security policy does not block.
 import type { DownloadGlance } from '../../shared/downloads';
-import type { OskKey, OskPlace } from '../../shared/osk';
+import { noticeMs } from '../../shared/notice';
+import { sayKey, type OskKey, type OskPlace } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
 import { l } from '../../shared/i18n';
@@ -12,10 +13,26 @@ import { l } from '../../shared/i18n';
 /** The tag of the one element the layer adds to a page. Everything it draws is inside it. */
 export const HOST_TAG = 'longboard-overlay';
 
+/** How long the words of a message stay after it starts to fade (its transition, and a little). */
+const FADED_MS = 300;
+
+/** What a screen reader is told when a page takes its time. */
+const LOADING = 'Loading';
+
+/** What a box of the profile editor says it is marked as; the panel uses the same words. */
+const MARK_WORDS: Readonly<Record<string, string>> = {
+  include: 'Can be selected',
+  exclude: 'Never select',
+  row: 'Row',
+  player: 'Player',
+};
+
 const CSS = `
 :host {
   all: initial; position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible;
   pointer-events: none; z-index: 2147483647;
+  /* What sizes are given in, as on Crumpet Browser's own screens (chrome.html). */
+  --u: 1vmin;
 }
 .ring {
   position: absolute; box-sizing: border-box; border: 4px solid #fff; border-radius: 10px;
@@ -27,91 +44,99 @@ const CSS = `
 .ring.bump-up { animation: bump-up .18s ease-out; }
 .ring.bump-down { animation: bump-down .18s ease-out; }
 .ring.pulse { animation: pulse .16s ease-out; }
-@keyframes bump-left { 50% { transform: translateX(-1.4vmin); } }
-@keyframes bump-right { 50% { transform: translateX(1.4vmin); } }
-@keyframes bump-up { 50% { transform: translateY(-1.4vmin); } }
-@keyframes bump-down { 50% { transform: translateY(1.4vmin); } }
+@keyframes bump-left { 50% { transform: translateX(calc(-1.4 * var(--u))); } }
+@keyframes bump-right { 50% { transform: translateX(calc(1.4 * var(--u))); } }
+@keyframes bump-up { 50% { transform: translateY(calc(-1.4 * var(--u))); } }
+@keyframes bump-down { 50% { transform: translateY(calc(1.4 * var(--u))); } }
 @keyframes pulse { 50% { transform: scale(.96); } }
 .pointer {
-  position: fixed; left: 0; top: 0; width: 4.4vmin; height: 4.4vmin; display: none;
-  filter: drop-shadow(0 .3vmin .5vmin rgba(0,0,0,.7));
+  position: fixed; left: 0; top: 0; width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); display: none;
+  filter: drop-shadow(0 calc(0.3 * var(--u)) calc(0.5 * var(--u)) rgba(0,0,0,.7));
 }
 .pointer.show { display: block; }
 .pointer path { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
 .mark { position: absolute; box-sizing: border-box; border: 3px solid; border-radius: 6px; }
+.mark:not(.picked) { box-shadow: 0 0 0 2px rgba(0,0,0,.8); }
+/* What it is marked as, in words: the colours alone cannot be told apart by everyone. */
+.mark b {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  background: rgba(20,25,32,.95); color: #f1f3f6; font: 600 calc(1.9 * var(--u))/1.3 system-ui, sans-serif; padding: 0 calc(0.7 * var(--u)) calc(0.1 * var(--u));
+}
 .mark.picked { border: 4px dashed #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.8); }
 .mark.include { border-color: #58d68d; background: rgba(88,214,141,.12); }
 .mark.exclude { border-color: #ec7063; background: rgba(236,112,99,.14); }
 .mark.row { border-color: #5dade2; }
 .mark.player { border-color: #f4d03f; }
 .toast {
-  zoom: var(--size, 1); position: fixed; left: 50%; bottom: 7vmin; transform: translate(-50%, 1.2vmin);
-  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 3vmin/1.3 system-ui, sans-serif;
-  padding: 1.8vmin 3.2vmin; border-radius: 10vmin; max-width: calc(80vw / var(--size, 1)); text-align: center; opacity: 0;
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
+  zoom: var(--size, 1); position: fixed; left: 50%; bottom: calc(7 * var(--u)); transform: translate(-50%, calc(1.2 * var(--u)));
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 calc(3 * var(--u))/1.3 system-ui, sans-serif;
+  padding: calc(1.8 * var(--u)) calc(3.2 * var(--u)); border-radius: calc(10 * var(--u)); max-width: calc(80vw / var(--size, 1)); text-align: center; opacity: 0;
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .seek {
-  zoom: var(--size, 1); position: fixed; left: 50%; top: 9vmin; transform: translateX(-50%); min-width: 34vmin;
-  background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 2.6vmin/1.3 system-ui, sans-serif;
-  padding: 2vmin 3.4vmin 2.2vmin; border-radius: 2.4vmin; text-align: center; opacity: 0;
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6); transition: opacity .12s;
+  zoom: var(--size, 1); position: fixed; left: 50%; top: calc(9 * var(--u)); transform: translateX(-50%); min-width: calc(34 * var(--u));
+  background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 calc(2.6 * var(--u))/1.3 system-ui, sans-serif;
+  padding: calc(2 * var(--u)) calc(3.4 * var(--u)) calc(2.2 * var(--u)); border-radius: calc(2.4 * var(--u)); text-align: center; opacity: 0;
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6); transition: opacity .12s;
 }
 .seek.show { opacity: 1; }
-.seek .by { display: flex; align-items: center; justify-content: center; gap: 1.4vmin; font: 700 6vmin/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.seek .by svg { width: 5vmin; height: 5vmin; fill: #5fd0d8; }
+.seek .by { display: flex; align-items: center; justify-content: center; gap: calc(1.4 * var(--u)); font: 700 calc(6 * var(--u))/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.seek .by svg { width: calc(5 * var(--u)); height: calc(5 * var(--u)); fill: #5fd0d8; }
 .seek .by svg.back { transform: scaleX(-1); }
-.seek .at { margin-top: .6vmin; color: #b7bfcb; font-variant-numeric: tabular-nums; }
-.seek .track { position: relative; height: .8vmin; margin-top: 1.4vmin; border-radius: .4vmin; background: #3a4554; }
-.seek .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: .4vmin; background: #5fd0d8; }
-.seek .track b { position: absolute; top: 50%; width: 2.2vmin; height: 2.2vmin; margin: -1.1vmin 0 0 -1.1vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .3vmin rgba(0,0,0,.6); }
+.seek .at { margin-top: calc(0.6 * var(--u)); color: #b7bfcb; font-variant-numeric: tabular-nums; }
+.seek .track { position: relative; height: calc(0.8 * var(--u)); margin-top: calc(1.4 * var(--u)); border-radius: calc(0.4 * var(--u)); background: #3a4554; }
+.seek .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(0.4 * var(--u)); background: #5fd0d8; }
+.seek .track b { position: absolute; top: 50%; width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); margin: calc(-1.1 * var(--u)) 0 0 calc(-1.1 * var(--u)); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(0.3 * var(--u)) rgba(0,0,0,.6); }
 .seek .track.none, .seek .at.none { display: none; }
 .loading {
-  position: fixed; left: 0; top: 0; width: 100vw; height: .7vmin; overflow: hidden;
-  opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 .3vmin rgba(0,0,0,.7));
+  position: fixed; left: 0; top: 0; width: 100vw; height: calc(0.7 * var(--u)); overflow: hidden;
+  opacity: 0; transition: opacity .2s; background: rgba(20,25,32,.9); /* or the line is lost on a white page */
 }
 .loading.show { opacity: 1; transition-delay: .25s; }
 .loading i {
-  position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 1vmin; background: #5fd0d8;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: calc(1 * var(--u)); background: #5fd0d8;
   animation: loading 1.15s ease-in-out infinite; animation-play-state: paused;
 }
 .loading.show i { animation-play-state: running; }
 @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .dl .line, .dl .track { background: #3a4554; overflow: hidden; }
 .dl i { display: block; height: 100%; width: 0; background: #5fd0d8; transition: width 1s linear; }
-.dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: .8vmin; display: none; }
+.dl .line { position: fixed; left: 0; bottom: 0; width: 100vw; height: calc(0.8 * var(--u)); display: none; }
 .dl .card {
-  zoom: var(--size, 1); position: fixed; right: 4vmin; bottom: 5vmin; width: min(60vmin, calc(92vw / var(--size, 1))); box-sizing: border-box; display: none;
-  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 2.4vmin/1.35 system-ui, sans-serif;
-  padding: 2.2vmin 3vmin 2.6vmin; border-radius: 2.4vmin; box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 4vmin rgba(0,0,0,.6);
+  zoom: var(--size, 1); position: fixed; right: calc(4 * var(--u)); bottom: calc(5 * var(--u)); width: min(calc(60 * var(--u)), calc(92vw / var(--size, 1))); box-sizing: border-box; display: none;
+  background: rgba(20,25,32,.97); color: #f1f3f6; font: 500 calc(2.4 * var(--u))/1.35 system-ui, sans-serif;
+  padding: calc(2.2 * var(--u)) calc(3 * var(--u)) calc(2.6 * var(--u)); border-radius: calc(2.4 * var(--u)); box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6);
 }
-.dl .title { font-size: 2.8vmin; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl .title { font-size: calc(2.8 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl .text { color: #b7bfcb; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dl .track { height: .9vmin; margin-top: 1.5vmin; border-radius: .45vmin; }
+.dl .track { height: calc(0.9 * var(--u)); margin-top: calc(1.5 * var(--u)); border-radius: calc(0.45 * var(--u)); }
 .dl.show .line, .dl.show.words .card { display: block; }
 .dl.show.words .line, .dl.unknown .track, .dl.unknown.show .line { display: none; }
+/* For a screen reader only. */
+.said { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .osk {
   /* A key is as wide as the view allows: beside a website, the menu's view is only as wide as the menu, and at 1280x800 the keyboard went past both its sides (2026-12-19). */
-  --key: min(7.4vmin, calc((98vw / var(--fit, 1) - 12.5vmin) / 10));
-  position: fixed; left: 50%; bottom: 4vmin;
+  --key: min(calc(7.4 * var(--u)), calc((98vw / var(--fit, 1) - calc(12.5 * var(--u))) / 10));
+  position: fixed; left: 50%; bottom: calc(4 * var(--u));
   transform: translateX(-50%) scale(var(--fit, 1)); transform-origin: 50% 100%;
   /* The alphabets lay their own rows out; Arabic's already begins at the right (shared/osk-scripts.ts). */
   direction: ltr;
-  display: none; grid-template-columns: repeat(10, var(--key)); gap: .9vmin;
-  padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
-  box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
+  display: none; grid-template-columns: repeat(10, var(--key)); gap: calc(0.9 * var(--u));
+  padding: calc(2.2 * var(--u)); border-radius: calc(2.6 * var(--u)); background: rgba(20,25,32,.98);
+  box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.7);
 }
-.osk .key.word { font-weight: 500; font-size: min(3.2vmin, calc(var(--key) * .43)); white-space: nowrap; overflow: hidden; }
-.osk .key.typed { background: transparent; box-shadow: inset 0 0 0 .2vmin #3a4554; color: #5fd0d8; }
+.osk .key.word { font-weight: 500; font-size: min(calc(3.2 * var(--u)), calc(var(--key) * .43)); white-space: nowrap; overflow: hidden; }
+.osk .key.typed { background: transparent; box-shadow: inset 0 0 0 calc(0.2 * var(--u)) #3a4554; color: #5fd0d8; }
 .osk.show { display: grid; pointer-events: auto; }
-.osk.top { bottom: auto; top: 4vmin; transform-origin: 50% 0; }
+.osk.top { bottom: auto; top: calc(4 * var(--u)); transform-origin: 50% 0; }
 .osk .key {
-  height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
-  font: 500 min(3.5vmin, calc(var(--key) * .47))/7.4vmin system-ui, sans-serif; text-align: center;
+  height: calc(7.4 * var(--u)); border-radius: calc(1.3 * var(--u)); background: #283140; color: #f1f3f6;
+  font: 500 min(calc(3.5 * var(--u)), calc(var(--key) * .47))/calc(7.4 * var(--u)) system-ui, sans-serif; text-align: center;
 }
-.osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * var(--fit, .33))); font-weight: 600; white-space: nowrap; background: #1d242e; color: #b7bfcb; }
+.osk .key.wide { font-size: min(calc(2.6 * var(--u)), calc(var(--key) * var(--word, .33))); font-weight: 600; white-space: nowrap; background: #1d242e; color: #b7bfcb; }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
-.osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vmin rgba(255,255,255,.3); transform: scale(1.06); }
+.osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 calc(0.45 * var(--u)) rgba(255,255,255,.3); transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i, .dl i { animation: none !important; transition: none !important; } }
 `;
 
@@ -137,7 +162,13 @@ export class Overlay {
   private readonly host: HTMLElement;
   private readonly root: ShadowRoot;
   private target: Element | null = null;
+  private readonly saidEl: HTMLElement;
+  /** The keys that are drawn, and what they were drawn from. */
+  private keys: { rows: readonly (readonly OskKey[])[]; submit: string | undefined; els: HTMLElement[][] } | null =
+    null;
   private toastTimer: number | undefined;
+  private seekTimer: number | undefined;
+  private loadingTimer: number | undefined;
   private raf = 0;
   private placed = 'none';
   private followUntil = 0;
@@ -166,6 +197,9 @@ export class Overlay {
     this.toastEl = doc.createElement('div');
     this.toastEl.className = 'toast';
     this.toastEl.setAttribute('role', 'status');
+    this.saidEl = doc.createElement('div');
+    this.saidEl.className = 'said';
+    this.saidEl.setAttribute('role', 'status');
     this.oskEl = doc.createElement('div');
     this.oskEl.className = 'osk';
     this.oskEl.setAttribute('role', 'group');
@@ -191,6 +225,7 @@ export class Overlay {
       this.dlEl,
       this.seekEl,
       this.toastEl,
+      this.saidEl,
       this.oskEl,
       this.pointerEl,
     );
@@ -235,6 +270,11 @@ export class Overlay {
         }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
       }
     }
+  }
+
+  /** What sizes are given in, in the stylesheet's words: for a view that is only part of the window (sizeUnit in shared/chrome.ts). */
+  unit(css: string): void {
+    this.host.style.setProperty('--u', css);
   }
 
   /** Puts the overlay back in front of whatever else is in the browser's top layer. */
@@ -351,32 +391,45 @@ export class Overlay {
       this.oskEl.classList.remove('show');
       return;
     }
-    const keys: HTMLElement[] = [];
-    rows.forEach((row, r) =>
-      row.forEach((key, i) => {
-        const el = this.doc.createElement('div');
-        el.className = `key${key.kind === 'char' ? '' : key.kind === 'word' ? ' word' : key.kind === 'typed' ? ' word typed' : ' wide'}${key.kind === 'submit' ? ' go' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
-        el.dataset.row = String(r);
-        el.dataset.index = String(i);
-        el.setAttribute('role', 'button');
-        if (key.name) el.setAttribute('aria-label', l(key.name));
-        el.style.gridColumn = `span ${key.span}`;
-        el.textContent =
-          key.kind === 'submit' && submitLabel
-            ? submitLabel
-            : key.kind === 'char' || key.kind === 'word' || key.kind === 'typed'
-              ? key.label
-              : l(key.label);
-        // A long word on a narrow key is drawn smaller, or it runs over the key's edges.
-        if (key.kind !== 'char' && key.kind !== 'word' && key.kind !== 'typed')
-          el.style.setProperty('--fit', String(Math.min(0.33, (1.5 * key.span) / breadth(el.textContent))));
-        keys.push(el);
-      }),
+    // The keys stay and only the highlight goes from one to another: made
+    // anew at every press, they were all new to a screen reader each time.
+    if (this.keys?.rows !== rows || this.keys.submit !== submitLabel) {
+      const els = rows.map((row, r) => row.map((key, i) => this.keyFor(key, r, i, submitLabel)));
+      this.keys = { rows, submit: submitLabel, els };
+      this.oskEl.replaceChildren(...els.flat());
+    }
+    this.keys.els.forEach((row, r) =>
+      row.forEach((el, i) => el.classList.toggle('on', active?.row === r && active.index === i)),
     );
-    this.oskEl.replaceChildren(...keys);
     this.oskEl.classList.toggle('top', place.side === 'top');
     this.oskEl.style.setProperty('--fit', String(place.scale));
     this.oskEl.classList.add('show');
+  }
+
+  private keyFor(key: OskKey, row: number, index: number, submitLabel: string | undefined): HTMLElement {
+    const el = this.doc.createElement('div');
+    const written = key.kind === 'char' || key.kind === 'word' || key.kind === 'typed';
+    const look =
+      key.kind === 'char' ? '' : key.kind === 'word' ? ' word' : key.kind === 'typed' ? ' word typed' : ' wide';
+    el.className = `key${look}${key.kind === 'submit' ? ' go' : ''}`;
+    el.dataset.row = String(row);
+    el.dataset.index = String(index);
+    el.setAttribute('role', 'button');
+    el.style.gridColumn = `span ${key.span}`;
+    el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : written ? key.label : l(key.label);
+    const said = key.kind === 'submit' ? el.textContent : sayKey(key);
+    if (said !== el.textContent) el.setAttribute('aria-label', said);
+    // A long word on a narrow key is drawn smaller, or it runs over the key's edges.
+    if (!written) el.style.setProperty('--word', String(Math.min(0.33, (1.5 * key.span) / breadth(el.textContent))));
+    return el;
+  }
+
+  /**
+   * Tells a screen reader something the screen shows in a way it has no
+   * words for. Nothing is drawn. The empty text takes the last words away.
+   */
+  say(text: string): void {
+    if (this.saidEl.textContent !== text) this.saidEl.textContent = text;
   }
 
   /** Which key of the on-screen keyboard is drawn at a place in the view, or null (between two keys, or beside them). */
@@ -404,6 +457,12 @@ export class Overlay {
       box.style.top = `${r.top + view.scrollY}px`;
       box.style.width = `${r.width}px`;
       box.style.height = `${r.height}px`;
+      const word = MARK_WORDS[kind];
+      if (word) {
+        const said = this.doc.createElement('b');
+        said.textContent = word;
+        box.append(said);
+      }
       boxes.push(box);
     }
     this.marksEl.replaceChildren(...boxes);
@@ -422,6 +481,11 @@ export class Overlay {
   /** The line along the top while a page is arriving. Shown after a moment, so a page that comes at once shows nothing. */
   loading(on: boolean): void {
     this.loadingEl.classList.toggle('show', on);
+    const view = this.doc.defaultView;
+    view?.clearTimeout(this.loadingTimer);
+    // Said too, and later than it is shown: a page that comes soon speaks for itself.
+    if (on) this.loadingTimer = view?.setTimeout(() => this.say(LOADING), 1200);
+    else if (this.saidEl.textContent === LOADING) this.say('');
   }
 
   private buildSeek(SVG: string): HTMLElement {
@@ -457,8 +521,15 @@ export class Overlay {
   seekHint(hint: { by: string; dir: 1 | -1; at: string | null; share: number | null } | null): void {
     if (!hint) {
       this.seekEl.classList.remove('show');
+      // As with a message: once it has faded, its words go too.
+      const view = this.doc.defaultView;
+      view?.clearTimeout(this.seekTimer);
+      this.seekTimer = view?.setTimeout(() => {
+        for (const words of this.seekEl.querySelectorAll('span, .at')) words.textContent = '';
+      }, FADED_MS);
       return;
     }
+    this.doc.defaultView?.clearTimeout(this.seekTimer);
     const [by, at, track] = [...this.seekEl.children] as HTMLElement[];
     by!.firstElementChild!.setAttribute('class', hint.dir < 0 ? 'back' : '');
     by!.lastElementChild!.textContent = hint.by;
@@ -506,12 +577,20 @@ export class Overlay {
     }
   }
 
-  /** Shows a short message at the bottom of the screen for `ms` milliseconds. */
+  /** Shows a short message at the bottom of the screen for `ms` milliseconds, or longer when it takes longer to read. */
   toast(message: string, ms = 2500): void {
     const view = this.doc.defaultView;
     this.toastEl.textContent = message;
     this.toastEl.classList.add('show');
     if (this.toastTimer !== undefined) view?.clearTimeout(this.toastTimer);
-    this.toastTimer = view?.setTimeout(() => this.toastEl.classList.remove('show'), ms);
+    this.toastTimer = view?.setTimeout(
+      () => {
+        this.toastEl.classList.remove('show');
+        // Only see-through, the words stayed for a screen reader as if they were still true, and the
+        // same message a second time was no change and was not said.
+        this.toastTimer = view.setTimeout(() => this.toastEl.replaceChildren(), FADED_MS);
+      },
+      noticeMs(message, ms),
+    );
   }
 }

@@ -11,7 +11,7 @@ import { EDIT_ACTIONS, MENU_ACTIONS, SETTINGS_ACTIONS, type ChromeMessage } from
 import { removeRecent, removeSaved } from '../../shared/home';
 import { STARTERS } from '../../shared/starters';
 
-import { isPin, waitAfter } from '../../shared/lock';
+import { isPin, waitAfter, mustWait, wrongPin } from '../../shared/lock';
 import { checkPin, makeLock } from '../lock';
 import { cleanDomain, editStartsOff } from '../../shared/adblock';
 import { BUTTON_ACTIONS, unmapButtons } from '../../shared/settings';
@@ -19,7 +19,7 @@ import { suggest, type Known } from '../../shared/suggest';
 import { pngFromDataUrl } from '../../shared/icons';
 import type { Core } from './core';
 import { PROMPT_SETTLE_MS } from './core';
-import { l, ln } from '../../shared/i18n';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ChromeMessagesPart {
@@ -52,9 +52,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
   );
   /** True while a change to Home that the PIN was just given for is being made. */
   let pinGiven = false;
-  /** The ten seconds Settings waits for a button. */
+  /** The half a minute Settings waits for a button. */
   let captureTimer: NodeJS.Timeout | undefined;
-  const CAPTURE_MS = 10_000;
+  const CAPTURE_MS = 30_000;
   const onChrome = (event: Electron.IpcMainEvent, msg: ChromeMessage): void => {
     // Only Crumpet Browser's own screen, and only its top frame.
     if (event.sender !== core.chrome || event.senderFrame !== core.chrome.mainFrame) return;
@@ -100,13 +100,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         if (Date.now() < core.pinNotBefore) {
           core.layout();
-          core.notify(
-            ln(
-              Math.ceil((core.pinNotBefore - Date.now()) / 1000),
-              'Wait {n} second before trying again',
-              'Wait {n} seconds before trying again',
-            ),
-          );
+          core.notify(mustWait(core.pinNotBefore - Date.now()));
           break;
         }
         if (!core.lock || !checkPin(core.lock, msg.digits)) {
@@ -114,15 +108,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.pinNotBefore = Date.now() + waitAfter(core.pinFailures);
           writeJson(join(core.dataDir, 'pin-wait.json'), { failures: core.pinFailures, notBefore: core.pinNotBefore });
           core.layout();
-          core.notify(
-            core.pinNotBefore > Date.now()
-              ? ln(
-                  Math.ceil(waitAfter(core.pinFailures) / 1000),
-                  'Wrong PIN. Wait {n} second before trying again',
-                  'Wrong PIN. Wait {n} seconds before trying again',
-                )
-              : l('Wrong PIN'),
-          );
+          core.notify(core.pinNotBefore > Date.now() ? wrongPin(waitAfter(core.pinFailures)) : l('Wrong PIN'));
           break;
         }
         core.pinFailures = 0;
@@ -253,7 +239,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         core.capturing =
           typeof msg.action === 'string' && BUTTON_ACTIONS.some((a) => a.action === msg.action) ? msg.action : null;
         clearTimeout(captureTimer);
-        // Given up on after ten seconds, so nothing is left waiting for a press nobody makes.
+        // Given up on after half a minute (ten seconds was short for someone finding a button by feel), so nothing is left waiting for a press nobody makes.
         const asked = core.capturing;
         if (asked)
           captureTimer = setTimeout(() => {

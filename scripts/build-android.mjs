@@ -48,6 +48,7 @@ await copyFile('src/layer/ui/tv.css', `${OUT}/tv.css`);
 await copyFile('LICENSE', `${OUT}/LICENSE`);
 
 // The screens' page is the desktop's, with its one script named: an extension page may run only its own files.
+// And with the size of the screen as its width: without that a phone lays a page out about 980 wide and shrinks it.
 const html = await readFile('src/chrome/chrome.html', 'utf8');
 const csp = `content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"`;
 if (!html.includes(csp))
@@ -56,6 +57,7 @@ await writeFile(
   `${OUT}/screens.html`,
   html
     .replace(csp, `content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:"`)
+    .replace('<meta charset="utf-8">', '$&\n<meta name="viewport" content="width=device-width, initial-scale=1">')
     .replace('<body></body>', '<body><script src="screens.js"></script></body>'),
 );
 

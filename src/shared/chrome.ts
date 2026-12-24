@@ -21,6 +21,9 @@ export type Panel =
   | 'pin'
   | 'phone';
 
+/** Share of the window's width the menu panel takes over a website. */
+export const PANEL_WIDTH = 0.38;
+
 /** Everything Crumpet Browser's own screens are told to draw. The shell sends it whole after each change. */
 export interface ChromeState {
   /** What fills the window behind any panel. */
@@ -30,6 +33,8 @@ export interface ChromeState {
   cover: string | null;
   /** How large these screens are drawn: 1 is the usual (shared/config.ts, screenSize). */
   size: number;
+  /** The share of the window's width a panel beside a website has (shared/config.ts, panelWidth), or 1 where it lies over the page. */
+  stripShare: number;
   version: string;
   /**
    * True when the engine runs without its sandbox (`--no-sandbox`). The
@@ -101,7 +106,7 @@ export interface ChromeState {
     /** True when the person switched this site's profile off. */
     profileOff: boolean;
     /** The app this site was added as, if it was. */
-    app: { id: string; name: string } | null;
+    app: { id: string; name: string; ownSession: boolean } | null;
     /** Whether the TV's app list can be written to on this system. */
     canAddToAppList: boolean;
     /** What that list is called here: "the TV's app list", "the Start menu". */
@@ -465,6 +470,17 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   'save',
   'discard',
 ];
+
+/**
+ * What sizes on Crumpet Browser's own screens are given in, as CSS: a
+ * hundredth of the window's shorter side. Beside a website the view is as
+ * high as the window and only `share` of its width, so its own shorter side
+ * says nothing: words there were two thirds of the size they have over Home.
+ * Never less than `--u-least`, which chrome.html sets for a screen that is touched.
+ */
+export function sizeUnit(strip: boolean, share: number): string {
+  return `max(var(--u-least, 0px), ${strip ? `min(1vh, ${Math.round(1e4 / share) / 1e4}vw)` : '1vmin'})`;
+}
 
 /** True when the shell drawing these screens carries out this menu entry. */
 export function offers(s: ChromeState, action: MenuAction): boolean {

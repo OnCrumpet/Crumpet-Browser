@@ -1,8 +1,9 @@
 // The smaller panels: find in page, the PIN, reader view, tabs, history, downloads, About, questions, typing from a phone.
 import { aboutTitle, background, HELP, notice, SHORTCUT_HELP } from '../../shared/about';
 import { type ChromeState } from '../../shared/chrome';
+import { tooMany } from '../../shared/lock';
 import { HARMFUL_WORDS } from '../../shared/harmful';
-import { button, el, heading, icon, note, progressBar, row } from '../parts';
+import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 import { l, ln } from '../../shared/i18n';
@@ -45,16 +46,23 @@ export function findPanel(): Node[] {
   ];
 }
 
-/** A dot for each of the four digits, filled for those entered. The digits themselves are never drawn. */
+/**
+ * A dot for each of the four digits, filled for those entered. The digits
+ * themselves are never drawn or said; how many there are is, by words that
+ * stay in place and change, which is what a screen reader listens for.
+ */
 function pinDots(): HTMLElement {
-  const dots = el(
-    'p',
-    { id: 'pin-dots' },
-    [0, 1, 2, 3].map((i) => el('i', { cls: i < ui.pinDigits.length ? 'in' : '' })),
-  );
+  const dots = el('p', { id: 'pin-dots' }, [
+    ...[0, 1, 2, 3].map(() => el('i')),
+    el('span', { id: 'pin-said', cls: 'said' }),
+  ]);
   dots.setAttribute('role', 'status');
-  dots.setAttribute('aria-label', l('{n} of 4 digits entered', { n: ui.pinDigits.length }));
+  fillDots(dots);
   return dots;
+}
+function fillDots(dots: HTMLElement): void {
+  dots.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('in', i < ui.pinDigits.length));
+  dots.querySelector('.said')!.textContent = `${ui.pinDigits.length} of 4 digits entered`;
 }
 
 /** One press on the PIN screen: a digit or 'delete'. The fourth digit sends the PIN to the shell and empties the dots. */
@@ -67,7 +75,8 @@ export function pinKey(key: string): void {
     ui.pinDigits = '';
     tell({ kind: 'pin', digits });
   }
-  document.getElementById('pin-dots')?.replaceWith(pinDots());
+  const dots = document.getElementById('pin-dots');
+  if (dots) fillDots(dots);
 }
 
 /** The PIN screen: ten digits to press with OK (or the number buttons of a remote), shown only as dots. */
@@ -93,11 +102,7 @@ export function pinPanel(s: ChromeState): Node[] {
       el('p', {
         id: 'pin-wait',
         cls: 'where warn',
-        text: ln(
-          p.waitSeconds,
-          'Too many wrong tries. Another is taken in {n} second.',
-          'Too many wrong tries. Another is taken in {n} seconds.',
-        ),
+        text: tooMany(p.waitSeconds * 1000),
       }),
     );
   items.push(pad, last);
@@ -141,8 +146,20 @@ export function readerPanel(s: ChromeState): Node[] {
     el('div', { cls: 'pair', id: 'reader-bar' }, [
       button('reader-close', l('Close reader view'), () => tell({ kind: 'menu', action: 'close' }), false, 'back'),
       el('span', { cls: 'spacer' }),
-      button('reader-smaller', l('Smaller words'), size(-1), readerSize === 0, 'minus'),
-      button('reader-bigger', l('Bigger words'), size(1), readerSize === READER_SIZES.length - 1, 'plus'),
+      stepButton(
+        'reader-smaller',
+        l('Smaller words'),
+        size(-1),
+        readerSize === 0 ? l('these are the smallest') : null,
+        'minus',
+      ),
+      stepButton(
+        'reader-bigger',
+        l('Bigger words'),
+        size(1),
+        readerSize === READER_SIZES.length - 1 ? l('these are the biggest') : null,
+        'plus',
+      ),
     ]),
     article,
   ];
@@ -197,7 +214,11 @@ function historyRows(s: ChromeState): Node[] {
     const hay = `${v.title} ${v.site} ${v.url}`.toLowerCase();
     if (!words.every((w) => hay.includes(w)) || shown >= 80) return;
     shown += 1;
-    if (v.day !== day) items.push(el('h2', { text: (day = v.day) }));
+    if (v.day !== day) {
+      const head = el('h2', { text: (day = v.day) });
+      // The two of these words that are the program's own (shared/history.ts, dayHeading).
+      items.push(day === l('Today') || day === l('Yesterday') ? head : systemsWords(head));
+    }
     const open = row(`visit-${i}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
       sub: v.site,
       named: true,
@@ -243,14 +264,50 @@ export function historyPanel(s: ChromeState): Node[] {
   return items;
 }
 
+type Download = ChromeState['downloads'][number];
+const underWay = (d: Download): boolean => d.state === 'going' || d.state === 'saving';
+/** How a download stands, in a line. */
+function downloadLine(d: Download): string {
+  const said = { saved: 'Saved', unsaved: 'Not saved', cancelled: 'Cancelled', failed: 'Failed' } as const;
+  return `${d.name}: ${underWay(d) ? d.progress : said[d.state as keyof typeof said]}`;
+}
+/** What the downloads panel is made of. While it stays the same, only words and bars in it change. */
+const downloadsShape = (s: ChromeState): string =>
+  JSON.stringify([s.surface, s.downloads.map((d) => [d.id, d.name, d.state, d.share !== null]), s.pastDownloads]);
+let drawnDownloads = '';
+
+/**
+ * Brings the open downloads panel up to date in place; false when it has to
+ * be drawn again. The shell sends how far each has got every second, and a
+ * panel drawn again is, to a screen reader, a new one: it started from the
+ * top each second and nothing else could be heard.
+ */
+export function downloadsGoOn(s: ChromeState): boolean {
+  if (downloadsShape(s) !== drawnDownloads) return false;
+  for (const d of s.downloads) {
+    const line = document.getElementById(`dl-line-${d.id}`);
+    if (!line) return false;
+    if (line.textContent !== downloadLine(d)) line.textContent = downloadLine(d);
+    const bar = document.getElementById(`dl-bar-${d.id}`);
+    if (bar && d.share !== null) setProgress(bar, d.progress, d.share);
+  }
+  return true;
+}
+
 /** What was downloaded in this run and how each one went. Crumpet Browser does not open the files. */
 export function downloadsPanel(s: ChromeState): Node[] {
-  const said = { saved: l('Saved'), unsaved: l('Not saved'), cancelled: l('Cancelled'), failed: l('Failed') } as const;
+  drawnDownloads = downloadsShape(s);
   const items: Node[] = [heading(l('Downloads'), 'download')];
   for (const d of s.downloads) {
-    const going = d.state === 'going' || d.state === 'saving';
-    items.push(note(`${d.name}: ${going ? d.progress : said[d.state as keyof typeof said]}`));
-    if (going && d.share !== null) items.push(progressBar(d.name, d.progress, d.share));
+    const going = underWay(d);
+    const line = note(downloadLine(d));
+    line.id = `dl-line-${d.id}`;
+    items.push(line);
+    if (going && d.share !== null) {
+      const bar = progressBar(d.name, d.progress, d.share);
+      bar.id = `dl-bar-${d.id}`;
+      items.push(bar);
+    }
     if (d.state === 'unsaved')
       items.push(
         row(
@@ -308,7 +365,10 @@ export function aboutPanel(s: ChromeState): Node[] {
       : []),
     el('h2', { text: l('What {app} fetches by itself') }),
     el('p', { text: s.shell?.fetches ?? background() }),
-    row('about-close', l('Close'), () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
+    // Always in sight, at the foot of the panel: the arrows move the words (index.ts), and the highlight stays here.
+    el('div', { id: 'about-foot' }, [
+      row('about-close', l('Close'), () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
+    ]),
   ];
 }
 

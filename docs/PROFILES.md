@@ -213,11 +213,12 @@ the time before the catalogue has been fetched; keep the two in step.
 ## 5. Files by hand **[Decision, 2026-11-18]**
 
 - **Export:** the menu's "Export this profile" writes the profile in use as
-  `<id>.longboard-profile.json` in the data folder's `exports` folder and
+  `<id>.crumpet-profile.json` in the data folder's `exports` folder and
   says where it went.
 - **Import:** the menu's "Import profiles from USB" looks at the top of every
   USB stick or card that is plugged in, and in the data folder's `import`
-  folder, for files named `*.longboard-profile.json`. Valid ones are copied
+  folder, for files named `*.crumpet-profile.json` (or `*.longboard-profile.json`,
+  the name used until 0.5.3). Valid ones are copied
   in. The next time a site one of them applies to is opened, Crumpet Browser says
   what the profile is and which sites it applies to, and asks.
 

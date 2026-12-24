@@ -2,7 +2,7 @@
 import { siteName } from '../../shared/address';
 import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
-import { badge, button, el, icon, logo, type IconName, titled } from '../parts';
+import { badge, button, el, icon, logo, systemsWords, type IconName, titled } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 import { l, ln } from '../../shared/i18n';
@@ -25,7 +25,7 @@ export function focusedTile(s: ChromeState): typeof ui.menuFor {
     return r ? { kind: 'recent', url: r.url, name: siteName(r.url) } : null;
   }
   const a = s.home.apps[Number(m[2])];
-  return a ? { kind: 'app', id: a.id, name: a.name } : null;
+  return a ? { kind: 'app', id: a.id, name: a.name, ownSession: a.ownSession } : null;
 }
 
 const searchWords = (): string => l('Search or enter an address');
@@ -62,6 +62,9 @@ export function showSuggestions(list: Array<{ url: string; text: string; search?
     box = el('div', { id: 'suggestions' });
     field.after(box);
   }
+  // They come under the field with nothing said: the cursor is still in it.
+  const n = list.length;
+  ui.layer?.say(n === 0 ? '' : ln(n, '{n} suggestion', '{n} suggestions'));
   box.replaceChildren(
     ...list.map((sug, i) =>
       button(
@@ -86,13 +89,14 @@ function clockWords(now = new Date()): [string, string] {
   ];
 }
 
+const dayLine = (day: string): HTMLElement => systemsWords(el('small', { text: day }));
+
 /** Brings the clock up to date. Called every few seconds, so it touches the page only when the minute has changed. */
 export function drawClock(): void {
   const clock = document.getElementById('clock');
   if (!clock) return;
   const [time, day] = clockWords();
-  if (clock.firstChild?.textContent !== time)
-    clock.replaceChildren(document.createTextNode(time), el('small', { text: day }));
+  if (clock.firstChild?.textContent !== time) clock.replaceChildren(document.createTextNode(time), dayLine(day));
 }
 
 /** A tile of Home: the site's icon, a name, a line under it, and a small label at the corner. */
@@ -106,7 +110,8 @@ function tile(
   said = mark,
 ): HTMLButtonElement {
   const t = button(id, '', onPress);
-  t.className = 'tile';
+  // About what two lines hold.
+  t.className = name.length > 28 ? 'tile long' : 'tile';
   t.append(
     badge(pic, name),
     titled('span', name, 'site'),
@@ -203,7 +208,7 @@ export function home(s: ChromeState): HTMLElement {
     top.append(
       el('span', { cls: 'badge' }, [icon('tabs'), el('span', { text: ln(s.tabs.length, '{n} tab', '{n} tabs') })]),
     );
-  top.append(el('div', { id: 'clock' }, [document.createTextNode(time), el('small', { text: day })]));
+  top.append(el('div', { id: 'clock' }, [document.createTextNode(time), dayLine(day)]));
   // The menu, for a remote that has no button for it: everything else (Settings, the pointer, giving a button a job) is behind it.
   const menuButton = button('home-menu', l('Menu'), () => tell({ kind: 'menu', action: 'open' }), false, 'menu');
   top.append(menuButton);

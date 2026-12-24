@@ -16,6 +16,8 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
 - [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
+- [2026-12-24: profile files carry the new name](#2026-12-24-profile-files-carry-the-new-name)
+- [2026-12-24: the on-screen keyboard says its keys to a screen reader](#2026-12-24-the-on-screen-keyboard-says-its-keys-to-a-screen-reader)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -329,6 +331,39 @@ that can show nothing.
   `disable-gpu-process-crash-limit`, which it reads at each such failure.
 - **Not set from the start:** the same limit is what changes a machine with
   a failing graphics driver to software drawing.
+
+## 2026-12-24: profile files carry the new name
+
+The agent's choice (an assumption). A profile saved to a file is now named
+`*.crumpet-profile.json`. On 2026-12-10 `.longboard-profile.json` was kept as
+a name nobody sees; but it is seen: a notice says it when no file is found,
+and it is what stands on the stick. Files with the old name are still taken
+in. The other way does not work: a copy of 0.5.3 or older does not find a
+file saved by a newer one, unless it is renamed. The key inside the file
+(`"longboard": 1`) and the other names listed that day stay.
+
+## 2026-12-24: the on-screen keyboard says its keys to a screen reader
+
+The agent's choice (an assumption), from the accessibility check of
+2026-12-24. The review of 2026-12-01 knew of this and left it out as a
+larger change. It is taken up now because it stopped a person who cannot
+see the screen altogether: they could bring the keyboard up with a remote,
+and then heard nothing of which key they were on.
+
+- **What is said:** the name of the highlighted key as the highlight moves,
+  "On-screen keyboard" first when it comes up, and which face it changed to
+  (capitals, symbols). Signs are said as words ("full stop").
+- **How:** in a hidden line of words the engine reads out by itself (a
+  status line). The cursor stays in the field, where it has to be for the
+  site; the keys were not made into places the cursor can go.
+- **What is not said:** what has been typed or what the field holds. In a
+  password field the keys passed over are named, as they are lit up on the
+  screen for anyone in the room. Rule 10 stands: under `--automation` the
+  keyboard stays out of password fields.
+- **Not known:** the words were seen to reach the desktop's accessibility
+  interface on Linux as the highlight moved, but nobody has listened to it
+  with a screen reader, on any system. How a reader mixes it with its own
+  echo of typed letters is not known.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 
@@ -1209,7 +1244,7 @@ taken over once at start (the agent's addition: it costs four lines and keeps th
 owner's own profile).
 
 Left as they were, being formats or names nobody sees and other files depend on: the
-profile format's key (`"longboard": 1`), `.longboard-profile.json`, the catalogue's
+profile format's key (`"longboard": 1`), `.longboard-profile.json` (changed on 2026-12-24), the catalogue's
 `longboard-index`, the `longboard:` scheme and message names inside the program, the
 `[longboard]` prefix in its log, and `LONGBOARD_APP` in the tests. Older entries of
 this file, STATUS and the release notes keep the name they were written under.
@@ -2065,7 +2100,8 @@ The agent's choices (assumptions), with the review's evidence.
 - **A first-run check of the remote, and controller buttons in Settings**:
   features, not fixes; the README and website no longer claim the second.
 - **The on-screen keyboard for a screen reader**: it is drawn inside a
-  closed shadow root in each page; reaching it is a larger change.
+  closed shadow root in each page; reaching it is a larger change. (Done on
+  2026-12-24: the entry of that day.)
 
 ## 2026-12-01: the review's smaller security and rule findings
 

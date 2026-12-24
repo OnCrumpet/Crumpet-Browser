@@ -443,22 +443,26 @@ numbers are in `docs/RESEARCH-BROWSERS.md`, part 1.
 | Rule | What Crumpet Browser does | Why |
 |---|---|---|
 | Safe area | 5% of the screen kept clear at every edge of Home; backgrounds run to the edge | Android TV and Fire TV both say 5% [Sourced] |
-| Sizes | Everything in `vh`, so it is the same share of any screen | A TV is always 16:9; the panel must look the same over Home and beside a site |
+| Sizes | Everything in hundredths of the window's shorter side (`--u` in `chrome.html`), so it is the same share of any screen. Where the screen is touched, never less than makes body words 16 px, and 48 px for what a finger hits (2026-12-24) | The panel must look the same over Home and beside a site, where its view is narrower than the window, so the view's own `vmin` will not do (`sizeUnit` in `src/shared/chrome.ts`) |
 | Text | Body 2.9vh (31 px at 1080 lines), second-line text 2.4vh (26 px), labels 2.2vh (24 px); nothing smaller | Fire TV: body at least 28 px at 1080p. tvOS: 29 pt body, 23 pt smallest [Sourced] |
 | Colour | Dark, cool and not saturated: near-black blue-greys, one accent, amber for warnings, red only for what removes. The accent is Crumpet's Sea salt (from 0.4.1; it was Longboard's sea green): `#5fd0d8` on dark, with `#054e54` for words on it (5.2:1), `#09848f` for a switch that is on and for the icon's tile, `#066870` under white words (6.5:1) | Android TV: build from dark themes. Fire TV: less saturated, cool colours [Sourced] |
 | Contrast | Body text on a row is 14:1, second-line text 8.4:1, the dimmest label 6:1, the highlighted row's words 17:1 | WCAG 2.2 asks 4.5:1 for text, 3:1 for large text and for the focus indicator [Sourced]. The ratios were worked out from the colour values with WCAG's formula, not measured on a screen |
 | The highlight | One thing at a time. It turns light with dark words, the layer's white ring goes round it with corners that follow its own, and a Home tile grows by 4% | Android TV: scale 1.025 to 1.1, colour change and outline together. tvOS: do not move the highlight without the person [Sourced] |
 | Rows | An icon, a label, a line under it saying what it is for, and at the right what is chosen now, a switch, or an arrow to another page | A switch drawn as a switch is read faster than "yes" and "no" in a sentence [Assumption] |
-| What a row says | Each row's accessible name is the whole sentence ("Ad blocking: on"), for a screen reader | The picture of a switch says nothing to someone who cannot see it |
+| What a row says | Each row's accessible name is the whole sentence ("Ad blocking: on"), for a screen reader. What is only drawn (the on-screen keyboard's highlighted key, a page on its way, how many suggestions there are) is said in a hidden status line (`say` in `src/layer/ui/overlay.ts`) | The picture of a switch says nothing to someone who cannot see it |
 | Removing | Rows that clear or remove are red and need a second press | Nothing is undone by a slip of the thumb |
 | Icons | Line drawings of the project's own, drawn in code; a site's icon comes from the site. The program's own icon and the mark on Home are Crumpet's Browser icon: a white longboard coming out of a portal on a Sea salt tile (`assets/icon.svg`, drawn again in `src/chrome/parts.ts`; from the Crumpet Brand Guidelines v0.1) | Hard rules 1 and 6 |
-| Movement | A panel slides in over 0.16 s the first time only; switches and the highlight ease over 0.12 s; all of it stops when the system asks for reduced motion | Enough to show what changed, never something to wait for |
+| Movement | A panel slides in over 0.16 s the first time only; switches and the highlight ease over 0.12 s; all of it stops, and pages jump where they slid, when the system asks for reduced motion | Enough to show what changed, never something to wait for |
+| Messages | One line at the bottom, for a second per 12 letters and never less than asked; a long file name loses its middle, not the advice after it | Six seconds was too short for a long one [Assumption] |
 | A page arriving | A thin line moves along the top of the page after a quarter of a second, until the page has come | Every desk browser shows that something is happening; a TV browser with no address bar had nowhere to show it |
 
 **On-screen "Back" rows are kept** although Android TV's guidance says not to
 draw a back button [Sourced]. They are the last, quiet row of a page, the
 Back button of the remote does the same, and a list that goes round at its
 ends puts them one press up from the top. [Assumption]
+
+The highlighted tile shows four lines of a long name in place of two, its
+icon smaller to make room (2026-12-24).
 
 Home shows the time and the day, the search bar, "Carry on" for the page
 left behind it, then saved pages, apps and recent sites, five tiles to a

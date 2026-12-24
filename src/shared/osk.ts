@@ -3,7 +3,7 @@
 // shell as ordinary text input.
 import type { Direction } from './actions';
 import { hangul } from './hangul';
-import { msg } from './i18n';
+import { l, msg } from './i18n';
 import { hiragana, katakana } from './kana';
 import type { Script } from './osk-scripts';
 import { MAX_PINYIN, type PinyinWord } from './pinyin';
@@ -36,7 +36,7 @@ export interface OskKey {
   label: string;
   /** What a char key types. */
   text?: string;
-  /** What the key is called, where the word on it is a short one. */
+  /** What the key is called, where what is on it is a sign or a short word. */
   name?: string;
   /** How many of the letters typed a word uses up. */
   uses?: number;
@@ -49,7 +49,48 @@ export const OSK_COLUMNS = 10;
 /** The keyboard has three faces: small letters, capitals, and symbols. */
 export type OskPage = 'lower' | 'upper' | 'symbols';
 
-const chars = (s: string): OskKey[] => [...s].map((c) => ({ kind: 'char', label: c, text: c, span: 1 }));
+/** What each sign is called: many a screen reader says nothing for a dot or a dash by itself. */
+const SIGNS: Readonly<Record<string, string>> = {
+  '!': msg('exclamation mark'),
+  '@': msg('at'),
+  '#': msg('hash'),
+  $: msg('dollar'),
+  '%': msg('percent'),
+  '^': msg('caret'),
+  '&': msg('ampersand'),
+  '*': msg('star'),
+  '(': msg('opening bracket'),
+  ')': msg('closing bracket'),
+  '-': msg('dash'),
+  _: msg('underscore'),
+  '=': msg('equals'),
+  '+': msg('plus'),
+  '[': msg('opening square bracket'),
+  ']': msg('closing square bracket'),
+  '{': msg('opening curly bracket'),
+  '}': msg('closing curly bracket'),
+  '\\': msg('backslash'),
+  '|': msg('vertical bar'),
+  ';': msg('semicolon'),
+  ':': msg('colon'),
+  "'": msg('apostrophe'),
+  '"': msg('quotation mark'),
+  ',': msg('comma'),
+  '.': msg('dot'),
+  '<': msg('less than'),
+  '>': msg('greater than'),
+  '/': msg('slash'),
+  '?': msg('question mark'),
+  '`': msg('backtick'),
+  '~': msg('tilde'),
+};
+const nameOf = (c: string): string | undefined => SIGNS[c];
+
+const charKey = (c: string): OskKey => {
+  const name = nameOf(c);
+  return { kind: 'char', label: c, text: c, span: 1, ...(name ? { name } : {}) };
+};
+const chars = (s: string): OskKey[] => [...s].map(charKey);
 const SPACE: OskKey = { kind: 'space', label: msg('space'), text: ' ', span: 2 };
 const DELETE: OskKey = { kind: 'backspace', label: msg('del'), name: msg('delete'), span: 1 };
 const SUBMIT: OskKey = { kind: 'submit', label: msg('enter'), span: 2 };
@@ -108,10 +149,7 @@ function scriptFace(script: Script, second: boolean, phone: boolean): readonly (
   const bottom = bottomRow({ ...(shift ? { shift } : {}), script: 'abc', phone });
   if (!script.faces) return [...letters(false, phone).slice(0, 4), bottom];
   const face = script.faces[second ? 1 : 0] ?? script.faces[0]!;
-  return [
-    ...face.map((r) => r.split(' ').map((c): OskKey => ({ kind: 'char', label: onKey(c), text: c, span: 1 }))),
-    bottom,
-  ];
+  return [...face.map((r) => r.split(' ').map((c): OskKey => ({ ...charKey(c), label: onKey(c) }))), bottom];
 }
 
 // Every printable ASCII symbol, so any password can be typed.
@@ -154,6 +192,33 @@ export interface OskPress {
   ask?: string;
 }
 
+const FACES: Readonly<Record<OskPage, string>> = {
+  lower: msg('small letters'),
+  upper: msg('capitals'),
+  symbols: msg('symbols'),
+};
+
+/**
+ * What a screen reader is told as the highlight comes to a key: what the key
+ * is called, and first which face the keyboard has, when that is news.
+ * `was` is the face at the last key, null when the keyboard has just come up;
+ * `submit` is the word on the Enter key. Only ever about the keyboard, never
+ * about what is in the field.
+ */
+export function oskSays(key: OskKey, face: OskPage, was: OskPage | null, submit: string): string {
+  const name = key.kind === 'submit' ? submit : sayKey(key);
+  if (was === null) return l('On-screen keyboard: {key}', { key: name });
+  return face === was ? name : l('{letters}: {key}', { letters: l(FACES[face]), key: name });
+}
+
+/** What a key is called, in the person's language. */
+export function sayKey(key: OskKey): string {
+  if (key.name) return l(key.name);
+  if (key.kind === 'shift') return l(key.label === msg('SHIFT') ? msg('shift') : key.label);
+  if (key.kind !== 'char' && key.kind !== 'word' && key.kind !== 'typed') return l(key.label);
+  return /^[A-Z]$/.test(key.label) ? l('capital {letter}', { letter: key.label }) : key.label;
+}
+
 /** Which face is showing and which key has the highlight. */
 export class OskModel {
   page: OskPage = 'lower';
@@ -176,7 +241,19 @@ export class OskModel {
     return this.own && this.page !== 'symbols' && this.script?.compose !== undefined;
   }
 
+  /** The rows last asked for, and what they were made of: the same ones are given until that changes, so that the keys drawn stay. */
+  private made: { of: readonly unknown[]; rows: readonly (readonly OskKey[])[] } | null = null;
+
   get rows(): readonly (readonly OskKey[])[] {
+    const of = [this.page, this.phone, this.script, this.own, this.typed, this.words, this.from];
+    const last = this.made;
+    if (last && of.every((x, i) => x === last.of[i])) return last.rows;
+    const rows = this.layOut();
+    this.made = { of, rows };
+    return rows;
+  }
+
+  private layOut(): readonly (readonly OskKey[])[] {
     if (this.page === 'symbols') return SYMBOLS;
     const { script } = this;
     if (!script) return (this.phone ? OSK_PAGES_PHONE : OSK_PAGES)[this.page];
@@ -212,7 +289,7 @@ export class OskModel {
 
   private pickRow(): readonly OskKey[] {
     if (!this.typed) {
-      const signs = (this.script?.signs ?? []).map((c): OskKey => ({ kind: 'char', label: c, text: c, span: 1 }));
+      const signs = (this.script?.signs ?? []).map(charKey);
       // The last one is as wide as what is left of the row.
       return signs.map((k, i) => (i === signs.length - 1 ? { ...k, span: OSK_COLUMNS - signs.length + 1 } : k));
     }
