@@ -9,7 +9,7 @@
 //
 // Extensions run in the session everything shares. A private tab, and an app
 // that keeps its own sign-ins, have none.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import AdmZip from 'adm-zip';
@@ -150,6 +150,7 @@ export class Extensions {
     private readonly folder: string,
     private readonly hooks: ExtensionHooks,
   ) {
+    this.waiting = `${folder}-waiting`;
     this.api = new ElectronChromeExtensions({
       session,
       createTab: (details) => Promise.resolve([hooks.open(details.url ?? 'about:blank'), hooks.window()]),
@@ -626,9 +627,26 @@ export class Extensions {
     };
   }
 
+  /**
+   * Where an extension is unpacked, beside the folder of installed ones: all
+   * in that folder is loaded at the start, so nothing goes there before the
+   * person has said yes, or, for an update, before it has been looked at.
+   */
+  private readonly waiting: string;
+  /** Throws away what a run that ended with a question open, or in the middle of a download, left unpacked. */
+  private clearWaiting(): void {
+    rmSync(this.waiting, { recursive: true, force: true });
+    if (!existsSync(this.folder)) return;
+    // Half-unpacked ones were kept beside the installed versions until 2026-12-24.
+    for (const id of readdirSync(this.folder).filter(isExtensionId))
+      for (const name of readdirSync(join(this.folder, id)))
+        if (name.startsWith('.new-')) rmSync(join(this.folder, id, name), { recursive: true, force: true });
+  }
+
   /** Loads the extensions installed in earlier runs. Never throws. */
   async load(): Promise<void> {
     try {
+      this.clearWaiting();
       if (this.unguarded) return;
       this.startingUntil = Date.now() + STARTING_MS;
       if (existsSync(this.folder)) await loadAllExtensions(this.session, this.folder);
@@ -856,9 +874,9 @@ export class Extensions {
 
   /**
    * Fetches an extension from the store's own download address, checks that
-   * it is signed by that extension's key (main/crx.ts), and unpacks it where
-   * the library keeps extensions. Nothing is unpacked from a file that fails
-   * the check. Throws, saying why, when anything is wrong.
+   * it is signed by that extension's key (main/crx.ts), and unpacks it into
+   * the waiting folder. Nothing is unpacked from a file that fails the check.
+   * Throws, saying why, when anything is wrong.
    */
   private async fetchAndUnpack(id: string): Promise<string> {
     const url = new URL('https://clients2.google.com/service/update2/crx');
@@ -876,9 +894,7 @@ export class Extensions {
     const entries = zip.getEntries();
     if (entries.length > 20_000 || entries.reduce((n, e) => n + e.header.size, 0) > MAX_EXTENSION_BYTES * 4)
       throw new Error('the extension is too big');
-    const home = join(this.folder, id);
-    const fresh = join(home, `.new-${Date.now().toString(36)}`);
-    rmSync(fresh, { recursive: true, force: true });
+    const fresh = join(this.waiting, `${id}-${crypto.randomUUID()}`);
     try {
       for (const entry of entries) {
         // A name that would land outside the extension's own folder is refused, and the whole extension with it.
@@ -897,24 +913,40 @@ export class Extensions {
       writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
       const version = text(manifest['version']);
       if (!/^[0-9.]{1,40}$/.test(version)) throw new Error('the extension has no version');
-      const path = join(home, `${version}_0`);
-      // The version in use is never written over: an update must be another version.
-      if (this.session.extensions.getAllExtensions().some((e) => e.path === path))
-        throw new Error('that version is the one in use');
-      rmSync(path, { recursive: true, force: true });
-      renameSync(fresh, path);
-      return path;
+      return fresh;
     } catch (err) {
       rmSync(fresh, { recursive: true, force: true });
       throw err;
     }
   }
 
-  /** Switches on an extension that was downloaded, after the person agreed. */
+  /** Moves an unpacked extension from the waiting folder to where installed ones are kept, and gives its new place. */
+  private settle(id: string, version: string, from: string): string {
+    const path = join(this.folder, id, `${version}_0`);
+    // The version in use is never written over: an update must be another version.
+    if (this.session.extensions.getAllExtensions().some((e) => e.path === path))
+      throw new Error('that version is the one in use');
+    rmSync(path, { recursive: true, force: true });
+    mkdirSync(dirname(path), { recursive: true });
+    renameSync(from, path);
+    return path;
+  }
+
+  /** Switches on an extension that was downloaded, after the person agreed. Only now is it among the installed ones. */
   async enable(downloaded: DownloadedExtension): Promise<void> {
     if (this.unguarded) throw new Error('extensions cannot be used with this version of the extension library');
     this.justAdded.add(downloaded.id);
-    const extension = await this.session.extensions.loadExtension(downloaded.path);
+    // Versions left by an earlier run and not in use: the start would choose the newest among them, not this one.
+    if (!this.ids().includes(downloaded.id)) rmSync(join(this.folder, downloaded.id), { recursive: true, force: true });
+    const path = this.settle(downloaded.id, downloaded.version, downloaded.path);
+    let extension;
+    try {
+      extension = await this.session.extensions.loadExtension(path);
+    } catch (err) {
+      // One this browser cannot run is not tried again at every start.
+      rmSync(path, { recursive: true, force: true });
+      throw err;
+    }
     const manifest = extension.manifest as { manifest_version?: number; background?: { service_worker?: string } };
     if (manifest.manifest_version === 3 && manifest.background?.service_worker) {
       // Refused when the worker is already on its way up, which is the usual case just after loading.
@@ -926,9 +958,7 @@ export class Extensions {
 
   /** Throws away an extension that was downloaded and refused. */
   discard(downloaded: DownloadedExtension): void {
-    // Its folder is <extensions>/<id>/<version>; an extension already in use under the same id is left alone.
-    if (this.ids().includes(downloaded.id)) rmSync(downloaded.path, { recursive: true, force: true });
-    else rmSync(dirname(downloaded.path), { recursive: true, force: true });
+    rmSync(downloaded.path, { recursive: true, force: true });
   }
 
   async remove(id: string): Promise<void> {
@@ -1013,8 +1043,9 @@ export class Extensions {
       this.hooks.note(`extensions: ${old.id} ${version} would be able to do more; not taken`);
       return;
     }
+    const settled = this.settle(old.id, version, path);
     this.session.extensions.removeExtension(old.id);
-    await this.session.extensions.loadExtension(path);
+    await this.session.extensions.loadExtension(settled);
     rmSync(old.path, { recursive: true, force: true });
     this.held.delete(old.id);
     this.hooks.note(`extensions: ${old.id} updated to ${version}`);
