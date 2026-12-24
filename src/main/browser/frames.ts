@@ -132,11 +132,16 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
         click?: unknown;
         phone?: unknown;
         takes?: unknown;
+        pressed?: unknown;
       };
       if (event.sender !== core.page || core.active() !== core.page) return;
       // Whether a text field in the frame takes the text held from a phone or from speech.
       if (typeof said.phone === 'number') {
         core.heldAnswer(event.sender, frame, said.phone, said.takes === true);
+        return;
+      }
+      if (said.pressed === true) {
+        core.pressed(event.sender);
         return;
       }
       // The highlight inside frames: asked in, taken or not, and out again.

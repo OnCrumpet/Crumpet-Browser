@@ -23,6 +23,7 @@ import type { PointerModePart } from './pointer-mode';
 import type { KeysPart } from './keys';
 import type { AwayPart } from './away';
 import type { PermissionsPart } from './permissions';
+import type { SiteAsksPart } from './site-asks';
 import type { PrivacyPart } from './privacy';
 import type { DownloadsPart } from './downloads';
 import type { LayerMessagesPart } from './layer-messages';
@@ -155,6 +156,7 @@ export type Core = { deps: BrowserDeps } & ShellPart &
   KeysPart &
   AwayPart &
   PermissionsPart &
+  SiteAsksPart &
   PrivacyPart &
   DownloadsPart &
   LayerMessagesPart &

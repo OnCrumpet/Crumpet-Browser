@@ -400,8 +400,19 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         // time its request for when OK is about to be pressed for something else.
         if (msg.allow === true && Date.now() - core.promptShownAt < PROMPT_SETTLE_MS) break;
         // Back on the question is "not now": asked again another time.
-        core.answerPrompt(msg.allow === true, msg.remember !== false);
+        core.answerPrompt(msg.allow === true, msg.remember !== false, typeof msg.choice === 'number' ? msg.choice : 0);
         break;
+      case 'login': {
+        // A name and password for the site's plain sign-in: handed to the engine for the request that waits, and kept nowhere.
+        const asked = core.pending;
+        if (core.panel !== 'prompt' || asked?.what !== 'login') break;
+        if (typeof msg.user !== 'string' || typeof msg.password !== 'string') break;
+        core.pending = null;
+        core.panel = null;
+        asked.answer({ user: msg.user.slice(0, 1000), password: msg.password.slice(0, 1000) });
+        core.layout();
+        break;
+      }
       default:
         break;
     }

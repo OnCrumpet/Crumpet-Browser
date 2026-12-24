@@ -6,7 +6,7 @@
 import { powerSaveBlocker, type WebContents } from 'electron';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { searchUrl, siteKey, siteName } from '../../shared/address';
+import { searchUrl, siteName } from '../../shared/address';
 import { addRecent, titleRecent } from '../../shared/home';
 import {
   blockReason,
@@ -28,6 +28,7 @@ import { wantsTv } from '../../shared/profile';
 import { keepsTabs, parseTabs, tabForApp, tabsToKeep, type KeptTab } from '../../shared/tabs';
 import type { Core } from './core';
 import { isNotice, SCREENS_URL } from './core';
+import { goesWithPage } from './site-asks';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface GoingPlacesPart {
@@ -86,6 +87,8 @@ export interface GoingPlacesPart {
   backIndex: () => number;
   /** Back: to where backIndex says, or to Home. */
   goBack: () => void;
+  /** True when the page in front may go to an address. A refusal is always logged and shown, never silent. */
+  allowed: (url: string) => boolean;
   /** Everything opened lately has just been cleared: the page in front stays on screen, and coming back is not written down again. */
   forgetVisitTo: (wc: WebContents) => void;
 }
@@ -352,7 +355,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if (core.isPanel(core.partition) && next !== core.lastTab) usePartition(core.lastTab);
     core.setPointer(false);
     clearTimeout(core.retryTimer);
-    if (core.pending?.what === 'permission') core.answerPrompt(false, false);
+    if (goesWithPage(core.pending)) core.answerPrompt(false, false);
     // An extension's panel opens over the tab in front, which goes on as it was beneath it.
     const over = core.isPanel(next) && core.isTab(core.partition);
     if (!core.page.isDestroyed() && !over) {
@@ -724,25 +727,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       else byEntry(wc, e, url);
     }),
   );
-  // No pop-up windows: a link that asks for one opens in the same view.
-  core.eachPage((wc) =>
-    wc.setWindowOpenHandler(({ url, referrer }) => {
-      // An empty window a script means to fill in later is refused outright:
-      // opened in this view it would put a blank page in place of the site.
-      // Nor may another site's frame in the page (an advertisement's) put
-      // a page in place of the site: on a TV with no address bar the
-      // person could not tell. What asked is known only by the referrer it
-      // gives; one that gives none is taken as the page's own.
-      const asker = referrer?.url ? siteKey(referrer.url) : null;
-      const here = siteKey(wc.getURL());
-      if (asker && here && asker !== here) {
-        console.error(`[longboard] a window another site's frame asked for was refused: ${asker}`);
-        return { action: 'deny' };
-      }
-      if (wc === core.page && allowed(url) && !isNotice(url)) void core.page.loadURL(url).catch(() => undefined);
-      return { action: 'deny' };
-    }),
-  );
+  // (What a page asks a new window for: site-asks.ts.)
 
   const tvCss = readFileSync(join(__dirname, 'tv.css'), 'utf8');
   core.eachPage((wc) =>
@@ -779,6 +764,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     closeExtensionPanel,
     backIndex,
     goBack,
+    allowed,
     forgetVisitTo,
   };
 }

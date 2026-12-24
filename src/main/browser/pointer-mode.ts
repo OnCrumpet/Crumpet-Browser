@@ -105,6 +105,7 @@ export function createPointerMode(core: Core): Omit<PointerModePart, 'strayLogge
   );
   const mouse = (x: number, y: number, what: Mouse): void => {
     if (core.page.isDestroyed()) return;
+    if (what.type === 'down') core.pressed(core.page);
     if (core.attached) {
       // This channel counts in the page's own pixels, not the screen's.
       // Measured: with the page drawn at 1.33 times, a click sent in screen

@@ -226,6 +226,9 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.mouse(at.x, at.y, { type: 'up' });
         break;
       }
+      case 'pressed':
+        if (wc === core.page) core.pressed(wc);
+        break;
       case 'voice':
         core.speak();
         break;

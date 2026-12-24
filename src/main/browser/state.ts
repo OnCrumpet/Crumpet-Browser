@@ -41,6 +41,25 @@ export interface StatePart {
     | { what: 'password'; place: string; user: string; password: string }
     | { what: 'voiceModel' }
     | { what: 'harmful'; url: string; remember: boolean }
+    /** The page (or a frame in it) wants to open another site, and no press of the person's asked for it. */
+    | { what: 'window'; from: WebContents; url: string; open: () => void }
+    /** A site wants to see a certificate that says who the person is. */
+    | {
+        what: 'certificate';
+        site: string;
+        from: WebContents;
+        choices: Electron.Certificate[];
+        answer: (chosen: Electron.Certificate | null) => void;
+      }
+    /** A site asks for a name and password in the way that has no page of its own. `again`: it did not take the last ones. */
+    | {
+        what: 'login';
+        site: string;
+        from: WebContents;
+        secure: boolean;
+        again: boolean;
+        answer: (login: { user: string; password: string } | null) => void;
+      }
     | {
         what: 'handBack';
         ask: HandBack;

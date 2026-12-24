@@ -26,6 +26,7 @@ import { NEVER_ASKABLE } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
 import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
+import { askedBySite } from './site-asks';
 import { isNotice } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -364,19 +365,25 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
               }
             : core.pending.what === 'harmful'
               ? { what: 'harmful', site: siteName(core.pending.url) || 'This site' }
-              : core.pending.what === 'voiceModel'
-                ? { what: 'voiceModel', size: voiceModelSize() }
-                : core.pending.what === 'password'
-                  ? { what: 'password', site: core.pending.place.replace(/^https?:\/\//, ''), user: core.pending.user }
-                  : core.pending.what === 'download'
+              : core.pending.what === 'window' || core.pending.what === 'certificate' || core.pending.what === 'login'
+                ? askedBySite(core.pending)
+                : core.pending.what === 'voiceModel'
+                  ? { what: 'voiceModel', size: voiceModelSize() }
+                  : core.pending.what === 'password'
                     ? {
-                        what: 'download',
-                        site: core.pending.download.site,
-                        name: core.pending.download.name,
-                        size: sizeText(core.pending.download.item.getTotalBytes()),
-                        folder: core.downloadsDir(),
+                        what: 'password',
+                        site: core.pending.place.replace(/^https?:\/\//, ''),
+                        user: core.pending.user,
                       }
-                    : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
+                    : core.pending.what === 'download'
+                      ? {
+                          what: 'download',
+                          site: core.pending.download.site,
+                          name: core.pending.download.name,
+                          size: sizeText(core.pending.download.item.getTotalBytes()),
+                          folder: core.downloadsDir(),
+                        }
+                      : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
   });
 
   /** What the folder chooser shows for a folder: the folders in it, the one above, and a few places to start from. */

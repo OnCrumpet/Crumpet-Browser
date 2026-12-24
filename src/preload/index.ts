@@ -18,6 +18,8 @@ import { correctAudioAnswers } from '../shared/audio-truth';
 import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
+import type { GoThere } from '../shared/site-windows';
+import { goThere } from './go-there';
 
 /**
  * In an embedded frame, in a scripted run, the purchase guard goes up at
@@ -164,6 +166,7 @@ function frameLayer(sayField: (el: Element) => void): void {
         // Of all a layer may ask the shell, a frame's may ask for these only.
         send: (msg) => {
           if (msg.kind === 'frameEnter') tell({ enter: true, stay: msg.stay === true });
+          else if (msg.kind === 'pressed') tell({ pressed: true });
           else if (msg.kind === 'menu') tell({ menu: true });
           else if (msg.kind === 'pointer' && msg.x === undefined) tell({ pointer: true });
           // A player inside the frame: its keys are pressed by the shell, as on
@@ -435,6 +438,9 @@ const start = (): void => {
     if (typeof name === 'string' && Object.hasOwn(actions, name)) layer.dispatch(actions[name]!);
   });
 };
+
+// What the page asked a window for, opened in its place. Heard from the page's first moment, before there is a layer.
+if (window.top === window) ipcRenderer.on('longboard:go', (_event, go: GoThere) => goThere(document, go));
 
 if (window.top !== window) {
   guardFrame();
