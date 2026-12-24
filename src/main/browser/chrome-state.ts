@@ -380,6 +380,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                 what: 'handBack',
                 kind: HAND_BACKS[core.pending.ask.what].kind,
                 site: HAND_BACKS[core.pending.ask.what].site,
+                whole: core.pending.ask.what === 'epic-sign-in',
                 wants: l(HAND_BACKS[core.pending.ask.what].wants),
                 to: core.pending.ask.to,
               }

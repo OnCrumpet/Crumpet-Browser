@@ -358,5 +358,6 @@ answered, Crumpet Browser gets out of the way so that the program that asked is 
 front again: one started only to ask closes, one that was already running is
 minimised (`afterAnswer`). A name on the list is of one of two kinds: a "list",
 read from the site, or a "signIn", the site's own one-time sign-in code taken
-from the address its sign-in page ends at (`signInCode`), for which the
+from the address its sign-in page ends at (`signInCode`) or from what that
+address answers (`signInCodeInAnswer`), for which the
 question says that the program could act as the person there.
