@@ -3,6 +3,9 @@
 Newest first. Each entry says who decided and why, so a later session does not
 re-argue it without new information.
 
+Newer decisions are files of their own in [decisions](decisions/README.md); add
+nothing here.
+
 ## Index
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
