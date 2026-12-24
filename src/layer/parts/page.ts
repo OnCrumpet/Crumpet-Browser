@@ -50,6 +50,8 @@ export interface PagePart {
   inPlayer: () => boolean;
   /** The picture of a player in a longer page while the highlight is on it (nothing else highlighted); null otherwise. */
   pictureStop: () => HTMLVideoElement | null;
+  /** True while the big video of a longer page plays with most of its picture on screen. */
+  playsInSight: () => boolean;
   /** Fills the screen with the picture of a player in a longer page: by the player's own full-screen button when it has one. */
   fillWithPicture: () => void;
   /** The pop-up or covering layer in front, when it is pinned to the screen and so does not move with the page. */
@@ -128,6 +130,12 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   };
   const pictureStop = (): HTMLVideoElement | null =>
     !nav.focused && playerInPage() && inPlayer() ? pageVideo(doc) : null;
+  const playsInSight = (): boolean => {
+    const v = playerInPage() ? pageVideo(doc) : null;
+    if (!v || v.paused || v.readyState === 0) return false;
+    const r = v.getBoundingClientRect();
+    return Math.min(r.bottom, view.innerHeight) - Math.max(r.top, 0) >= r.height / 2;
+  };
   // OK on the picture of a player in a longer page. The player's own button
   // when it has one, so the site lays its player out for the whole screen
   // as it does for a click; failing that, the player itself is asked to.
@@ -289,6 +297,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     mainVideo,
     inPlayer,
     pictureStop,
+    playsInSight,
     fillWithPicture,
     pinnedLayer,
     scope,

@@ -6,7 +6,8 @@
 <!-- A made-up page for testing. It imitates no real service. A link, a player about a third of the window, and a
      long text below. The video (ten minutes of silence, made here) starts muted by itself, as a broadcaster's site
      starts the episode a person chose. Its controls are there only while the pointer moves: a progress bar, and a
-     full-screen button named in German. With ?trailer there are no controls and it is only the page's dressing. -->
+     full-screen button named in German. With ?trailer there are no controls and it is only the page's dressing.
+     With ?clip it is a short upright clip in a feed, which plays over and over with its sound. -->
 <style>
   body { margin: 0; background: #111; color: #eee; font: 18px system-ui, sans-serif; }
   a { color: #9cf; display: inline-block; padding: 16px 30px; }
@@ -35,7 +36,11 @@
   wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
   text(36, 'data'); wav.setUint32(40, length, true);
   new Uint8Array(wav.buffer, 44).fill(128);
-  video.muted = true;
+  video.muted = !location.search.includes('clip');
+  if (!video.muted) {
+    video.loop = true;
+    player.style.width = '20vw';
+  }
   video.src = URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
   video.play();
 
@@ -55,7 +60,7 @@
   };
   video.addEventListener('timeupdate', () => { if (controls) controls.querySelector('#bar').value = video.currentTime; });
   addEventListener('keydown', (e) => { if (e.key === ' ') video.paused ? video.play() : video.pause(); });
-  if (!location.search.includes('trailer')) {
+  if (!location.search) {
     player.addEventListener('mousemove', show);
     show();
   }

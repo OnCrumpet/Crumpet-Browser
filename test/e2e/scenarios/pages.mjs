@@ -570,6 +570,14 @@ export default async function run() {
       (t) => t > 0.5,
       50,
     );
+    await press('Enter', 1500);
+    check('OK on the page just opened fills the screen with it and turns the sound on', await video(), [true, false]);
+    await page.evaluate('location.reload(); 0');
+    await until(
+      () => evaluate('document.getElementById("v").currentTime'),
+      (t) => t > 0.5 && t < 2,
+      50,
+    );
     await press('ArrowDown', 900);
     if ((await focused()) === 'start') await press('ArrowDown', 900);
     check('down stops at the picture, which is still silent', [await focused(), await video()], [null, [false, true]]);
@@ -600,6 +608,27 @@ export default async function run() {
         await evaluate('[!!document.fullscreenElement, document.getElementById("v").muted]'),
         [false, true],
       );
+    },
+  );
+
+  await scenario(
+    'a clip in a feed that plays with its sound',
+    { url: `${site.origin}/mutedplayer.html?clip` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      const paused = () => evaluate('[document.getElementById("v").paused, location.hash]');
+      await until(
+        () => evaluate('document.getElementById("v").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      for (let i = 0; i < 3 && (await focused()) !== 'more'; i++) await press('ArrowDown', 700);
+      check('the arrows go on through the page', await focused(), 'more');
+      await press('MediaPlayPause', 700);
+      check('the pause key pauses it, and presses nothing on the page', await paused(), [true, '']);
+      await press('MediaPlayPause', 700);
+      check('and the next press plays it again', await paused(), [false, '']);
     },
   );
 

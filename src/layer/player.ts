@@ -204,10 +204,16 @@ export function findMainVideo(
  * keys go to (`findMainVideo`); it is what the system is told, so that the
  * screen stays on and the desktop offers to pause it.
  */
-export function isHeard(doc: Document): boolean {
-  return (deepQueryAll(doc, 'video') as HTMLVideoElement[]).some(
-    (v) => !v.paused && !v.ended && !v.muted && v.volume > 0 && v.readyState > 0 && shownArea(v) > 0,
-  );
+export const isHeard = (doc: Document): boolean => heardVideo(doc) !== null;
+
+/** The largest video on screen that plays with sound. */
+export function heardVideo(doc: Document): HTMLVideoElement | null {
+  let best: HTMLVideoElement | null = null;
+  for (const v of deepQueryAll(doc, 'video') as HTMLVideoElement[]) {
+    if (v.paused || v.ended || v.muted || v.volume === 0 || v.readyState === 0 || shownArea(v) === 0) continue;
+    if (!best || shownArea(v) > shownArea(best)) best = v;
+  }
+  return best;
 }
 
 /**
