@@ -6,6 +6,7 @@ import { HARMFUL_WORDS } from '../../shared/harmful';
 import { button, el, heading, icon, note, progressBar, row } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
+import { onToNext } from './settings/rows';
 
 /** Find words on the page in front: a field, and next and previous. What was typed stays while the panel is open. */
 export function findPanel(): Node[] {
@@ -183,18 +184,22 @@ function historyRows(s: ChromeState): Node[] {
   const items: Node[] = [];
   let day = '';
   let shown = 0;
-  all.forEach((v, i) => {
+  // Rows go by the page's address, not by their place: a page that arrives meanwhile moves the places.
+  all.forEach((v) => {
     const hay = `${v.title} ${v.site} ${v.url}`.toLowerCase();
     if (!words.every((w) => hay.includes(w)) || shown >= 80) return;
     shown += 1;
     if (v.day !== day) items.push(el('h2', { text: (day = v.day) }));
-    const open = row(`visit-${i}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
+    const open = row(`visit-${v.url}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
       sub: v.site,
       value: v.time,
       cls: 'grow',
       say: v.text,
     });
-    const forget = button(`visit-forget-${i}`, '', () => tell({ kind: 'forgetVisit', url: v.url }));
+    const forget = button(`forget-visit-${v.url}`, '', () => {
+      onToNext('forget-visit-', `forget-visit-${v.url}`);
+      tell({ kind: 'forgetVisit', url: v.url });
+    });
     forget.append(icon('close'));
     forget.setAttribute('aria-label', `Take out of the history: ${v.title || v.site}`);
     items.push(el('div', { cls: 'pair' }, [open, forget]));
@@ -294,6 +299,14 @@ export function aboutPanel(s: ChromeState): Node[] {
  * id 'prompt-deny', which is where render() puts the highlight first.
  */
 export function promptPanel(s: ChromeState): Node[] {
+  const said = questionOf(s);
+  // The answers stay in sight at the foot while a long question is read above them.
+  const from = said.findIndex((n) => n instanceof HTMLButtonElement);
+  return [...said.slice(0, from), el('div', { id: 'prompt-answers', cls: 'list' }, said.slice(from))];
+}
+
+/** The words of the question on screen, and after them its answers. */
+function questionOf(s: ChromeState): Node[] {
   const answer = (allow: boolean) => (): void => tell({ kind: 'answer', allow });
   const lead = (text: string): HTMLElement => el('p', { cls: 'lead', text });
   const yes = (text: string): HTMLButtonElement => row('prompt-allow', text, answer(true), { icon: 'check' });
@@ -302,7 +315,11 @@ export function promptPanel(s: ChromeState): Node[] {
     return [
       heading('Use this profile?', 'layers'),
       lead(`"${s.prompt.name}" (version ${s.prompt.version}) is a profile someone gave you. Nobody has reviewed it.`),
-      el('p', { text: `It applies to: ${s.prompt.hosts.join(', ')}` }),
+      el('p', {
+        text: `It applies to: ${s.prompt.hosts.join(', ')}${
+          s.prompt.more ? ` and ${s.prompt.more} more ${s.prompt.more === 1 ? 'site' : 'sites'}` : ''
+        }`,
+      }),
       el('p', {
         text: `A profile is settings, not a program: it tells ${PRODUCT.name} where things are on a site and cannot run anything. Your answer is remembered.`,
       }),
@@ -404,7 +421,9 @@ export function promptPanel(s: ChromeState): Node[] {
   return [
     heading('Allow this?', 'shield'),
     lead(`${site} wants to ${wants}.`),
-    el('p', { text: 'Your answer is remembered for this site. The menu can forget it. Back asks again next time.' }),
+    el('p', {
+      text: 'Your answer is remembered for this site. Settings, under What sites may ask for, can forget it. Back asks again next time.',
+    }),
     yes('Allow'),
     no('Do not allow'),
   ];

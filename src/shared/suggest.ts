@@ -14,6 +14,9 @@ export interface Suggestion {
   url: string;
   /** What the button says: the title and the site, or the site alone. */
   text: string;
+  /** The title and the site apart, when the page has a title: a long title must not push the site out of sight. */
+  title?: string;
+  site?: string;
   /** True for words the search site suggested, which are searched for. */
   search?: boolean;
 }
@@ -39,7 +42,11 @@ export function suggest(typed: string, known: readonly Known[]): Suggestion[] {
     seen.add(k.url);
     const starts = site.toLowerCase().startsWith(words[0]!) ? 0 : 1;
     found.push({
-      s: { url: k.url, text: k.title ? `${k.title} (${site})` : site || k.url },
+      s: {
+        url: k.url,
+        text: k.title ? `${k.title} (${site})` : site || k.url,
+        ...(k.title && site ? { title: k.title, site } : {}),
+      },
       rank: starts * 10_000 + order,
     });
   });

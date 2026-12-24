@@ -6,6 +6,8 @@ import {
   mayAsk,
   permissionDecision,
   withAnswers,
+  answersInWords,
+  sitesAnswered,
 } from '../src/shared/permissions';
 import {
   addPastDownload,
@@ -221,5 +223,22 @@ describe('the files saved in earlier runs', () => {
       { saved: [null, 1, {}, { name: '' }, { name: 7 }] },
     ])
       expect(parsePastDownloads(raw)).toEqual([]);
+  });
+});
+
+describe('what was answered, for the list in Settings', () => {
+  it('says what a site was given and refused', () => {
+    expect(answersInWords({ camera: 'granted', location: 'denied' })).toMatch(/^Allowed to: .+\. Not allowed to: .+$/);
+    expect(answersInWords({})).toBeNull();
+    expect(answersInWords(undefined)).toBeNull();
+  });
+
+  it('lists every site with an answer by name, and none without', () => {
+    const list = sitesAnswered({
+      'b.example': { answers: { camera: 'denied' } },
+      'frame.a.example': { answers: { microphone: 'granted' } },
+      'c.example': {},
+    });
+    expect(list.map((s) => s.site)).toEqual(['b.example', 'frame.a.example']);
   });
 });

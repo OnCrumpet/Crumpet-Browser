@@ -4,7 +4,7 @@ import { type ChromeState } from '../../../shared/chrome';
 import { PRODUCT } from '../../../shared/product';
 import { el, heading, note, row } from '../../parts';
 import { tell } from '../ui';
-import { back, flip, once, set, sure, type Settings } from './rows';
+import { back, flip, onToNext, once, set, sure, type Settings } from './rows';
 
 /** Profiles and apps: looking for reviewed profiles, importing them, and removing apps. */
 export function profilesPage(st: Settings, s: ChromeState): Node[] {
@@ -24,13 +24,16 @@ export function profilesPage(st: Settings, s: ChromeState): Node[] {
     }),
   ];
   if (s.home.apps.length) items.push(el('h2', { text: 'Apps' }));
-  s.home.apps.forEach((a, i) =>
+  // By the app, not its place in the list: Crumpet Market may add or remove one between the two presses.
+  for (const a of s.home.apps) {
+    const id = `set-app-${a.id}`;
     items.push(
-      sure(`set-app-${i}`, `Remove the app "${a.name}"`, `Press again to remove "${a.name}"`, () =>
-        tell({ kind: 'removeApp', id: a.id }),
-      ),
-    ),
-  );
+      sure(id, `Remove the app "${a.name}"`, `Press again to remove "${a.name}"`, () => {
+        onToNext('set-app-', id);
+        tell({ kind: 'removeApp', id: a.id });
+      }),
+    );
+  }
   items.push(back());
   return items;
 }

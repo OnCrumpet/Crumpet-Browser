@@ -15,6 +15,8 @@ import { isNotice } from './core';
 export interface MenuPart {
   /** Does a menu entry. One that changes what is on Home asks for the PIN first while Home decides which sites open. */
   menu: (action: MenuAction) => void;
+  /** Forgets what one site was allowed and refused. False when nothing was kept for it. */
+  forgetAnswersOf: (site: string) => boolean;
   /** Clears what every site has stored (cookies and the rest) and the saved copies of pages, in every session. */
   clearSiteData: () => Promise<void>;
   /** The buttons on the Settings screen that do something once, as against changing a setting. */
@@ -213,14 +215,7 @@ export function createMenu(core: Core): MenuPart {
       case 'forgetAnswers': {
         core.panel = null;
         const key = core.surface === 'page' ? core.pageSite() : null;
-        if (key && core.sites[key]?.answers) {
-          const { answers: _gone, ...rest } = core.sites[key];
-          if (Object.keys(rest).length) core.sites[key] = rest;
-          else delete core.sites[key];
-          core.saveSites();
-          core.layout();
-          core.notify('Forgotten. This site will ask again; load the page again for it to take effect');
-        } else core.layout();
+        if (!key || !forgetAnswersOf(key)) core.layout();
         break;
       }
       case 'downloads':
@@ -304,6 +299,16 @@ export function createMenu(core: Core): MenuPart {
         app.quit();
         break;
     }
+  };
+  const forgetAnswersOf = (key: string): boolean => {
+    if (!Object.hasOwn(core.sites, key) || !core.sites[key]?.answers) return false;
+    const { answers: _gone, ...rest } = core.sites[key];
+    if (Object.keys(rest).length) core.sites[key] = rest;
+    else delete core.sites[key];
+    core.saveSites();
+    core.layout();
+    core.notify('Forgotten. This site will ask again; load the page again for it to take effect');
+    return true;
   };
   const clearSiteData = async (): Promise<void> => {
     // By name, not through the views: this also runs as the program closes, when the views are gone.
@@ -398,6 +403,8 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'reset':
         core.deps.settings.reset();
+        // The jobs given to buttons are gone too, and every view has to hear of it.
+        core.sendKeys();
         core.applyZoom();
         core.applyPrivacy();
         core.layout();
@@ -431,5 +438,5 @@ export function createMenu(core: Core): MenuPart {
     );
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && sayHowToAdd(wc, url));
   });
-  return { menu, clearSiteData, settingsAction };
+  return { menu, forgetAnswersOf, clearSiteData, settingsAction };
 }

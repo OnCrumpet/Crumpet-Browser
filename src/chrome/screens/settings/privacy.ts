@@ -4,9 +4,9 @@
 // told to the person: change it with them in mind.
 import { BACKGROUND } from '../../../shared/about';
 import { PRODUCT } from '../../../shared/product';
-import { el, heading, note, row } from '../../parts';
+import { el, heading, keptField, note, row } from '../../parts';
 import { tell } from '../ui';
-import { back, backTo, flip, go, once, pick, set, sure, twice, type Settings } from './rows';
+import { back, backTo, flip, go, onToNext, once, pick, set, sure, twice, type Settings } from './rows';
 
 /** Ad blocking: how it is set for every site, the way to the list, and the filter list's age. */
 export function adsPage(st: Settings): Node[] {
@@ -36,8 +36,8 @@ export function adsPage(st: Settings): Node[] {
   ];
 }
 
-/** The sites where ad blocking starts off: the reviewed list, with what the person added or took off. */
-export function adsListPage(st: Settings): Node[] {
+/** The field a site is added to that list with. */
+function startsOffField(): HTMLInputElement {
   const add = el('input', { id: 'starts-off-add' });
   add.type = 'text';
   add.placeholder = 'Add a site: example.com';
@@ -54,12 +54,17 @@ export function adsListPage(st: Settings): Node[] {
     add.blur();
     tell({ kind: 'startsOff', op: 'add', domain: text });
   });
+  return add;
+}
+
+/** The sites where ad blocking starts off: the reviewed list, with what the person added or took off. */
+export function adsListPage(st: Settings): Node[] {
   const items: Node[] = [
     heading('Sites where ad blocking starts off'),
     note(
       `Sites whose advertising is left alone unless you switch blocking on for them. The reviewed list comes with ${PRODUCT.name}; you can add to it and take sites off it. Press a site to change it.`,
     ),
-    add,
+    keptField('starts-off-add', startsOffField),
   ];
   st.adBlocking.startsOff.forEach((entry, i) => {
     const what =
@@ -127,7 +132,15 @@ export function privacyPage(st: Settings): Node[] {
       'From each site itself, when you open it, and again after a week. Off: each tile shows its letter',
     ),
     el('h2', { text: 'What is kept' }),
-    flip('set-history', 'Keep a history of pages opened', st.history, set('history', st.history ? false : null)),
+    flip(
+      'set-history',
+      'Keep a history of pages opened',
+      st.history,
+      set('history', st.history ? false : null),
+      st.history || !st.visits
+        ? undefined
+        : `Off: nothing is added. ${st.visits === 1 ? 'One page' : `${st.visits} pages`} from before can be cleared below`,
+    ),
     flip(
       'set-keep-tabs',
       `Keep the open tabs for next time`,
@@ -186,6 +199,28 @@ export function accessPage(st: Settings): Node[] {
     const next = never ? st.neverAsk.filter((n) => n !== kind.name) : [...st.neverAsk, kind.name];
     items.push(
       flip(`ask-${kind.name}`, `Sites may ask to ${kind.words}`, !never, set('neverAsk', next.length ? next : null)),
+    );
+  }
+  if (st.sitesAnswered.length)
+    items.push(
+      el('h2', { text: 'What you answered' }),
+      note('A site shown inside another one is here under its own name.'),
+    );
+  for (const { site, words } of st.sitesAnswered) {
+    const id = `answered-${site}`;
+    const again = `Press again to forget what ${site} may do`;
+    items.push(
+      sure(
+        id,
+        site,
+        again,
+        () => {
+          onToNext('answered-', id);
+          tell({ kind: 'forgetAnswers', site });
+        },
+        'globe',
+        words,
+      ),
     );
   }
   items.push(back());

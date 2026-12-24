@@ -1,6 +1,6 @@
 // Draws whichever screen the state calls for.
 import { el } from '../parts';
-import { home } from './home';
+import { home, suggestionsAfter, typedIn } from './home';
 import { menuPanel } from './menu';
 import {
   aboutPanel,
@@ -16,6 +16,17 @@ import {
 import { settingsPanel } from './settings';
 import { addAppPanel, editPanel } from './site-panels';
 import { ui } from './ui';
+
+/**
+ * Beside a website this view is a strip of the window, and what is drawn in
+ * it is sized by the window's height (chrome.html, --u). Where the panel has
+ * the whole width of the screen (Android, held upright) it is sized as Home is.
+ */
+export function sizeForStrip(): void {
+  const s = ui.state;
+  const strip = !!s?.panel && s.surface === 'page' && s.panel !== 'reader';
+  document.documentElement.classList.toggle('beside', strip && window.innerWidth < window.screen.width * 0.9);
+}
 
 /** The panel last drawn: one that is already open does not slide in again each time something on it changes. */
 let drawnPanel: string | null = null;
@@ -48,6 +59,10 @@ export function render(): void {
 function draw(): void {
   const s = ui.state;
   if (!s) return;
+  sizeForStrip();
+  // Suggestions stay under the field they were offered for, as long as that field does.
+  const offered = document.getElementById('suggestions');
+  const askedFor = typedIn();
   // Coming back up a page, the highlight goes to the row it went down from (settings/rows.ts).
   const keep = ui.focusNext ?? document.querySelector('[data-longboard-focus]')?.id;
   ui.focusNext = null;
@@ -118,6 +133,7 @@ function draw(): void {
   const scrolled = document.getElementById('panel')?.scrollTop ?? 0;
   const homeScrolled = document.getElementById('home')?.scrollTop ?? 0;
   document.body.replaceChildren(...parts, ...document.querySelectorAll('longboard-overlay'));
+  if (offered && askedFor && askedFor === typedIn()) suggestionsAfter(askedFor).after(offered);
   if (panel && panel.classList.contains('still')) panel.scrollTop = scrolled;
   const homeNow = document.getElementById('home');
   if (homeNow) homeNow.scrollTop = homeScrolled;

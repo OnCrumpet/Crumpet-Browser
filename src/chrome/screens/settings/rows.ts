@@ -55,6 +55,7 @@ export const sure = (
   again: string,
   press: () => void,
   pic: IconName = 'trash',
+  sub?: string,
 ): HTMLButtonElement =>
   row(
     id,
@@ -68,8 +69,22 @@ export const sure = (
         render();
       }
     },
-    { icon: ui.confirming === id ? 'warn' : pic, cls: 'danger' },
+    {
+      icon: ui.confirming === id ? 'warn' : pic,
+      cls: 'danger',
+      ...(sub ? { sub, say: `${ui.confirming === id ? again : text}: ${sub}` } : {}),
+    },
   );
+
+/**
+ * Before the row with this id goes from its list: the highlight goes to the
+ * next row whose id starts the same way, or the one before when it was the last.
+ */
+export const onToNext = (start: string, id: string): void => {
+  const all = [...document.querySelectorAll<HTMLElement>('#panel button')].filter((b) => b.id.startsWith(start));
+  const at = all.findIndex((b) => b.id === id);
+  ui.focusNext = (all[at + 1] ?? all[at - 1])?.id ?? null;
+};
 
 /** A row that asks twice, then has the shell do one of its named actions. */
 export const twice = (id: string, text: string, again: string, action: SettingsAction): HTMLButtonElement =>

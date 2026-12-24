@@ -12,7 +12,7 @@ import { HAND_BACKS } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
-import { ASKABLE, describeAsk, type Askable } from '../../shared/permissions';
+import { ASKABLE, answersInWords, describeAsk, sitesAnswered } from '../../shared/permissions';
 import { shareOf, sizeText, underWayText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
 import { appListName, hasAppList, removableFolders } from '../../platform';
@@ -127,18 +127,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           profile: ((p) => (p ? `${p.profile.name} (${sourceLabel(p.source)})` : null))(
             core.profileFor(core.page.getURL()),
           ),
-          answers: ((given) => {
-            const said = (which: 'granted' | 'denied'): string =>
-              (Object.keys(given) as Askable[])
-                .filter((n) => given[n] === which)
-                .map((n) => ASKABLE[n])
-                .join(', ');
-            const parts = [
-              said('granted') && `Allowed to: ${said('granted')}`,
-              said('denied') && `Not allowed to: ${said('denied')}`,
-            ].filter(Boolean);
-            return parts.length ? parts.join('. ') : null;
-          })(core.sites[core.pageSite() ?? '']?.answers ?? {}),
+          answers: answersInWords(core.sites[core.pageSite() ?? '']?.answers),
           secure:
             /^https:/i.test(core.page.getURL()) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(core.page.getURL()),
           logins:
@@ -217,6 +206,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             hardwareDecode: core.config.hardwareDecode === true,
             neverAsk: core.config.neverAsk ?? [],
             askable: NEVER_ASKABLE.map((name) => ({ name, words: ASKABLE[name] })),
+            sitesAnswered: sitesAnswered(core.sites),
             sitesWithChoices: Object.keys(core.sites).length,
             downloads: core.downloadsDir(),
             dataFolder: core.dataDir,
@@ -345,6 +335,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             name: core.pending.profile.name,
             version: core.pending.profile.version,
             hosts: core.pending.profile.match.hosts.slice(0, 6),
+            more: Math.max(0, core.pending.profile.match.hosts.length - 6),
           }
         : core.pending.what === 'extension'
           ? {
