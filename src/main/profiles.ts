@@ -12,6 +12,7 @@ import {
   entryFor,
   exportName,
   importKey,
+  latestOfEach,
   validateProfile,
   type Profile,
   type ProfileChoice,
@@ -98,6 +99,13 @@ export class ProfileStore {
     };
     for (const name of listDir(this.folders.local))
       if (name.endsWith('.json')) add('local', join(this.folders.local, name));
+    // Two files with one id are one profile twice: only the later version counts. Nothing is deleted.
+    const local = stored.splice(0).map((s) => s.profile);
+    const latest = latestOfEach(local);
+    if (latest.length < local.length)
+      for (const old of local.filter((p) => !latest.includes(p)))
+        this.note(`profiles: ${old.id} ${old.version} is not used; there is a later one of yours with that id`);
+    for (const profile of latest) stored.push({ profile, source: 'local' });
     for (const name of listDir(this.folders.imported))
       if (name.endsWith('.json')) add('imported', join(this.folders.imported, name));
     for (const name of listDir(join(this.folders.catalogue, 'profiles')))

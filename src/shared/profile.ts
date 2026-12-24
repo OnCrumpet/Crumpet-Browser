@@ -154,7 +154,8 @@ export const REQUIRED_KEYS = ['longboard', 'id', 'name', 'version', 'authors', '
  * does not know, or cannot read, is left out and named in `dropped`, and the
  * rest is used. It is never passed on: the profile is rebuilt from the keys
  * this file knows. A `scripts` key, a later format number and any problem
- * with a required key still refuse the whole profile.
+ * with a required key still refuse the whole profile, and so does a purchase
+ * guard that cannot be read.
  */
 export function validateProfile(raw: unknown, { tolerant = false }: { tolerant?: boolean } = {}): ProfileCheck {
   const problems: string[] = [];
@@ -173,15 +174,15 @@ export function validateProfile(raw: unknown, { tolerant = false }: { tolerant?:
   const selector = (v: unknown, where: string): string | undefined => {
     if (v === undefined) return undefined;
     if (!isText(v, MAX_SELECTOR)) {
-      bad(`"${where}" must be a selector (text, at most ${MAX_SELECTOR} characters)`);
+      drop(`"${where}" must be a selector (text, at most ${MAX_SELECTOR} characters)`);
       return undefined;
     }
     return v;
   };
-  const selectors = (v: unknown, where: string): string[] | undefined => {
+  const selectors = (v: unknown, where: string, wrong = drop): string[] | undefined => {
     if (v === undefined) return undefined;
     if (!Array.isArray(v) || v.length > MAX_LIST || !v.every((s) => isText(s, MAX_SELECTOR))) {
-      bad(`"${where}" must be a list of at most ${MAX_LIST} selectors`);
+      wrong(`"${where}" must be a list of at most ${MAX_LIST} selectors`);
       return undefined;
     }
     return [...v];
@@ -395,10 +396,13 @@ export function validateProfile(raw: unknown, { tolerant = false }: { tolerant?:
   const dismiss = selectors(raw['dismiss'], 'dismiss');
   if (dismiss) profile.dismiss = dismiss;
 
-  const guard = section('guard');
+  // Never left out quietly: what it names is what a scripted run must not press (Hard rule 11). A profile whose list
+  // cannot be read is refused, and the copy from before, with the list it had, stays in use.
+  if (raw['guard'] !== undefined && !isObject(raw['guard'])) bad('"guard" must be an object');
+  const guard = isObject(raw['guard']) ? raw['guard'] : undefined;
   if (guard) {
     only(guard, ['purchase'], 'guard');
-    const purchase = selectors(guard['purchase'], 'guard.purchase');
+    const purchase = selectors(guard['purchase'], 'guard.purchase', bad);
     profile.guard = purchase ? { purchase } : {};
   }
 
@@ -463,6 +467,23 @@ export type ProfileChoice =
   /** An imported profile nobody has said yes or no to yet: ask once before using it. */
   | { kind: 'ask'; profile: Profile; fallback: { profile: Profile; source: ProfileSource } | null }
   | { kind: 'none' };
+
+/**
+ * The profiles without those that another replaces: one with the same id and
+ * a later version. For the person's own, where a
+ * file may have any name (docs/PROFILES.md section 6): the editor saves its
+ * changes as `<id>.json` with the version raised, beside the file it started
+ * from.
+ */
+export function latestOfEach(profiles: readonly Profile[]): Profile[] {
+  const parts = (p: Profile): number[] => p.version.split('.').map(Number);
+  const later = (a: Profile, b: Profile): boolean => {
+    const [x, y] = [parts(a), parts(b)];
+    const i = x.findIndex((n, at) => n !== y[at]);
+    return i >= 0 && x[i]! > y[i]!;
+  };
+  return profiles.filter((p) => !profiles.some((q) => q.id === p.id && later(q, p)));
+}
 
 /**
  * Which profile applies to an address. The person's own first, then an
