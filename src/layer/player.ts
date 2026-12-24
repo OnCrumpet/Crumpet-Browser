@@ -20,7 +20,8 @@ function shownArea(el: Element): number {
  * for a streaming site's channel page: its player is beside the chat, and
  * covered 35% of the window in one run and 27% in another a few minutes
  * later (measured 2026-12-10, at the size Crumpet Browser draws every page on a
- * TV). A muted video never counts. **The agent's choice (assumption).**
+ * TV). A muted video counts only when it is a player (`isBackground`).
+ * **The agent's choice (assumption).**
  */
 export const PAGE_PLAYER_SHARE = 0.2;
 
@@ -64,9 +65,35 @@ export function samePlaceAsPicture(el: Element, video: Element): boolean {
   return both >= a.width * a.height * 0.9 && both >= b.width * b.height * 0.9;
 }
 
+/** Muted videos that were found to be a player: they stay one while its bar is hidden. */
+const mutedPlayers = new WeakSet<Element>();
+/** When a muted video was last looked at and found to be a background one: asked for on every move, so not looked at each time. */
+const lookedAt = new WeakMap<Element, number>();
+
+/**
+ * True for a video that plays by itself to dress a page: a trailer behind a
+ * title, a preview in a row. Those start muted, and so do some players: a
+ * broadcaster's site starts the episode a person chose without sound (seen
+ * 2026-12-24). What tells them apart is that a player shows how far it is:
+ * a bar of its own that stands where the video stands, or the browser's own
+ * controls. A video that starts over at its end is no player's.
+ */
+export function isBackground(v: HTMLVideoElement): boolean {
+  if (!v.muted || mutedPlayers.has(v)) return false;
+  if (v.loop) return true;
+  const now = performance.now();
+  if (now - (lookedAt.get(v) ?? -Infinity) < 250) return true;
+  if (!v.controls && !barPoint(playerScope(v), v, v.currentTime)) {
+    lookedAt.set(v, now);
+    return true;
+  }
+  mutedPlayers.add(v);
+  return false;
+}
+
 /**
  * The big video of a page that is longer than the screen: the largest
- * unmuted one whose whole box, on screen or scrolled away, is at least
+ * one, no background one, whose whole box, on screen or scrolled away, is at least
  * `minShare` of the window. Null when there is none. For a page where the
  * player is one stop among others (a row of channels below it, the site's
  * tabs above), so that the arrows can come back to the picture.
@@ -77,7 +104,7 @@ export function pageVideo(doc: Document, minShare = PAGE_PLAYER_SHARE): HTMLVide
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
   for (const v of deepQueryAll(doc, 'video') as HTMLVideoElement[]) {
-    if (v.muted) continue;
+    if (isBackground(v)) continue;
     const r = v.getBoundingClientRect();
     const area = r.width * r.height;
     if (area > bestArea) {
@@ -106,13 +133,12 @@ export function passedOver(
 }
 
 /** The video in `scope` with the most of itself on screen, and that area in square pixels. */
-function largestVideo(scope: ParentNode, skipMuted: boolean): { video: HTMLVideoElement; area: number } | null {
+function largestVideo(scope: ParentNode, skipBackground: boolean): { video: HTMLVideoElement; area: number } | null {
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
   // Inside open shadow roots too: an archive's player is a web component (seen 2026-12-19).
   for (const v of deepQueryAll(scope, 'video') as HTMLVideoElement[]) {
-    // Background trailers on browse and title pages start muted; the player does not.
-    if (skipMuted && v.muted) continue;
+    if (skipBackground && isBackground(v)) continue;
     // What of it is on screen: a video the page has scrolled half away is
     // not "being watched" over the page that is now showing beside it.
     const area = shownArea(v);
@@ -131,7 +157,8 @@ function largestVideo(scope: ParentNode, skipMuted: boolean): { video: HTMLVideo
  * in. When any of them matches, only videos inside it count, which keeps a
  * full-width background trailer from being mistaken for the player. When none
  * matches (no profile, or a stale one) the generic rule applies: the largest
- * unmuted video, if it covers at least `minShare` of the viewport.
+ * video that is no background one, if it covers at least `minShare` of the
+ * viewport.
  */
 export function findMainVideo(
   doc: Document,
@@ -161,11 +188,32 @@ export function findMainVideo(
   } else {
     found = largestVideo(doc, true);
   }
-  if (!found) return null;
-  // A video the page has put in full screen is being watched, whatever its box says.
+  // A video the page has put in full screen is being watched, whatever its
+  // box says, and with its sound off as well.
   const full = doc.fullscreenElement;
+  if (full && !(found && deepContains(full, found.video)))
+    found = (full instanceof HTMLVideoElement ? { video: full, area: 0 } : largestVideo(full, false)) ?? found;
+  if (!found) return null;
   if (full && deepContains(full, found.video)) return found.video;
   return found.area / viewport >= minShare ? found.video : null;
+}
+
+/**
+ * True while a video on the page can be heard, however little of the window
+ * it takes: an upright clip covers about a fifth. It is not the player the
+ * keys go to (`findMainVideo`); it is what the system is told, so that the
+ * screen stays on and the desktop offers to pause it.
+ */
+export const isHeard = (doc: Document): boolean => heardVideo(doc) !== null;
+
+/** The largest video on screen that plays with sound. */
+export function heardVideo(doc: Document): HTMLVideoElement | null {
+  let best: HTMLVideoElement | null = null;
+  for (const v of deepQueryAll(doc, 'video') as HTMLVideoElement[]) {
+    if (v.paused || v.ended || v.muted || v.volume === 0 || v.readyState === 0 || shownArea(v) === 0) continue;
+    if (!best || shownArea(v) > shownArea(best)) best = v;
+  }
+  return best;
 }
 
 /**
@@ -398,15 +446,27 @@ export function shownPlayerRoot(doc: Document, playerRoots: readonly string[], m
 }
 
 /**
+ * What players call the button that fills the screen, in the twelve
+ * languages of Crumpet Browser's own screens: a site is asked for in the
+ * person's language, so its buttons are named in it. The words are the
+ * agent's; the English, German and French ones were seen on players.
+ */
+const FULL_SCREEN =
+  /\bfull ?screen\b|vollbild|plein[- ]écran|pantalla completa|schermo intero|tutto schermo|tela cheia|ecrã (inteiro|completo)|полноэкранн|(полный|весь) экран|全屏|全螢幕|全画面|フルスクリーン|전체 ?화면|(ملء|كامل) الشاشة|शاशة كاملة|(फ़|फ़|फ)[ुू]ल[- ]?स्क्रीन|पूर्ण स्क्रीन/i;
+/** The words that make it the button that leaves full screen again. */
+const LEAVE_WORD =
+  /\b(exit|leave|close|quit)\b|verlassen|beenden|schließen|quitter|sortir|fermer|désactiver|\bsalir\b|cerrar|\besci\b|chiudi|uscire|\bsair\b|fechar|выйти|выход|закрыть|退出|关闭|關閉|終了|解除|閉じる|종료|나가기|닫기|해제|إنهاء|خروج|إغلاق|बंद|बाहर/i;
+
+/**
  * Whether a player's button is the one that fills the screen with the
- * picture ("Full screen", "Toggle fullscreen", "Enter full screen"), not one
- * that leaves it. Read from what the button is called.
+ * picture ("Full screen", "Toggle fullscreen", "Vollbild"), not one that
+ * leaves it. Read from what the button is called.
  */
 export function isFullScreenButton(el: Element): boolean {
   const name = (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '')
     .trim()
     .replace(/\s+/g, ' ');
-  return name.length <= 40 && /\bfull ?screen\b/i.test(name) && !/\b(exit|leave|close|quit)\b/i.test(name);
+  return name.length <= 40 && FULL_SCREEN.test(name) && !LEAVE_WORD.test(name);
 }
 
 /** Share of the screen at or above which a thing under the pointer is the picture, or a layer over all of it, and not a panel. */
