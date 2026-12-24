@@ -68,6 +68,29 @@ What you say to "Speak" is worked out on your machine and never sent
 anywhere. The dictionaries a browser would download for spell-checking are
 not fetched: spell-checking is off.
 
+## On Android
+
+The first Android version (built from source, not released yet) does none
+of what the table lists: it has no lists, profiles, suggestions, icons,
+speech or update check of its own, and no Settings. Its engine, Mozilla's
+GeckoView, asks for a few things by itself:
+
+| What | From whom | How often | Turn it off |
+|---|---|---|---|
+| Lists that keep the engine safe, each whole: website certificates that have been withdrawn, extensions that are blocked, and the like | Mozilla (its Remote Settings service) | Every 6 to 24 hours | **Cannot be turned off**: without the withdrawn certificates, a false website could pass for a real one |
+| What the device needs to play protected video | Android, and whom it asks | When Android decides | In Android, if at all |
+
+Mozilla sees your network address and that this engine asks, not the sites
+you visit. Two more things the engine would do are switched off: fetching
+lists of harmful sites and of trackers (Mozilla, Google), and testing the
+connection against addresses of others' (`firefox-portal-detection.com`,
+`example.org`, `cloudflare-dns.com`); at the very first start one such test
+may leave before that takes hold. [Read in the engine's source on
+2026-12-24. Nobody has watched the network to confirm it.]
+
+From Android 17, Android asks you before Crumpet Browser may reach devices
+on your home network, the first time a page there is opened.
+
 ## What it keeps
 
 - **History, open tabs, recent sites**: on your machine, until you clear
