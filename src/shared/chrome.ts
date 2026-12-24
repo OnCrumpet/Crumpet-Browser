@@ -154,6 +154,8 @@ export interface ChromeState {
     /** Kinds of access no site may ask for, and all the kinds there are with their words. */
     neverAsk: string[];
     askable: Array<{ name: string; words: string }>;
+    /** The sites that were given or refused something, and what, in words. */
+    sitesAnswered: Array<{ site: string; words: string }>;
     /** How many sites have settings of their own (answers, size, ad blocking). */
     sitesWithChoices: number;
     downloads: string;
@@ -250,7 +252,7 @@ export interface ChromeState {
     /** A file is about to be downloaded. */
     | { what: 'download'; site: string; name: string; size: string; folder: string }
     /** A profile someone gave the person, which nobody has reviewed: use it? */
-    | { what: 'profile'; name: string; version: string; hosts: string[] }
+    | { what: 'profile'; name: string; version: string; hosts: string[]; /** Sites beyond those named. */ more: number }
     /** An extension fetched from the store: switch it on? `can` is what it will be able to do. */
     | { what: 'extension'; name: string; version: string; can: string[]; cannot: string[] }
     /** Keep the password just typed for this site? */
@@ -375,6 +377,8 @@ export type ChromeMessage =
   /** The list of sites where ad blocking starts off: add a typed site, or press an entry. */
   | { kind: 'startsOff'; op: 'add' | 'toggle'; domain: string }
   | { kind: 'settingsAction'; action: SettingsAction }
+  /** Forget what one site was given or refused, from the list in Settings. */
+  | { kind: 'forgetAnswers'; site: string }
   /** Tabs: open a new one, bring one in front, or close one. */
   | { kind: 'tab'; op: 'new' | 'private' | 'switch' | 'close' | 'reopen'; id?: string }
   /** A page kept on Home: open it, or take it off. */

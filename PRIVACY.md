@@ -94,7 +94,8 @@ on your home network, the first time a page there is opened.
 ## What it keeps
 
 - **History, open tabs, recent sites**: on your machine, until you clear
-  them (Settings, Privacy) or switch history off. Private tabs keep none.
+  them (Settings, Privacy). Switching history off stops pages being added;
+  what is there already stays until you clear it. Private tabs keep none.
 - **Cookies and what sites store**: on your machine, as in any browser;
   "Clear what sites stored when Crumpet Browser closes" removes them each
   time, or at the next start if it was ended before it could.

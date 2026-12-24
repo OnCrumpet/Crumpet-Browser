@@ -108,6 +108,8 @@ export function createShell(
   core.apps = parseApps(readJson(appsFile, lost('apps.json')));
   const iconData = new Map<string, string | null>();
   const iconOf = (id: string): string | null => {
+    // Switched off, a site's tile shows its letter, whether its icon was fetched before or not.
+    if (core.config.siteIcons === false && id.startsWith('site-')) return null;
     if (!iconData.has(id)) {
       let data: string | null = null;
       try {

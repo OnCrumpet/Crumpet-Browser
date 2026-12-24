@@ -737,7 +737,8 @@ choices, and assumptions where Andrew has not said otherwise.
   person, does (README).
 - **Sizes on Crumpet Browser's screens are a share of the shorter side**
   (`vmin` for `vh`): the same on a TV, and a phone standing upright gets
-  sizes for its width. Upright, the welcome cards stack.
+  sizes for its width. Upright, the welcome cards stack. *(Corrected on
+  2026-12-24: not the same over a site.)*
 
 ## 2026-12-19: seeking with the remote is shown at once and asked of the site once; the desktop's media keys come to Crumpet Browser
 

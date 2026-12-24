@@ -16,9 +16,10 @@ import { startLayer } from '../layer/index';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
 import { PRODUCT } from '../shared/product';
+import { type Suggestion } from '../shared/suggest';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
-import { render } from './screens/render';
+import { render, sizeForStrip } from './screens/render';
 import { go } from './screens/settings/rows';
 import { boot, send, settingsParent, tell, ui } from './screens/ui';
 
@@ -92,16 +93,13 @@ ipcRenderer.on('longboard:keys', (_event, keys: unknown) => {
   for (const [key, action] of Object.entries(keys as Record<string, unknown>).slice(0, 200))
     if (typeof action === 'string') held[key] = action;
 });
-ipcRenderer.on(
-  'longboard:suggestions',
-  (_event, reply: { text: string; list: Array<{ url: string; text: string; search?: boolean }> }) => {
-    const field = (document.getElementById('address') ??
-      document.getElementById('menu-address')) as HTMLInputElement | null;
-    // Only for what is in the field now: an answer to something typed earlier is out of date.
-    if (!reply || !field || field.value !== reply.text || !Array.isArray(reply.list)) return;
-    showSuggestions(reply.list.slice(0, 7).filter((x) => x && typeof x.url === 'string' && typeof x.text === 'string'));
-  },
-);
+ipcRenderer.on('longboard:suggestions', (_event, reply: { text: string; list: Suggestion[] }) => {
+  const field = (document.getElementById('address') ??
+    document.getElementById('menu-address')) as HTMLInputElement | null;
+  // Only for what is in the field now: an answer to something typed earlier is out of date.
+  if (!reply || !field || field.value !== reply.text || !Array.isArray(reply.list)) return;
+  showSuggestions(reply.list.slice(0, 7).filter((x) => x && typeof x.url === 'string' && typeof x.text === 'string'));
+});
 // Ctrl+L on a keyboard: straight into the address field, on Home or in the menu.
 ipcRenderer.on('longboard:type-address', () => {
   const inMenu = document.getElementById('menu-address');
@@ -132,6 +130,8 @@ const start = (): void => {
     true,
   );
   window.setInterval(drawClock, 5000);
+  // The view is made narrower or wider as panels open, before or after the state that says so.
+  window.addEventListener('resize', sizeForStrip);
   ui.layer = startLayer({
     doc: document,
     options: boot.options,
@@ -148,6 +148,14 @@ const start = (): void => {
         if (ui.state?.panel === 'reader') {
           panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: 'smooth' });
           return true;
+        }
+        // A question longer than the panel is read before it goes round: its answers stay in sight at the foot.
+        if (ui.state?.panel === 'prompt') {
+          const room = dir === 'up' ? panel.scrollTop : panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+          if (room > 4) {
+            panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.4, behavior: 'smooth' });
+            return true;
+          }
         }
         const all = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input')];
         const to = dir === 'up' ? all[all.length - 1] : all[0];

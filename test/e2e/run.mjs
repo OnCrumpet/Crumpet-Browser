@@ -29,6 +29,7 @@ import phone from './scenarios/phone.mjs';
 import mends from './scenarios/mends.mjs';
 import seeking from './scenarios/seeking.mjs';
 import siteAsks from './scenarios/site-asks.mjs';
+import reaching from './scenarios/reaching.mjs';
 
 const subjects = [
   arrows,
@@ -50,6 +51,7 @@ const subjects = [
   seeking,
   mends,
   siteAsks,
+  reaching,
   speech,
   keyring,
 ];

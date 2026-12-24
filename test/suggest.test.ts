@@ -12,7 +12,9 @@ const known = [
 
 describe('address suggestions', () => {
   it('finds what was typed in the address or the title', () => {
-    expect(suggest('news', known)).toEqual([{ url: 'https://news.example/', text: 'The news (news.example)' }]);
+    expect(suggest('news', known)).toEqual([
+      { url: 'https://news.example/', text: 'The news (news.example)', title: 'The news', site: 'news.example' },
+    ]);
     expect(suggest('tonight', known).map((s) => s.url)).toEqual(['https://video.example/watch']);
   });
   it('wants every word, and puts a site whose name starts with the first word ahead', () => {

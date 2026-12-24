@@ -304,6 +304,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
       case 'settingsAction':
         if (core.panel === 'settings' && SETTINGS_ACTIONS.includes(msg.action)) core.settingsAction(msg.action);
         break;
+      case 'forgetAnswers':
+        if (core.panel === 'settings' && typeof msg.site === 'string') core.forgetAnswersOf(msg.site);
+        break;
       case 'cancelDownload': {
         const d = core.downloads.find((x) => x.id === msg.id);
         if (core.panel !== 'downloads') break;
