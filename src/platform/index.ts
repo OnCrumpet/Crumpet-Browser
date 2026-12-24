@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSy
 import { userInfo } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { PRODUCT } from '../shared/product';
+import { l } from '../shared/i18n';
 
 /**
  * The folder everything of Crumpet Browser's is kept in: settings, sign-ins,
@@ -112,7 +113,7 @@ export function hasAppList(): boolean {
 
 /** What the system's app list is called, on screen. */
 export function appListName(platform: string = process.platform): string {
-  return platform === 'win32' ? 'the Start menu' : "the TV's app list";
+  return platform === 'win32' ? l('the Start menu') : l("the TV's app list");
 }
 
 /**
@@ -126,7 +127,7 @@ export function shortcutFileName(name: string): string {
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
       .replace(/[. ]+$/, '')
       .trim()
-      .slice(0, 80) || 'Web app';
+      .slice(0, 80) || l('Web app');
   return `${/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(plain) ? `${plain}_` : plain}.lnk`;
 }
 
@@ -176,7 +177,7 @@ export function writeShortcut(
     return shell.writeShortcutLink(path, 'create', {
       target: command[0],
       args: [...command.slice(1), `--app=${item.id}`].map(windowsArg).join(' '),
-      description: `Opens ${item.site} in ${PRODUCT.name}`,
+      description: l('Opens {site} in {app}', { site: item.site }),
       icon: icon ?? command[0],
       iconIndex: 0,
       // The same as the program's own, so the app's window is the one its shortcut started.

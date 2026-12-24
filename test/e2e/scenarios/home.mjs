@@ -274,7 +274,7 @@ export default async function run() {
       await chrome.evaluate(
         '(document.getElementById("menu-remove-tile")?.ariaLabel ?? document.getElementById("menu-remove-tile")?.textContent)',
       ),
-      'Remove 127.0.0.1 from Home',
+      'Remove "127.0.0.1" from Home',
     );
     check(
       'taking a tile off Home is not where the highlight starts',
@@ -289,7 +289,7 @@ export default async function run() {
         await chrome.evaluate('document.getElementById("menu-remove-tile")?.textContent ?? ""'),
         await chrome.evaluate('document.querySelectorAll("#tiles .tile").length'),
       ],
-      ['Press again to remove 127.0.0.1', 1],
+      ['Press again to remove "127.0.0.1"', 1],
     );
     await chrome.press('Enter', 500);
     check(

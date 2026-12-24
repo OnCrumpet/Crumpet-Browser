@@ -22,8 +22,8 @@ import {
 } from '../handback';
 import { type Panel } from '../../shared/chrome';
 import { type Article } from '../../shared/reader';
-import { PRODUCT } from '../../shared/product';
 import type { Core } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface HandBackPart {
@@ -99,7 +99,10 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     }
     writeHandBack(ask, DECLINED);
     core.notify(
-      `Nothing was shared from ${HAND_BACKS[ask.what].site}: the program that asked was not answered in ${HAND_BACK_WAIT_MS / 60_000} minutes`,
+      l('Nothing was shared from {site}: the program that asked was not answered in {n} minutes', {
+        site: HAND_BACKS[ask.what].site,
+        n: HAND_BACK_WAIT_MS / 60_000,
+      }),
     );
     return true;
   };
@@ -149,7 +152,9 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
         // Nothing can be shared, and both the person and the program waiting are told so.
         writeHandBack(ask, DECLINED);
         core.notify(
-          `${site}'s pages have changed and ${PRODUCT.name} can no longer tell who is signed in, so nothing was shared`,
+          l("{site}'s pages have changed and {app} can no longer tell who is signed in, so nothing was shared", {
+            site,
+          }),
         );
         return;
       }
@@ -162,7 +167,10 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       if (core.wanted === ask && !saidUnreachable.has(ask)) {
         saidUnreachable.add(ask);
         core.notify(
-          `${site} did not answer when asked who is signed in. ${PRODUCT.name} will look again on the next ${site} page you open`,
+          l(
+            '{site} did not answer when asked who is signed in. {app} will look again on the next {site} page you open',
+            { site },
+          ),
         );
       }
     } finally {
@@ -185,7 +193,9 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       // One at a time, and the first keeps its turn (secondRequest in main/handback.ts).
       writeHandBack(ask, DECLINED);
       core.notify(
-        `Another program asked ${PRODUCT.name} to share something while it was still waiting for your answer to the first. It was told no`,
+        l(
+          'Another program asked {app} to share something while it was still waiting for your answer to the first. It was told no',
+        ),
       );
       return;
     }

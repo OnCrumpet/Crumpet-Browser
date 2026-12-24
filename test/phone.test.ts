@@ -6,7 +6,7 @@ import {
   homeAddress,
   newPhoneKey,
   openPhoneMessage,
-  PHONE_PAGE,
+  phonePage,
   phoneUrl,
   sealPhoneMessage,
   type PhoneMessage,
@@ -77,9 +77,14 @@ describe("this machine's address for the phone", () => {
     ).toBe('10.0.0.7');
     expect(homeAddress({ lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }] })).toBeNull();
   });
+  it('says how the connection is to a screen reader, and what its field is for', () => {
+    expect(phonePage()).toMatch(/<p id="state" role="status">/);
+    expect(phonePage()).toMatch(/<textarea id="text" aria-label="Text for the TV"/);
+  });
+
   it('carries the key after the "#", which a browser never sends', () => {
     expect(phoneUrl('192.168.1.20', 4000, 'KEY')).toBe('http://192.168.1.20:4000/#KEY');
-    expect(PHONE_PAGE).not.toMatch(/https?:\/\//);
+    expect(phonePage()).not.toMatch(/https?:\/\//);
   });
 });
 

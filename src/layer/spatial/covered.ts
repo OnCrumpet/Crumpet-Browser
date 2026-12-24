@@ -14,6 +14,7 @@
 // from under the bar, so it can be reached and must not be jumped over. A
 // pinned layer that also lies over the middle of the screen, where the
 // control would be scrolled to, is a pop-up and does count.
+import { rectOf } from './box';
 import { composedParent, deepContains, deepElementFromPoint } from './deep';
 import type { Rect } from './geometry';
 import { isPinned, shownPart } from './visibility';
@@ -73,7 +74,7 @@ function layerInFront(el: Element, top: Element, area: number, view: Window): { 
   }
   if (!positioned || !shared) return null;
   if (shared !== el.ownerDocument.body && shared !== el.ownerDocument.documentElement) {
-    const b = shared.getBoundingClientRect();
+    const b = rectOf(shared);
     if (b.width * b.height <= area * SAME_WIDGET) return null;
   }
   return { pinned };
@@ -88,7 +89,7 @@ function layerInFront(el: Element, top: Element, area: number, view: Window): { 
 export function isCovered(el: Element, view: Window, popups?: Set<Element>): boolean {
   const doc = el.ownerDocument;
   if (typeof doc.elementFromPoint !== 'function') return false;
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
   const part = onScreenPart(el, box, view);
   if (!part) return false;
@@ -131,7 +132,7 @@ export function isCovered(el: Element, view: Window, popups?: Set<Element>): boo
 export function underBar(el: Element, view: Window): boolean {
   const doc = el.ownerDocument;
   if (typeof doc.elementFromPoint !== 'function' || isPinned(el, view)) return false;
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   const top = deepElementFromPoint(doc, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
   if (!top) return false;
   return !!layerInFront(el, top, Math.max(1, r.width * r.height), view)?.pinned;
@@ -154,7 +155,7 @@ export function uncovered(list: Element[], view: Window, popups?: Set<Element>):
   if (open.length === list.length) return list;
   for (const layer of found) popups?.add(layer);
   const onScreen = (el: Element): boolean => {
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     return r.bottom > 0 && r.right > 0 && r.top < view.innerHeight && r.left < view.innerWidth;
   };
   // Under a backdrop over the whole screen, what is off the screen and
@@ -171,7 +172,7 @@ export function uncovered(list: Element[], view: Window, popups?: Set<Element>):
     const pinned = new Map<Element, boolean>();
     open = open.filter((el) => {
       if (isPinned(el, view, pinned)) return true;
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       return onScreenPart(el, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, view) !== null;
     });
   }
@@ -188,6 +189,6 @@ function underBackdrop(top: Element, view: Window): boolean {
 /** True for a layer fixed over the whole screen (a scroll bar's width short of it allowed). */
 function isBackdrop(layer: Element, view: Window): boolean {
   if (view.getComputedStyle(layer).position !== 'fixed') return false;
-  const r = layer.getBoundingClientRect();
+  const r = rectOf(layer);
   return r.left <= 2 && r.top <= 2 && r.right >= view.innerWidth * 0.97 && r.bottom >= view.innerHeight * 0.97;
 }

@@ -9,7 +9,7 @@ import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
 import type { Core } from './core';
-import { PANEL_WIDTH } from './core';
+import { panelWidth, sizeOf } from '../../shared/config';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayoutPart {
@@ -135,7 +135,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     if (core.surface === 'home' || core.panel === 'reader' || covered)
       core.chromeView.setBounds({ x: 0, y: 0, width, height });
     else {
-      const strip = Math.round(width * PANEL_WIDTH);
+      const strip = Math.round(width * panelWidth(sizeOf(core.config, core.deps.systemSize)));
       core.chromeView.setBounds({ x: width - strip, y: 0, width: strip, height });
     }
     core.pageView.setVisible(core.surface === 'page');
@@ -153,7 +153,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
   };
 
   const saveRecents = (): void => {
-    writeJson(core.homeFile, { recents: core.recents, saved: core.saved });
+    writeJson(core.homeFile, { recents: core.recents, saved: core.saved, notOffered: core.notOffered });
     // A site that is no longer on Home does not keep its icon here.
     const kept = new Set([...core.recents, ...core.saved].map((r) => `${core.siteIconId(r.url)}.png`));
     try {

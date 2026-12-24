@@ -2,6 +2,8 @@
 // icons are drawn here, as line drawings of this project's own making (Hard
 // rule 1): nothing is loaded and nothing is copied from an icon set.
 
+import { l } from '../shared/i18n';
+
 /** The circle several icons are drawn inside. */
 const RING = 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z';
 /** Each icon is a few strokes on a 24 by 24 grid. */
@@ -58,7 +60,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** One of the icons above, as a drawing that takes its colour and size from chrome.html. */
 export function icon(name: IconName): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'ic');
+  // An arrow that says which way the reading goes is turned round where that is from the right.
+  svg.setAttribute('class', name === 'back' || name === 'forward' || name === 'chevron' ? 'ic arrow' : 'ic');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   for (const d of ICONS[name]) {
@@ -125,6 +128,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/**
+ * A name that came from elsewhere: a site's, a page's title. It is laid out in
+ * its own direction, so that "Disney+" keeps its sign behind it on an Arabic screen.
+ */
+export function titled<K extends 'b' | 'span'>(tag: K, text: string, cls = ''): HTMLElementTagNameMap[K] {
+  const node = el(tag, { text, ...(cls ? { cls } : {}) });
+  node.dir = 'auto';
+  return node;
+}
+
 /** A plain button: a word or two, and optionally an icon in front. */
 export function button(
   id: string,
@@ -142,7 +155,33 @@ export function button(
   return b;
 }
 
+/**
+ * A button that goes one step along something with an end: a size, how much
+ * is marked. `end` says why there is no further step, or is null while there
+ * is one. At the end it is switched off and passed over like any other, but
+ * not while it has the highlight, as it has when it was the one pressed:
+ * switched off then, it lost the highlight to another button, and a press too
+ * many of "Bigger words" closed the article. It stays, greyed, and does nothing.
+ */
+export function stepButton(
+  id: string,
+  text: string,
+  onPress: () => void,
+  end: string | null,
+  pic?: IconName,
+): HTMLButtonElement {
+  if (end === null) return button(id, text, onPress, false, pic);
+  const held = document.querySelector('[data-longboard-focus]')?.id === id;
+  const b = button(id, text, () => undefined, !held, pic);
+  b.classList.add('ended');
+  b.setAttribute('aria-disabled', 'true');
+  b.setAttribute('aria-label', `${text}: ${end}`);
+  return b;
+}
+
 export interface RowOptions {
+  /** The label is a name from elsewhere, such as a page's title, not words of Crumpet Browser's. */
+  named?: boolean;
   icon?: IconName;
   /** A line under the label that says what the row is for. */
   sub?: string;
@@ -161,16 +200,20 @@ export interface RowOptions {
 
 /**
  * A row of a list: an icon, a label with a line under it, and at the right
- * what is chosen now, a switch, or an arrow to another page. What it says in
- * full, as one sentence, is its accessible name.
+ * what is chosen now, a switch, or an arrow to another page. Its label and
+ * what is chosen, as one sentence, are its accessible name, and the line
+ * under the label its description, unless the name has all of that in it.
  */
 export function row(id: string, label: string, onPress: () => void, o: RowOptions = {}): HTMLButtonElement {
   const b = el('button', { id, cls: `row${o.cls ? ` ${o.cls}` : ''}` });
   b.type = 'button';
   b.disabled = o.disabled === true;
   if (o.icon) b.append(icon(o.icon));
-  const text = el('span', { cls: 'text' }, [el('span', { cls: 'label', text: label })]);
-  if (o.sub) text.append(el('span', { cls: 'sub', text: o.sub }));
+  const text = el('span', { cls: 'text' }, [
+    o.named ? titled('span', label, 'label') : el('span', { cls: 'label', text: label }),
+  ]);
+  const sub = o.sub ? el('span', { id: `sub-${id}`, cls: 'sub', text: o.sub }) : null;
+  if (sub) text.append(sub);
   b.append(text);
   if (o.value !== undefined) b.append(el('span', { cls: 'value', text: o.value }));
   if (o.on !== undefined) {
@@ -179,17 +222,28 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
     b.setAttribute('aria-checked', String(o.on));
   }
   if (o.chevron) b.append(icon('chevron'));
-  b.setAttribute(
-    'aria-label',
+  const name =
     o.say ??
-      (o.on !== undefined
-        ? `${label}: ${o.on ? 'on' : 'off'}`
-        : o.value !== undefined
-          ? `${label}: ${o.value}`
-          : label),
-  );
+    (o.on !== undefined
+      ? `${label}: ${o.on ? l('on') : l('off')}`
+      : o.value !== undefined
+        ? `${label}: ${o.value}`
+        : label);
+  b.setAttribute('aria-label', name);
+  const said = name.toLowerCase();
+  if (sub && !o.sub!.split(' · ').every((part) => said.includes(part.toLowerCase())))
+    b.setAttribute('aria-describedby', sub.id);
   b.addEventListener('click', onPress);
   return b;
+}
+
+/**
+ * Marks words written by the system in its own language, as a day and a month
+ * are. The page is English, and a screen reader would read them out so.
+ */
+export function systemsWords<E extends HTMLElement>(e: E): E {
+  e.lang = new Intl.DateTimeFormat().resolvedOptions().locale;
+  return e;
 }
 
 /** A panel's title, with an icon in front when it has one. */
@@ -205,17 +259,21 @@ export const note = (text: string, cls = ''): HTMLElement => el('p', { cls: `whe
 
 /** How far something has got, 0 to 1, as a bar. `text` says the same in words. */
 export function progressBar(name: string, text: string, share: number): HTMLElement {
-  const percent = Math.floor(share * 100);
-  const done = el('i');
-  done.style.width = `${percent}%`;
-  const bar = el('div', { cls: 'bar' }, [done]);
+  const bar = el('div', { cls: 'bar' }, [el('i')]);
   bar.setAttribute('role', 'progressbar');
   bar.setAttribute('aria-label', name);
   bar.setAttribute('aria-valuemin', '0');
   bar.setAttribute('aria-valuemax', '100');
+  setProgress(bar, text, share);
+  return bar;
+}
+
+/** Moves a bar made by progressBar on. */
+export function setProgress(bar: HTMLElement, text: string, share: number): void {
+  const percent = Math.floor(share * 100);
+  (bar.firstElementChild as HTMLElement).style.width = `${percent}%`;
   bar.setAttribute('aria-valuenow', String(percent));
   bar.setAttribute('aria-valuetext', text);
-  return bar;
 }
 
 /** The site's own icon, as the site served it; the first letter of its name when it gave none. */

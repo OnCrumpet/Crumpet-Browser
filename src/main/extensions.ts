@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import AdmZip from 'adm-zip';
 import { ElectronChromeExtensions } from 'electron-chrome-extensions';
 import { loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store';
+import { cutAtWord } from '../shared/notice';
 import {
   extensionFacts,
   extensionName,
@@ -223,11 +224,12 @@ export class Extensions {
       const original = notices.callback;
       notices.callback = (event: ExtEvent, ...args: unknown[]) => {
         const opts = args.find((a) => a && typeof a === 'object') as { title?: unknown; message?: unknown } | undefined;
-        const words = [opts?.title, opts?.message]
-          .filter((w): w is string => typeof w === 'string' && w.trim() !== '')
-          .map((w) => w.replace(/\s+/g, ' ').trim())
-          .join(': ')
-          .slice(0, 200);
+        const words = cutAtWord(
+          [opts?.title, opts?.message]
+            .filter((w): w is string => typeof w === 'string' && w.trim() !== '')
+            .map((w) => w.replace(/\s+/g, ' ').trim())
+            .join(': '),
+        );
         const from = extensionName(event.extension?.manifest);
         if (words && own(event)) this.hooks.say(from ? `${from}: ${words}` : words);
         return original(event, ...args);

@@ -1,4 +1,4 @@
-// "Ask sites not to track": the two standard signals a browser can send with
+import { l, list } from './i18n'; // "Ask sites not to track": the two standard signals a browser can send with
 // its requests. Pure, so what is sent is unit-tested.
 //
 // These are the only headers Crumpet Browser adds to what it sends a site
@@ -34,11 +34,14 @@ export const TRACKER_LIST = 'https://easylist.to/easylist/easyprivacy.txt';
  */
 export function filterListsNote(own: readonly string[] | undefined, trackers: boolean, updated: string): string {
   if (!own) {
-    return `Filter list: EasyList${trackers ? ' and EasyPrivacy' : ''}, ${updated}. Downloaded from easylist.to every four days.`;
+    return l('Filter list: {lists}, {updated}. Downloaded from easylist.to every four days.', {
+      lists: list(trackers ? ['EasyList', 'EasyPrivacy'] : ['EasyList']),
+      updated,
+    });
   }
   const hosts: string[] = [];
   for (const url of listsInUse([], own, trackers)) {
-    let host = 'an address that cannot be read';
+    let host = l('an address that cannot be read');
     try {
       host = new URL(url).host;
     } catch {
@@ -46,7 +49,14 @@ export function filterListsNote(own: readonly string[] | undefined, trackers: bo
     }
     if (!hosts.includes(host)) hosts.push(host);
   }
-  return `Filter lists: your own, from "filterLists" in config.json${trackers && !own.includes(TRACKER_LIST) ? ', and EasyPrivacy' : ''}, ${updated}. Downloaded from ${hosts.join(', ')} every four days. EasyList is not used.`;
+  return l('Filter lists: {lists}, {updated}. Downloaded from {hosts} every four days. EasyList is not used.', {
+    lists: list([
+      l('your own, from "filterLists" in config.json'),
+      ...(trackers && !own.includes(TRACKER_LIST) ? ['EasyPrivacy'] : []),
+    ]),
+    updated,
+    hosts: hosts.join(', '),
+  });
 }
 
 /** The filter lists in use: the person's own or the usual one, with the tracker list when asked for. */

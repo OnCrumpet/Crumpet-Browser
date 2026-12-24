@@ -9,7 +9,9 @@
 // Crumpet Browser's two background requests (Hard rule 12): the whole list, from
 // its publisher, with no cookies and nothing about the sites visited.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
 import { LISTS_KEPT_MS, listsDue, looksLikeFilterList } from '../shared/adblock';
 import { readJson, writeJson } from './store';
@@ -97,6 +99,26 @@ export class FilterSet {
   }
 }
 
+/**
+ * Reads list text on a thread of its own (filter-worker.ts) and gives back
+ * what `save()` would. A long list takes seconds, and the shell has every
+ * press of the remote to pass on meanwhile.
+ */
+export function readAside(text: string, program = join(__dirname, 'filter-worker.js')): Promise<Uint8Array> {
+  return new Promise((done, failed) => {
+    const worker = new Worker(program, { workerData: text });
+    worker.once('message', done);
+    worker.once('error', failed);
+    worker.once('exit', () => failed(new Error('it ended without an answer')));
+  });
+}
+
+/** To a temporary name first: the program may be closed part way, and half a file must not take the old one's place. */
+async function writeWhole(file: string, what: string | Uint8Array): Promise<void> {
+  await writeFile(`${file}.tmp`, what);
+  await rename(`${file}.tmp`, file);
+}
+
 /** What the store needs from outside, so the unit tests can stand in for the clock and the network. */
 export interface FilterStoreDeps {
   /** Where the lists and the prepared filters are kept. */
@@ -110,11 +132,18 @@ export interface FilterStoreDeps {
   label?: string;
   /** How long a fetched copy is used before it is fetched again. Four days without it. */
   keptMs?: number;
+  /** Turns list text into prepared filters, as `save()` gives them. On a thread of its own without it. */
+  read?: (text: string) => Promise<Uint8Array>;
 }
 
 /** The filters on this machine: read from disk at start, fetched again when old. */
 export class FilterStore {
   private set: FilterSet | null = null;
+  /** How many refreshes have been asked for, and which of them the filters in use are from. */
+  private asked = 0;
+  private from = 0;
+  /** The reading and writing of lists now going on. One at a time. */
+  private busy: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: FilterStoreDeps) {}
 
@@ -150,13 +179,19 @@ export class FilterStore {
   /**
    * Fetches the lists if the copy on disk is old (or `force`). Returns true
    * when new filters are in use. A failure of any kind keeps what was there.
+   *
+   * Nothing waits for the reading and writing any more, so another refresh
+   * can be asked for meanwhile (the person changes the lists). They fetch side
+   * by side, and read and write one after the other, so that their files are
+   * never mixed; what was asked for last is what is kept, whichever list
+   * arrives first.
    */
   async refresh(force = false): Promise<boolean> {
     const { folder, lists, fetchBytes, now, note, label = 'ad blocking', keptMs = LISTS_KEPT_MS } = this.deps;
-    const stateFile = join(folder, 'state.json');
-    const state = readJson(stateFile) as { fetchedAt?: unknown; lists?: unknown } | undefined;
+    const state = readJson(join(folder, 'state.json')) as { fetchedAt?: unknown; lists?: unknown } | undefined;
     const sameLists = JSON.stringify(state?.lists) === JSON.stringify(lists);
     if (!force && this.set && sameLists && !listsDue(state?.fetchedAt, now(), keptMs)) return false;
+    const turn = ++this.asked;
     try {
       const texts: string[] = [];
       for (const url of lists) {
@@ -164,19 +199,44 @@ export class FilterStore {
         if (!looksLikeFilterList(text)) throw new Error(`${new URL(url).host} did not send a filter list`);
         texts.push(text);
       }
-      const all = texts.join('\n');
-      const next = FilterSet.parse(all);
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, 'lists.txt'), all);
-      writeFileSync(join(folder, 'filters.bin'), next.save());
-      writeJson(stateFile, { fetchedAt: now(), lists });
-      this.set = next;
+      const before = this.busy;
+      const mine = (async (): Promise<boolean> => {
+        await before.catch(() => undefined);
+        if (this.from > turn) return false;
+        await this.take(texts.join('\n'), lists);
+        this.from = turn;
+        return true;
+      })();
+      this.busy = mine;
+      if (!(await mine)) return false;
       note(`${label}: ${lists.length} filter list(s) fetched`);
       return true;
     } catch (err) {
       note(`${label}: lists not updated (${String(err).slice(0, 160)}); keeping what is on disk`);
       return false;
     }
+  }
+
+  /** Reads the text of the lists, keeps it on disk and puts it in use. */
+  private async take(all: string, lists: readonly string[]): Promise<void> {
+    const { folder, now, note, label = 'ad blocking', read = readAside } = this.deps;
+    let bytes: Uint8Array;
+    let next: FilterSet;
+    try {
+      bytes = await read(all);
+      next = FilterSet.load(bytes);
+    } catch (err) {
+      // A thread that cannot be had (its file missing, no memory for it) costs a wait, not the filters.
+      const why = String(err).slice(0, 120);
+      note(`${label}: the lists could not be read on a thread of their own (${why}); reading them on the main one`);
+      next = FilterSet.parse(all);
+      bytes = next.save();
+    }
+    mkdirSync(folder, { recursive: true });
+    await writeWhole(join(folder, 'lists.txt'), all);
+    await writeWhole(join(folder, 'filters.bin'), bytes);
+    writeJson(join(folder, 'state.json'), { fetchedAt: now(), lists });
+    this.set = next;
   }
 }
 

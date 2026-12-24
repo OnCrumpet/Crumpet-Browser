@@ -1,6 +1,7 @@
 // Whether an element can be seen and reached: drawn at all, on the screen,
 // cut off by something that clips it, or pinned to the window. The navigator
 // asks these of every candidate, so the costly ones take a cache.
+import { rectOf } from './box';
 import { isLongSlider } from './controls';
 import { composedParent, deepClosest, deepContains } from './deep';
 import type { Rect } from './geometry';
@@ -17,7 +18,7 @@ import { rowArrow } from './scrolling';
  * without it, twelve levels.
  */
 export function isVisible(el: Element, view: Window, faded?: Map<Element, boolean>, ariaHiddenCounts = true): boolean {
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   // A slider's track is the one thing drawn thinner than that and still meant to be used.
   if ((r.width < 4 || r.height < 4) && !isLongSlider(el)) return false;
   const style = view.getComputedStyle(el);
@@ -77,19 +78,19 @@ function collapsed(node: Element, style: CSSStyleDeclaration): boolean {
   const cuts = (o: string): boolean => o === 'hidden' || o === 'clip';
   if (!cuts(style.overflowY) && !cuts(style.overflowX)) return false;
   if (style.display === 'contents' || style.display.startsWith('inline')) return false;
-  const box = node.getBoundingClientRect();
+  const box = rectOf(node);
   return (cuts(style.overflowY) && box.height < 1) || (cuts(style.overflowX) && box.width < 1);
 }
 
 /** True when some of `el` shows on the screen. */
 export function isOnScreen(el: Element, view: Window): boolean {
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   return r.bottom > 0 && r.top < view.innerHeight && r.right > 0 && r.left < view.innerWidth;
 }
 
 /** False for an element the page has put away: no box, or not displayed. */
 export function isLaidOut(el: Element, view: Window): boolean {
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   if (r.width === 0 && r.height === 0) return false;
   const style = view.getComputedStyle(el);
   return style.display !== 'none' && style.visibility !== 'hidden';
@@ -97,7 +98,7 @@ export function isLaidOut(el: Element, view: Window): boolean {
 
 /** False for something parked far outside the page, a common way to hide a real input. */
 export function onScreenish(el: Element, view: Window): boolean {
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   return r.right > -2000 && r.left < view.innerWidth + 2000;
 }
 
@@ -115,21 +116,51 @@ export function onScreenish(el: Element, view: Window): boolean {
  *
  * Something scrolled out of a list of its own is neither.
  */
-export function outOfReach(el: Element, view: Window): boolean {
-  const r = el.getBoundingClientRect();
+export function outOfReach(
+  el: Element,
+  view: Window,
+  around: Map<Element, 'scrolls' | 'fixed' | 'page'> = new Map(),
+): boolean {
+  const r = rectOf(el);
   const above = r.bottom + view.scrollY <= 0;
   const off = r.bottom <= 0 || r.top >= view.innerHeight || r.right <= 0 || r.left >= view.innerWidth;
   if (!off) return false;
-  for (let node = composedParent(el), i = 0; node && i < 40; node = composedParent(node), i++) {
-    if (node.scrollTop > 0 || node.scrollLeft > 0) return false;
+  // What is round it says the same of everything it holds, so for one pass
+  // over many it is remembered (`around`): but not when the walk was given up
+  // part way, since from further out there may be more to find.
+  const walked: Element[] = [];
+  let through = true;
+  let answer: 'scrolls' | 'fixed' | 'page' = 'page';
+  for (let node = composedParent(el), i = 0; node; node = composedParent(node), i++) {
+    if (i >= 40) {
+      through = false;
+      break;
+    }
+    const known = around.get(node);
+    if (known) {
+      answer = known;
+      break;
+    }
+    walked.push(node);
+    if (node.scrollTop > 0 || node.scrollLeft > 0) {
+      answer = 'scrolls';
+      break;
+    }
     const style = view.getComputedStyle(node);
     const scrolls =
       (style.overflowY !== 'visible' && node.scrollHeight > node.clientHeight + 1) ||
       (style.overflowX !== 'visible' && node.scrollWidth > node.clientWidth + 1);
-    if (scrolls && node !== el.ownerDocument.documentElement && node !== el.ownerDocument.body) return false;
-    if (style.position === 'fixed') return true;
+    if (scrolls && node !== el.ownerDocument.documentElement && node !== el.ownerDocument.body) {
+      answer = 'scrolls';
+      break;
+    }
+    if (style.position === 'fixed') {
+      answer = 'fixed';
+      break;
+    }
   }
-  return above;
+  if (through) for (const node of walked) around.set(node, answer);
+  return answer === 'fixed' || (answer === 'page' && above);
 }
 
 /**
@@ -142,15 +173,15 @@ export function outOfReach(el: Element, view: Window): boolean {
  * only the top edge showed above it, and not to the strip's own list.)
  */
 export function clippedAwayFrom(el: Element, from: Element, view: Window, vertical: boolean): boolean {
-  const r = el.getBoundingClientRect();
-  const level = from.getBoundingClientRect();
+  const r = rectOf(el);
+  const level = rectOf(from);
   let top = r.top;
   let bottom = r.bottom;
   for (let node = composedParent(el), i = 0; node && i < 40; node = composedParent(node), i++) {
     if (deepContains(node, from)) return false;
     const style = view.getComputedStyle(node);
     if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
-    const box = node.getBoundingClientRect();
+    const box = rectOf(node);
     if (box.width < 1 || box.height < 1) continue;
     // Along the way pressed only: a row scrolled sideways is still entered from above, at what it shows.
     if (vertical ? r.bottom <= box.top || r.top >= box.bottom : r.right <= box.left || r.left >= box.right) return true;
@@ -189,7 +220,7 @@ export function clipRowOf(el: Element, view: Window): Element | null {
   for (let node = composedParent(el), i = 0; node && i < 40; node = composedParent(node), i++) {
     const overflow = view.getComputedStyle(node).overflowX;
     if (overflow !== 'clip' && overflow !== 'hidden') continue;
-    if (node.getBoundingClientRect().width < 1) continue;
+    if (rectOf(node).width < 1) continue;
     if (overflow === 'clip') return node;
     if (overflowsSideways(node) && hasOwnArrows(node, view)) return node;
   }
@@ -204,9 +235,9 @@ export function clipRowOf(el: Element, view: Window): Element | null {
  */
 function overflowsSideways(node: Element): boolean {
   if (node.scrollWidth > node.clientWidth + 8) return true;
-  const box = node.getBoundingClientRect();
+  const box = rectOf(node);
   for (const child of [...node.children].slice(0, 24)) {
-    const r = child.getBoundingClientRect();
+    const r = rectOf(child);
     if (r.width < 1) continue;
     if (r.left < box.left - 8 || r.right > box.right + 8) return true;
   }
@@ -223,8 +254,8 @@ function overflowsSideways(node: Element): boolean {
 export function cutOffSideways(el: Element, view: Window): boolean {
   const row = clipRowOf(el, view);
   if (!row) return false;
-  const r = el.getBoundingClientRect();
-  const box = row.getBoundingClientRect();
+  const r = rectOf(el);
+  const box = rectOf(row);
   return Math.min(r.right, box.right) - Math.max(r.left, box.left) < r.width / 2;
 }
 
@@ -257,7 +288,7 @@ export function acrossTheWindow(el: Element, view: Window): boolean {
   for (let node: Element | null = el; node && node !== el.ownerDocument.body; node = composedParent(node)) {
     const position = view.getComputedStyle(node).position;
     if (position !== 'fixed' && position !== 'sticky') continue;
-    if (node.getBoundingClientRect().width >= view.innerWidth * 0.6) return true;
+    if (rectOf(node).width >= view.innerWidth * 0.6) return true;
   }
   return false;
 }
@@ -277,7 +308,7 @@ export function shownPart(el: Element, box: Rect, view: Window): Rect {
     const clipsX = cuts(style.overflowX);
     const clipsY = cuts(style.overflowY);
     if (!clipsX && !clipsY) continue;
-    const b = node.getBoundingClientRect();
+    const b = rectOf(node);
     if (b.width < 1 || b.height < 1) continue;
     if (clipsX) {
       part.left = Math.max(part.left, b.left);
@@ -295,8 +326,8 @@ export function shownPart(el: Element, box: Rect, view: Window): Rect {
 
 /** The share of `el`'s box that shows inside `pane` and the screen, 0 to 1. */
 export function shownIn(el: Element, pane: Element, view: Window): number {
-  const r = el.getBoundingClientRect();
-  const p = pane.getBoundingClientRect();
+  const r = rectOf(el);
+  const p = rectOf(pane);
   if (r.width <= 0 || r.height <= 0) return 0;
   const w = Math.min(r.right, p.right, view.innerWidth) - Math.max(r.left, p.left, 0);
   const h = Math.min(r.bottom, p.bottom, view.innerHeight) - Math.max(r.top, p.top, 0);

@@ -16,6 +16,7 @@ import { HOST_TAG } from '../layer/ui/overlay';
 import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
 import { correctAudioAnswers } from '../shared/audio-truth';
 import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
+import { cutAtWord } from '../shared/notice';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
 
@@ -151,6 +152,8 @@ function frameLayer(sayField: (el: Element) => void): void {
   let layer: Layer | null = null;
   const tell = (what: Record<string, unknown>): void => ipcRenderer.send('longboard:frame', what);
   let frameFront: boolean | null | undefined;
+  /** Whether a game controller is plugged in, as last heard; null when the shell cannot say. */
+  let framePads: boolean | null = null;
   const started = (made: Layer): Layer => {
     if (frameFront !== undefined) made.front(frameFront);
     return made;
@@ -159,7 +162,11 @@ function frameLayer(sayField: (el: Element) => void): void {
     (layer ??= started(
       startLayer({
         doc: document,
-        options: { dev: false, automation: process.argv.includes('--longboard-automation') },
+        options: {
+          dev: false,
+          automation: process.argv.includes('--longboard-automation'),
+          ...(framePads === null ? {} : { pads: framePads }),
+        },
         rules: rulesFromUntrusted(null, document),
         // Of all a layer may ask the shell, a frame's may ask for these only.
         send: (msg) => {
@@ -182,7 +189,9 @@ function frameLayer(sayField: (el: Element) => void): void {
       }),
     ));
   // The shell asks every frame; the one that has the cursor answers.
-  ipcRenderer.on('longboard:frame-enter', (_event, stay: unknown) => {
+  ipcRenderer.on('longboard:frame-enter', (_event, stay: unknown, pads: unknown) => {
+    // Said here too: this frame may have come after the shell last told every frame.
+    framePads = typeof pads === 'boolean' ? pads : null;
     if (!document.hasFocus() || document.activeElement instanceof HTMLIFrameElement) return;
     const taken = begin().takeHighlight(stay === true);
     tell({ entered: taken, player: taken && begin().framePlayer() });
@@ -206,6 +215,10 @@ function frameLayer(sayField: (el: Element) => void): void {
   ipcRenderer.on('longboard:front', (_event, on: unknown) => {
     frameFront = on === null ? null : on === true;
     layer?.front(frameFront);
+  });
+  ipcRenderer.on('longboard:pads', (_event, here: unknown) => {
+    framePads = typeof here === 'boolean' ? here : null;
+    layer?.pads(framePads);
   });
   ipcRenderer.on('longboard:frame-in', (_event, state: unknown) => {
     if (state === 'in' || state === 'none' || state === 'lost') layer?.frameIn(state);
@@ -340,8 +353,9 @@ const start = (): void => {
     if (a && typeof a === 'object' && (a.type === 'move' || a.type === 'select' || a.type === 'back'))
       layer.dispatch(a.type === 'move' ? { type: 'move', dir: a.dir } : { type: a.type });
   });
+  ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => layer.pinyin(typed, words));
   ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
-    if (typeof text === 'string') layer.notice(text.slice(0, 200));
+    if (typeof text === 'string') layer.notice(cutAtWord(text));
   });
   // Saved sign-ins, only where the shell says they are on (never in a scripted run, Hard rule 10):
   // the shell is told there is a sign-in form and what was typed into it when it is sent, and may fill it in.
@@ -366,6 +380,8 @@ const start = (): void => {
   // The window is no longer the one in front.
   ipcRenderer.on('longboard:away', () => layer.away());
   ipcRenderer.on('longboard:front', (_event, on: unknown) => layer.front(on === null ? null : on === true));
+  // Whether a game controller is plugged in. Null: the shell cannot say, and the layer looks for itself.
+  ipcRenderer.on('longboard:pads', (_event, here: unknown) => layer.pads(typeof here === 'boolean' ? here : null));
   // Button mappings changed in Settings: the layer reads this object at every key.
   ipcRenderer.on('longboard:keys', (_event, keys: unknown) => replaceKeys(held, keys));
   // Pointer mode: where the pointer is now, or null when it has been put away.

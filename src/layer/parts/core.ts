@@ -32,6 +32,8 @@ export interface LayerDeps {
     back?: () => boolean;
     /** A press with nowhere to go in that direction. Return true when something was done about it. */
     edge?: (dir: 'up' | 'down' | 'left' | 'right') => boolean;
+    /** Asked before an arrow moves the highlight. Return true when words were brought into view instead. */
+    read?: (dir: 'up' | 'down') => boolean;
   };
   /**
    * Set when this layer runs inside an embedded frame. It then has no
@@ -82,6 +84,8 @@ export interface Layer {
   upAtTop: (again: boolean) => void;
   /** The shell's answer after the highlight was asked into a frame: taken (`in`), nothing there to take it (`none`), or what had it is gone (`lost`). */
   frameIn: (state: 'in' | 'none' | 'lost', player?: boolean) => void;
+  /** Whether a game controller is plugged in has changed. Null: the shell can no longer say, and the layer looks for itself. */
+  pads: (here: boolean | null) => void;
   /** The shell says whether this view is the one in front (a game controller's buttons are acted on only there). Behind another, the keyboard is put away. */
   front: (on: boolean | null) => void;
   /** In a frame's own layer: the highlight has gone back to the page round the frame. */
@@ -98,6 +102,10 @@ export interface Layer {
   frameFieldMoved: (field: { top: number; bottom: number }) => void;
   /** Show a short message from the shell, for example that a navigation was refused. */
   notice: (text: string) => void;
+  /** The shell's answer to `pinyin`: the words those letters could be, for the keyboard. */
+  pinyin: (typed: unknown, words: unknown) => void;
+  /** Tells a screen reader something the screen only shows. Nothing is drawn. */
+  say: (text: string) => void;
   /** Text has come from a phone or from speech: says back (by the number given) whether there is a text field with the cursor for it. The shell holds the text and types it. */
   phoneText: (id: number) => void;
   /** Shows or hides the line that says a page is arriving. */
@@ -106,12 +114,14 @@ export interface Layer {
   downloading: (glance: DownloadGlance | null) => void;
   /** The app's window stopped being the one in front: pause what is playing. */
   away: () => void;
+  /** What the layer's own drawings are sized in: Crumpet Browser's screens say, when their view is only part of the window. */
+  unit: (css: string) => void;
   /** Everything the highlight can go to on this page now. For the referee (diagnostics/referee.ts). */
   candidates: () => Element[];
   /** Puts the highlight on the first control inside `container`. */
   focusFirstIn: (container: Element) => boolean;
-  /** Puts the highlight on `el`. */
-  focus: (el: Element) => boolean;
+  /** Puts the highlight on `el`, and brings it into view unless `scroll` is false. */
+  focus: (el: Element, how?: { scroll?: boolean }) => boolean;
   /** Puts the highlight on a text field and brings up the on-screen keyboard. */
   typeIn: (field: Element) => void;
   /** Pointer mode: where the shell has put the pointer, or null when it is off. */

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { scrollBy, scrollerFor, SCROLL_SHARE } from '../src/layer/generic/scroll';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { scrollBy, scrollerFor, slideOrJump, SCROLL_SHARE } from '../src/layer/generic/scroll';
 import { findMainVideo, GENERIC_PLAYER_SHARE } from '../src/layer/player';
-import { SpatialNavigator } from '../src/layer/spatial/navigator';
+import { boxOf, readingOnce, rectOf } from '../src/layer/spatial/box';
+import { LOOK_AGAIN_MS, SpatialNavigator } from '../src/layer/spatial/navigator';
+import { outOfReach } from '../src/layer/spatial/visibility';
 import { heldDirections, Btn } from '../src/layer/input/gamepad';
 
 // jsdom has no layout engine, so each element's rectangle is read from data-rect="left,top,width,height".
@@ -70,6 +72,25 @@ describe('finding what can be pressed on an unknown page', () => {
     document.body.innerHTML = `
       <div id="wrap" style="cursor:pointer" data-rect="0,0,300,100"><button id="real" data-rect="10,10,80,40">go</button></div>`;
     expect(ids(new SpatialNavigator(document, { looksClickable: true }).candidates())).toEqual(['real']);
+  });
+
+  it('finds what a page shows by a change of style alone, half a second after a press at the latest', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.innerHTML = `
+        <div id="card" style="cursor:pointer" data-rect="0,0,200,100">x</div>
+        <div id="late" style="cursor:pointer" data-rect="0,120,0,0">x</div>`;
+      const nav = new SpatialNavigator(document, { looksClickable: true });
+      expect(ids(nav.candidates())).toEqual(['card']);
+      document.getElementById('late')!.setAttribute('data-rect', '0,120,200,100');
+      // A press just after the last look, on a page that has said nothing: the look is put off, and still comes.
+      expect(ids(nav.candidates())).toEqual(['card']);
+      // (120: the wait for an idle moment, where the engine has no such call.)
+      vi.advanceTimersByTime(LOOK_AGAIN_MS + 120);
+      expect(ids(nav.candidates())).toEqual(['card', 'late']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leaves out a profile's excluded regions", () => {
@@ -217,6 +238,19 @@ describe('scrolling when there is nothing to move to', () => {
   });
 });
 
+describe('how the page moves', () => {
+  const asking = (less: boolean): Window =>
+    ({
+      matchMedia: (q: string) => ({ matches: less && q === '(prefers-reduced-motion: reduce)' }),
+    }) as unknown as Window;
+  it('slides, unless a key is held', () => {
+    expect([slideOrJump(asking(false)), slideOrJump(asking(false), true)]).toEqual(['smooth', 'instant']);
+  });
+  it('jumps for a person whose system says to show less movement', () => {
+    expect(slideOrJump(asking(true))).toBe('instant');
+  });
+});
+
 describe('a video counts as being watched only when it fills the screen, on a site with no profile', () => {
   const video = (rect: string): HTMLVideoElement => {
     document.body.innerHTML = `<video id="v" data-rect="${rect}"></video>`;
@@ -246,5 +280,61 @@ describe('held directions on a controller', () => {
     expect(heldDirections(new Set([Btn.Up, Btn.Right]))).toEqual(['up', 'right']);
     expect(heldDirections(new Set([102, 101]))).toEqual(['down', 'left']);
     expect(heldDirections(new Set([Btn.A]))).toEqual([]);
+  });
+});
+
+describe('what is remembered while the targets are listed', () => {
+  it('a box is read once in a listing, and afresh outside one', () => {
+    document.body.innerHTML = '<a href="#" id="a" data-rect="0,0,100,30">x</a>';
+    const el = document.getElementById('a')!;
+    const read = vi.spyOn(el, 'getBoundingClientRect');
+    readingOnce(() => {
+      rectOf(el);
+      boxOf(el);
+      // One listing inside another is the same listing.
+      readingOnce(() => rectOf(el));
+      expect(rectOf(el).width).toBe(100);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    el.setAttribute('data-rect', '0,0,150,30');
+    expect(rectOf(el).width).toBe(150);
+    expect(readingOnce(() => rectOf(el)).width).toBe(150);
+    // Ended by something going wrong as well.
+    expect(() =>
+      readingOnce(() => {
+        rectOf(el);
+        throw new Error('made up');
+      }),
+    ).toThrow('made up');
+    el.setAttribute('data-rect', '0,0,200,30');
+    expect(rectOf(el).width).toBe(200);
+  });
+
+  it('what is out of reach is the same with what is round it remembered from one to the next', () => {
+    const nest = (depth: number, inner: string): string => '<div>'.repeat(depth) + inner + '</div>'.repeat(depth);
+    const below = (id: string): string => `<a href="#" id="${id}" data-rect="0,5000,100,30">x</a>`;
+    const above = (id: string): string => `<a href="#" id="${id}" data-rect="0,-500,100,30">x</a>`;
+    document.body.innerHTML = `
+      ${above('parked')}${below('page')}
+      <div style="position:fixed">${nest(3, below('cut') + nest(2, above('cut-deep')))}</div>
+      <div style="position:fixed">${nest(38, below('deep') + nest(6, below('deeper')))}</div>
+      <div id="list" style="overflow-y:auto">${above('scrolled')}<div style="position:fixed">${below('cut-in-list')}</div></div>`;
+    document.getElementById('list')!.scrollTop = 600;
+    const all = [...document.querySelectorAll('a')];
+    const alone = all.map((el) => [el.id, outOfReach(el, window)]);
+    expect(Object.fromEntries(alone)).toEqual({
+      parked: true,
+      page: false,
+      cut: true,
+      'cut-deep': true,
+      deep: true,
+      deeper: false,
+      scrolled: false,
+      'cut-in-list': true,
+    });
+    // The deepest first: its walk is given up before it gets to what is fixed, and must not be taken for an answer.
+    const around = new Map<Element, 'scrolls' | 'fixed' | 'page'>();
+    const together = [...all].reverse().map((el) => [el.id, outOfReach(el, window, around)]);
+    expect(Object.fromEntries(together)).toEqual(Object.fromEntries(alone));
   });
 });

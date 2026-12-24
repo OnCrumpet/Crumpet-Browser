@@ -7,6 +7,8 @@
 // keeps for its own tools. Anything else that answers as a keyring is left
 // to ask in its own window, as before.
 
+import { l } from './i18n';
+
 export type KeyringKind = 'kwallet' | 'gnome';
 
 /**
@@ -27,7 +29,7 @@ export type UnlockResult = 'ok' | 'wrong' | 'failed';
 
 /** The keyring's name as the person knows it. */
 export const keyringName = (kind: KeyringKind | null): string =>
-  kind === 'kwallet' ? 'KDE Wallet' : kind === 'gnome' ? 'GNOME Keyring' : "the desktop's keyring";
+  kind === 'kwallet' ? 'KDE Wallet' : kind === 'gnome' ? 'GNOME Keyring' : l("the desktop's keyring");
 
 /**
  * True on a KDE desktop, where the engine goes to KDE Wallet; anywhere else

@@ -243,7 +243,9 @@ module that redirects, rewrites or injects.
   with no cookies, every four days, into `filters/` in the data folder:
   EasyList unless `"filterLists"` in `config.json` names others. They are
   never in the repository or a package. Until a list has arrived nothing is
-  refused, and the menu says so. `"adBlocking": false` leaves the whole
+  refused, and the menu says so. They are read on a thread of their own
+  (`src/main/filter-worker.ts`), since a long one takes seconds, and on the
+  main one if that thread fails. `"adBlocking": false` leaves the whole
   feature out. A scripted run fetches no list unless given one with
   `--filters=`.
 

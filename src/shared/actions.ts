@@ -2,6 +2,7 @@
 // Action), what a layer may ask the shell to do (a BridgeMessage), and what
 // the shell hands a layer when a page starts. Types only.
 import type { ActionName } from './config';
+import type { Words } from './i18n';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
 
@@ -36,8 +37,16 @@ export type BridgeMessage =
   | { kind: 'exit' }
   | { kind: 'playback'; playing: boolean }
   | { kind: 'playerKey'; key: PlayerKey | TextKey | PlayerKeyName }
+  /**
+   * On one of Crumpet Browser's own notices (a data: page the shell put up):
+   * the link the highlight is on, or null. A notice drawn again at the next
+   * try starts on the same one.
+   */
+  | { kind: 'noticeLink'; href: string | null }
   /** Ask the shell to type text into whatever has focus, as a keyboard would. */
   | { kind: 'typeText'; text: string }
+  /** Ask the shell for the Chinese words that these Latin letters sound like (shared/pinyin.ts). */
+  | { kind: 'pinyin'; typed: string }
   /** Ask the shell to move the pointer a little, which makes a site's player show its controls. */
   /** `at`: where to move the pointer, in page pixels; the middle of the screen without it. */
   | { kind: 'revealControls'; at?: { x: number; y: number } }
@@ -113,12 +122,20 @@ export interface LayerOptions {
   logins?: boolean;
   /** Gamepad button mappings from the user's config file. */
   buttons?: Record<string, ActionName>;
+  /** False while the shell knows that no game controller is plugged in: the engine is then not asked about them. */
+  pads?: boolean;
   /** The shell's own Escape is known by time, not by the number pad (shared/player-keys.ts, InjectedKeys). The Android shell's. */
   escapeByTime?: boolean;
   /** The system brings up a keyboard of its own under a finger, so Crumpet Browser's stays down for one. The Android shell's. */
   fingerKeyboard?: boolean;
   /** The shell has no typing from a phone, so the on-screen keyboard has no key for it. The Android shell's. */
   noPhone?: boolean;
+  /** How large the keyboard and the messages over a page are drawn: 1, or none, is the usual (shared/config.ts, screenSize). */
+  size?: number;
+  /** The shell can look up Chinese words by their sound, for the keyboard. The Android one cannot yet. */
+  pinyin?: boolean;
+  /** What the layer says in the person's language; none in English. */
+  words?: Words;
 }
 
 /** Where the on-screen pointer is, in the page's CSS pixels; null when pointer mode is off. */

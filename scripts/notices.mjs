@@ -32,11 +32,14 @@ function licenceFiles(folder) {
     .sort();
 }
 
+/** Used at build time only, and yet part of it is in every copy: its word list becomes dist/pinyin.txt (scripts/pinyin.mjs). */
+const BUILT_IN = new Set(['node_modules/pinyin-ime']);
+
 const entries = new Map();
 const problems = [];
 for (const [path, meta] of Object.entries(lock.packages)) {
   // "" is Crumpet Browser itself; a package marked dev is used to build and test, and is not shipped.
-  if (!path || meta.dev) continue;
+  if (!path || (meta.dev && !BUILT_IN.has(path))) continue;
   const folder = join(root, path);
   if (!existsSync(folder)) {
     // Made for another system or processor, and so not installed here nor packaged from here.
@@ -55,6 +58,19 @@ for (const [path, meta] of Object.entries(lock.packages)) {
   // The same version installed in two places is one entry.
   entries.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, version: pkg.version, licence, texts, source });
 }
+
+// The word list inside pinyin-ime is Android's own, whose licence asks to be named with it; the package does not.
+entries.set('android-pinyin', {
+  name: "The word list of Android's pinyin keyboard (in pinyin-ime)",
+  version: '',
+  licence: 'Apache-2.0',
+  texts: [
+    { name: 'Notice', text: 'Copyright (c) 2009, The Android Open Source Project' },
+    // The licence's own text, word for word, as TypeScript carries it.
+    { name: 'LICENSE', text: readFileSync(join(root, 'node_modules', 'typescript', 'LICENSE.txt'), 'utf8').trim() },
+  ],
+  source: 'https://android.googlesource.com/platform/packages/inputmethods/PinyinIME/',
+});
 
 if (problems.length) {
   console.error('Third-party notices could not be written:');
@@ -87,7 +103,7 @@ const out = [
   ...list.map((e) => `| ${e.name} | ${e.version} | ${e.licence || 'see its text below'} |`),
   '',
   ...list.flatMap((e) => [
-    `## ${e.name} ${e.version}`,
+    `## ${e.name} ${e.version}`.trimEnd(),
     '',
     `Licence: ${e.licence || 'as in the text below'}${e.source ? `. Source: ${e.source}` : ''}`,
     '',

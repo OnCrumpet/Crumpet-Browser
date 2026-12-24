@@ -10,6 +10,7 @@ import { displayPage, downloadsPage, generalPage, remotePage } from './settings/
 import { accessPage, adsListPage, adsPage, lockPage, passwordsPage, privacyPage } from './settings/privacy';
 import { go, twice, type Settings } from './settings/rows';
 import { tell, ui } from './ui';
+import { l } from '../../shared/i18n';
 
 /** A list to choose one from: the one in use is marked, and choosing goes back to the page it came from. */
 function choose(
@@ -26,7 +27,7 @@ function choose(
     };
     const b = row(`pick-${i}`, o.text, pickIt, {
       ...(o.note ? { sub: o.note } : {}),
-      ...(o.chosen ? { cls: 'chosen', say: `${o.text} (in use)` } : {}),
+      ...(o.chosen ? { cls: 'chosen', say: l('{text} (in use)', { text: o.text }) } : {}),
     });
     if (o.chosen) b.append(icon('check'));
     items.push(b);
@@ -34,7 +35,7 @@ function choose(
   items.push(
     row(
       'pick-cancel',
-      'Cancel',
+      l('Cancel'),
       () => {
         ui.choosing = null;
         render();
@@ -49,48 +50,50 @@ function choose(
 function choiceList(what: NonNullable<typeof ui.choosing>, st: Settings): Node[] {
   if (what === 'search') {
     return choose(
-      'Search with',
+      l('Search with'),
       'search',
       SEARCH_CHOICES.map((c) => ({ text: c.name, value: c.template, chosen: c.template === st.searchTemplate })),
     );
   }
   if (what === 'language') {
     return choose(
-      'Language sites are asked for',
+      l('Language'),
       'language',
-      LANGUAGE_CHOICES.map((l) => ({
-        text: l.name === "the system's" ? "The system's language" : l.name,
-        value: l.code,
-        chosen: l.code === st.language,
+      LANGUAGE_CHOICES.map((c) => ({
+        text: c.name || l("The system's language"),
+        value: c.code,
+        chosen: c.code === st.language,
       })),
     );
   }
   if (what === 'theme') {
-    return choose('Look sites are asked for', 'theme', [
-      { text: "The system's", value: null, chosen: st.theme === null },
-      { text: 'Dark', value: 'dark', chosen: st.theme === 'dark' },
-      { text: 'Light', value: 'light', chosen: st.theme === 'light' },
+    return choose(l('Look sites are asked for'), 'theme', [
+      { text: l("The system's"), value: null, chosen: st.theme === null },
+      { text: l('Dark'), value: 'dark', chosen: st.theme === 'dark' },
+      { text: l('Light'), value: 'light', chosen: st.theme === 'light' },
     ]);
   }
   const mode = st.adBlocking.mode;
-  return choose('Ad blocking', 'adBlocking', [
+  return choose(l('Ad blocking'), 'adBlocking', [
     {
-      text: 'Each site has its own switch',
+      text: l('Each site has its own switch'),
       value: null,
       chosen: mode === 'sites',
-      note: 'It starts off on the sites in the list and on everywhere else. The menu has the switch for the site in front.',
+      note: l(
+        'It starts off on the sites in the list and on everywhere else. The menu has the switch for the site in front.',
+      ),
     },
     {
-      text: 'On for every site',
+      text: l('On for every site'),
       value: 'everywhere',
       chosen: mode === 'everywhere',
-      note: 'The list is ignored. A site you switch off yourself from the menu stays off.',
+      note: l('The list is ignored. A site you switch off yourself from the menu stays off.'),
     },
     {
-      text: 'Off for every site',
+      text: l('Off for every site'),
       value: 'off',
       chosen: mode === 'off',
-      note: 'Nothing is refused anywhere, and the filter list is not downloaded.',
+      note: l('Nothing is refused anywhere, and the filter list is not downloaded.'),
     },
   ]);
 }
@@ -98,48 +101,53 @@ function choiceList(what: NonNullable<typeof ui.choosing>, st: Settings): Node[]
 /** The first page: a row for each of the others, with what is set now where one value says it. */
 function firstPage(st: Settings, s: ChromeState): Node[] {
   return [
-    heading('Settings', 'settings'),
-    row('settings-general', 'Search and starting', go('general'), {
+    heading(l('Settings'), 'settings'),
+    row('settings-general', l('Search and starting'), go('general'), {
       icon: 'search',
       chevron: true,
       value: st.search,
     }),
-    row('settings-display', 'Size and video', go('display'), {
+    row('settings-display', l('Size and video'), go('display'), {
       icon: 'text',
       chevron: true,
       value: `${Math.round(st.pageSize * 100)}%`,
     }),
-    row('settings-ads', 'Ad blocking', go('ads'), { icon: 'block', chevron: true, say: 'Ad blocking' }),
-    row('settings-privacy', 'Privacy and site data', go('privacy'), { icon: 'shield', chevron: true }),
-    row('settings-passwords', 'Passwords', go('passwords'), {
+    row('settings-ads', l('Ad blocking'), go('ads'), { icon: 'block', chevron: true, say: l('Ad blocking') }),
+    row('settings-privacy', l('Privacy and site data'), go('privacy'), { icon: 'shield', chevron: true }),
+    row('settings-passwords', l('Passwords'), go('passwords'), {
       icon: 'lock',
       chevron: true,
-      value: st.passwords.available ? String(st.passwords.logins.length) : 'No keyring',
+      value: st.passwords.available ? String(st.passwords.logins.length) : l('No keyring'),
     }),
-    row('settings-access', 'What sites may ask for', go('access'), { icon: 'globe', chevron: true }),
-    row('settings-lock', 'Parental lock', go('lock'), {
+    row('settings-access', l('What sites may ask for'), go('access'), { icon: 'globe', chevron: true }),
+    row('settings-lock', l('Parental lock'), go('lock'), {
       icon: 'shield',
       chevron: true,
-      value: st.lock ? 'PIN set' : 'Off',
-      say: `Parental lock: ${st.lock ? 'PIN set' : 'no PIN'}`,
+      value: st.lock ? l('PIN set') : l('Off'),
+      say: `${l('Parental lock')}: ${st.lock ? l('PIN set') : l('no PIN')}`,
     }),
-    row('settings-profiles', 'Profiles and apps', go('profiles'), { icon: 'layers', chevron: true }),
-    row('settings-downloads', 'Downloads', go('downloads'), { icon: 'download', chevron: true }),
-    row('settings-extensions', 'Extensions', go('extensions'), {
+    row('settings-profiles', l('Profiles and apps'), go('profiles'), { icon: 'layers', chevron: true }),
+    row('settings-downloads', l('Downloads'), go('downloads'), { icon: 'download', chevron: true }),
+    row('settings-extensions', l('Extensions'), go('extensions'), {
       icon: 'plug',
       chevron: true,
       value: String(st.extensions.length),
-      say: `Extensions (${st.extensions.length})`,
+      say: l('Extensions ({n})', { n: st.extensions.length }),
     }),
-    row('settings-remote', 'Remote and keyboard buttons', go('remote'), { icon: 'remote', chevron: true }),
-    row('settings-updates', 'New versions', go('updates'), { icon: 'update', chevron: true, value: s.version }),
-    row('settings-about', 'About and help', () => tell({ kind: 'menu', action: 'about' }), {
+    row('settings-remote', l('Remote and keyboard buttons'), go('remote'), { icon: 'remote', chevron: true }),
+    row('settings-updates', l('New versions'), go('updates'), { icon: 'update', chevron: true, value: s.version }),
+    row('settings-about', l('About and help'), () => tell({ kind: 'menu', action: 'about' }), {
       icon: 'info',
       chevron: true,
     }),
-    note(`Settings are kept in config.json in ${st.dataFolder}.`),
-    twice('settings-reset', 'Put every setting back to the usual', 'Press again to put every setting back', 'reset'),
-    row('settings-close', 'Close', () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
+    note(l('Settings are kept in config.json in {dataFolder}.', { dataFolder: st.dataFolder })),
+    twice(
+      'settings-reset',
+      l('Put every setting back to the usual'),
+      l('Press again to put every setting back'),
+      'reset',
+    ),
+    row('settings-close', l('Close'), () => tell({ kind: 'menu', action: 'close' }), { cls: 'quiet' }),
   ];
 }
 
@@ -150,7 +158,7 @@ function firstPage(st: Settings, s: ChromeState): Node[] {
  */
 export function settingsPanel(s: ChromeState): Node[] {
   const st = s.settings;
-  if (!st) return [heading('Settings', 'settings')];
+  if (!st) return [heading(l('Settings'), 'settings')];
   if (ui.choosing) return choiceList(ui.choosing, st);
   switch (ui.settingsPage) {
     case 'general':

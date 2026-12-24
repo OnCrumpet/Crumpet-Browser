@@ -11,13 +11,19 @@ import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
 import { typableText } from '../../shared/osk';
+import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
 import { type Profile } from '../../shared/profile';
 import { hoverPoint } from '../zoom';
+import { watchPads, type PadsHere } from '../../platform/pads';
 import { parseArticle } from '../../shared/reader';
 import { parseIconLinks } from '../../shared/icons';
 import type { Core } from './core';
+import { isNotice } from './core';
+import { l } from '../../shared/i18n';
+import { chineseFor } from '../pinyin';
+import { pageWords, screenWords } from '../words';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayerMessagesPart {
@@ -29,11 +35,13 @@ export interface LayerMessagesPart {
   viewSize: (wc: WebContents) => [number, number];
   /** Answers a layer as it starts: its options and, for a website, the profile that drives the page. */
   onBoot: (event: Electron.IpcMainEvent) => void;
+  /** Whether there is a game controller to read; null when the system cannot say (platform/pads.ts). */
+  pads: PadsHere;
   /** Acts on what the layer in the page in front, or in Crumpet Browser's own screens, asks for. */
   onMessage: (event: Electron.IpcMainEvent, msg: BridgeMessage) => void;
 }
 
-export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge'> {
+export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge' | 'pads'> {
   core.blocker = undefined;
   core.nudge = false;
   // An ordinary pointer movement across a point of the picture, which is
@@ -98,6 +106,18 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     }),
   );
 
+  // Every view is told when a controller comes or goes, and every frame in
+  // it: a frame the highlight has been in reads controllers too.
+  const watch = watchPads((here) => {
+    core.pads = here;
+    for (const wc of [core.chrome, ...[...core.views.values()].map((v) => v.webContents)]) {
+      // This comes from the system at any moment, a view on its way out included. (Its contents are then gone from it.)
+      if (!wc || wc.isDestroyed()) continue;
+      for (const f of wc.mainFrame.framesInSubtree) if (!f.isDestroyed()) f.send('longboard:pads', here);
+    }
+  });
+  core.pads = watch.here;
+  core.win.on('closed', watch.stop);
   const onBoot = (event: Electron.IpcMainEvent): void => {
     const wc = event.sender;
     const top = event.senderFrame === wc.mainFrame;
@@ -113,8 +133,14 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       surface: wc === core.chrome ? 'chrome' : 'page',
       keys: core.config.keys,
       buttons: core.config.buttons ?? {},
+      size: screenSize(sizeOf(core.config, core.deps.systemSize)),
+      // Left out when it cannot be said: the layer then looks for itself.
+      ...(core.pads === null ? {} : { pads: core.pads }),
       logins: wc !== core.chrome && core.loginsOn() && !core.isPrivate(place),
     };
+    const words = wc === core.chrome ? screenWords() : pageWords();
+    if (words) layerOptions.words = words;
+    if (words?.language === 'zh') layerOptions.pinyin = true;
     const boot: BootData & { state?: ChromeState } = { options: layerOptions, profile: null };
     if (wc === core.chrome) boot.state = core.chromeState();
     else {
@@ -241,7 +267,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !loginPlace(at)) break;
         core.loginForms.set(wc, at);
         if (core.passwords.users(loginPlace(at)).length)
-          core.notify('A sign-in is saved for this site: open the menu to fill it in');
+          core.notify(l('A sign-in is saved for this site: open the menu to fill it in'));
         break;
       }
       case 'credentials': {
@@ -264,7 +290,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           // After a moment: the page is usually on its way to the next one.
           setTimeout(() => {
             if (!wc.isDestroyed() && wc === core.page && core.typedNow(wc))
-              core.notify('To keep that password, open the menu');
+              core.notify(l('To keep that password, open the menu'));
           }, 2500);
         });
         break;
@@ -279,6 +305,12 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (core.frameField && wc === core.page && core.attached)
           core.page.debugger.sendCommand('Input.insertText', { text }).catch(() => undefined);
         else void wc.insertText(text);
+        break;
+      }
+      case 'pinyin': {
+        // Looked up here and nowhere else: the letters are neither kept nor logged.
+        if (typeof msg.typed !== 'string' || !/^[a-z]{1,40}$/.test(msg.typed)) break;
+        wc.send('longboard:pinyin', msg.typed, chineseFor(msg.typed));
         break;
       }
       case 'revealControls': {
@@ -321,7 +353,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           const text = `# Saved by Crumpet Browser's profile editor on ${new Date().toISOString().slice(0, 10)}.\n# Structure only: no text, names or addresses.\n#### page\n${String(msg.outline).slice(0, 2_000_000)}\n`;
           const file = core.deps.profiles.saveLocal(core.edit.draft, text);
           core.endEdit(true);
-          core.notify(file ? `Profile saved as ${file}` : 'The profile could not be saved');
+          core.notify(file ? l('Profile saved as {file}', { file }) : l('The profile could not be saved'));
           break;
         }
         const dir = join(core.dataDir, 'diagnostics');
@@ -343,7 +375,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || core.surface !== 'page') break;
         const article = parseArticle(msg.article);
         if (!article) {
-          core.notify('No article to read was found on this page');
+          core.notify(l('No article to read was found on this page'));
           break;
         }
         core.reading = { ...article, site: siteName(core.page.getURL()) };
@@ -375,6 +407,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           core.frameAt = hoverPoint({ x: msg.at?.x, y: msg.at?.y }, core.page.getZoomFactor(), viewSize(core.page));
           core.askIntoFrame(core.page.mainFrame, msg.stay === true);
         }
+        break;
+      case 'noticeLink':
+        // Only compared with the notice's own links (navigation.ts), never opened.
+        if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
         if (msg.up === true) core.keyboardUp.add(wc);
@@ -417,7 +453,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc !== core.page || !core.edit) break;
         const chain = parsePicked(msg.chain);
         if (chain.length === 0) {
-          core.notify('Nothing there can be marked');
+          core.notify(l('Nothing there can be marked'));
           break;
         }
         core.edit.chain = chain;

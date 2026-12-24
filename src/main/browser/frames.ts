@@ -77,7 +77,7 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
     setTimeout(() => {
       if (core.page.isDestroyed() || asker !== from) return;
       for (const f of core.page.mainFrame.framesInSubtree)
-        if (f !== core.page.mainFrame && !f.isDestroyed()) f.send('longboard:frame-enter', stay);
+        if (f !== core.page.mainFrame && !f.isDestroyed()) f.send('longboard:frame-enter', stay, core.pads);
     }, 60);
     askTimer = setTimeout(() => frameAnswered(false), 700);
   };

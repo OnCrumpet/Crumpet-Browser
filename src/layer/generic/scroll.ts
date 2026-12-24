@@ -58,6 +58,16 @@ export function scrollerFor(
 }
 
 /**
+ * Whether a move of the page slides or jumps: it jumps when `instant` is asked
+ * for, and always for a person whose system says to show less movement, since
+ * sliding pictures make some people ill.
+ */
+export function slideOrJump(view: Window | null, instant = false): ScrollBehavior {
+  const less = view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  return instant || less ? 'instant' : 'smooth';
+}
+
+/**
  * Scrolls by most of a screen in `dir`: what `from` sits in, or failing that
  * whatever is in the middle of the screen (the highlight may be on a bar
  * while the pane beside it is what has more to show). That second only up
@@ -80,7 +90,7 @@ export function scrollBy(
   target.scrollBy({
     top: vertical ? amount : 0,
     left: vertical ? 0 : amount,
-    behavior: instant ? 'instant' : 'smooth',
+    behavior: slideOrJump(doc.defaultView, instant),
   });
   return target;
 }

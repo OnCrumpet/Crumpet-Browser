@@ -5,7 +5,7 @@
 // page no website can reach; the app is the hands, this is where it is
 // decided (decide.ts).
 import { ui } from '../../chrome/screens/ui';
-import { DEFAULT_SEARCH, resolveAddress } from '../../shared/address';
+import { DEFAULT_SEARCH, resolveAddress, siteKey } from '../../shared/address';
 import type { BridgeMessage } from '../../shared/actions';
 import { MENU_ACTIONS, type ChromeMessage, type MenuAction } from '../../shared/chrome';
 import {
@@ -17,11 +17,13 @@ import {
   removeSaved,
   titleRecent,
 } from '../../shared/home';
+import { parseRemoved } from '../../shared/starters';
 import { suggest } from '../../shared/suggest';
 import { typeInto } from '../typing';
 import { connectNative, toScreens, type FromScreens, type Showing } from '../native';
 import { androidOffers, backOnScreens, chromeStateFor, showingFor, type AndroidModel } from './decide';
 import { takeSends, tellScreens } from './electron';
+import { l } from '../../shared/i18n';
 
 declare const CRUMPET_VERSION: string;
 
@@ -30,20 +32,25 @@ const toApp = (msg: FromScreens): void => port?.postMessage(msg);
 
 /** Home's tiles are kept in this page's own storage, which only Crumpet Browser's extension can read. */
 const KEPT = 'crumpet-home';
-function load(): Pick<AndroidModel, 'recents' | 'saved'> {
+function load(): Pick<AndroidModel, 'recents' | 'saved' | 'notOffered'> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEPT) ?? '{}');
-    return { recents: parseRecents(raw), saved: parseSaved(raw) };
+    return { recents: parseRecents(raw), saved: parseSaved(raw), notOffered: parseRemoved(raw) };
   } catch {
-    return { recents: [], saved: [] };
+    return { recents: [], saved: [], notOffered: [] };
   }
 }
 function keep(): void {
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ recents: model.recents, saved: model.saved }));
+    localStorage.setItem(KEPT, JSON.stringify({ recents: model.recents, saved: model.saved, notOffered: model.notOffered }));
   } catch {
     // Storage full or refused: Home starts empty next time, nothing worse.
   }
+}
+
+/** Asked of the screen, not of this view, which is narrow beside a page on a wide screen too. */
+function isUpright(): boolean {
+  return screen.height > screen.width;
 }
 
 const model: AndroidModel = {
@@ -52,7 +59,13 @@ const model: AndroidModel = {
   page: null,
   ...load(),
   version: CRUMPET_VERSION,
+  upright: isUpright(),
 };
+// Turned round, or given its place at the page's side: the panel may have the other share of the screen now.
+window.addEventListener('resize', () => {
+  model.upright = isUpright();
+  update();
+});
 let showing: Showing | null = null;
 /** Whether the on-screen keyboard is up on these screens (the layer says). */
 let keyboardUp = false;
@@ -101,7 +114,7 @@ function toggleMenu(): void {
 
 function menu(action: MenuAction): void {
   if (!androidOffers(action)) {
-    toApp({ do: 'notice', text: 'Not in Crumpet Browser for Android yet' });
+    toApp({ do: 'notice', text: l('Not in {app} for Android yet') });
     return;
   }
   switch (action) {
@@ -154,6 +167,7 @@ function fromScreens(msg: ChromeMessage): void {
       return;
     }
     case 'openRecent':
+    case 'openStarter':
     case 'openSaved':
     case 'openSuggestion':
     case 'openVisit':
@@ -164,6 +178,13 @@ function fromScreens(msg: ChromeMessage): void {
       keep();
       update();
       return;
+    case 'removeStarter': {
+      const key = siteKey(msg.url);
+      if (key) model.notOffered = [...new Set([...model.notOffered, key])];
+      keep();
+      update();
+      return;
+    }
     case 'removeSaved':
       model.saved = removeSaved(model.saved, msg.url);
       keep();
@@ -182,7 +203,7 @@ function fromScreens(msg: ChromeMessage): void {
       update();
       return;
     default:
-      toApp({ do: 'notice', text: 'Not in Crumpet Browser for Android yet' });
+      toApp({ do: 'notice', text: l('Not in {app} for Android yet') });
   }
 }
 
