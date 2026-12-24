@@ -144,8 +144,12 @@ describe('a sign-in asked for by another program', () => {
   it("takes Epic's code from what its done address answers, never from an address", () => {
     const ask = handBackFrom(['--hand-back=epic-sign-in', '--hand-back-to=/home/me/.cache/x/epic.json']);
     expect(ask).toEqual({ what: 'epic-sign-in', to: '/home/me/.cache/x/epic.json', at: EPIC });
-    const done = 'https://www.epicgames.com/id/api/redirect?clientId=1&responseType=code';
+    const done =
+      'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code&x=1';
     expect(atDone(done, EPIC)).toBe(true);
+    // A code for some other program is not the one that was asked for.
+    expect(atDone('https://www.epicgames.com/id/api/redirect?clientId=1&responseType=code', EPIC)).toBe(false);
+    expect(atDone('https://www.epicgames.com/id/api/redirect', EPIC)).toBe(false);
     expect(atDone('https://www.epicgames.com.example.org/id/api/redirect', EPIC)).toBe(false);
     expect(
       atDone('https://www.epicgames.com/id/login?redirectUrl=https://www.epicgames.com/id/api/redirect', EPIC),

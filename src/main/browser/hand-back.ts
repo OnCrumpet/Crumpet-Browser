@@ -27,6 +27,12 @@ import { type Article } from '../../shared/reader';
 import type { Core } from './core';
 import { l } from '../../shared/i18n';
 
+/** How long a site has to answer when asked for a code, and the waits before each time it is asked. */
+const ANSWER_WAIT_MS = 10_000;
+const ASK_AGAIN_MS = [0, 1000, 3000];
+
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
 /** What this part adds to the browser for the other parts to use. */
 export interface HandBackPart {
   /** The article shown in the reader view, while it is open. */
@@ -126,45 +132,93 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
   const lookForSignIn = async (wc: WebContents, url: string): Promise<void> => {
     const ask = core.wanted;
     if (!ask || HAND_BACKS[ask.what].kind !== 'signIn' || core.pending || wc !== core.page || expire(ask)) return;
+    const from = wc.session;
     const code = ask.at.codeIn === 'answer' ? await codeAnswered(ask, wc, url) : signInCode(url, ask.at);
-    if (core.wanted !== ask || core.pending || wc !== core.page) return;
-    if (!code || core.win.isDestroyed() || core.surface !== 'page') return;
-    core.pending = { what: 'handBack', ask, steamid: '', from: wc.session, code };
+    if (!code) return;
+    if (ask.at.codeIn !== 'answer') void wc.loadURL(ask.at.home).catch(() => undefined);
+    // The person may have gone to Home, or be answering something else: asked once they are back.
+    while (core.wanted === ask && (core.pending || core.surface !== 'page' || !core.page)) await pause(300);
+    if (core.wanted !== ask || core.win.isDestroyed()) return;
+    core.pending = { what: 'handBack', ask, steamid: '', from, code };
     core.panel = 'prompt';
     core.layout();
-    void wc.loadURL(ask.at.home).catch(() => undefined);
   };
 
-  /** The code from what the "done" address answers, for a site that gives it there. */
+  /**
+   * The code from what the "done" address answers, for a site that gives it there.
+   * What that page shows is the code itself, so it is left at once, whatever comes
+   * of asking. A site that does not answer is asked again before the person is told.
+   */
   const codeAnswered = async (ask: HandBack, wc: WebContents, url: string): Promise<string | null> => {
-    if (core.lookingForAccount || !atDone(url, ask.at)) return null;
+    if (core.lookingForAccount || !ask.at.done || !atDone(url, ask.at)) return null;
     core.lookingForAccount = true;
+    const site = HAND_BACKS[ask.what].site;
     try {
-      const response = await wc.session.fetch(url, { credentials: 'include', cache: 'no-store' });
-      const said = response.ok ? signInCodeInAnswer(await response.text()) : 'unreadable';
-      if (typeof said === 'object') return said.code;
-      if (core.wanted !== ask) return null;
-      // Not signed in after all: back to where that is done.
-      if (said === 'nobody') void wc.loadURL(ask.at.signIn).catch(() => undefined);
-      else cannotTell(ask);
-    } catch {
-      if (core.wanted === ask) cannotTell(ask);
+      // (Not the promise of loadURL: that one fails with the page that is being left.)
+      const left = new Promise<void>((there) => {
+        wc.once('did-navigate', () => wc.once('did-finish-load', () => there()));
+      });
+      void wc.loadURL(ask.at.home).catch(() => undefined);
+      for (const wait of ASK_AGAIN_MS) {
+        await pause(wait);
+        if (core.wanted !== ask || wc.isDestroyed()) return null;
+        const answer = await answerOf(wc, ask.at.done);
+        if (core.wanted !== ask) return null;
+        if (answer === null) continue;
+        const said = signInCodeInAnswer(answer);
+        if (typeof said === 'object') return said.code;
+        if (said === 'unreadable') cannotTell(ask, left);
+        else if (sentBack.has(ask))
+          refuse(ask, l('{site} says that nobody is signed in, so nothing was shared', { site }), left);
+        else {
+          // Not signed in after all: back to where that is done, once. A sign-in page that
+          // takes the person for signed in would send them straight here again, without end.
+          sentBack.add(ask);
+          if (!wc.isDestroyed()) void wc.loadURL(ask.at.signIn).catch(() => undefined);
+        }
+        return null;
+      }
+      refuse(ask, l('{site} did not answer, so nothing was shared. Try again in a moment', { site }), left);
     } finally {
       core.lookingForAccount = false;
     }
     return null;
+  };
+  const sentBack = new WeakSet<HandBack>();
+
+  /** What an address answers this browser, or null when it does not, in good time or at all. */
+  const answerOf = async (wc: WebContents, url: string): Promise<string | null> => {
+    try {
+      const signal = AbortSignal.timeout(ANSWER_WAIT_MS);
+      const response = await wc.session.fetch(url, { credentials: 'include', cache: 'no-store', signal });
+      return response.ok ? await response.text() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Nothing can be shared: the program waiting is told no, and the person why. The
+   * words are drawn over the page, so where one is on its way they wait for it.
+   */
+  const refuse = (ask: HandBack, why: string, page?: Promise<void>): void => {
+    writeHandBack(ask, DECLINED);
+    void Promise.race([page, pause(page ? ANSWER_WAIT_MS : 0)]).then(() => {
+      if (!core.win.isDestroyed()) core.notify(why);
+    });
   };
 
   /**
    * The site's page no longer says who is signed in the way known here. Nothing
    * can be shared, and both the person and the program waiting are told so.
    */
-  const cannotTell = (ask: HandBack): void => {
-    writeHandBack(ask, DECLINED);
-    core.notify(
+  const cannotTell = (ask: HandBack, page?: Promise<void>): void => {
+    refuse(
+      ask,
       l("{site}'s pages have changed and {app} can no longer tell who is signed in, so nothing was shared", {
         site: HAND_BACKS[ask.what].site,
       }),
+      page,
     );
   };
 

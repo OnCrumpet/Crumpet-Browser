@@ -159,7 +159,7 @@ export const EPIC: Addresses = {
     'https://www.epicgames.com/id/login?redirectUrl=https%3A//www.epicgames.com/id/api/redirect%3FclientId%3D34a02cf8f4414e29b15921876da36f9a%26responseType%3Dcode',
   home: 'https://store.epicgames.com/',
   owned: '',
-  done: 'https://www.epicgames.com/id/api/redirect',
+  done: 'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code',
   codeIn: 'answer',
 };
 
@@ -284,13 +284,17 @@ export function signInCode(url: string, at: Addresses): string | null {
   return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
 }
 
-/** Whether this is the address a sign-in ends at: the same origin and the same path. */
+/**
+ * Whether this is the address a sign-in ends at: the same origin, the same path, and
+ * asked for what was wanted (a code for another program is not the one to hand over).
+ */
 export function atDone(url: string, at: Addresses): boolean {
   if (!at.done) return false;
   try {
     const u = new URL(url);
     const done = new URL(at.done);
-    return u.origin === done.origin && u.pathname === done.pathname;
+    const asked = [...done.searchParams].every(([name, value]) => u.searchParams.get(name) === value);
+    return u.origin === done.origin && u.pathname === done.pathname && asked;
   } catch {
     return false;
   }

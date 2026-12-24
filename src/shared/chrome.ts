@@ -271,6 +271,8 @@ export interface ChromeState {
         /** A list read from the site, or a sign-in: a way to act as the account there. */
         kind: 'list' | 'signIn';
         site: string;
+        /** A sign-in that is good for all of the account, not only for what is owned there. */
+        whole: boolean;
         wants: string;
         /** The file the answer goes to: the one thing known about who is asking. */ to: string;
       }
