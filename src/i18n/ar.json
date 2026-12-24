@@ -891,6 +891,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "لم يقدّم {site} تسجيل دخول لمشاركته، لذا لم يُشارَك شيء",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} ليس في الرئيسية. أدخل رمز PIN لفتح قفل كل المواقع",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} في قائمة عامة لمواقع توزع برامج ضارة أو تقلد مواقع أخرى للحصول على كلمات المرور أو تخدع الناس.",
+  "{site} refused to say who is signed in, so nothing was shared": "رفض {site} الإفصاح عمّن سجّل الدخول، لذلك لم تتم مشاركة أي شيء",
   "{site} says that nobody is signed in, so nothing was shared": "يقول {site} إنه لم يسجّل أحد الدخول، لذلك لم تتم مشاركة أي شيء",
   "{site} wants to {wants}.": "{site} يطلب {wants}.",
   "{site} will get a tile on Home that opens it directly.": "سيحصل {site} على مربع في الرئيسية يفتحه مباشرة.",

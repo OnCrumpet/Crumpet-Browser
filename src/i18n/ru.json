@@ -859,6 +859,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "{site} не дал данных для входа, поэтому ничего не передано",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} нет на Главной. Введите PIN-код, чтобы разблокировать все сайты",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} есть в открытом списке сайтов, которые распространяют вредоносные программы, подделываются под другие сайты, чтобы получить пароли, или обманывают людей.",
+  "{site} refused to say who is signed in, so nothing was shared": "{site} отказывается сообщить, кто вошёл в систему, поэтому ничего не передано",
   "{site} says that nobody is signed in, so nothing was shared": "{site} сообщает, что вход не выполнен, поэтому ничего не передано",
   "{site} wants to {wants}.": "{site} просит разрешения {wants}.",
   "{site} will get a tile on Home that opens it directly.": "На Главной появится плитка, сразу открывающая {site}.",

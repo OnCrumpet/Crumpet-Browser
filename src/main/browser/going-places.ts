@@ -20,6 +20,7 @@ import {
   retriesFor,
   retryDelaySeconds,
 } from '../navigation';
+import { atDone } from '../handback';
 import { readJson, writeJson } from '../store';
 import { MENU_TIP } from '../../shared/about';
 import { addVisit, titleVisit } from '../../shared/history';
@@ -549,6 +550,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   // History: every page that arrives in the view in front, while the setting is on.
   const visited = (wc: WebContents, url: string): void => {
     if (wc !== core.page || isNotice(url) || core.config.history === false || core.isPrivate(core.partition)) return;
+    // The address a sign-in ends at, which may carry its code, is no page to come back to.
+    if (core.wanted && atDone(url, core.wanted.at)) return;
     core.visits = addVisit(core.visits, url, Date.now());
     core.saveHistory();
   };

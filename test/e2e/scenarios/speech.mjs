@@ -106,7 +106,7 @@ export default async function run() {
         const said = byThePage ? null : says(time, '0123456789abcdef0123456789abcdef');
         if (said === 'hangs') return;
         res
-          .writeHead(said === 'fails' ? 503 : 200, { 'content-type': 'application/json' })
+          .writeHead(said === 'fails' ? 503 : said === 'refuses' ? 403 : 200, { 'content-type': 'application/json' })
           .end(JSON.stringify({ authorizationCode: said }));
       },
       [`/${name}/`]: (_req, res) => html(res, '<h1 id="front">Front page</h1>'),
@@ -159,6 +159,8 @@ export default async function run() {
       ...answering('odd', () => undefined),
       ...answering('resting', (time, code) => (time === 1 ? 'hangs' : time === 2 ? 'fails' : code)),
       ...answering('down', () => 'fails'),
+      ...answering('shut', () => 'refuses'),
+      ...answering('away', (time, code) => (time === 1 ? 'fails' : code)),
     });
     // The same store after it has changed how its front page says who is signed in.
     const changed = await serveFixtures({
@@ -509,6 +511,7 @@ export default async function run() {
       ['nobody', 'goes on saying that nobody is signed in', 'says that nobody is signed in', 2],
       ['odd', 'answers in a way not known here', 'pages have changed', 1],
       ['down', 'does not answer', 'did not answer, so nothing was shared', 3],
+      ['shut', 'refuses to answer', 'refused to say who is signed in', 1],
     ]) {
       const file = join(folder, `${name}.json`);
       await scenario(`signing in to a store that ${why}`, { args: epicAt(name, file) }, async (app) => {
@@ -522,8 +525,33 @@ export default async function run() {
         check('the program is told no', existsSync(file) ? readFileSync(file, 'utf8') : null, '{"declined":true}');
         check('the page with the code is left', await leftFor(app, `${store.origin}/${name}/`), true);
         check('and the store was asked only so often', timesAsked[name], times);
+        await page.press('BrowserBack', 700);
+        check(
+          'Back does not bring the page with the code up again',
+          !!(await app.view((u) => u === `${store.origin}/${name}/on_login_success`, 1)),
+          false,
+        );
       });
     }
+    await scenario(
+      'going Home while a store is asked for the code',
+      { args: epicAt('away', join(folder, 'away.json')) },
+      async (app) => {
+        const chrome = await app.chrome();
+        const title = () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null');
+        const page = await app.view((u) => u === `${store.origin}/away/`);
+        await page.press('BrowserHome', 300);
+        await until(
+          () => timesAsked['away'],
+          (times) => times === 2,
+          40,
+        );
+        await sleep(600);
+        check('nothing is asked on Home', await title(), null);
+        await chrome.press('Escape', 300);
+        check('and it is once the person is back', await asksToSignIn(chrome), 'Sign that program in?');
+      },
+    );
 
     const unsignedFile = join(folder, 'unsigned.json');
     await scenario('declining to sign another program in', { args: signIn(unsignedFile) }, async (app) => {

@@ -811,6 +811,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "{site} から共有できるサインイン情報を得られなかったため、何も共有しませんでした",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} はホームにありません。すべてのサイトのロックを解除するには PIN を入力してください",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} は公開リストに載っています。有害なソフトウェアを配布したり、ほかのサイトを装ってパスワードを盗んだり、人をだましたりするサイトのリストです。",
+  "{site} refused to say who is signed in, so nothing was shared": "{site} が誰がサインインしているかの確認を拒否したため、何も共有されませんでした",
   "{site} says that nobody is signed in, so nothing was shared": "{site} によると誰もサインインしていないため、何も共有されませんでした",
   "{site} wants to {wants}.": "{site} が求めている許可：{wants}",
   "{site} will get a tile on Home that opens it directly.": "{site} を直接開けるタイルがホームに追加されます。",

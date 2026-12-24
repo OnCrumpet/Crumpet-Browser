@@ -811,6 +811,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "{site} 没有提供可分享的登录信息，所以没有分享任何内容",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} 不在首页上。请输入 PIN 码以解锁所有网站",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} 在一份公开列表中。列表里的网站会散布有害软件、冒充其他网站窃取密码，或欺骗他人。",
+  "{site} refused to say who is signed in, so nothing was shared": "{site} 拒绝说明谁已登录，因此未共享任何内容",
   "{site} says that nobody is signed in, so nothing was shared": "{site} 表示没有人登录，因此未共享任何内容",
   "{site} wants to {wants}.": "{site} 想要{wants}。",
   "{site} will get a tile on Home that opens it directly.": "首页上会出现一个可直接打开 {site} 的磁贴。",

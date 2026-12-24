@@ -827,6 +827,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "{site} gab keine Anmeldung zum Weitergeben, deshalb wurde nichts weitergegeben",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} ist nicht auf dem Start. Gib die PIN ein, um alle Seiten zu entsperren",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} steht auf einer öffentlichen Liste von Websites, die schädliche Software verteilen, andere Websites nachahmen, um Passwörter zu stehlen, oder Leute hereinlegen.",
+  "{site} refused to say who is signed in, so nothing was shared": "{site} wollte nicht sagen, wer angemeldet ist, deshalb wurde nichts weitergegeben",
   "{site} says that nobody is signed in, so nothing was shared": "{site} sagt, dass niemand angemeldet ist, deshalb wurde nichts weitergegeben",
   "{site} wants to {wants}.": "{site} möchte Folgendes: {wants}.",
   "{site} will get a tile on Home that opens it directly.": "{site} bekommt eine Kachel auf dem Start, die sie direkt öffnet.",

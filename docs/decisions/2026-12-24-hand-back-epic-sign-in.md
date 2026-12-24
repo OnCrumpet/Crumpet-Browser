@@ -20,6 +20,11 @@ agent's assumption**, and so are these:
   No answer at all is asked for twice more first. "Nobody is signed in" sends the
   person back to the sign-in page once; the second time it is a no too, since that
   page may take them for signed in and send them round without end.
+- **The question waits for the person.** Gone to Home, or answering something else,
+  they are asked once they are back, over whatever page is then in front, within the
+  same ten minutes. The code is fetched only then, so that it is a fresh one.
+- **The address a sign-in ends at is no page to come back to**: it is kept out of
+  History, and Back passes over it. This goes for GOG's too.
 - **The addresses** are the ones Epic's own launcher and Legendary use, with the
   id of Epic's launcher. Epic publishes no way for other launchers to do this, and
   it can change.

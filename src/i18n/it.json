@@ -843,6 +843,7 @@
   "{site} gave no sign-in to share, so nothing was shared": "{site} non ha fornito dati di accesso da condividere, quindi non è stato condiviso nulla",
   "{site} is not on Home. Enter the PIN to unlock every site": "{site} non è nella Home. Inserisci il PIN per sbloccare tutti i siti",
   "{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.": "{site} è in un elenco pubblico di siti che distribuiscono software dannoso, imitano altri siti per impadronirsi di password o ingannano le persone.",
+  "{site} refused to say who is signed in, so nothing was shared": "{site} si è rifiutato di dire chi ha effettuato l’accesso, quindi non è stato condiviso nulla",
   "{site} says that nobody is signed in, so nothing was shared": "{site} dice che nessuno ha effettuato l’accesso, quindi non è stato condiviso nulla",
   "{site} wants to {wants}.": "{site} vuole {wants}.",
   "{site} will get a tile on Home that opens it directly.": "{site} avrà nella Home un riquadro che lo apre direttamente.",
