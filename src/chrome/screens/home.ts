@@ -2,7 +2,7 @@
 import { siteName } from '../../shared/address';
 import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
-import { badge, button, el, icon, logo, type IconName } from '../parts';
+import { badge, button, el, icon, logo, systemsWords, type IconName } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 
@@ -81,13 +81,14 @@ function clockWords(now = new Date()): [string, string] {
   ];
 }
 
+const dayLine = (day: string): HTMLElement => systemsWords(el('small', { text: day }));
+
 /** Brings the clock up to date. Called every few seconds, so it touches the page only when the minute has changed. */
 export function drawClock(): void {
   const clock = document.getElementById('clock');
   if (!clock) return;
   const [time, day] = clockWords();
-  if (clock.firstChild?.textContent !== time)
-    clock.replaceChildren(document.createTextNode(time), el('small', { text: day }));
+  if (clock.firstChild?.textContent !== time) clock.replaceChildren(document.createTextNode(time), dayLine(day));
 }
 
 /** A tile of Home: the site's icon, a name, a line under it, and a small label at the corner. */
@@ -189,7 +190,7 @@ export function home(s: ChromeState): HTMLElement {
     );
   if (s.tabs.length > 1)
     top.append(el('span', { cls: 'badge' }, [icon('tabs'), el('span', { text: `${s.tabs.length} tabs` })]));
-  top.append(el('div', { id: 'clock' }, [document.createTextNode(time), el('small', { text: day })]));
+  top.append(el('div', { id: 'clock' }, [document.createTextNode(time), dayLine(day)]));
   // The menu, for a remote that has no button for it: everything else (Settings, the pointer, giving a button a job) is behind it.
   const menuButton = button('home-menu', 'Menu', () => tell({ kind: 'menu', action: 'open' }), false, 'menu');
   top.append(menuButton);

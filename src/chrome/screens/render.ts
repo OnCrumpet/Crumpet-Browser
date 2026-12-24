@@ -1,5 +1,6 @@
 // Draws whichever screen the state calls for.
 import { sizeUnit, type ChromeState } from '../../shared/chrome';
+import { PRODUCT } from '../../shared/product';
 import { el } from '../parts';
 import { home } from './home';
 import { menuPanel } from './menu';
@@ -122,9 +123,25 @@ function draw(): void {
       title.id ||= 'panel-title';
       panel.setAttribute('aria-labelledby', title.id);
     }
+    // A question's heading is short ("Allow this?") and the highlight starts on an answer:
+    // what is asked, and by which site, is in the words between, which are its description.
+    if (s.panel === 'prompt') {
+      const before = [...panel.children].slice(
+        0,
+        [...panel.children].findIndex((e) => e.matches('button')),
+      );
+      const words = before.filter((e) => e.matches('p'));
+      words.forEach((p, i) => (p.id ||= `prompt-words-${i}`));
+      panel.setAttribute('aria-describedby', words.map((p) => p.id).join(' '));
+    }
+    // Behind a panel Home cannot be used. The highlight keeps to the panel by itself; a screen reader's own keys do not.
+    if (!strip && !reader) (parts[0] as HTMLElement).inert = true;
     parts.push(panel);
   }
   drawnPanel = s.panel;
+  // Which screen this is, for a screen reader asked where it is.
+  const at = panel?.querySelector('h1')?.textContent ?? '';
+  document.title = at && !at.startsWith(PRODUCT.name) ? `${at}: ${PRODUCT.name}` : PRODUCT.name;
   // Where a long list had been scrolled to is kept when it is drawn again.
   const scrolled = document.getElementById('panel')?.scrollTop ?? 0;
   const homeScrolled = document.getElementById('home')?.scrollTop ?? 0;

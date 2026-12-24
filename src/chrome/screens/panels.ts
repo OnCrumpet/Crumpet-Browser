@@ -3,7 +3,7 @@ import { aboutTitle, BACKGROUND, HELP, NOTICE, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { HARMFUL_WORDS } from '../../shared/harmful';
-import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton } from '../parts';
+import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 
@@ -43,16 +43,23 @@ export function findPanel(): Node[] {
   ];
 }
 
-/** A dot for each of the four digits, filled for those entered. The digits themselves are never drawn. */
+/**
+ * A dot for each of the four digits, filled for those entered. The digits
+ * themselves are never drawn or said; how many there are is, by words that
+ * stay in place and change, which is what a screen reader listens for.
+ */
 function pinDots(): HTMLElement {
-  const dots = el(
-    'p',
-    { id: 'pin-dots' },
-    [0, 1, 2, 3].map((i) => el('i', { cls: i < ui.pinDigits.length ? 'in' : '' })),
-  );
+  const dots = el('p', { id: 'pin-dots' }, [
+    ...[0, 1, 2, 3].map(() => el('i')),
+    el('span', { id: 'pin-said', cls: 'said' }),
+  ]);
   dots.setAttribute('role', 'status');
-  dots.setAttribute('aria-label', `${ui.pinDigits.length} of 4 digits entered`);
+  fillDots(dots);
   return dots;
+}
+function fillDots(dots: HTMLElement): void {
+  dots.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('in', i < ui.pinDigits.length));
+  dots.querySelector('.said')!.textContent = `${ui.pinDigits.length} of 4 digits entered`;
 }
 
 /** One press on the PIN screen: a digit or 'delete'. The fourth digit sends the PIN to the shell and empties the dots. */
@@ -65,7 +72,8 @@ export function pinKey(key: string): void {
     ui.pinDigits = '';
     tell({ kind: 'pin', digits });
   }
-  document.getElementById('pin-dots')?.replaceWith(pinDots());
+  const dots = document.getElementById('pin-dots');
+  if (dots) fillDots(dots);
 }
 
 /** The PIN screen: ten digits to press with OK (or the number buttons of a remote), shown only as dots. */
@@ -199,7 +207,11 @@ function historyRows(s: ChromeState): Node[] {
     const hay = `${v.title} ${v.site} ${v.url}`.toLowerCase();
     if (!words.every((w) => hay.includes(w)) || shown >= 80) return;
     shown += 1;
-    if (v.day !== day) items.push(el('h2', { text: (day = v.day) }));
+    if (v.day !== day) {
+      const head = el('h2', { text: (day = v.day) });
+      // The two of these words that are the program's own (shared/history.ts, dayHeading).
+      items.push(day === 'Today' || day === 'Yesterday' ? head : systemsWords(head));
+    }
     const open = row(`visit-${i}`, v.title || v.site, () => tell({ kind: 'openVisit', url: v.url }), {
       sub: v.site,
       value: v.time,

@@ -49,6 +49,8 @@
   body { background: var(--bg); color: var(--text); font: var(--t-body); overflow: hidden; -webkit-font-smoothing: antialiased; }
   button, input { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
+  /* For a screen reader only. */
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   * { cursor: none; box-sizing: border-box; }
   ::-webkit-scrollbar { width: 0; height: 0; }
   svg.ic { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

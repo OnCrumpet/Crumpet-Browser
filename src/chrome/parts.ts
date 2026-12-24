@@ -185,8 +185,9 @@ export interface RowOptions {
 
 /**
  * A row of a list: an icon, a label with a line under it, and at the right
- * what is chosen now, a switch, or an arrow to another page. What it says in
- * full, as one sentence, is its accessible name.
+ * what is chosen now, a switch, or an arrow to another page. Its label and
+ * what is chosen, as one sentence, are its accessible name, and the line
+ * under the label its description, unless the name has all of that in it.
  */
 export function row(id: string, label: string, onPress: () => void, o: RowOptions = {}): HTMLButtonElement {
   const b = el('button', { id, cls: `row${o.cls ? ` ${o.cls}` : ''}` });
@@ -194,7 +195,8 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
   b.disabled = o.disabled === true;
   if (o.icon) b.append(icon(o.icon));
   const text = el('span', { cls: 'text' }, [el('span', { cls: 'label', text: label })]);
-  if (o.sub) text.append(el('span', { cls: 'sub', text: o.sub }));
+  const sub = o.sub ? el('span', { id: `${id}-sub`, cls: 'sub', text: o.sub }) : null;
+  if (sub) text.append(sub);
   b.append(text);
   if (o.value !== undefined) b.append(el('span', { cls: 'value', text: o.value }));
   if (o.on !== undefined) {
@@ -203,17 +205,24 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
     b.setAttribute('aria-checked', String(o.on));
   }
   if (o.chevron) b.append(icon('chevron'));
-  b.setAttribute(
-    'aria-label',
+  const name =
     o.say ??
-      (o.on !== undefined
-        ? `${label}: ${o.on ? 'on' : 'off'}`
-        : o.value !== undefined
-          ? `${label}: ${o.value}`
-          : label),
-  );
+    (o.on !== undefined ? `${label}: ${o.on ? 'on' : 'off'}` : o.value !== undefined ? `${label}: ${o.value}` : label);
+  b.setAttribute('aria-label', name);
+  const said = name.toLowerCase();
+  if (sub && !o.sub!.split(' · ').every((part) => said.includes(part.toLowerCase())))
+    b.setAttribute('aria-describedby', sub.id);
   b.addEventListener('click', onPress);
   return b;
+}
+
+/**
+ * Marks words written by the system in its own language, as a day and a month
+ * are. The page is English, and a screen reader would read them out so.
+ */
+export function systemsWords<E extends HTMLElement>(e: E): E {
+  e.lang = new Intl.DateTimeFormat().resolvedOptions().locale;
+  return e;
 }
 
 /** A panel's title, with an icon in front when it has one. */
