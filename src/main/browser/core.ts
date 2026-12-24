@@ -135,8 +135,8 @@ export interface Browser {
   handBack: (ask: HandBack) => void;
   /** Adds or removes a web app another program asked for on the command line (main/app-requests.ts). */
   appRequest: (req: AppRequest) => void;
-  /** Clears what every site has stored, for "clear when Crumpet Browser closes". */
-  clearSiteData: () => Promise<void>;
+  /** Clears what every site has stored, for "clear when Crumpet Browser closes". False when some of it would not go. */
+  clearSiteData: () => Promise<boolean>;
   /** A key the desktop's media controls stand for, pressed in the page (main/media-controls.ts). */
   mediaAsk: (what: MediaAsk) => void;
 }

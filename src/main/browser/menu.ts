@@ -1,13 +1,14 @@
 // What the menu's entries and the Settings screen's buttons do. Also
 // clearSiteData, which the shell calls for "clear when Crumpet Browser closes".
-import { app, session, type WebContents } from 'electron';
+import { app, type WebContents } from 'electron';
 import { join } from 'node:path';
 import { type MenuAction, type SettingsAction } from '../../shared/chrome';
 import { addSaved, removeSaved } from '../../shared/home';
 import { removableFolders } from '../../platform';
-import { appFor, appPartition } from '../../shared/apps';
+import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { PRODUCT } from '../../shared/product';
+import { clearCopies, clearStored, keptSessions } from '../clear-sites';
 import type { Core } from './core';
 import { isNotice } from './core';
 
@@ -15,8 +16,8 @@ import { isNotice } from './core';
 export interface MenuPart {
   /** Does a menu entry. One that changes what is on Home asks for the PIN first while Home decides which sites open. */
   menu: (action: MenuAction) => void;
-  /** Clears what every site has stored (cookies and the rest) and the saved copies of pages, in every session. */
-  clearSiteData: () => Promise<void>;
+  /** Clears what every site has stored (cookies and the rest) and the saved copies of pages, in every session kept on this machine. False when some of it would not go. */
+  clearSiteData: () => Promise<boolean>;
   /** The buttons on the Settings screen that do something once, as against changing a setting. */
   settingsAction: (action: SettingsAction) => void;
 }
@@ -165,8 +166,8 @@ export function createMenu(core: Core): MenuPart {
         // The switch is the person's: this is the only place it is ever changed.
         const key = core.surface === 'page' ? core.pageSite() : null;
         if (!key || core.deps.adBlock.mode() === 'off') break;
-        core.sites[key] = { ...core.sites[key], adBlocking: !core.blockingAt(core.page.getURL()) };
-        core.saveSites();
+        const on = !core.blockingAt(core.page.getURL());
+        core.changeSite(key, (site) => (site.adBlocking = on));
         // The page is loaded again so what it shows matches the switch.
         core.page.reload();
         core.layout();
@@ -175,12 +176,10 @@ export function createMenu(core: Core): MenuPart {
       case 'desktop': {
         const key = core.surface === 'page' ? core.pageSite() : null;
         if (!key) break;
-        const site = { ...core.sites[key] };
-        if (site.desktop) delete site.desktop;
-        else site.desktop = true;
-        if (Object.keys(site).length) core.sites[key] = site;
-        else delete core.sites[key];
-        core.saveSites();
+        core.changeSite(key, (site) => {
+          if (site.desktop) delete site.desktop;
+          else site.desktop = true;
+        });
         core.applyZoom();
         core.layout();
         break;
@@ -192,16 +191,15 @@ export function createMenu(core: Core): MenuPart {
         if (!key) break;
         const at = core.page.getURL();
         const was = core.profileFor(at)?.profile ?? null;
-        const site = { ...core.sites[key] };
-        if (site.profile === false) delete site.profile;
-        else site.profile = false;
-        if (Object.keys(site).length) core.sites[key] = site;
-        else delete core.sites[key];
-        core.saveSites();
+        const off = !core.profileOffAt(at);
+        core.changeSite(key, (site) => {
+          if (off) site.profile = false;
+          else delete site.profile;
+        });
         core.panel = null;
         core.layout();
         // Leaving a profile's own way in: that address is nothing without the profile, so the site's front page instead.
-        const inside = site.profile === false && was?.view?.entry !== undefined;
+        const inside = off && was?.view?.entry !== undefined;
         core.open(inside ? new URL('/', at).href : at, false);
         break;
       }
@@ -305,37 +303,28 @@ export function createMenu(core: Core): MenuPart {
         break;
     }
   };
-  const clearSiteData = async (): Promise<void> => {
+  const clearSiteData = async (): Promise<boolean> => {
     // By name, not through the views: this also runs as the program closes, when the views are gone.
-    const all = [
-      session.defaultSession,
-      ...core.apps.filter((a) => a.ownSession).map((a) => session.fromPartition(appPartition(a))),
-    ];
-    await Promise.all(
-      all.flatMap((s) => [s.clearStorageData().catch(() => undefined), s.clearCache().catch(() => undefined)]),
-    );
+    const all = keptSessions(core.apps);
+    const [stored, copies] = await Promise.all([clearStored(all), clearCopies(all)]);
+    return stored && copies;
   };
   const settingsAction = (action: SettingsAction): void => {
     // Every session a site can have stored something in: the tabs' (a private tab has its own), and each app's.
     const webSessions = (): Electron.Session[] => [
-      ...new Set([
-        (core.views.get(core.lastTab) ?? core.pageView).webContents.session,
-        ...[...core.views.values()].map((view) => view.webContents.session),
-        ...core.apps.filter((a) => a.ownSession).map((a) => session.fromPartition(appPartition(a))),
-      ]),
+      ...keptSessions(core.apps),
+      ...[...core.views.values()].map((view) => view.webContents.session),
     ];
     switch (action) {
       case 'clearSiteData':
         // Cookies and everything sites have stored: signs out of every site, apps with their own sign-ins included.
-        void Promise.all(webSessions().map((s) => s.clearStorageData().catch(() => undefined))).then(() => {
+        void clearStored(webSessions()).then(() => {
           if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
           core.notify('Cleared. You are signed out of every site');
         });
         break;
       case 'clearCache':
-        void Promise.all(webSessions().map((s) => s.clearCache().catch(() => undefined))).then(() =>
-          core.notify('Cleared the saved copies of pages and pictures'),
-        );
+        void clearCopies(webSessions()).then(() => core.notify('Cleared the saved copies of pages and pictures'));
         break;
       case 'clearAll':
         // Everything Crumpet Browser and sites have kept about what was opened. Saved pages, apps and settings stay.
@@ -344,8 +333,12 @@ export function createMenu(core: Core): MenuPart {
         core.recents = [];
         core.saveRecents();
         core.forgetPastDownloads();
-        void clearSiteData().then(() => {
-          if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
+        core.closedTabs.length = 0;
+        void Promise.all([clearStored(webSessions()), clearCopies(webSessions())]).then(() => {
+          if (core.surface === 'page' && !core.page.isDestroyed()) {
+            core.forgetVisitTo(core.page);
+            core.page.reload();
+          }
           core.layout();
           core.notify('Cleared: history, recent sites, and what sites had stored');
         });
@@ -354,6 +347,8 @@ export function createMenu(core: Core): MenuPart {
         core.visits = [];
         core.saveHistory();
         core.forgetPastDownloads();
+        // Those closed lately could be opened again from Tabs.
+        core.closedTabs.length = 0;
         core.layout();
         core.notify('Cleared the history');
         break;
@@ -365,6 +360,7 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'forgetSites':
         for (const key of Object.keys(core.sites)) delete core.sites[key];
+        core.privateSites.clear();
         core.saveSites();
         core.applyZoom();
         core.layout();

@@ -177,12 +177,10 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     const key = core.pageSite();
     if (!key) return;
     const next = direction === 0 ? 1 : zoomStep(core.siteZoom(), direction);
-    const site = { ...core.sites[key] };
-    if (next === 1) delete site.zoom;
-    else site.zoom = next;
-    if (Object.keys(site).length) core.sites[key] = site;
-    else delete core.sites[key];
-    saveSites();
+    core.changeSite(key, (site) => {
+      if (next === 1) delete site.zoom;
+      else site.zoom = next;
+    });
     applyZoom();
   };
   return {

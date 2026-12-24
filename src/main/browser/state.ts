@@ -8,6 +8,7 @@ import { type HandBack } from '../handback';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { siteKey } from '../../shared/address';
+import { changeSettings, type SiteSettings } from '../../shared/sites';
 import { type Panel } from '../../shared/chrome';
 import { type PickedStep } from '../../shared/editor';
 import { type Askable } from '../../shared/permissions';
@@ -63,10 +64,21 @@ export interface StatePart {
   waitingDir: string;
   /** The profile editor, while it is in use: the draft, and what was last pointed at. */
   edit: { site: string; draft: Profile; chain: PickedStep[]; level: number; saving: boolean } | null;
+  /** The place a website view is in ("" for the first tab, and for a view that has gone). */
+  placeOf: (wc: WebContents) => string;
+  /**
+   * What the person chose for a site, as it holds in a place (the one in
+   * front unless named): a private tab's own changes come before what is saved.
+   */
+  siteSettings: (key: string | null, place?: string) => SiteSettings | undefined;
+  /** Changes what is chosen for a site from the page in front, and saves it; in a private tab it is kept in memory and goes with the tab. */
+  changeSite: (key: string, change: (site: SiteSettings) => void) => void;
+  /** The changes made in each private tab, by its place. Never written to disk. */
+  privateSites: Map<string, Record<string, SiteSettings>>;
   /** True when the person switched the profile of the site at this address off (the site menu). */
-  profileOffAt: (url: string) => boolean;
+  profileOffAt: (url: string, place?: string) => boolean;
   /** The profile that applies to an address now, without asking about one that still needs an answer. */
-  profileFor: (url: string) => { profile: Profile; source: ProfileSource } | null;
+  profileFor: (url: string, place?: string) => { profile: Profile; source: ProfileSource } | null;
   /** Where files are saved: the command line's folder, else the one chosen in Settings, else the desktop's. */
   downloadsDir: () => string;
   historyFile: string;
@@ -80,7 +92,7 @@ export interface StatePart {
   /** The site of the page in front, as the key its settings are kept under; null when it is not a website. */
   pageSite: () => string | null;
   /** Whether requests are filtered for the site at this address (Hard rule 5): the person's choice, else where the switch starts. */
-  blockingAt: (url: string) => boolean;
+  blockingAt: (url: string, place?: string) => boolean;
   /** How many requests were refused for the page each view is showing. */
   refused: WeakMap<Electron.WebContents, number>;
   /** True when the view in front has a real page in its history, not only notices. */
@@ -130,9 +142,21 @@ export function createState(
   /** The profile editor, while it is in use: the draft, and what was last pointed at. */
   core.edit = null;
 
-  const profileOffAt = (url: string): boolean => core.sites[siteKey(url) ?? '']?.profile === false;
-  const profileFor = (url: string): { profile: Profile; source: ProfileSource } | null => {
-    if (profileOffAt(url)) return null;
+  const placeOf = (wc: WebContents): string => [...core.views].find(([, view]) => view.webContents === wc)?.[0] ?? '';
+  const privateSites = new Map<string, Record<string, SiteSettings>>();
+  const siteSettings = (key: string | null, place = core.partition): SiteSettings | undefined =>
+    key === null ? undefined : (privateSites.get(place)?.[key] ?? core.sites[key]);
+  const changeSite = (key: string, change: (site: SiteSettings) => void): void => {
+    let own: Record<string, SiteSettings> | null = null;
+    if (core.isPrivate(core.partition)) {
+      own = privateSites.get(core.partition) ?? {};
+      privateSites.set(core.partition, own);
+    }
+    if (changeSettings(core.sites, own, key, change)) core.saveSites();
+  };
+  const profileOffAt = (url: string, place?: string): boolean => siteSettings(siteKey(url), place)?.profile === false;
+  const profileFor = (url: string, place?: string): { profile: Profile; source: ProfileSource } | null => {
+    if (profileOffAt(url, place)) return null;
     const choice = core.deps.profiles.choose(url);
     return choice.kind === 'use' ? choice : choice.kind === 'ask' ? choice.fallback : null;
   };
@@ -147,11 +171,11 @@ export function createState(
   /** The action waiting for a button to be pressed for it, on the Settings screen. */
   core.capturing = null;
   const pageSite = (): string | null => siteKey(core.page.getURL());
-  const blockingAt = (url: string): boolean => {
+  const blockingAt = (url: string, place?: string): boolean => {
     const key = siteKey(url);
     return blockingOn(
       key,
-      key ? core.sites[key]?.adBlocking : undefined,
+      siteSettings(key, place)?.adBlocking,
       core.deps.adBlock.verified(),
       core.deps.adBlock.mode(),
     );
@@ -180,18 +204,18 @@ export function createState(
     );
     // "Desktop site": the person asked for this site at the width of a desk screen.
     return (
-      (core.sites[pageSite() ?? '']?.desktop ? desktopZoom({ width, height }, usual) : usual) *
-      (core.config.pageSize ?? 1)
+      (siteSettings(pageSite())?.desktop ? desktopZoom({ width, height }, usual) : usual) * (core.config.pageSize ?? 1)
     );
   };
-  const siteZoom = (): number => {
-    const key = pageSite();
-    return (key ? core.sites[key]?.zoom : undefined) ?? 1;
-  };
+  const siteZoom = (): number => siteSettings(pageSite())?.zoom ?? 1;
   return {
     downloads,
     MAX_LISTED,
     waitingDir,
+    placeOf,
+    siteSettings,
+    changeSite,
+    privateSites,
     profileOffAt,
     profileFor,
     downloadsDir,

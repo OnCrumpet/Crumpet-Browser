@@ -160,15 +160,15 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           storeExtension:
             storeExtensionId(core.page.getURL()) !== null &&
             !core.extensions.ids().includes(storeExtensionId(core.page.getURL()) ?? ''),
-          desktop: core.sites[core.pageSite() ?? '']?.desktop === true,
-          profileOff: core.sites[core.pageSite() ?? '']?.profile === false,
+          desktop: core.siteSettings(core.pageSite())?.desktop === true,
+          profileOff: core.siteSettings(core.pageSite())?.profile === false,
           adBlocking: ((key) => {
             if (!key) return null;
             const mode = core.deps.adBlock.mode();
             if (mode === 'off')
               return { on: false, locked: true, note: 'Ad blocking is off everywhere. Settings can turn it on.' };
             const on = core.blockingAt(core.page.getURL());
-            const chosen = typeof core.sites[key]?.adBlocking === 'boolean';
+            const chosen = typeof core.siteSettings(key)?.adBlocking === 'boolean';
             const count = core.refused.get(core.page) ?? 0;
             const note = !core.deps.adBlock.filters()
               ? 'The filter list has not been downloaded yet, so nothing is refused.'

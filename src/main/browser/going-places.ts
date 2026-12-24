@@ -86,6 +86,8 @@ export interface GoingPlacesPart {
   backIndex: () => number;
   /** Back: to where backIndex says, or to Home. */
   goBack: () => void;
+  /** Everything opened lately has just been cleared: the page in front stays on screen, and coming back is not written down again. */
+  forgetVisitTo: (wc: WebContents) => void;
 }
 
 export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'lastTab'> {
@@ -214,6 +216,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       // What a private tab's sites stored goes with the tab.
       if (core.isPrivate(id)) void left.clearStorageData().catch(() => undefined);
     }
+    // So does what was changed for a site in it.
+    core.privateSites.delete(id);
     saveTabs();
     core.layout();
   };
@@ -380,7 +384,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
 
   /** Where an address of a site is opened instead, when the site's profile says its interface for a TV is elsewhere and the person has not switched the profile off. */
-  const entryAt = (url: string): string | null => (core.profileOffAt(url) ? null : core.deps.profiles.entry(url));
+  const entryAt = (url: string, place?: string): string | null =>
+    core.profileOffAt(url, place) ? null : core.deps.profiles.entry(url);
   /**
    * Puts the question "this site may be harmful: open it anyway?". False
    * when another question is already waiting; the address is then refused
@@ -396,7 +401,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   const open = (asked: string, remember: boolean, inSession = core.lastTab): void => {
     // A site whose profile says its interface for a TV starts elsewhere: its front page opens there.
-    const url = entryAt(asked) ?? asked;
+    const url = entryAt(asked, inSession) ?? asked;
     const reason = blockReason(url, core.navRules());
     if (reason === 'locked') {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
@@ -563,7 +568,14 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     }),
   );
   // History: every page that arrives in the view in front, while the setting is on.
+  /** Pages on screen when everything was cleared, by view: loading again, they are not written down (menu.ts, `clearAll`). */
+  const cleared = new WeakMap<WebContents, string>();
+  const forgetVisitTo = (wc: WebContents): void => void cleared.set(wc, wc.getURL());
   const visited = (wc: WebContents, url: string): void => {
+    if (cleared.has(wc)) {
+      if (cleared.get(wc) === url) return;
+      cleared.delete(wc);
+    }
     if (wc !== core.page || isNotice(url) || core.config.history === false || core.isPrivate(core.partition)) return;
     core.visits = addVisit(core.visits, url, Date.now());
     core.saveHistory();
@@ -767,5 +779,6 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     closeExtensionPanel,
     backIndex,
     goBack,
+    forgetVisitTo,
   };
 }
