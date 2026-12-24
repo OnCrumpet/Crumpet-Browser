@@ -57,6 +57,9 @@ export function showSuggestions(list: Array<{ url: string; text: string; search?
     box = el('div', { id: 'suggestions' });
     field.after(box);
   }
+  // They come under the field with nothing said: the cursor is still in it.
+  const n = list.length;
+  ui.layer?.say(n === 0 ? '' : n === 1 ? '1 suggestion' : `${n} suggestions`);
   box.replaceChildren(
     ...list.map((sug, i) =>
       button(

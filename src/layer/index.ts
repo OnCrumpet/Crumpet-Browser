@@ -148,6 +148,7 @@ export function startLayer(deps: LayerDeps): Layer {
       core.upAtTop(Date.now());
     },
     notice: (text) => core.overlay.toast(text, 6000),
+    say: (text) => core.overlay.say(text),
     loading: (on) => core.overlay.loading(on),
     downloading: (glance) =>
       core.overlay.downloading(core.doc.fullscreenElement || (core.inPlayer() && playingNow()) ? null : glance),

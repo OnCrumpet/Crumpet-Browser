@@ -13,6 +13,7 @@ import {
   type PastDownload,
   type UnderWay,
 } from '../../shared/downloads';
+import { shortName } from '../../shared/notice';
 import { saveFile } from '../save-file';
 import { readJson, writeJson } from '../store';
 import type { Core } from './core';
@@ -125,13 +126,13 @@ export function createDownloads(core: Core): DownloadsPart {
       if (stop.signal.aborted) {
         rmSync(d.temp, { force: true });
         d.state = 'cancelled';
-        if (!core.win.isDestroyed()) core.notify(`The download of ${d.name} was cancelled`);
+        if (!core.win.isDestroyed()) core.notify(`The download of ${shortName(d.name)} was cancelled`);
       } else {
         const code = (err as NodeJS.ErrnoException).code;
         console.error(`[longboard] a download could not be saved: ${String(err).slice(0, 160)}`);
         // Kept, so that nothing has to be fetched again: Downloads in the menu can try once more.
         d.state = 'unsaved';
-        core.notify(`${d.name} is not saved: ${whyNotSaved(code)}. Menu, Downloads can try again`);
+        core.notify(`${shortName(d.name)} is not saved: ${whyNotSaved(code)}. Menu, Downloads can try again`);
       }
     } finally {
       taking.delete(name);
@@ -200,7 +201,9 @@ export function createDownloads(core: Core): DownloadsPart {
         if (d.state === 'asking' && !asking) return;
         d.state = state === 'cancelled' ? 'cancelled' : 'failed';
         core.notify(
-          state === 'cancelled' ? `The download of ${d.name} was cancelled` : `The download of ${d.name} failed`,
+          state === 'cancelled'
+            ? `The download of ${shortName(d.name)} was cancelled`
+            : `The download of ${shortName(d.name)} failed`,
         );
         if (core.panel === 'menu' || core.panel === 'downloads') core.refreshChrome();
       });

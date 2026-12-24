@@ -100,6 +100,8 @@ export interface Layer {
   frameFieldMoved: (field: { top: number; bottom: number }) => void;
   /** Show a short message from the shell, for example that a navigation was refused. */
   notice: (text: string) => void;
+  /** Tells a screen reader something the screen only shows. Nothing is drawn. */
+  say: (text: string) => void;
   /** Text has come from a phone or from speech: says back (by the number given) whether there is a text field with the cursor for it. The shell holds the text and types it. */
   phoneText: (id: number) => void;
   /** Shows or hides the line that says a page is arriving. */

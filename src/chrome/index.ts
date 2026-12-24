@@ -16,6 +16,7 @@ import { startLayer } from '../layer/index';
 import { slideOrJump } from '../layer/generic/scroll';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
+import { cutAtWord } from '../shared/notice';
 import { PRODUCT } from '../shared/product';
 import { unreadStep, type Span } from '../shared/reading';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
@@ -114,7 +115,7 @@ ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
 });
 ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => ui.layer?.downloading(glance));
 ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
-  if (typeof text === 'string') ui.layer?.notice(text.slice(0, 200));
+  if (typeof text === 'string') ui.layer?.notice(cutAtWord(text));
 });
 
 /** The open panel's controls that can have the highlight, from top to bottom. */

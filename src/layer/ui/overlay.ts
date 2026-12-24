@@ -4,12 +4,27 @@
 // cannot affect them and theirs cannot leak out. The styles are a
 // constructed stylesheet, which a page's content security policy does not block.
 import type { DownloadGlance } from '../../shared/downloads';
+import { noticeMs } from '../../shared/notice';
 import type { OskKey, OskPlace } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
 
 /** The tag of the one element the layer adds to a page. Everything it draws is inside it. */
 export const HOST_TAG = 'longboard-overlay';
+
+/** How long the words of a message stay after it starts to fade (its transition, and a little). */
+const FADED_MS = 300;
+
+/** What a screen reader is told when a page takes its time. */
+const LOADING = 'Loading';
+
+/** What a box of the profile editor says it is marked as; the panel uses the same words. */
+const MARK_WORDS: Readonly<Record<string, string>> = {
+  include: 'Can be selected',
+  exclude: 'Never select',
+  row: 'Row',
+  player: 'Player',
+};
 
 const CSS = `
 :host {
@@ -40,6 +55,12 @@ const CSS = `
 .pointer.show { display: block; }
 .pointer path { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
 .mark { position: absolute; box-sizing: border-box; border: 3px solid; border-radius: 6px; }
+.mark:not(.picked) { box-shadow: 0 0 0 2px rgba(0,0,0,.8); }
+/* What it is marked as, in words: the colours alone cannot be told apart by everyone. */
+.mark b {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  background: rgba(20,25,32,.95); color: #f1f3f6; font: 600 calc(1.9 * var(--u))/1.3 system-ui, sans-serif; padding: 0 calc(0.7 * var(--u)) calc(0.1 * var(--u));
+}
 .mark.picked { border: 4px dashed #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.8); }
 .mark.include { border-color: #58d68d; background: rgba(88,214,141,.12); }
 .mark.exclude { border-color: #ec7063; background: rgba(236,112,99,.14); }
@@ -69,7 +90,7 @@ const CSS = `
 .seek .track.none, .seek .at.none { display: none; }
 .loading {
   position: fixed; left: 0; top: 0; width: 100vw; height: calc(0.7 * var(--u)); overflow: hidden;
-  opacity: 0; transition: opacity .2s; filter: drop-shadow(0 0 calc(0.3 * var(--u)) rgba(0,0,0,.7));
+  opacity: 0; transition: opacity .2s; background: rgba(20,25,32,.9); /* or the line is lost on a white page */
 }
 .loading.show { opacity: 1; transition-delay: .25s; }
 .loading i {
@@ -139,6 +160,8 @@ export class Overlay {
   private keys: { rows: readonly (readonly OskKey[])[]; submit: string | undefined; els: HTMLElement[][] } | null =
     null;
   private toastTimer: number | undefined;
+  private seekTimer: number | undefined;
+  private loadingTimer: number | undefined;
   private raf = 0;
   private placed = 'none';
   private followUntil = 0;
@@ -416,6 +439,12 @@ export class Overlay {
       box.style.top = `${r.top + view.scrollY}px`;
       box.style.width = `${r.width}px`;
       box.style.height = `${r.height}px`;
+      const word = MARK_WORDS[kind];
+      if (word) {
+        const said = this.doc.createElement('b');
+        said.textContent = word;
+        box.append(said);
+      }
       boxes.push(box);
     }
     this.marksEl.replaceChildren(...boxes);
@@ -434,6 +463,11 @@ export class Overlay {
   /** The line along the top while a page is arriving. Shown after a moment, so a page that comes at once shows nothing. */
   loading(on: boolean): void {
     this.loadingEl.classList.toggle('show', on);
+    const view = this.doc.defaultView;
+    view?.clearTimeout(this.loadingTimer);
+    // Said too, and later than it is shown: a page that comes soon speaks for itself.
+    if (on) this.loadingTimer = view?.setTimeout(() => this.say(LOADING), 1200);
+    else if (this.saidEl.textContent === LOADING) this.say('');
   }
 
   private buildSeek(SVG: string): HTMLElement {
@@ -469,8 +503,15 @@ export class Overlay {
   seekHint(hint: { by: string; dir: 1 | -1; at: string | null; share: number | null } | null): void {
     if (!hint) {
       this.seekEl.classList.remove('show');
+      // As with a message: once it has faded, its words go too.
+      const view = this.doc.defaultView;
+      view?.clearTimeout(this.seekTimer);
+      this.seekTimer = view?.setTimeout(() => {
+        for (const words of this.seekEl.querySelectorAll('span, .at')) words.textContent = '';
+      }, FADED_MS);
       return;
     }
+    this.doc.defaultView?.clearTimeout(this.seekTimer);
     const [by, at, track] = [...this.seekEl.children] as HTMLElement[];
     by!.firstElementChild!.setAttribute('class', hint.dir < 0 ? 'back' : '');
     by!.lastElementChild!.textContent = hint.by;
@@ -518,12 +559,20 @@ export class Overlay {
     }
   }
 
-  /** Shows a short message at the bottom of the screen for `ms` milliseconds. */
+  /** Shows a short message at the bottom of the screen for `ms` milliseconds, or longer when it takes longer to read. */
   toast(message: string, ms = 2500): void {
     const view = this.doc.defaultView;
     this.toastEl.textContent = message;
     this.toastEl.classList.add('show');
     if (this.toastTimer !== undefined) view?.clearTimeout(this.toastTimer);
-    this.toastTimer = view?.setTimeout(() => this.toastEl.classList.remove('show'), ms);
+    this.toastTimer = view?.setTimeout(
+      () => {
+        this.toastEl.classList.remove('show');
+        // Only see-through, the words stayed for a screen reader as if they were still true, and the
+        // same message a second time was no change and was not said.
+        this.toastTimer = view.setTimeout(() => this.toastEl.replaceChildren(), FADED_MS);
+      },
+      noticeMs(message, ms),
+    );
   }
 }
