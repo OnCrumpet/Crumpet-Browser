@@ -6,6 +6,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- From Android 17, for a router, a media server or a disk at home. Android
+         asks the person, the first time a page at such an address is opened. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -25,10 +28,11 @@
         android:theme="@style/Screen">
 
         <!-- The engine is kept and its views resized when the screen turns
-             or a keyboard comes and goes, rather than the page being lost. -->
+             a keyboard comes and goes, or the size of the letters or the
+             language changes, rather than the page being loaded again. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection|colorMode|touchscreen"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="unspecified"

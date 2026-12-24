@@ -1,8 +1,11 @@
 package io.github.oncrumpet.browser
 
 import android.view.KeyEvent
+import android.view.MotionEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeysTest {
@@ -42,5 +45,12 @@ class KeysTest {
         assertEquals(KeyEvent.KEYCODE_DEL, Keys.forPlayerKey("backspace"))
         assertEquals(KeyEvent.KEYCODE_K, Keys.forPlayerKey("k"))
         assertNull(Keys.forPlayerKey("F12"))
+    }
+
+    @Test
+    fun aFingerAndAPenBringUpTheSystemsKeyboardAndAMouseDoesNot() {
+        for (tool in listOf(MotionEvent.TOOL_TYPE_FINGER, MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER)) assertTrue(Keys.bringsSystemKeyboard(tool))
+        assertFalse(Keys.bringsSystemKeyboard(MotionEvent.TOOL_TYPE_MOUSE))
+        assertFalse(Keys.bringsSystemKeyboard(MotionEvent.TOOL_TYPE_UNKNOWN))
     }
 }
