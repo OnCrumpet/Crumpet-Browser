@@ -21,6 +21,8 @@ choices below are the agent's own, an assumption until Andrew has said yes.
 - **Left unanswered, it stays passed.** What is highlighted is scrolled clear
   above it, and only the key back, or the foot of the page, leads into it
   again. Before the review it took the highlight again at nearly every row.
+- **What cannot be scrolled clear** (a page that has shut its scrolling off)
+  leads into the question again, since it could not be seen.
 - **Once it is answered, the highlight goes on from where it was before**, and
   a page just opened starts at its beginning.
 - **The highlight starts on its topmost answer**, which on arte.tv is

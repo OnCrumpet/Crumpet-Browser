@@ -35,6 +35,13 @@
     for (const b of below.querySelectorAll('button')) b.addEventListener('click', () => { document.title = b.id; below.remove(); });
   }
   document.body.append(below);
+  // With ?row, a row further down that goes on past the window's edge and is slid sideways.
+  if (location.search === '?row')
+    document.getElementById('c5').insertAdjacentHTML(
+      'afterend',
+      '<div id="row" style="overflow-x: auto; white-space: nowrap">' +
+        Array.from({ length: 9 }, (_, i) => `<a href="#r${i}" id="r${i}">Reihe ${i}</a>`).join('') + '</div>',
+    );
 </script>
 </body>
 </html>

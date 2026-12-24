@@ -1309,6 +1309,30 @@ export default async function run() {
   });
 
   await scenario(
+    'a row that slides, with a question left unanswered',
+    { url: `${site.origin}/question.html?row` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      await takesKeys(page);
+      for (let i = 0; i < 8 && !/^r/.test((await focused()) ?? ''); i++) await press('ArrowDown', 800);
+      check('the arrows come to the row', /^r\d$/.test((await focused()) ?? ''), true);
+      const seen = [];
+      for (let i = 0; i < 4; i++) {
+        await press('ArrowRight', 800);
+        seen.push(
+          await evaluate(
+            `(() => { const r = document.querySelector("[data-longboard-focus]").getBoundingClientRect();
+              return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= document.getElementById("question").getBoundingClientRect().top + 1; })()`,
+          ),
+        );
+      }
+      check('every card gone to along it is in sight', seen, [true, true, true, true]);
+      check('and it was gone along', /^r[4-8]$/.test(await focused()), true);
+    },
+  );
+
+  await scenario(
     'a low bar at the bottom that is no question',
     { url: `${site.origin}/question.html?player` },
     async (app) => {
