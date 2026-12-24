@@ -1,4 +1,5 @@
 // The page as the layer sees it: its player, what the highlight may reach, the overlay and the navigator.
+import { rectOf } from '../spatial/box';
 import type { BridgeMessage, LayerOptions } from '../../shared/actions';
 import { isSecretField } from '../../shared/osk';
 import {
@@ -174,7 +175,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   // the picture is looked for once in a while, not each time.
   let picture: { at: number; video: HTMLVideoElement | null } = { at: -1, video: null };
   const onThePicture = (el: Element): boolean => {
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     if (r.width * r.height < view.innerWidth * view.innerHeight * PAGE_PLAYER_SHARE * 0.9) return false;
     const now = view.performance.now();
     if (now - picture.at > 250) picture = { at: now, video: playerInPage() ? pageVideo(doc) : null };

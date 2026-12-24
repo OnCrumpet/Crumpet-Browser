@@ -42,6 +42,11 @@ export default async function run() {
         /ad blocking: 1 filter list\(s\) fetched/.test(app.log),
         true,
       );
+      check(
+        'it is read on a thread of its own, not by the shell in place of it',
+        /could not be read on a thread of their own/.test(app.log),
+        false,
+      );
       asks.adverts = 0;
       await evaluate('location.reload(); 0');
       await sleep(500);

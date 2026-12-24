@@ -3,11 +3,17 @@
 Newest first. Each entry says who decided and why, so a later session does not
 re-argue it without new information.
 
+Newer decisions are files of their own in [decisions](decisions/README.md); add
+nothing here.
+
 ## Index
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
-- [2026-12-24: an extension is kept to the sites it asked for](#2026-12-24-an-extension-is-kept-to-the-sites-it-asked-for)
+- [2026-12-24: filter lists are read on a thread of their own](#2026-12-24-filter-lists-are-read-on-a-thread-of-their-own)
+- [2026-12-24: what is built is made smaller, and the build-record library is read when it is needed](#2026-12-24-what-is-built-is-made-smaller-and-the-build-record-library-is-read-when-it-is-needed)
+- [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
+- [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
@@ -124,42 +130,108 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
 
-## 2026-12-24: an extension is kept to the sites it asked for
+## 2026-12-24: filter lists are read on a thread of their own
 
-Chosen by Andrew for fixing. The shapes below are **the agent's choices
-(assumptions)** unless a source is given.
+Reading fetched lists held up the shell, which passes on every press of the
+remote. **Measured** on one machine: a made-up list of 16 MB took 2.7 s to read and
+one of 2.2 MB 0.3 s; taking in what the thread hands back takes 40 and 4 ms. A TV
+box is slower.
 
-**Corrected.** The entries of 2026-12-01 and 2026-12-03 say that an extension
-that asked for access to sites may have its redirect rules acted on, and be
-told which pages are open, "as in Chrome". That was wrong: here "some site"
-counted as every site, and Chrome counts only the sites asked for. What was
-decided there stands ("what an extension may do is what its manifest asked
-for"); the code now does it, site by site.
+**Choices** (the agent's; assumptions until Andrew says otherwise):
 
-| What | Now | Source |
+- A worker thread, `dist/filter-worker.js`, built beside the program and packaged with
+  everything else there on every system. It fetches nothing and is given nothing but the
+  lists' text (Hard rules 5 and 12 are untouched).
+- If the thread fails in any way (its file missing, no memory, an answer that cannot be
+  used), the terminal is told and the lists are read on the main thread as before.
+- Two refreshes can now overlap. They read and write one after the other, and what
+  was asked for last is kept, so the files of two never mix.
+- The files are written to a temporary name first, since the program can now be
+  closed in the middle of it.
+- Left as it was: at a start with no usable prepared copy (the first after the filtering
+  library changes its format), the kept lists are read on the main thread, before
+  the window, so that blocking works from the first page.
+
+## 2026-12-24: what is built is made smaller, and the build-record library is read when it is needed
+
+The program itself goes from 3.1 to 1.8 MB, the layer from 280 to 147 kB,
+Crumpet Browser's own screens from 338 to 188 kB. The engine's first reading of
+the program took 30 ms and not 42 on the machine it was measured on. What that
+is worth on a small TV box has not been measured.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- `minify` for every file `scripts/build.mjs` makes. Licence notes in the
+  libraries' own files are kept by the build tool, and `THIRD-PARTY-NOTICES.md` is
+  written as before. The source is what is in the repository; the maps are made
+  as before and, as before, not packaged.
+- In the program itself classes keep their names, since the build-record
+  library names its errors by them and the terminal shows them. Not in the preloads:
+  they hand functions to a page's world as text (the corrected answers about
+  sound and pictures), and the names would be kept by a helper that is not
+  there. A test makes those two functions small the same way and runs them alone.
+- `sigstore`, which checks a new version's build record, is read into memory only
+  when there is one to check. Checked with the made-smaller library: the real record of
+  0.5.3's AppImage holds, and is refused as 0.5.2's. (With the keys the library
+  carries; fetching the current ones was not possible there. The update inside the
+  app has not been tried with this change.)
+- The Android build is left as it was.
+
+## 2026-12-24: the navigator reads less of the page, and how late that may make it
+
+**Measured** on one machine that was busy with other work, a made-up page of
+3,000 cards, main thread of the page, before and after this change: at rest 0.84
+and 0.89 % busy before, 0.49 % after (twice each). A press of Down took 122 to
+165 ms of work before (five runs of 40 presses) and 84 to 167 ms after (five runs):
+less on the whole, with one run that was not, so no figure is claimed for it.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+| Question | Choice | Why |
 |---|---|---|
-| Which sites | The match patterns in `host_permissions`, `permissions` and their optional kin, by scheme, host and port. The path is ignored for access. Optional ones count from the start, as before, because the question before adding names them and there is no second question. Pages an extension only has a script for are not access | [Match patterns](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns) |
-| Rules that send a request elsewhere | The extension must have asked for the site the request is to and, for anything but a page or a frame's page, the site of the document that asks. A document of no site (a sandboxed frame) is not counted; when it is not known who asks, only an extension that asked for every site may | [Rules that redirect need host permission](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest); the asking side is in Chromium's own check, [web_request_permissions](https://chromium.googlesource.com/chromium/src/+/main/extensions/browser/api/web_request/web_request_permissions.h) (`REQUIRE_HOST_PERMISSION_FOR_URL_AND_INITIATOR`) and [ruleset_manager.cc](https://chromium.googlesource.com/chromium/src/+/ca82da4b11/extensions/browser/api/declarative_net_request/ruleset_manager.cc) |
-| Rules that block, allow or upgrade to https | On every site with `declarativeNetRequest`, as before. With `declarativeNetRequestWithHostAccess` alone, only where the extension has access | ruleset_manager.cc, above |
-| Rules that change headers | Still not acted on at all, so there is nothing to keep to a site | 2026-12-03 |
-| A tab's address, title and icon | With "tabs" for every tab; otherwise for a tab showing a site asked for, and for the tab its button was pressed for (`activeTab`), until that tab shows another page. Change notices and presses of a button or menu entry are held to the same. `tabs.query` by address or title finds only such tabs | [tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs), [activeTab](https://developer.chrome.com/activeTab) |
-| `tabs.insertCSS` | Only on a page of a site asked for, or the pressed tab. "tabs" alone is not enough. Scripts (`scripting`, `tabs.executeScript`) go through the engine, which has kept to the sites all along; it knows nothing of `activeTab` here | tabs, above |
-| Cookies | Read, set and removed only for the sites asked for; `getAll` and the change notices leave the rest out, by the cookie's own domain. A cookie not marked "secure" counts for http and https alike | [cookies](https://developer.chrome.com/docs/extensions/reference/api/cookies) |
-| Navigation notices (`webNavigation`) | As before: with addresses for an extension that asked for "tabs" or any site. Chrome gives them with the "webNavigation" permission alone, so this is no wider than Chrome | [webNavigation](https://developer.chrome.com/docs/extensions/reference/api/webNavigation) |
+| A control's box, asked for by five or six rules while the targets are listed | Read once for each listing | Listing moves nothing. Outside a listing it is read afresh |
+| Which controls lie on which (the backdrop rule) | Found by the order of their tops, not by asking about every pair | The same answer, checked against every pair on made-up pages |
+| What is round a control off the screen (a list of its own, something fixed) | Remembered for one listing, unless the walk outwards was given up at its limit | The same answer for each, whichever is asked first |
+| Shadow roots of the page | Between whole looks, only what the page has added is gone through | A page that stands still is asked about several times a second (is there a video?) |
+| How old a whole look may be | 4 s when looking for a player; 1.5 s, as before, when the targets are listed for a press | Only a plain element given a shadow root some time after it was added is found by a whole look alone. Ten seconds was tried: 0.32 % at rest and not 0.49 %, not worth the wait |
+| A component (a name with a dash) drawn after it was added | Looked at again twice a second | It was up to 1.5 s before |
+| Looking for things that only show the hand cursor | At once when the page was added to or scrolled; otherwise half a second after the last look, never left out | A held key asked for a look ten times a second. What shows by a change of style alone is found half a second after a press, not before it: as before, it can be reached by the press after |
 
-An extension that asked for every site, as most that block or restyle do,
-loses nothing. One that worked on sites it had not asked for stops doing so.
-Nobody is asked anything anew, and nothing kept on disk changes.
+## 2026-12-24: game controllers are asked about only while the system has one (Linux)
 
-**Who is speaking.** Every interface, and every request to hear of something,
-is now answered only when it comes from a page, frame or worker of the
-extension it names; it was so for cookies, tabs, windows and navigation
-since 2026-12-01, and for asking, not for listening. If a later version of
-the library keeps these elsewhere, no extension is loaded, as with the guard.
+**Measured** (the coordinating agent, an Ubuntu Lab VM, a trial of this
+change): once a page has asked the engine about controllers, or listens for
+one to be connected, the engine reads them 250 times a second on a thread of
+its own, with or without a controller, 1.2 % of a processor for as long as the
+page is in view. Every view of Crumpet Browser asked once a second. With the
+change, 13 wake-ups a second with no controller; a virtual controller plugged
+in while it ran was read and moved the highlight; back to 13 once it was taken
+out.
 
-The matching is `shared/extension-sites.ts`, with unit tests; the end-to-end
-scenario "an extension is kept to the sites it asked for" runs three made-up
-extensions on two made-up sites.
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- The shell looks at `/dev/input`, which has a `jsN` entry for each
+  controller, and watches it (`src/platform/pads.ts`). The views are told; while there
+  is none they neither ask nor listen. The engine goes by the same entries: it
+  numbers a controller by its `jsN` and drops one that has none
+  ([its source](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/device/gamepad/gamepad_platform_data_fetcher_linux.cc),
+  read 2026-12-24). It leaves Nintendo's controllers to other code, which has not
+  been read; those have a `jsN` too where the kernel has a driver for them (a
+  guess, not tried).
+- "Cannot say" is an answer of its own, and the views then look for
+  themselves as before: on Windows, where `/dev/input` is missing or cannot be
+  read or watched, and once the folder is taken away while the browser runs.
+- Once the shell says the last controller has gone, the loop that reads them asks no
+  more, not even once: a question after the listener has been let go of sets the
+  engine reading again for as long as the page is in view (251 wake-ups a second
+  on the Lab VM, 17 with this).
+- Other things than controllers can have a `jsN` (some motion sensors do). The
+  browser then does what it did before.
+- The Flatpak has `--device=all`, which carries the machine's own `/dev/input`
+  into the sandbox. Nothing is added to what it may reach. Watching the folder
+  from inside the sandbox has not been tried.
+- A website that asks about controllers itself still sets the engine's reading
+  going. That is the site's.
 
 ## 2026-12-24: ended together with all its processes, it closes instead of crashing
 

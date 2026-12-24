@@ -169,7 +169,8 @@ export const LOOK_FOR_PADS_MS = 1000;
 
 /**
  * Reads the connected pads every frame and dispatches what their buttons
- * mean. Returns the function that stops it.
+ * mean. Returns the function that stops it; its `again` is called when what
+ * `mayBe` says has changed.
  */
 export function startPolling(
   view: Window,
@@ -181,7 +182,9 @@ export function startPolling(
   toldFront?: () => boolean | undefined,
   /** The on-screen keyboard is up. */
   keyboardUp?: () => boolean,
-): () => void {
+  /** False while the shell knows that no controller is plugged in (platform/pads.ts). Without it, one may be. */
+  mayBe: () => boolean = () => true,
+): (() => void) & { again: () => void } {
   const trackers = new Map<number, RepeatTracker>();
   // In pointer mode Back is told from a hold, which leaves pointer mode (shared/hold.ts).
   const backHolds = new Map<number, { tell: BackHold; swallow: boolean }>();
@@ -205,7 +208,9 @@ export function startPolling(
   let reported = '';
   const tick = (): void => {
     if (stopped) return;
-    const pads = [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected);
+    // Not asked once the shell says the last one is gone: a single question more, after
+    // `listen` has let go, sets the engine reading again for as long as the page is in view.
+    const pads = mayBe() ? [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected) : [];
     if (pads.length === 0) {
       running = false;
       trackers.clear();
@@ -267,12 +272,18 @@ export function startPolling(
     view.requestAnimationFrame(tick);
   };
   const start = (): void => {
-    if (running || stopped) return;
+    if (running || stopped || !mayBe()) return;
     running = true;
     view.requestAnimationFrame(tick);
   };
   // The browser announces a pad when one of its buttons is first pressed.
-  view.addEventListener('gamepadconnected', start);
+  // Listening alone sets the engine's own reading going, so that is done
+  // only while there may be a pad to hear of.
+  const listen = (): void => {
+    if (mayBe()) view.addEventListener('gamepadconnected', start);
+    else view.removeEventListener('gamepadconnected', start);
+  };
+  listen();
   // One may already be known to this page (the layer starts again on every page).
   start();
   // But only to the view that has the keys when it comes: a pad unplugged
@@ -283,14 +294,22 @@ export function startPolling(
   // finds a pad no event told of. That look is all there is while no pad
   // is connected.
   const look = view.setInterval(() => {
-    if (!running && !stopped && [...view.navigator.getGamepads()].some((p) => !!p && p.connected)) start();
+    if (!running && !stopped && mayBe() && [...view.navigator.getGamepads()].some((p) => !!p && p.connected)) start();
   }, LOOK_FOR_PADS_MS);
 
-  return () => {
+  const stop = (): void => {
     stopped = true;
     view.clearInterval(look);
     view.removeEventListener('gamepadconnected', start);
     view.removeEventListener('focus', onFocus);
     view.removeEventListener('blur', onBlur);
   };
+  return Object.assign(stop, {
+    /** What `mayBe` says has changed. */
+    again: (): void => {
+      if (stopped) return;
+      listen();
+      start();
+    },
+  });
 }
