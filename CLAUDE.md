@@ -137,9 +137,12 @@ necessary, not sufficient.
 - **Small dependencies.** Adding a runtime dependency needs a line in
   `docs/DECISIONS.md` saying why and what its licence is.
 - **Record decisions.** Any choice a future session might re-argue goes in
-  `docs/DECISIONS.md` with the date and the reason. Mark the agent's own
-  choices as assumptions.
-- **Keep STATUS current.** Update `docs/STATUS.md` at the end of each session.
+  a file of its own in `docs/decisions/` (see its README) with the date and
+  the reason. Those files are part of `docs/DECISIONS.md`, which holds the
+  older ones. Mark the agent's own choices as assumptions.
+- **Keep STATUS current.** At the end of each session, write what was done in
+  a file of its own in `docs/status/`, and change the first part of
+  `docs/STATUS.md` only where it is no longer true.
 - **Commits.** Small, one purpose each, imperative subject line. Use a branch
   and a pull request once others contribute.
 - **Sources.** Andrew wants claims backed by sources and guesses labelled as
