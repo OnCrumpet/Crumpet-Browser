@@ -7,6 +7,7 @@ import { homeSites, onHomeSite, parseLock, type Lock } from '../../shared/lock';
 import { harmKey, warnsOfHarm } from '../../shared/harmful';
 import type { Core } from './core';
 import { isNotice } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LockPart {
@@ -113,6 +114,6 @@ export function createLock(
     core.layout();
   };
   const withPinForHome = (then: () => void): void =>
-    core.lock?.homeOnly && !core.unlocked ? withPin('Enter the PIN to change what is on Home', then) : then();
+    core.lock?.homeOnly && !core.unlocked ? withPin(l('Enter the PIN to change what is on Home'), then) : then();
   return { saveLock, navRules, openedAnyway, lockViews, withPin, withPinForHome };
 }

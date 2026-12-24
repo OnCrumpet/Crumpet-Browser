@@ -20,11 +20,12 @@
 // account there, and the question says so in those words.
 
 import { isAbsolute } from 'node:path';
+import { msg } from '../shared/i18n';
 
 /** What may be asked for, and the words the question uses for it. */
 export const HAND_BACKS = {
-  'steam-library': { kind: 'list', site: 'Steam', wants: 'the list of games and tools you own on Steam' },
-  'gog-sign-in': { kind: 'signIn', site: 'GOG', wants: 'to be signed in to your GOG account' },
+  'steam-library': { kind: 'list', site: 'Steam', wants: msg('the list of games and tools you own on Steam') },
+  'gog-sign-in': { kind: 'signIn', site: 'GOG', wants: msg('to be signed in to your GOG account') },
 } as const;
 export type HandBackName = keyof typeof HAND_BACKS;
 

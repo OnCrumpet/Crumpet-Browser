@@ -1129,7 +1129,7 @@ taken over once at start (the agent's addition: it costs four lines and keeps th
 owner's own profile).
 
 Left as they were, being formats or names nobody sees and other files depend on: the
-profile format's key (`"longboard": 1`), `.longboard-profile.json`, the catalogue's
+profile format's key (`"longboard": 1`), `.longboard-profile.json` (changed on 2026-12-24), the catalogue's
 `longboard-index`, the `longboard:` scheme and message names inside the program, the
 `[longboard]` prefix in its log, and `LONGBOARD_APP` in the tests. Older entries of
 this file, STATUS and the release notes keep the name they were written under.
@@ -1985,7 +1985,8 @@ The agent's choices (assumptions), with the review's evidence.
 - **A first-run check of the remote, and controller buttons in Settings**:
   features, not fixes; the README and website no longer claim the second.
 - **The on-screen keyboard for a screen reader**: it is drawn inside a
-  closed shadow root in each page; reaching it is a larger change.
+  closed shadow root in each page; reaching it is a larger change. (Done on
+  2026-12-24: the entry of that day.)
 
 ## 2026-12-01: the review's smaller security and rule findings
 

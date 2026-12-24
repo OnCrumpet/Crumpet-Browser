@@ -21,7 +21,7 @@ import { deepContains, deepQueryAll } from '../spatial/deep';
 import { coveringLayer, openDialog } from '../spatial/dialogs';
 import { SpatialNavigator, type NavigatorOptions } from '../spatial/navigator';
 import { HOST_TAG, Overlay } from '../ui/overlay';
-import type { LayerCore } from './core';
+import type { LayerCore, LayerDeps } from './core';
 
 /** What this part adds for the other parts to use. */
 export interface PagePart {
@@ -30,7 +30,7 @@ export interface PagePart {
   options: LayerOptions;
   rules: SiteRules;
   send: (msg: BridgeMessage) => void;
-  hooks: { back?: () => boolean; edge?: (dir: 'up' | 'down' | 'left' | 'right') => boolean } | undefined;
+  hooks: LayerDeps['hooks'] | undefined;
   frame: { exit: (how: 'up' | 'down' | 'left' | 'right' | 'back') => void; field: (el: Element) => void } | undefined;
   /** The page's window. */
   view: Window & typeof globalThis;
@@ -198,7 +198,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     const top = doc.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     return !!top && deepContains(el, top);
   };
-  const overlay = new Overlay(doc);
+  const overlay = new Overlay(doc, options.surface === 'chrome' ? undefined : (options.size ?? 1));
   const keyboardBarred = (el: Element): boolean =>
     options.automation &&
     isSecretField(
@@ -222,6 +222,9 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
       // The highlight passing over a text field does not bring the keyboard
       // up: OK on the field does (DESIGN.md 3.2).
       if (core.typedInto !== el) core.typedInto = null;
+      // Only the shell can put a data: page in the window; a site may put one in a frame.
+      if (view.location.protocol === 'data:' && !frame)
+        send({ kind: 'noticeLink', href: el instanceof HTMLAnchorElement ? el.href : null });
     },
     scope,
     skip: [...rules.selectors.rowPrev, ...rules.selectors.rowNext],

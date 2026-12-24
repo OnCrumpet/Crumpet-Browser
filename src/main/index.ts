@@ -11,7 +11,7 @@ import { app, nativeTheme, protocol, safeStorage, session } from 'electron';
 import { blockingMode, DEFAULT_FILTER_LISTS, effectiveVerified, parseVerified } from '../shared/adblock';
 import { resolveAddress } from '../shared/address';
 import { DEFAULT_INDEX_URL } from '../shared/catalogue';
-import { parseConfig, type UserConfig } from '../shared/config';
+import { parseConfig, SYSTEM_SIZE_NAME, systemSize, type UserConfig } from '../shared/config';
 import { askForKeyring } from './keyring-ask';
 import { desktopKeyring } from './keyring-unlock';
 import { KEYRING_SKIP_FILE, KEYRING_WAIT_MS, answeredWithin, passwordStoreSwitch } from '../shared/keyring';
@@ -40,6 +40,7 @@ import {
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
+import { speak } from './words';
 import { dataFolder, osRelease } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
@@ -229,6 +230,8 @@ async function main(): Promise<void> {
   app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
   await app.whenReady();
   session.defaultSession.setSpellCheckerEnabled(false);
+  // From here on everything said on screen is in the person's language.
+  speak(config.language ? [config.language] : app.getPreferredSystemLanguages());
   // With the desktop's keyring in use, it is opened before there is a browser.
   // A locked keyring answers the engine with a window of its own, which a
   // remote cannot type into; so when it is one Crumpet Browser can open itself,
@@ -555,6 +558,7 @@ async function main(): Promise<void> {
     // Where files are saved: the desktop's Downloads folder, unless told otherwise.
     downloads: app.getPath('downloads'),
     downloadsFlag: value('downloads') || undefined,
+    systemSize: systemSize(process.env[SYSTEM_SIZE_NAME]),
     zoomOverride: value('zoom'),
     size: /^\d{3,5}x\d{3,5}$/.test(value('size') ?? '')
       ? ((value('size') as string).split('x').map(Number) as [number, number])

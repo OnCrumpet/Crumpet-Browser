@@ -1,4 +1,4 @@
-// The warning before a site that is on a public list of harmful sites: the
+import { l, msg } from './i18n'; // The warning before a site that is on a public list of harmful sites: the
 // lists used, how often they are fetched, and the words shown. Crumpet Browser has
 // no service of its own to ask and may not use Google's (its terms forbid a
 // key in open-source code; DECISIONS.md, 2026-11-24), so this is what a small
@@ -55,10 +55,15 @@ export function harmKey(url: string): string | null {
 
 /** The question's words. The lists can be wrong, and one of them lists risks, not certainties: it says "may". */
 export const HARMFUL_WORDS = {
-  title: 'This site may be harmful',
+  title: msg('This site may be harmful'),
   lead: (site: string): string =>
-    `${site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.`,
-  more: 'The lists are made by other people and can be wrong. If you are not sure why you are being sent here, go back.',
-  no: 'Go back',
-  yes: 'Open it anyway',
+    l(
+      '{site} is on a public list of sites that hand out harmful software, imitate other sites to take passwords, or trick people.',
+      { site },
+    ),
+  more: msg(
+    'The lists are made by other people and can be wrong. If you are not sure why you are being sent here, go back.',
+  ),
+  no: msg('Go back'),
+  yes: msg('Open it anyway'),
 } as const;

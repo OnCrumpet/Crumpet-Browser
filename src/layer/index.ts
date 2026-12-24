@@ -26,11 +26,14 @@ import { isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
 import { deepActiveElement } from './spatial/deep';
 import { HOST_TAG } from './ui/overlay';
+import type { PinyinWord } from '../shared/pinyin';
+import { l, useWords } from '../shared/i18n';
 
 export type { LayerDeps, Layer } from './parts/core';
 
 /** Starts the layer on a page (or on one of Crumpet Browser's own screens) and returns the handle to it. */
 export function startLayer(deps: LayerDeps): Layer {
+  useWords(deps.options.words);
   // Each part adds to `core` what the later ones (and, once running, the
   // earlier ones) use. The order matters: a part's set-up may use what the
   // parts above it made.
@@ -151,6 +154,10 @@ export function startLayer(deps: LayerDeps): Layer {
       core.upAtTop(Date.now());
     },
     notice: (text) => core.overlay.toast(text, 6000),
+    pinyin: (typed, words) => {
+      if (typeof typed === 'string' && Array.isArray(words)) core.offerWords(typed, words as PinyinWord[]);
+    },
+    say: (text) => core.overlay.say(text),
     loading: (on) => core.overlay.loading(on),
     downloading: (glance) =>
       core.overlay.downloading(core.doc.fullscreenElement || (core.inPlayer() && playingNow()) ? null : glance),
@@ -248,7 +255,7 @@ export function startLayer(deps: LayerDeps): Layer {
       const el = elementAt(core.doc, x, y);
       // Nothing of the layer's own, and nothing inside a frame, can be marked.
       if (!el || el.closest(HOST_TAG) || el === core.doc.documentElement || el === core.doc.body) {
-        core.overlay.toast('Nothing there can be marked');
+        core.overlay.toast(l('Nothing there can be marked'));
         return;
       }
       core.send({ kind: 'editPicked', chain: pickChain(el) });
@@ -302,8 +309,9 @@ export function startLayer(deps: LayerDeps): Layer {
       return 'no';
     },
     typeIn: core.typeIn,
+    unit: (css) => core.overlay.unit(css),
     candidates: () => core.nav.candidates(),
     focusFirstIn: (container) => core.nav.focusFirstIn(container),
-    focus: (el) => core.nav.focus(el),
+    focus: (el, how) => core.nav.focus(el, how),
   };
 }

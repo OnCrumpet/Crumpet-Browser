@@ -6,6 +6,7 @@ import type { Direction } from '../../shared/actions';
 import { scrollBy } from '../generic/scroll';
 import { deepContains } from '../spatial/deep';
 import type { LayerCore } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds for the other parts to use. */
 export interface FramesPart {
@@ -145,7 +146,7 @@ export function createFrames(core: LayerCore): Omit<FramesPart, 'frameInside' | 
     if (state === 'none' && !core.frame && !quiet) {
       // Nothing in it can take the highlight (a player, a map): the pointer, on it.
       const box = el.getBoundingClientRect();
-      core.overlay.toast('Pointer mode: this part of the page needs the pointer. Hold Back to leave it');
+      core.overlay.toast(l('Pointer mode: this part of the page needs the pointer. Hold Back to leave it'));
       core.send({
         kind: 'pointer',
         x: (Math.max(box.left, 0) + Math.min(box.right, core.view.innerWidth)) / 2,

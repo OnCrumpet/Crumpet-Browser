@@ -1,4 +1,4 @@
-// Downloads: where a file goes and what it is called. Pure, so the rules are
+import { l, ln } from './i18n'; // Downloads: where a file goes and what it is called. Pure, so the rules are
 // unit-tested; the shell does the asking and the saving.
 
 const MAX_NAME = 120;
@@ -52,20 +52,24 @@ export function sizeText(bytes: number): string {
 
 /** How far a download has got: "40% of 3.4 MB", or what has come so far when the site did not say how big it is. */
 export function progressText(received: number, total: number): string {
-  if (total > 0) return `${Math.min(100, Math.max(0, Math.floor((received / total) * 100)))}% of ${sizeText(total)}`;
-  return received > 0 ? `${sizeText(received)} so far` : 'starting';
+  if (total > 0)
+    return l('{percent}% of {size}', {
+      percent: Math.min(100, Math.max(0, Math.floor((received / total) * 100))),
+      size: sizeText(total),
+    });
+  return received > 0 ? l('{size} so far', { size: sizeText(received) }) : l('starting');
 }
 
 /** How long is left, roughly: "about 2 min left". Empty when there is nothing to go by. */
 export function timeLeftText(bytesLeft: number, bytesPerSecond: number): string {
   if (!(bytesLeft > 0) || !(bytesPerSecond > 0)) return '';
   const seconds = bytesLeft / bytesPerSecond;
-  if (seconds < 60) return 'less than a minute left';
+  if (seconds < 60) return l('less than a minute left');
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `about ${minutes} min left`;
+  if (minutes < 60) return l('about {n} min left', { n: minutes });
   const hours = Math.round(minutes / 60);
   // Slower than two days is a stalled download, not an estimate.
-  return hours <= 48 ? `about ${hours} ${hours === 1 ? 'hour' : 'hours'} left` : '';
+  return hours <= 48 ? ln(hours, 'about {n} hour left', 'about {n} hours left') : '';
 }
 
 /** One file under way, in numbers. `total` is 0 when the site did not say how big it is. */
@@ -85,7 +89,7 @@ export const shareOf = (received: number, total: number): number | null =>
 /** What the list and the card say of a file under way: "42% of 1.4 GB, about 2 min left". */
 export function underWayText(d: UnderWay): string {
   const far = progressText(d.received, d.total);
-  if (d.saving) return `Saving, ${far}`;
+  if (d.saving) return l('Saving, {far}', { far });
   const left = timeLeftText(d.total - d.received, d.bytesPerSecond);
   return left ? `${far}, ${left}` : far;
 }
@@ -108,7 +112,7 @@ export function glanceOf(files: readonly UnderWay[], card: boolean): DownloadGla
     return { title: first.name, text: underWayText(first), share: shareOf(first.received, first.total), card };
   const sum = (of: (d: UnderWay) => number): number => files.reduce((n, d) => n + of(d), 0);
   const all: UnderWay = {
-    name: `${files.length} downloads`,
+    name: ln(files.length, '{n} download', '{n} downloads'),
     received: sum((d) => d.received),
     // One of unknown size makes the whole unknown.
     total: files.every((d) => d.total > 0) ? sum((d) => d.total) : 0,
@@ -126,17 +130,17 @@ export function whyNotSaved(code: string | undefined): string {
   switch (code) {
     case 'ENOSPC':
     case 'EDQUOT':
-      return 'there is not enough room there';
+      return l('there is not enough room there');
     case 'EACCES':
     case 'EPERM':
     case 'EROFS':
-      return 'Crumpet Browser may not write there';
+      return l('{app} may not write there');
     case 'EFBIG':
-      return 'the disk does not take files that big';
+      return l('the disk does not take files that big');
     case NOT_KEPT:
-      return 'the Flatpak has no access to that folder';
+      return l('the Flatpak has no access to that folder');
     default:
-      return 'the folder cannot be used';
+      return l('the folder cannot be used');
   }
 }
 

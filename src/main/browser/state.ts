@@ -18,7 +18,8 @@ import { type DownloadedExtension } from '../extensions';
 import { blockingOn } from '../../shared/adblock';
 import { parseHistory, type Visit } from '../../shared/history';
 import type { Core } from './core';
-import { isNotice, PANEL_WIDTH } from './core';
+import { isNotice } from './core';
+import { panelWidth, sizeOf } from '../../shared/config';
 import type { Download } from './types';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -162,7 +163,7 @@ export function createState(
     const [width = 0, height = 0] = core.win.getContentSize();
     // An extension's panel is a strip down the right of the window, as Crumpet Browser's own menu is.
     if (core.isPanel(core.partition)) {
-      const strip = Math.round(width * PANEL_WIDTH);
+      const strip = Math.round(width * panelWidth(sizeOf(core.config, core.deps.systemSize)));
       return { x: width - strip, y: 0, width: strip, height };
     }
     return pageBounds({ width, height }, profileFor(core.page.getURL())?.profile.view?.safeMargin);
@@ -181,7 +182,7 @@ export function createState(
     // "Desktop site": the person asked for this site at the width of a desk screen.
     return (
       (core.sites[pageSite() ?? '']?.desktop ? desktopZoom({ width, height }, usual) : usual) *
-      (core.config.pageSize ?? 1)
+      sizeOf(core.config, core.deps.systemSize)
     );
   };
   const siteZoom = (): number => {

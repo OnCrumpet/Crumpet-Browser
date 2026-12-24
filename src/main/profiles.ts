@@ -11,6 +11,7 @@ import {
   chooseProfile,
   entryFor,
   exportName,
+  isProfileFile,
   importKey,
   validateProfile,
   type Profile,
@@ -20,6 +21,7 @@ import {
 } from '../shared/profile';
 import { NEWER_FILE, parseNewer } from '../shared/catalogue';
 import { readJson, writeJson } from './store';
+import { l } from '../shared/i18n';
 
 /** Where each kind of profile is kept on disk. */
 export interface ProfileFolders {
@@ -38,7 +40,6 @@ export interface ProfileFolders {
 }
 
 const MAX_FILE = 200_000;
-const EXPORT_SUFFIX = '.longboard-profile.json';
 
 /** The names in a folder, sorted, so the order profiles load in does not depend on the file system. Empty when there is no such folder. */
 function listDir(dir: string): string[] {
@@ -187,7 +188,7 @@ export class ProfileStore {
 
   /**
    * Copies profile files found at the top of `folders` into the imported
-   * folder. Only files named `*.longboard-profile.json` are looked at, and
+   * folder. Only files named as profiles are looked at (`isProfileFile`), and
    * only valid ones are taken. Nothing imported is used until the person
    * says so. Returns the names of the profiles taken.
    */
@@ -195,7 +196,7 @@ export class ProfileStore {
     const taken: string[] = [];
     for (const dir of folders) {
       for (const name of listDir(dir)) {
-        if (!name.endsWith(EXPORT_SUFFIX)) continue;
+        if (!isProfileFile(name)) continue;
         const profile = readProfile(join(dir, name), this.note);
         if (!profile) continue;
         try {
@@ -215,10 +216,10 @@ export class ProfileStore {
 /** How a profile's source is said on screen. */
 export function sourceLabel(source: ProfileSource): string {
   return source === 'local'
-    ? 'your own'
+    ? l('your own')
     : source === 'imported'
-      ? 'imported, not reviewed'
+      ? l('imported, not reviewed')
       : source === 'catalogue'
-        ? 'reviewed'
-        : 'reviewed, built in';
+        ? l('reviewed')
+        : l('reviewed, built in');
 }

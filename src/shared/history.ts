@@ -2,6 +2,7 @@
 // only, in history.json, and only while the "keep a history" setting is on.
 // Pure, so the rules are unit-tested; the shell reads and writes the file.
 import { siteName } from './address';
+import { l } from './i18n';
 
 export interface Visit {
   url: string;
@@ -65,8 +66,8 @@ export function whenText(at: number, now: number): string {
 /** The day a page was opened, as the heading over that day's pages: "Today", "Yesterday", or the day in words. */
 export function dayHeading(at: number, now: number): string {
   const when = whenText(at, now);
-  if (when === 'today') return 'Today';
-  if (when === 'yesterday') return 'Yesterday';
+  if (when === 'today') return l('Today');
+  if (when === 'yesterday') return l('Yesterday');
   return new Date(at).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
@@ -75,7 +76,7 @@ export function visitLine(
   v: Visit,
   now: number,
 ): { url: string; text: string; title: string; site: string; day: string; time: string } {
-  const site = siteName(v.url) || 'a page';
+  const site = siteName(v.url) || l('a page');
   return {
     url: v.url,
     text: `${v.title ? `${v.title} (${site})` : site}, ${whenText(v.at, now)}`,

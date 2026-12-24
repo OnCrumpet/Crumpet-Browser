@@ -164,6 +164,7 @@ necessary, not sufficient.
 | `src/platform/` | Per-OS code |
 | `src/android/`, `android/` | The Android shell: its TypeScript, and the Kotlin app on GeckoView (docs/ANDROID.md) |
 | `src/shared/` | Types and the profile schema |
+| `src/i18n/` | The words on the screens in the eleven languages beside English: every text a person sees passes through `l(...)` (src/shared/i18n.ts) |
 | `profiles/` | Built-in profiles and the template |
 | `test/` | Unit tests, invented fixtures, end-to-end harness |
 | `scripts/` | Build and rule checks |
@@ -174,6 +175,7 @@ necessary, not sufficient.
 
 ```
 npm run check        # typecheck + lint + format check + unit tests + build + rule checks
+npm run i18n         # are all texts translated? (`node scripts/i18n.mjs` puts new ones in the tables)
 npm run format       # lay the code out with Prettier
 npm run e2e          # the real app against the invented fixtures, driven over the DevTools protocol
 npm run e2e:package  # the same against a package built on the spot

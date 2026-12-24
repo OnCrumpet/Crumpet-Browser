@@ -60,6 +60,8 @@ export interface BrowserDeps {
   downloads: string;
   /** The --downloads= option, which wins over Settings. */
   downloadsFlag: string | undefined;
+  /** The text size chosen on the TV's own home screen (shared/config.ts, systemSize): used where the person has chosen none here. */
+  systemSize: number;
   /** The --zoom= option, which wins over everything. */
   zoomOverride: string | undefined;
   /** Resolves when the protected-playback component is ready (or has been given up on). */
@@ -96,8 +98,6 @@ export interface BrowserDeps {
 
 /** Where Crumpet Browser's own screens live. Answered only in their own view's session (shell.ts). */
 export const SCREENS_URL = 'longboard://screens/chrome.html';
-/** Share of the window's width the menu panel takes over a website. */
-export const PANEL_WIDTH = 0.38;
 /** How long after a page is left it is frozen: time for the site's own pause key to be dealt with. */
 export const FREEZE_DELAY_MS = 600;
 /** How long a question has to have been on screen before "yes" is accepted. */

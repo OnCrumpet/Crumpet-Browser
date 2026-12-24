@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { siteKey } from '../../shared/address';
 import { type UserConfig } from '../../shared/config';
+import { parseRemoved } from '../../shared/starters';
 import { parseRecents, parseSaved, type RecentSite, type SavedPage } from '../../shared/home';
 import { parseSites, type SiteSettings } from '../../shared/sites';
 import { readJson } from '../store';
@@ -35,6 +36,8 @@ export interface ShellPart {
   complain: (file: string) => (why: string) => void;
   /** Sites opened lately, newest first, for Home. */
   recents: RecentSite[];
+  /** The sites taken off "Sites to try" (shared/starters.ts). */
+  notOffered: string[];
   /** Pages the person asked to keep on Home. */
   saved: SavedPage[];
   /** What the person chose for each site (zoom, ad blocking, answers to questions), by site key. */
@@ -85,7 +88,7 @@ export interface ShellPart {
 
 export function createShell(
   core: Core,
-): Omit<ShellPart, 'recents' | 'saved' | 'apps' | 'partition' | 'pageView' | 'page'> {
+): Omit<ShellPart, 'recents' | 'notOffered' | 'saved' | 'apps' | 'partition' | 'pageView' | 'page'> {
   const { options, config } = core.deps;
   const dataDir = app.getPath('userData');
   const homeFile = join(dataDir, 'home.json');
@@ -95,6 +98,7 @@ export function createShell(
   core.recents = parseRecents(home);
   /** Pages the person asked to keep on Home. */
   core.saved = parseSaved(home);
+  core.notOffered = parseRemoved(home);
   const sites: Record<string, SiteSettings> = parseSites(readJson(sitesFile, complain('sites.json')));
   const appsFile = join(dataDir, 'apps.json');
   const iconsDir = join(dataDir, 'icons');

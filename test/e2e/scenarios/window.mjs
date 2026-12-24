@@ -166,7 +166,7 @@ export default async function run() {
         await chrome.evaluate(
           '(document.getElementById("menu-unsave")?.ariaLabel ?? document.getElementById("menu-unsave")?.textContent)',
         ),
-        'Take this page off Home',
+        'Remove this page from Home',
       );
 
       // Finding words.

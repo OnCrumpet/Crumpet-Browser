@@ -1,36 +1,30 @@
 // The pages of Settings about what is added to Crumpet Browser and how it is kept
 // current: profiles and apps, extensions, and new versions.
 import { type ChromeState } from '../../../shared/chrome';
-import { PRODUCT } from '../../../shared/product';
 import { el, heading, note, row } from '../../parts';
 import { tell } from '../ui';
-import { back, flip, once, set, sure, type Settings } from './rows';
+import { back, flip, once, set, sure, sureApp, type Settings } from './rows';
+import { l, ln } from '../../../shared/i18n';
 
 /** Profiles and apps: looking for reviewed profiles, importing them, and removing apps. */
 export function profilesPage(st: Settings, s: ChromeState): Node[] {
   const items: Node[] = [
-    heading('Profiles and apps', 'layers'),
-    note(`${st.profiles === 1 ? '1 profile' : `${st.profiles} profiles`} on this machine.`),
+    heading(l('Profiles and apps'), 'layers'),
+    note(ln(st.profiles, '{n} profile on this machine.', '{n} profiles on this machine.')),
     ...betterInNewer(st.betterInNewer),
     flip(
       'set-catalogue',
-      'Look for reviewed profiles every day',
+      l('Look for reviewed profiles every day'),
       st.catalogue,
       set('catalogue', st.catalogue ? false : null),
     ),
-    once('set-catalogue-now', 'Look for reviewed profiles now', 'updateCatalogue', 'update'),
-    row('set-import', 'Import profiles from USB', () => tell({ kind: 'menu', action: 'importProfiles' }), {
+    once('set-catalogue-now', l('Look for reviewed profiles now'), 'updateCatalogue', 'update'),
+    row('set-import', l('Import profiles from USB'), () => tell({ kind: 'menu', action: 'importProfiles' }), {
       icon: 'folder',
     }),
   ];
-  if (s.home.apps.length) items.push(el('h2', { text: 'Apps' }));
-  s.home.apps.forEach((a, i) =>
-    items.push(
-      sure(`set-app-${i}`, `Remove the app "${a.name}"`, `Press again to remove "${a.name}"`, () =>
-        tell({ kind: 'removeApp', id: a.id }),
-      ),
-    ),
-  );
+  if (s.home.apps.length) items.push(el('h2', { text: l('Apps') }));
+  s.home.apps.forEach((a, i) => items.push(sureApp(`set-app-${i}`, a, () => tell({ kind: 'removeApp', id: a.id }))));
   items.push(back());
   return items;
 }
@@ -41,27 +35,37 @@ export function profilesPage(st: Settings, s: ChromeState): Node[] {
  */
 function betterInNewer(names: readonly string[]): Node[] {
   if (!names.length) return [];
-  const which = names.length === 1 ? `this site better: ${names[0]}` : `these sites better: ${names.join(', ')}`;
   return [
-    el('p', { id: 'set-better-in-newer', cls: 'where', text: `A newer version of ${PRODUCT.name} supports ${which}.` }),
+    el('p', {
+      id: 'set-better-in-newer',
+      cls: 'where',
+      text: ln(
+        names.length,
+        'A newer version of {app} supports this site better: {names}.',
+        'A newer version of {app} supports these sites better: {names}.',
+        { names: names.join(', ') },
+      ),
+    }),
   ];
 }
 
 /** Extensions: the way to the store, the ones installed, and whether newer versions are looked for. */
 export function extensionsPage(st: Settings): Node[] {
   const items: Node[] = [
-    heading('Extensions', 'plug'),
+    heading(l('Extensions'), 'plug'),
     note(
-      'Extensions come from the Chrome Web Store. Open the store, go to an extension\'s page, then choose "Add this extension" on the menu\'s page about the page in front.',
+      l(
+        'Extensions come from the Chrome Web Store. Open the store, go to an extension\'s page, then choose "Add this extension" on the menu\'s page about the page in front.',
+      ),
     ),
     row(
       'ext-store',
-      'Open the Chrome Web Store',
+      l('Open the Chrome Web Store'),
       () => tell({ kind: 'open', input: 'https://chromewebstore.google.com/category/extensions' }),
       { icon: 'globe', chevron: true },
     ),
   ];
-  if (st.extensions.length) items.push(el('h2', { text: 'Installed' }));
+  if (st.extensions.length) items.push(el('h2', { text: l('Installed') }));
   st.extensions.forEach((x, i) => {
     if (x.opens)
       items.push(
@@ -69,34 +73,44 @@ export function extensionsPage(st: Settings): Node[] {
           icon: 'plug',
           value: x.version,
           chevron: true,
-          say: `Open "${x.name}"`,
+          say: l('Open "{name}"', { name: x.name }),
         }),
       );
-    else items.push(note(`"${x.name}" (${x.version}) has no page of its own.`));
+    else items.push(note(l('"{name}" ({version}) has no page of its own.', { name: x.name, version: x.version })));
     if (x.held)
       items.push(
         note(
-          `Version ${x.held.version} of "${x.name}" is out, and was not taken: it would also be able to ${x.held.adds
-            .map((a) => a.charAt(0).toLowerCase() + a.slice(1))
-            .join('; ')}. To take it, remove "${x.name}" and add it again from the store, which asks you first.`,
+          l(
+            'Version {version} of "{name}" is out, and was not taken: it would also be able to: {things}. To take it, remove "{name}" and add it again from the store, which asks you first.',
+            {
+              version: x.held.version,
+              name: x.name,
+              things: x.held.adds.map((a) => a.charAt(0).toLowerCase() + a.slice(1)).join('; '),
+            },
+          ),
         ),
       );
     items.push(
-      sure(`ext-remove-${i}`, `Remove "${x.name}"`, `Press again to remove "${x.name}"`, () =>
-        tell({ kind: 'extension', op: 'remove', id: x.id }),
+      sure(
+        `ext-remove-${i}`,
+        l('Remove "{name}"', { name: x.name }),
+        l('Press again to remove "{name}"', { name: x.name }),
+        () => tell({ kind: 'extension', op: 'remove', id: x.id }),
       ),
     );
   });
-  if (!st.extensions.length) items.push(note('None are installed.'));
+  if (!st.extensions.length) items.push(note(l('None are installed.')));
   items.push(
     flip(
       'ext-updates',
-      'Look for newer versions of extensions every day',
+      l('Look for newer versions of extensions every day'),
       st.extensionUpdates,
       set('extensionUpdates', st.extensionUpdates ? false : null),
     ),
     note(
-      `Not every extension works: ${PRODUCT.name} is not Chrome, and some need things it does not have. They are made for a mouse; pointer mode helps. Extensions do not run in private tabs or in apps that keep their own sign-ins.`,
+      l(
+        'Not every extension works: {app} is not Chrome, and some need things it does not have. They are made for a mouse; pointer mode helps. Extensions do not run in private tabs or in apps that keep their own sign-ins.',
+      ),
     ),
     back(),
   );
@@ -108,32 +122,32 @@ export function updatesPage(st: Settings, s: ChromeState): Node[] {
   const u = st.update;
   if (u.withSystem)
     return [
-      heading('New versions', 'update'),
-      el('p', { cls: 'lead', text: `This is version ${s.version}.` }),
+      heading(l('New versions'), 'update'),
+      el('p', { cls: 'lead', text: l('This is version {version}.', { version: s.version }) }),
       note(u.howTo),
       back(),
     ];
   const words = {
-    install: u.canInstall ? 'installed by themselves' : 'looked for, and you are told',
-    tell: 'looked for, and you are told',
-    off: 'not looked for',
+    install: u.canInstall ? l('installed by themselves') : l('looked for, and you are told'),
+    tell: l('looked for, and you are told'),
+    off: l('not looked for'),
   } as const;
   const short = {
-    install: u.canInstall ? 'Installed for you' : 'You are told',
-    tell: 'You are told',
-    off: 'Not looked for',
+    install: u.canInstall ? l('Installed for you') : l('You are told'),
+    tell: l('You are told'),
+    off: l('Not looked for'),
   } as const;
   const next = { install: 'tell', tell: 'off', off: null } as const;
   return [
-    heading('New versions', 'update'),
-    el('p', { cls: 'lead', text: `This is version ${s.version}. ${u.words}` }),
-    row('set-updates', 'New versions are', set('updates', next[u.mode]), {
+    heading(l('New versions'), 'update'),
+    el('p', { cls: 'lead', text: l('This is version {version}. {words}', { version: s.version, words: u.words }) }),
+    row('set-updates', l('New versions are'), set('updates', next[u.mode]), {
       value: short[u.mode],
-      say: `New versions are: ${words[u.mode]}`,
+      say: l('New versions are: {mode}', { mode: words[u.mode] }),
     }),
     note(u.howTo),
-    note('The request names this project and nothing about you or the sites you visit.'),
-    once('check-update', 'Look for a new version now', 'checkUpdate', 'update'),
+    note(l('The request names this project and nothing about you or the sites you visit.')),
+    once('check-update', l('Look for a new version now'), 'checkUpdate', 'update'),
     back(),
   ];
 }

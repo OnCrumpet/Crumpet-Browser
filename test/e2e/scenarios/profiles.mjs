@@ -465,7 +465,7 @@ export default async function run() {
       );
       for (let i = 0; i < 12 && (await chrome.focused()) !== 'menu-export'; i++) await chrome.press('ArrowDown');
       await chrome.press('Enter', 600);
-      const exported = join(app.userData, 'exports/fixture-site.longboard-profile.json');
+      const exported = join(app.userData, 'exports/fixture-site.crumpet-profile.json');
       check(
         'the profile can be exported as one file',
         [existsSync(exported), existsSync(exported) && JSON.parse(readFileSync(exported, 'utf8')).id],
@@ -489,7 +489,7 @@ export default async function run() {
           name: 'Given Profile',
           version: '2.0.0',
         };
-        writeFileSync(join(data, 'import/given.longboard-profile.json'), JSON.stringify(given));
+        writeFileSync(join(data, 'import/given.crumpet-profile.json'), JSON.stringify(given));
       },
     },
     async (app) => {
@@ -783,9 +783,9 @@ export default async function run() {
       'div.strip: 2 on this page, shown with a dashed box',
     );
     check(
-      'with nothing wider left, the highlight goes back to the top of the panel',
-      [await chrome.evaluate('document.getElementById("edit-wider").disabled'), await chrome.focused()],
-      [true, 'edit-include'],
+      'with nothing wider left, the button says so and keeps the highlight',
+      [await chrome.evaluate('document.getElementById("edit-wider").ariaLabel'), await chrome.focused()],
+      ['Wider: nothing larger here', 'edit-wider'],
     );
     await reach('edit-row');
     await chrome.press('Enter', 500);

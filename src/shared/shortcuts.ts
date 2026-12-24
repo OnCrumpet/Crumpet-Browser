@@ -2,6 +2,8 @@
 // plugged in. Pure, so the table is unit-tested; the shell acts on them.
 // A remote never sends these; the person's own button mappings win over them.
 
+import { msg } from './i18n';
+
 export type Shortcut =
   | 'address'
   | 'newTab'
@@ -31,16 +33,16 @@ export interface ShortcutKey {
 
 /** What is shown in About and help: the keys, and what they do. */
 export const SHORTCUT_HELP: readonly (readonly [string, string])[] = [
-  ['Ctrl+L', 'Type an address or search'],
-  ['Ctrl+T, Ctrl+Shift+N', 'New tab, new private tab'],
-  ['Ctrl+W, Ctrl+Shift+T', 'Close the tab, open the tab closed last'],
-  ['Ctrl+Tab', 'Next tab'],
-  ['Alt+Left, Alt+Right', 'Back, forward'],
-  ['Ctrl+R or F5', 'Reload'],
-  ['Ctrl+F', 'Find on this page'],
-  ['Ctrl+H, Ctrl+J', 'History, downloads'],
-  ['Ctrl+D', 'Keep this page on Home'],
-  ['Ctrl+Plus, Ctrl+Minus, Ctrl+0', 'Bigger, smaller, the usual size'],
+  ['Ctrl+L', msg('Type an address or search')],
+  ['Ctrl+T, Ctrl+Shift+N', msg('New tab, new private tab')],
+  ['Ctrl+W, Ctrl+Shift+T', msg('Close the tab, open the tab closed last')],
+  ['Ctrl+Tab', msg('Next tab')],
+  [msg('Alt+Left, Alt+Right'), msg('Back, forward')],
+  [msg('Ctrl+R or F5'), msg('Reload')],
+  ['Ctrl+F', msg('Find on this page')],
+  ['Ctrl+H, Ctrl+J', msg('History, downloads')],
+  ['Ctrl+D', msg('Keep this page on Home')],
+  [msg('Ctrl+Plus, Ctrl+Minus, Ctrl+0'), msg('Bigger, smaller, the usual size')],
 ];
 
 /** The shortcut a key press stands for, or null. `taken` are the keys the person gave a job of their own ("Ctrl+t", "F5"). */

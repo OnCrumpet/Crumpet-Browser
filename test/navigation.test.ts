@@ -161,6 +161,16 @@ describe('load failures', () => {
     expect(decode(offlinePageUrl('x', 5, { retry: 'https://a.example/"><script>' }))).not.toMatch(/<script/i);
   });
 
+  it('starts again on the link the highlight was on', () => {
+    const links = { retry: 'https://exampel.com', search: 'https://search.example/?q=exampel.com' };
+    const page = (held: string | null): string => decode(offlinePageUrl('x', 5, links, held));
+    // The layer says where a link leads as the engine writes it out, with the slash.
+    expect(page('https://exampel.com/')).toContain('data-held>Try again now');
+    expect(page('https://search.example/?q=exampel.com')).toContain('data-held>Search for it instead');
+    expect(page('https://elsewhere.example/')).not.toContain('data-held');
+    expect(page(null)).not.toContain('data-held');
+  });
+
   it('stops trying a site name that cannot be found after three tries, and keeps trying otherwise', () => {
     expect(retriesFor(-105)).toBe(3);
     expect(retriesFor(-106)).toBe(Number.POSITIVE_INFINITY);

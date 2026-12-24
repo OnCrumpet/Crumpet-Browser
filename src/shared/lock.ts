@@ -7,6 +7,7 @@
 // off the open web. It is not protection against someone with a keyboard and
 // the files: deleting lock.json in Crumpet Browser's data folder removes the lock,
 // which is also what to do when the PIN is forgotten.
+import { ln } from './i18n';
 import { siteKey } from './address';
 
 export const PIN_LENGTH = 4;
@@ -45,6 +46,44 @@ export function waitAfter(failures: number): number {
   if (failures < 5) return 30_000;
   if (failures < 8) return 5 * 60_000;
   return 30 * 60_000;
+}
+
+/** That wait in the unit it is said in: minutes from a minute up, never less than it is. */
+export function waitIn(ms: number): { n: number; minutes: boolean } {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  return seconds < 60 ? { n: seconds, minutes: false } : { n: Math.ceil(seconds / 60), minutes: true };
+}
+
+/** What a person who tries before that is told. */
+export function mustWait(ms: number): string {
+  const { n, minutes } = waitIn(ms);
+  return minutes
+    ? ln(n, 'Wait {n} minute before trying again', 'Wait {n} minutes before trying again')
+    : ln(n, 'Wait {n} second before trying again', 'Wait {n} seconds before trying again');
+}
+
+/** The same for the PIN that was one wrong try too many. */
+export function wrongPin(ms: number): string {
+  const { n, minutes } = waitIn(ms);
+  return minutes
+    ? ln(n, 'Wrong PIN. Wait {n} minute before trying again', 'Wrong PIN. Wait {n} minutes before trying again')
+    : ln(n, 'Wrong PIN. Wait {n} second before trying again', 'Wrong PIN. Wait {n} seconds before trying again');
+}
+
+/** And over the keys, for as long as none is taken. */
+export function tooMany(ms: number): string {
+  const { n, minutes } = waitIn(ms);
+  return minutes
+    ? ln(
+        n,
+        'Too many wrong tries. Wait {n} minute before trying again.',
+        'Too many wrong tries. Wait {n} minutes before trying again.',
+      )
+    : ln(
+        n,
+        'Too many wrong tries. Wait {n} second before trying again.',
+        'Too many wrong tries. Wait {n} seconds before trying again.',
+      );
 }
 
 /** The sites on Home, as the lock sees them: one name per app and saved page. */

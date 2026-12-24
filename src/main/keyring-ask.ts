@@ -18,6 +18,8 @@ import { typableText } from '../shared/osk';
 import { playerKeyInfo } from '../shared/player-keys';
 import { type KeyringStatus } from '../shared/keyrings';
 import { type DesktopKeyring } from './keyring-unlock';
+import { l } from '../shared/i18n';
+import { screenWords } from './words';
 
 const ASK_URL = 'longboard://keyring/';
 
@@ -98,8 +100,9 @@ export function askForKeyring(deps: AskDeps): Promise<boolean> {
         event.returnValue = null;
         return;
       }
+      const words = screenWords();
       const boot: BootData & { ask: KeyringAsk } = {
-        options: { ...deps.options, surface: 'chrome', logins: false },
+        options: { ...deps.options, surface: 'chrome', logins: false, ...(words ? { words } : {}) },
         profile: null,
         ask,
       };
@@ -166,8 +169,14 @@ export function askForKeyring(deps: AskDeps): Promise<boolean> {
           busy: false,
           problem:
             result === 'wrong'
-              ? `That is not ${name}'s password. Nothing was changed; try again.`
-              : `${name} could not be ${ask.making ? 'made' : 'opened'} from here. Try again, or close ${PRODUCT.name} and open it from the desktop.`,
+              ? l("That is not {name}'s password. Nothing was changed; try again.", { name })
+              : ask.making
+                ? l('{name} could not be made from here. Try again, or close {app} and open it from the desktop.', {
+                    name,
+                  })
+                : l('{name} could not be opened from here. Try again, or close {app} and open it from the desktop.', {
+                    name,
+                  }),
         });
       });
     };

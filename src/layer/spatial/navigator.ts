@@ -4,7 +4,7 @@
 // visibility.ts, scrolling.ts, dialogs.ts and controls.ts.
 import type { Direction } from '../../shared/actions';
 import type { ProfileGroup } from '../../shared/profile';
-import { scrollBy } from '../generic/scroll';
+import { scrollBy, slideOrJump } from '../generic/scroll';
 import { boxOf, readingOnce, rectOf } from './box';
 import {
   cardAround,
@@ -1437,12 +1437,12 @@ export class SpatialNavigator {
       // Already where the person is looking; the page stays put.
     } else if (view && bottom <= view.innerHeight) {
       // Only this: a second scroll request would replace it and stop short of the top.
-      view.scrollTo({ top: 0, behavior: this.rapid ? 'instant' : 'smooth' });
+      view.scrollTo({ top: 0, behavior: slideOrJump(view, this.rapid) });
       scrollWithinList(shown, view, underBar(shown, view));
     } else {
       // With a key held, a smooth scroll is restarted by every repeat and never arrives.
       const before = view ? { top: view.scrollY, left: view.scrollX } : null;
-      shown.scrollIntoView({ block: 'center', inline: 'center', behavior: this.rapid ? 'instant' : 'smooth' });
+      shown.scrollIntoView({ block: 'center', inline: 'center', behavior: slideOrJump(view, this.rapid) });
       // A page that has shut its own scrolling off (an app of panes, a page
       // behind a prompt) is not moved: bringing something into view inside
       // a pane would otherwise push the whole app up off the screen.

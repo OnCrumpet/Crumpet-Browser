@@ -11,6 +11,7 @@ import { HeldBack } from '../../shared/keyboard-back';
 import { CANCEL_KEYS, mapButton } from '../../shared/settings';
 import type { Core } from './core';
 import { isNotice } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface KeysPart {
@@ -348,8 +349,8 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'pointerAf
         const next = cancel ? null : mapButton(core.config.keys, input.key, input.control, action);
         if (next && core.deps.settings.set('keys', next)) {
           sendKeys();
-          core.notify('That button is set');
-        } else core.notify(cancel ? 'No button was set' : 'That button cannot be used for this');
+          core.notify(l('That button is set'));
+        } else core.notify(cancel ? l('No button was set') : l('That button cannot be used for this'));
         core.layout();
         return;
       }
