@@ -142,7 +142,7 @@ Andrew chose the first two rows; the rest are **the agent's choices
 | A purchase button whose words are outside the component it is in | The guard reads what is drawn on the button. A component around it counts only when it holds no other control | The words were not found, so it was not refused |
 | A site's answers | Listed in Settings, What sites may ask for, each with a way to forget it | A site shown inside another has no menu page of its own |
 | History switched off | Still stops new pages only; Settings and PRIVACY now say so. The person clears what is there | Throwing it away unasked cannot be undone |
-| Sites' icons switched off | A letter everywhere, also where an icon was fetched before | The switch said so |
+| Sites' icons switched off | A letter on each site's tile, also where an icon was fetched before | The switch said so |
 
 ## 2026-12-24: an extension is kept to the sites it asked for
 
