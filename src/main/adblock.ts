@@ -194,7 +194,14 @@ export function filterSession(
     url: string,
     kind: RequestKind,
     contents: Electron.WebContents | undefined,
-    from: { topDocument: boolean; referrer: string; method: string; document: string | null; id: number },
+    from: {
+      topDocument: boolean;
+      referrer: string;
+      method: string;
+      document: string | null;
+      origin: string | null;
+      id: number;
+    },
   ) => boolean | { redirect: string },
 ): void {
   ses.webRequest.onBeforeRequest(
@@ -209,6 +216,8 @@ export function filterSession(
           method: details.method,
           // The document that asked: what an extension's rules call the initiator.
           document: frame ? frame.url : null,
+          // Whose document it is: for an empty frame a page made, the page's; "null" for one that is nobody's.
+          origin: frame ? frame.origin : null,
           id: details.id,
         });
       } catch {

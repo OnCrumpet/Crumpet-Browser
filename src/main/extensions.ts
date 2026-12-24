@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import AdmZip from 'adm-zip';
+import { webContents } from 'electron';
 import { ElectronChromeExtensions } from 'electron-chrome-extensions';
 import { loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store';
 import {
@@ -21,15 +22,25 @@ import {
   isExtensionId,
   isNewer,
   mayUse,
+  noticeWithoutPages,
   ownPagesOnly,
   permissionFor,
-  reachesSites,
-  seesPages,
+  seesFrames,
+  sitesOf,
+  tabsSeenBy,
   updatesFromAnswer,
   widerAbilities,
   withoutPages,
   type ExtensionFacts,
 } from '../shared/extensions';
+import {
+  cookieOnSites,
+  fitsAddress,
+  fitsWildcards,
+  mayRedirectRequest,
+  onSites,
+  type SitePattern,
+} from '../shared/extension-sites';
 import {
   decide,
   pageAllowanceOf,
@@ -111,8 +122,10 @@ interface RuleBook {
   session: RuleList;
   /** Those of the above that are in force, worked out when something changes. */
   inForce: RuleList[];
-  /** Whether its redirect rules are acted on: only when it asked for access to sites. */
-  mayRedirect: boolean;
+  /** The sites it asked for: its redirect rules are acted on only there. */
+  sites: SitePattern[];
+  /** Whether all its rules are for those sites only, which is what it asked for with "declarativeNetRequestWithHostAccess" alone. */
+  onlyThere: boolean;
 }
 const NO_RULES = new RuleList([]);
 
@@ -150,10 +163,11 @@ export class Extensions {
   /**
    * Puts Crumpet Browser's own rules on the interfaces the library gives every
    * extension (shared/extensions.ts): cookies only for an extension that
-   * asked for them; which pages are open only for one that asked to see
-   * them; addresses only where the person could open them; and none of it
-   * from a script an extension puts into a website, nor from a page
-   * claiming to be an extension it is not. The library keeps its handlers
+   * asked for them, and only those of the sites it asked for; which pages
+   * are open only for one that asked to see them, or the sites they are of;
+   * styles only for a page of such a site; addresses only where the person
+   * could open them; and none of it from a script an extension puts into a
+   * website, nor from a page claiming to be an extension it is not. The library keeps its handlers
    * in a table this reaches into: if a new version of the library keeps
    * them elsewhere, this says so and turns every extension interface it
    * cannot guard off, rather than leave them open.
@@ -210,10 +224,44 @@ export class Extensions {
           const urls = Array.isArray(props?.url) ? props.url : [props?.url];
           if (!urls.every((u) => allowedUrl(event, u))) throw new Error('that address may not be opened');
         }
-        const result = await original(event, ...args);
-        return seesPages(event.extension?.manifest)
-          ? result
-          : withoutPages(result, this.pressedFor.get(event.extension?.id ?? ''));
+        const manifest = event.extension?.manifest;
+        if (name.startsWith('cookies.')) {
+          const sites = sitesOf(manifest);
+          if (name === 'cookies.get' || name === 'cookies.set' || name === 'cookies.remove') {
+            if (!onSites(sites, (args[0] as { url?: unknown } | undefined)?.url))
+              throw new Error(`${name} is only for the sites the extension asked for`);
+          }
+          const cookies = await original(event, ...args);
+          return name === 'cookies.getAll' && Array.isArray(cookies)
+            ? cookies.filter((c) => cookieOnSites(sites, c))
+            : cookies;
+        }
+        if (name.startsWith('webNavigation.')) {
+          const frames = await original(event, ...args);
+          return seesFrames(manifest) ? frames : withoutPages(frames);
+        }
+        const sees = this.seenBy(event.extension?.id ?? '', manifest);
+        if (name === 'tabs.insertCSS') {
+          const tab = typeof args[0] === 'number' ? webContents.fromId(args[0]) : undefined;
+          if (!tab || !this.mayChange(event.extension?.id ?? '', manifest, tab))
+            throw new Error(`${name} is only for the sites the extension asked for`);
+        }
+        if (name === 'tabs.query' && args[0] && typeof args[0] === 'object') {
+          // Looking for a tab by its address or title finds only the tabs the extension may be told those of.
+          // The library is not asked to look by them: the place it gives each tab in its answer would tell.
+          const { url, title, ...rest } = args[0] as { url?: unknown; title?: unknown };
+          const found = await original(event, rest, ...args.slice(1));
+          if ((url ?? title ?? null) === null || !Array.isArray(found)) return withoutPages(found, sees);
+          return (found as Array<Record<string, unknown>>)
+            .filter(
+              (tab) =>
+                sees(tab) &&
+                ((url ?? null) === null || fitsAddress(url, tab['url'])) &&
+                (typeof title !== 'string' || fitsWildcards(title, text(tab['title']))),
+            )
+            .map((tab, index) => withoutPages({ ...tab, index }, sees));
+        }
+        return withoutPages(await original(event, ...args), sees);
       };
     }
     // A notice an extension puts up. The library hands it to the desktop's notices, which a TV box
@@ -257,7 +305,8 @@ export class Extensions {
       name: string,
       ...args: unknown[]
     ) => {
-      if (!ownPagesOnly(name)) return send(target, name, ...args);
+      // A press of its button or menu entry also carries the tab it was pressed for.
+      if (!ownPagesOnly(name) && !name.endsWith('.onClicked')) return send(target, name, ...args);
       const ids = target
         ? [target]
         : [
@@ -269,15 +318,27 @@ export class Extensions {
         const manifest: unknown = this.session.extensions.getExtension(id)?.manifest;
         const needs = permissionFor(name);
         if (needs && !mayUse(manifest, needs)) continue;
-        const pressed = this.pressedFor.get(id);
-        send(id, name, ...(seesPages(manifest) ? args : args.map((a) => withoutPages(a, pressed))));
+        if (name === 'cookies.onChanged') {
+          if (cookieOnSites(sitesOf(manifest), (args[0] as { cookie?: unknown } | undefined)?.cookie))
+            send(id, name, ...args);
+        } else if (name.startsWith('webNavigation.'))
+          send(id, name, ...(seesFrames(manifest) ? args : args.map((a) => withoutPages(a))));
+        else send(id, name, ...noticeWithoutPages(name, args, this.seenBy(id, manifest)));
       }
     };
+  }
+  /** Which tabs an extension may be told the pages of. */
+  private seenBy(id: string, manifest: unknown): (tab: unknown) => boolean {
+    return tabsSeenBy(manifest, this.pressedFor.get(id));
+  }
+  /** Whether an extension may change the page a tab shows: one of a site it asked for, or the one its button was pressed for. */
+  private mayChange(id: string, manifest: unknown, tab: Electron.WebContents): boolean {
+    return this.pressedFor.get(id) === tab.id || onSites(sitesOf(manifest), tab.getURL());
   }
   /**
    * For an extension that asked for "activeTab": the tab its button was last
    * pressed for. It is told that one tab's address and title, as the
-   * permission means, until the tab goes to another page.
+   * permission means, and may change that page, until the tab goes to another.
    */
   private readonly pressedFor = new Map<string, number>();
   // Blocking by rules (shared/dnr.ts). The engine keeps an extension's rules and never acts on
@@ -331,7 +392,8 @@ export class Extensions {
       dynamic: NO_RULES,
       session: NO_RULES,
       inForce: [],
-      mayRedirect: reachesSites(manifest),
+      sites: sitesOf(manifest),
+      onlyThere: !mayUse(manifest, 'declarativeNetRequest'),
     };
     this.books.set(extension.id, book);
     const kept = this.keptRules()[extension.id];
@@ -400,21 +462,22 @@ export class Extensions {
     kind: RequestKind,
     tab: Electron.WebContents,
     method: string,
-    from: string | null,
-    id: number,
+    from: { address: string | null; origin: string | null; id: number },
   ): boolean | { redirect: string } {
     if (this.books.size === 0 || tab.session !== this.session) return false;
     const request: RuleRequest = {
       url,
       type: RULE_TYPE[kind] ?? 'other',
       method: method.toLowerCase(),
-      initiator: from || null,
+      initiator: from.address || null,
       tabId: tab.id,
     };
+    const reaches = (id: string, book: RuleBook): boolean => mayRedirectRequest(book.sites, id, request, from.origin);
     if (kind === 'mainFrame') {
       const allowed = new Map<string, number>();
       for (const [extension, book] of this.books) {
-        const priority = book.inForce.length ? pageAllowanceOf(book.inForce, request) : 0;
+        const heard = book.inForce.length > 0 && (!book.onlyThere || reaches(extension, book));
+        const priority = heard ? pageAllowanceOf(book.inForce, request) : 0;
         if (priority) allowed.set(extension, priority);
       }
       this.allowances.set(tab, allowed);
@@ -422,17 +485,19 @@ export class Extensions {
     const allowed = this.allowances.get(tab);
     let redirect: string | null = null;
     for (const [extension, book] of this.books) {
-      if (!book.inForce.length) continue;
-      const decision = decide(book.inForce, request, allowed?.get(extension) ?? 0, extension, book.mayRedirect);
+      if (!book.inForce.length || (book.onlyThere && !reaches(extension, book))) continue;
+      const decision = decide(book.inForce, request, allowed?.get(extension) ?? 0, extension, () =>
+        reaches(extension, book),
+      );
       if (!decision) continue;
       // Refusing wins over sending elsewhere, whichever extension says it.
       if ('refuse' in decision) return true;
       if (kind === 'mainFrame' && !this.hooks.allowed(decision.redirect)) continue;
       redirect ??= decision.redirect;
     }
-    if (!redirect || this.redirected.has(id)) return false;
-    this.redirected.add(id);
-    if (this.redirected.size > 2000) this.redirected.delete(this.redirected.values().next().value ?? id);
+    if (!redirect || this.redirected.has(from.id)) return false;
+    this.redirected.add(from.id);
+    if (this.redirected.size > 2000) this.redirected.delete(this.redirected.values().next().value ?? from.id);
     return { redirect };
   }
   /** Requests a rule has sent elsewhere once already, by the engine's number for them. */
@@ -488,9 +553,19 @@ export class Extensions {
     this.api.addTab(wc, this.hooks.window());
     const id = wc.id;
     // What a press allowed an extension to know of this tab ends when the tab shows another page.
-    wc.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
-      if (!isMainFrame || isInPlace) return;
+    const forget = (): void => {
       for (const [extension, tab] of this.pressedFor) if (tab === id) this.pressedFor.delete(extension);
+    };
+    wc.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
+      if (isMainFrame && !isInPlace) forget();
+    });
+    wc.on('did-navigate', () => {
+      // Also a press made while the page was already on its way.
+      forget();
+      // The library keeps the icon of the page before until the new one names its own, and does not listen
+      // for a page having arrived.
+      (wc as { favicon?: string | undefined }).favicon = undefined;
+      wc.emit('tab-updated');
     });
   }
   selectTab(wc: Electron.WebContents): void {

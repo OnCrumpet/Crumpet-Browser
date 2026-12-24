@@ -206,7 +206,7 @@ describe('rules that send a request elsewhere', () => {
     condition,
   });
   const go = (rules: RuleList[], url: string, more: Partial<RuleRequest> = {}, may = true): unknown =>
-    decide(rules, ask(url, more), 0, ID, may);
+    decide(rules, ask(url, more), 0, ID, () => may);
 
   it('sends to an address, to a file of the extension, by an expression, or by changing parts', () => {
     expect(

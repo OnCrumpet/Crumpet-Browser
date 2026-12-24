@@ -42,7 +42,11 @@ export function createPrivacy(core: Core): PrivacyPart {
       if (!wc || wc.isDestroyed() || !core.isPageView(wc)) return false;
       // What an installed extension's own rules say to block or to send elsewhere (shared/dnr.ts): the extension's doing,
       // not the switch for the site, and not counted with what Crumpet Browser's own blocking refused.
-      const byRules = core.extensions.refuses(url, kind, wc, from.method, from.document ?? from.referrer, from.id);
+      const byRules = core.extensions.refuses(url, kind, wc, from.method, {
+        address: from.document ?? from.referrer,
+        origin: from.origin ?? (from.referrer || null),
+        id: from.id,
+      });
       if (byRules) return byRules;
       const pageUrl = pageOfRequest(wc.getURL(), onItsWay.get(wc) ?? null, from);
       if (!core.blockingAt(pageUrl)) return false;

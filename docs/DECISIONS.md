@@ -7,6 +7,7 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: an extension is kept to the sites it asked for](#2026-12-24-an-extension-is-kept-to-the-sites-it-asked-for)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
 - [2026-12-22: typing from a phone reaches frames, and the on-screen keyboard has a phone key](#2026-12-22-typing-from-a-phone-reaches-frames-and-the-on-screen-keyboard-has-a-phone-key)
@@ -121,6 +122,37 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: an extension is kept to the sites it asked for
+
+Chosen by Andrew for fixing. The shapes below are **the agent's choices
+(assumptions)** unless a source is given.
+
+**Corrected.** The entries of 2026-12-01 and 2026-12-03 say that an extension
+that asked for access to sites may have its redirect rules acted on, and be
+told which pages are open, "as in Chrome". That was wrong: here "some site"
+counted as every site, and Chrome counts only the sites asked for. What was
+decided there stands ("what an extension may do is what its manifest asked
+for"); the code now does it, site by site.
+
+| What | Now | Source |
+|---|---|---|
+| Which sites | The match patterns in `host_permissions`, `permissions` and their optional kin, by scheme, host and port. The path is ignored for access. Optional ones count from the start, as before, because the question before adding names them and there is no second question. Pages an extension only has a script for are not access | [Match patterns](https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns) |
+| Rules that send a request elsewhere | The extension must have asked for the site the request is to and, for anything but a page or a frame's page, the site of the document that asks. A document of no site (a sandboxed frame) is not counted; when it is not known who asks, only an extension that asked for every site may | [Rules that redirect need host permission](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest); the asking side is in Chromium's own check, [web_request_permissions](https://chromium.googlesource.com/chromium/src/+/main/extensions/browser/api/web_request/web_request_permissions.h) (`REQUIRE_HOST_PERMISSION_FOR_URL_AND_INITIATOR`) and [ruleset_manager.cc](https://chromium.googlesource.com/chromium/src/+/ca82da4b11/extensions/browser/api/declarative_net_request/ruleset_manager.cc) |
+| Rules that block, allow or upgrade to https | On every site with `declarativeNetRequest`, as before. With `declarativeNetRequestWithHostAccess` alone, only where the extension has access | ruleset_manager.cc, above |
+| Rules that change headers | Still not acted on at all, so there is nothing to keep to a site | 2026-12-03 |
+| A tab's address, title and icon | With "tabs" for every tab; otherwise for a tab showing a site asked for, and for the tab its button was pressed for (`activeTab`), until that tab shows another page. Change notices and presses of a button or menu entry are held to the same. `tabs.query` by address or title finds only such tabs | [tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs), [activeTab](https://developer.chrome.com/activeTab) |
+| `tabs.insertCSS` | Only on a page of a site asked for, or the pressed tab. "tabs" alone is not enough. Scripts (`scripting`, `tabs.executeScript`) go through the engine, which has kept to the sites all along; it knows nothing of `activeTab` here | tabs, above |
+| Cookies | Read, set and removed only for the sites asked for; `getAll` and the change notices leave the rest out, by the cookie's own domain. A cookie not marked "secure" counts for http and https alike | [cookies](https://developer.chrome.com/docs/extensions/reference/api/cookies) |
+| Navigation notices (`webNavigation`) | As before: with addresses for an extension that asked for "tabs" or any site. Chrome gives them with the "webNavigation" permission alone, so this is no wider than Chrome | [webNavigation](https://developer.chrome.com/docs/extensions/reference/api/webNavigation) |
+
+An extension that asked for every site, as most that block or restyle do,
+loses nothing. One that worked on sites it had not asked for stops doing so.
+Nobody is asked anything anew, and nothing kept on disk changes.
+
+The matching is `shared/extension-sites.ts`, with unit tests; the end-to-end
+scenario "an extension is kept to the sites it asked for" runs three made-up
+extensions on two made-up sites.
 
 ## 2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page
 
@@ -1577,6 +1609,9 @@ its window and has to be picked again afterwards).
 
 ## 2026-12-03: extensions gone over again: a panel beside the page, rules that block are acted on
 
+**Corrected 2026-12-24:** access to sites means the sites asked for, not every
+site; see that day's entry.
+
 Andrew, 2026-12-03: "lets figure out some solutions to our extension support
 being rather lackluster", then, to the six things proposed, "Do all of them".
 He was told again that the store's terms speak of Chrome and forbid
@@ -1594,7 +1629,7 @@ agent's choices (assumptions)** unless marked.
 | Welcome pages at every start | A page an extension opens by itself in the first 20 seconds after the extensions are loaded is refused, unless the person added that extension in this run | **Measured:** three of twelve opened their welcome page in front of the page asked for, on a second start. The engine tells every extension it was "just installed" each time it is loaded from its folder |
 | Rules that block (`declarativeNetRequest`) | Longboard reads them itself and refuses what they say to block: the lists an extension ships, switched on as its manifest and the extension say, and the rules it adds while running. "Allow" rules and "allow everything this page asks for" are honoured with their priorities (`shared/dnr.ts`) | The engine keeps such rules and never acts on them (measured 2026-11-19). **Measured after, with uBlock Origin Lite from the store and Longboard's own blocking off:** three ad and tracker addresses refused, two ordinary ones answered; with no extension all five answered |
 | How Longboard learns the rules | The shipped lists from the extension's own files. What is switched on and what was added: the extension's worker or page reports it after each call that changes them, and a worker once as it starts, through the call the helper library already gives extensions. The shell hears only an extension that asked to block by rules, speaking from its own worker or page. The last report is written to `extension-rules.json` so the rules are in force at the next start before the worker is | No interface of the engine gives the shell another program's rules. **Nothing new is exposed** to any page or worker (Hard rule 13; `exposeInMainWorld` was tried first, the rule check refused it, and it was taken out) |
-| Rules that send a request elsewhere | **Acted on** (redirect to an address, to a file of the extension's own, by an expression, or by changing parts of the address; and "upgrade to https"), for an extension that asked for access to sites, as in Chrome. Never to a script or a file on this machine. The page itself may be sent elsewhere only to an address the person could open; a request is sent on once, not round and round. Rules that rewrite headers are still not acted on | **Andrew, 2026-12-03:** "An extension you added yourself should be allowed to so that yes". First built without (the agent's caution over Hard rule 5); rule 5 now says it is about Longboard's own blocking. The shell's request handler can therefore say "refuse" or "go there instead"; for Longboard's own blocking it still only refuses |
+| Rules that send a request elsewhere | **Acted on** (redirect to an address, to a file of the extension's own, by an expression, or by changing parts of the address; and "upgrade to https"), for an extension that asked for access to sites (*corrected 2026-12-24: to the sites concerned; this said "as in Chrome" and was not*). Never to a script or a file on this machine. The page itself may be sent elsewhere only to an address the person could open; a request is sent on once, not round and round. Rules that rewrite headers are still not acted on | **Andrew, 2026-12-03:** "An extension you added yourself should be allowed to so that yes". First built without (the agent's caution over Hard rule 5); rule 5 now says it is about Longboard's own blocking. The shell's request handler can therefore say "refuse" or "go there instead"; for Longboard's own blocking it still only refuses |
 | The page itself | Never refused by an extension's rule | As with Longboard's own blocking: the page the person asked for always opens |
 | The site's ad-blocking switch | Does not govern an extension's rules; the extension has its own switches | The switch is Longboard's blocking (rule 5). What an extension blocks is the extension's doing, which the person chose by adding it |
 | Cost | 0.04 ms a request against uBlock Origin Lite's 18,150 rules in force (it was 1.1 ms before rules were filed by host and by a word of their pattern) | Measured in Node on this machine, 10,000 requests |
@@ -2010,6 +2045,9 @@ and then macOS, and the licence server's answer (403) was read. Andrew,
 
 ## 2026-12-01: what an extension may do is what its manifest asked for; updates go through Longboard's own checks
 
+**Corrected 2026-12-24:** access to sites means the sites asked for, not every
+site; see that day's entry.
+
 From the review of 2026-12-01, chosen by Andrew ("Gate APIs, verify
 updates").
 
@@ -2032,7 +2070,7 @@ check on the invented extension):
 - Cookies need "cookies" in the manifest; the frame-by-frame navigation
   interface needs "webNavigation"; which pages are open (address, title,
   icon), in answers and in change notices, needs "tabs" or access to sites.
-  These are Chrome's own rules.
+  (This said "These are Chrome's own rules". Chrome's go by the site: 2026-12-24.)
 - Cookies, tabs, windows and navigation answer only an extension's own
   pages and worker, never a script it puts into a website, nor a caller
   claiming another extension's id.

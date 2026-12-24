@@ -53,6 +53,19 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
+## 2026-12-24: an extension is kept to the sites it asked for (not released)
+
+Redirect rules, tabs' addresses and titles, styles put into pages and
+cookies now go by the sites an extension's manifest names, one by one
+(DECISIONS, 2026-12-24, which also corrects two older entries).
+
+**Verified:** `npm run check`, and the end-to-end scenarios about
+extensions, with one that is new: three made-up extensions on two made-up
+sites. Most of its checks fail on the code before.
+
+**Not verified:** any extension from the store since the change (the survey
+of 2026-12-03 was not run again); the whole end-to-end suite.
+
 ## 2026-12-23: 0.5.3 made ready
 
 What is in it is in `RELEASE-NOTES.md`; the entries below say what each part
