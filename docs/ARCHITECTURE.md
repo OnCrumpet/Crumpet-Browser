@@ -252,7 +252,17 @@ module that redirects, rewrites or injects.
 `src/main/signals.ts` adds the `DNT` and `Sec-GPC` headers when the person
 turns "ask sites not to track" on (shared/privacy.ts, DECISIONS.md
 2026-11-18). It is the only module that touches request headers, and a unit test holds
-it to those two. Nothing reads or changes a reply anywhere.
+it to those two.
+
+### 6.2 The one thing taken out of answers
+
+`src/main/controllers.ts` takes the word about game controllers out of the
+`Permissions-Policy` and `Feature-Policy` a site sends with its pages and
+frames, so that a controller works on every site (DECISIONS.md,
+2026-12-24). What is left is exactly what the site said, and
+`src/shared/controller-policy.ts`, a pure function, decides it. It is the
+only module that may change an answer. The engine keeps one such listener
+for each session, so anything else that must read answers goes in there.
 
 ### 6.2 Reader view, the parental lock
 

@@ -51,6 +51,8 @@ export function startLayer(deps: LayerDeps): Layer {
 
   /** What the shell has said: this view is the one in front, or is behind another. */
   let toldFront: boolean | undefined;
+  /** How often it has come to the front from behind another: a controller's button held then is not pressed here too. */
+  let broughtForward = 0;
   startPolling(
     core.view,
     core.mode,
@@ -62,6 +64,7 @@ export function startLayer(deps: LayerDeps): Layer {
     },
     () => toldFront,
     () => core.oskOpen,
+    () => broughtForward,
   );
 
   // A desktop that takes a remote's track keys for itself (KDE Plasma does)
@@ -157,6 +160,7 @@ export function startLayer(deps: LayerDeps): Layer {
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
     front: (on) => {
+      if (toldFront === false && on !== false) broughtForward += 1;
       toldFront = on ?? undefined;
       // Another view is in front (the menu, a question, Home): the keyboard
       // goes, as it does when a controller opens the menu. Left up, it showed

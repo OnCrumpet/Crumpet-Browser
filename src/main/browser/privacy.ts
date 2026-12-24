@@ -8,6 +8,7 @@ import { identityDevice } from '../../shared/profile';
 import { buildYear, chipName, identityFor, systemName, tvBrowserUserAgent, tvUserAgent } from '../useragent';
 import { filterSession } from '../adblock';
 import { privacySignals } from '../signals';
+import { allowControllers } from '../controllers';
 import { PRODUCT } from '../../shared/product';
 import type { Core } from './core';
 
@@ -92,6 +93,7 @@ export function createPrivacy(core: Core): PrivacyPart {
       wc.setWebRTCIPHandlingPolicy(core.config.hideLocalAddress === true ? 'default_public_interface_only' : 'default');
   };
   core.eachSession(signalSession);
+  core.eachSession(allowControllers);
   // Every website view is a tab to the extensions, except an extension's own panel: with the panel
   // open, the tab it was opened over is still the one in front for them.
   core.eachPage((wc) => {

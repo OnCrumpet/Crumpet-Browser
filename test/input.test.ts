@@ -11,6 +11,117 @@ import {
   startPolling,
 } from '../src/layer/input/gamepad';
 
+describe('a view that comes to the front with a button still down', () => {
+  function pad() {
+    let now = 1000;
+    let frame: (() => void) | null = null;
+    const pressed = new Set<number>();
+    const listeners = new Map<string, () => void>();
+    const view = {
+      navigator: {
+        getGamepads: () => [
+          {
+            id: 'Pad',
+            index: 0,
+            connected: true,
+            axes: [0, 0],
+            buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.has(i) })),
+          },
+        ],
+      },
+      performance: { now: () => now },
+      requestAnimationFrame: (f: () => void) => {
+        frame = f;
+        return 1;
+      },
+      setInterval: () => 1,
+      clearInterval: () => undefined,
+      addEventListener: (type: string, f: () => void) => listeners.set(type, f),
+      removeEventListener: () => undefined,
+    } as unknown as Window;
+    let front: boolean | undefined = true;
+    let times = 0;
+    const done: string[] = [];
+    startPolling(
+      view,
+      () => 'browse',
+      (a) => done.push(a.type),
+      {},
+      undefined,
+      () => front,
+      undefined,
+      () => times,
+    );
+    const tick = (ms = 16): void => {
+      now += ms;
+      const f = frame;
+      frame = null;
+      f?.();
+    };
+    return {
+      pressed,
+      done,
+      tick,
+      behind: () => (front = false),
+      forward: () => {
+        front = true;
+        times += 1;
+      },
+      fire: (type: string) => listeners.get(type)?.(),
+    };
+  }
+
+  it('does not take that press for its own, however long it is held', () => {
+    const p = pad();
+    p.tick();
+    p.behind();
+    p.tick();
+    p.pressed.add(Btn.B);
+    p.tick();
+    p.forward();
+    for (let i = 0; i < 60; i++) p.tick();
+    p.pressed.delete(Btn.B);
+    p.tick();
+    expect(p.done).toEqual([]);
+    p.pressed.add(Btn.B);
+    p.tick();
+    expect(p.done).toEqual(['back']);
+  });
+
+  it('nor when the view was hidden meanwhile and its first reading is an old one', () => {
+    const p = pad();
+    p.tick();
+    // Behind and in front again without a reading in between, a good while later.
+    p.behind();
+    p.forward();
+    p.tick(400);
+    p.pressed.add(Btn.Start);
+    for (let i = 0; i < 20; i++) p.tick();
+    expect(p.done).toEqual([]);
+  });
+
+  it('takes a button pressed once it is there', () => {
+    const p = pad();
+    p.tick();
+    p.behind();
+    p.tick();
+    p.forward();
+    for (let i = 0; i < 10; i++) p.tick();
+    p.pressed.add(Btn.A);
+    p.tick();
+    expect(p.done).toEqual(['select']);
+  });
+
+  it('a button held as the window comes back is not pressed in it', () => {
+    const p = pad();
+    p.tick();
+    p.pressed.add(Btn.A);
+    p.fire('focus');
+    for (let i = 0; i < 20; i++) p.tick();
+    expect(p.done).toEqual([]);
+  });
+});
+
 describe('keyToAction', () => {
   it('maps arrows to movement while browsing', () => {
     expect(keyToAction({ key: 'ArrowLeft' }, 'browse')).toEqual({ type: 'move', dir: 'left' });
@@ -276,5 +387,30 @@ describe('a game controller that comes, goes and comes back while the browser ru
     w.plug(true);
     w.look();
     expect(w.reading()).toBe(false);
+  });
+
+  it('goes on looking when a site keeps its pages from reading a controller', () => {
+    const w = window2();
+    const read = w.view.navigator.getGamepads;
+    let barred = true;
+    (w.view.navigator as { getGamepads: () => unknown }).getGamepads = () => {
+      if (barred) throw new Error('SecurityError');
+      return read.call(w.view.navigator);
+    };
+    startPolling(
+      w.view,
+      () => 'browse',
+      () => undefined,
+      {},
+      undefined,
+      () => true,
+    );
+    w.plug(true);
+    w.frameNow();
+    w.look();
+    expect(w.reading()).toBe(false);
+    barred = false;
+    w.look();
+    expect(w.reading()).toBe(true);
   });
 });
