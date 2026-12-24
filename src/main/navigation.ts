@@ -174,6 +174,20 @@ export function startingPageUrl(): string {
   );
 }
 
+/** Shown in place of a page whose process has ended, most often for want of memory. `url` is what "Try again" opens. */
+export function crashedPageUrl(site: string, url: string): string {
+  return noticePage(
+    'page stopped working',
+    'This page stopped working',
+    [
+      `${site || 'The page'} ended by itself. It may have needed more memory than this device could give it. Other pages are not affected.`,
+    ],
+    undefined,
+    false,
+    [{ label: 'Try again', href: url }],
+  );
+}
+
 /** Chromium's code for a navigation that was cancelled, which is what a refused navigation looks like. Not a failure. */
 const ERR_ABORTED = -3;
 

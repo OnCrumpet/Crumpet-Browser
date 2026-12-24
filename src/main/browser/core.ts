@@ -109,6 +109,17 @@ export const ICON_WAIT_MS = 8000;
 /** True for one of Crumpet Browser's own notice pages (they are data: addresses) and for a view with no page yet. */
 export const isNotice = (url: string): boolean => url.startsWith('data:') || url === 'about:blank' || url === '';
 
+/**
+ * The frames inside a view's page that can be spoken to. None in a page whose
+ * process has ended: reading its frames throws, and that error, raised while
+ * the views were laid out, once left a screen that no key could change.
+ */
+export function framesIn(wc: Electron.WebContents): Electron.WebFrameMain[] {
+  if (wc.isDestroyed() || wc.isCrashed()) return [];
+  const top = wc.mainFrame;
+  return top.framesInSubtree.filter((f) => f !== top && !f.isDestroyed());
+}
+
 /** What the rest of the shell can ask of the window once it is up. */
 export interface Browser {
   /** True while the window is off the screen because it lost it in full screen (browser/away.ts). */

@@ -5,6 +5,7 @@
 import { ipcMain, type WebContents } from 'electron';
 import { playerKeyInfo, cdpKey } from '../../shared/player-keys';
 import type { Core } from './core';
+import { framesIn } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface FramesPart {
@@ -23,8 +24,7 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
   // guard is up, and when the guard stopped something.
   const guarded = new Set<string>();
   const frameKey = (frame: Electron.WebFrameMain): string => `${frame.processId}:${frame.routingId}`;
-  const framesGuarded = (): boolean =>
-    core.page.mainFrame.framesInSubtree.every((f) => f === core.page.mainFrame || guarded.has(frameKey(f)));
+  const framesGuarded = (): boolean => framesIn(core.page).every((f) => guarded.has(frameKey(f)));
   // The highlight is sent into a frame by whoever holds the frame (the
   // page's layer, or a frame's own for a frame inside it). Every frame of
   // the page is asked; the one with the cursor answers. No answer, or "no",
@@ -46,8 +46,7 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
         core.playerInFrame = false;
         core.detach();
         // The frames are told, so no highlight is left showing inside one.
-        for (const f of core.page.mainFrame.framesInSubtree)
-          if (f !== core.page.mainFrame && !f.isDestroyed()) f.send('longboard:frame-out');
+        for (const f of framesIn(core.page)) f.send('longboard:frame-out');
       }
     });
   });
@@ -76,8 +75,7 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
     // A moment for the cursor to arrive in the frame.
     setTimeout(() => {
       if (core.page.isDestroyed() || asker !== from) return;
-      for (const f of core.page.mainFrame.framesInSubtree)
-        if (f !== core.page.mainFrame && !f.isDestroyed()) f.send('longboard:frame-enter', stay);
+      for (const f of framesIn(core.page)) f.send('longboard:frame-enter', stay);
     }, 60);
     askTimer = setTimeout(() => frameAnswered(false), 700);
   };

@@ -9,7 +9,7 @@ import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
 import type { Core } from './core';
-import { PANEL_WIDTH } from './core';
+import { framesIn, PANEL_WIDTH } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LayoutPart {
@@ -93,9 +93,7 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
       // With the app's window itself not in front, null: the view goes by what its own window hears.
       const on = wc !== front ? false : core.windowAway ? null : true;
       wc.send('longboard:front', on);
-      if (wc === core.page)
-        for (const f of wc.mainFrame.framesInSubtree)
-          if (f !== wc.mainFrame && !f.isDestroyed()) f.send('longboard:front', on);
+      if (wc === core.page) for (const f of framesIn(wc)) f.send('longboard:front', on);
     }
   };
   // A page that has just come takes whatever lies under the idle pointer
