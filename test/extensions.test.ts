@@ -282,4 +282,62 @@ describe('updates', () => {
     ]);
     expect(widerAbilities({ name: 'x' }, { name: 'x' })).toEqual([]);
   });
+  describe('by the permissions and sites themselves, not the words for them', () => {
+    const five = (last: string): object => ({
+      host_permissions: ['a', 'b', 'c', 'd', last].map((h) => `https://${h}.example/*`),
+    });
+    const scripts = (...matches: string[]): object => ({ content_scripts: [{ matches }] });
+    it.each([
+      ['a fifth site for another', five('e'), five('bank'), ['Read and change pages on bank.example']],
+      [
+        'one tab when pressed, then every tab',
+        { permissions: ['activeTab'] },
+        { permissions: ['tabs'] },
+        ['Use "tabs"'],
+      ],
+      ['one that has no words', {}, { permissions: ['debugger'] }, ['Use "debugger"']],
+      [
+        'part of a site, then all of it',
+        scripts('https://a.example/x/*'),
+        scripts('https://a.example/*'),
+        ['Read and change pages on a.example'],
+      ],
+      [
+        'names under a site',
+        { host_permissions: ['https://a.example/*'] },
+        { host_permissions: ['https://*.a.example/*'] },
+        ['Read and change pages on a.example'],
+      ],
+      [
+        'access where only its scripts ran',
+        scripts('*://*/*'),
+        { ...scripts('*://*/*'), host_permissions: ['<all_urls>'] },
+        ['Have full access to every site'],
+      ],
+    ])('%s', (_what, before, after, adds) => {
+      expect(widerAbilities(before, after)).toEqual(adds);
+    });
+    it.each([
+      ['fewer sites', five('e'), { host_permissions: ['https://b.example/*'] }],
+      [
+        'the same in other words',
+        { host_permissions: ['http://a.example/*', 'https://a.example/*'] },
+        { host_permissions: ['*://a.example/x/*'] },
+      ],
+      [
+        'a script where it had access',
+        { host_permissions: ['*://*.a.example/x/*'] },
+        scripts('https://www.a.example/y'),
+      ],
+      ['room for its own things', {}, { permissions: ['storage', 'alarms'] }],
+      ['an optional one made fixed', { optional_permissions: ['cookies'] }, { permissions: ['cookies'] }],
+      [
+        'rules for fewer sites',
+        { permissions: ['declarativeNetRequest'] },
+        { permissions: ['declarativeNetRequestWithHostAccess'] },
+      ],
+    ])('nothing more: %s', (_what, before, after) => {
+      expect(widerAbilities(before, after)).toEqual([]);
+    });
+  });
 });
