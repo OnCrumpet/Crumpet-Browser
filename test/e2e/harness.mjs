@@ -549,3 +549,15 @@ export async function until(read, test, tries = 40, gap = 100) {
   }
   return value;
 }
+
+/**
+ * Waits until a page that was only just started takes keys. The engine drops
+ * them until it has drawn the page for the first time, and a page says that
+ * it is visible a few hundredths of a second before that (measured
+ * 2026-12-24: with only that waited for, 2 of 56 first presses were lost).
+ */
+export const takesKeys = (view) =>
+  until(
+    () => view.evaluate('performance.getEntriesByType("paint").length'),
+    (n) => n > 0,
+  );

@@ -2,7 +2,7 @@
 // remote's arrows and OK, the TV's own text size, and the sites to try.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, sleep, until } from '../harness.mjs';
+import { check, sleep, takesKeys, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
 const value = 'document.getElementById("address").value';
@@ -142,10 +142,7 @@ export default async function run() {
     { ...inLanguage('zh_CN'), url: `${site.origin}/form.html` },
     async (app) => {
       const page = await app.page(site.origin);
-      await until(
-        () => page.evaluate('document.visibilityState'),
-        (v) => v === 'visible',
-      );
+      await takesKeys(page);
       await page.press('ArrowDown', 400);
       await page.press('Enter', 700);
       check('the keyboard comes up', await page.keyboardShown(), true);
