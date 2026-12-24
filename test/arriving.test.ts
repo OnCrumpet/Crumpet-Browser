@@ -30,12 +30,12 @@ let navigation: MadeUpNavigation;
 let layer: Layer;
 const on = (): string | null => document.querySelector(`[${FOCUS_ATTR}]`)?.id ?? null;
 const press = (dir: 'up' | 'down' | 'left' | 'right'): void => layer.dispatch({ type: 'move', dir });
-const start = (html: string, initial: string | null = '#play'): void => {
+const start = (html: string, initial: string | null = '#play', dismiss: string[] = []): void => {
   document.body.innerHTML = html;
   layer = startLayer({
     doc: document,
     options: { dev: false, automation: true },
-    rules: { ...genericRules(), generic: false, initial },
+    rules: { ...genericRules(), generic: false, initial, selectors: { ...genericRules().selectors, dismiss } },
     send: () => undefined,
   });
 };
@@ -107,6 +107,68 @@ describe('arriving on a page', () => {
     document.getElementById('film2')!.textContent = 'another film';
     document.body.insertAdjacentHTML('beforeend', box('play', '40,200,200,50'));
     vi.advanceTimersByTime(1000);
+    expect(on()).toBe('play');
+  });
+
+  const notice = (top: number, width = 1000): string =>
+    `<div id="notice" style="position:fixed" data-rect="0,${top},${width},90">${box('x', `940,${top + 20},40,40`, 'x', 'button')}</div>`;
+  const bottom = (): number => window.innerHeight - 90;
+
+  it('goes to the X of a notice the profile knows, before the starting place', () => {
+    start(title(true) + notice(bottom()), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('x');
+  });
+
+  it('goes to that X too when the notice comes later, once it is wholly on the screen', () => {
+    start(title(true), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('play');
+    document.body.insertAdjacentHTML('beforeend', notice(window.innerHeight - 30));
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('play');
+    document.getElementById('notice')!.outerHTML = notice(bottom());
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('x');
+  });
+
+  it('does not go to it once a key has been pressed, nor for a small panel in a corner', () => {
+    start(title(true), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    press('up');
+    const was = on();
+    document.body.insertAdjacentHTML('beforeend', notice(bottom()));
+    vi.advanceTimersByTime(3000);
+    expect(on()).toBe(was);
+    window.dispatchEvent(new Event('pagehide'));
+    start(title(true) + notice(bottom(), 300), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('play');
+  });
+
+  it('once Back has closed the notice, the next press goes to the starting place', () => {
+    start(title(true) + notice(bottom()), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('x');
+    // Closed as sites do it: hidden, and still in the page.
+    document.getElementById('x')!.addEventListener('click', () => {
+      document.getElementById('notice')!.style.display = 'none';
+      document.getElementById('x')!.setAttribute('data-rect', '0,0,0,0');
+    });
+    layer.dispatch({ type: 'back' });
+    press('up');
+    expect(on()).toBe('play');
+  });
+
+  it('goes to the same X only once, not again on the next page', () => {
+    start(LIST + notice(bottom()), '#play', ['#x']);
+    vi.advanceTimersByTime(1000);
+    expect(on()).toBe('x');
+    press('up');
+    navigation.go('https://film.test/title/2', 'push');
+    document.getElementById('film1')!.remove();
+    document.getElementById('film2')!.outerHTML = box('play', '40,200,200,50');
+    vi.advanceTimersByTime(3000);
     expect(on()).toBe('play');
   });
 
