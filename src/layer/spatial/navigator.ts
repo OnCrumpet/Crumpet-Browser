@@ -928,8 +928,15 @@ export class SpatialNavigator {
    * called. Null once the highlight is elsewhere.
    */
   private asked: { question: Element; from: Element | null; box: Rect | null; answer: string } | null = null;
+  /** Such questions that Down has led out of once. */
+  private leftOnce = new WeakSet<Element>();
   /** The answer the highlight went out of such a question from, to what, and the key that leads back. */
   private wentOut: { from: Element; to: Element; back: Direction } | null = null;
+
+  /** Whether the highlight is in a question across the bottom of the window. */
+  asking(): boolean {
+    return this.asked !== null;
+  }
 
   /** A question across the bottom of the window the highlight has not been in yet. */
   newQuestion(): Element | null {
@@ -1082,7 +1089,11 @@ export class SpatialNavigator {
     }
     // The key back leads into a question that was just left, to the answer it was left from.
     const left = this.wentOut;
-    if (left?.to === from && left.back === dir && all.includes(left.from)) return this.focus(left.from);
+    if (left?.to === from && left.back === dir && all.includes(left.from)) {
+      const asking = view && questionBelow(this.doc, view);
+      if (asking) this.leftOnce.delete(asking);
+      return this.focus(left.from);
+    }
     let others = all.filter((el) => el !== from);
     // A question across the bottom is gone through to its end before the
     // arrows lead out of it: what it asks has more than one answer, and the
@@ -1099,9 +1110,18 @@ export class SpatialNavigator {
     if (more) others = answers;
     // Down out of it, unanswered, is on to the page: to where the highlight
     // was before, or to the page's beginning, not to what lies below the
-    // window, past everything the person has not seen yet. (Not out of one
-    // that covers the middle of the window: next to nothing shows above it.)
-    else if (within && dir === 'down' && question.getBoundingClientRect().top > view.innerHeight / 2) {
+    // window, past everything the person has not seen yet. Once: someone who
+    // comes to it again has been there. (Not out of one that covers the
+    // middle of the window, above which next to nothing shows, nor while the
+    // words it is written in have more to show.)
+    else if (
+      within &&
+      dir === 'down' &&
+      !this.leftOnce.has(question) &&
+      question.getBoundingClientRect().top > view.innerHeight / 2 &&
+      !paneWithMore(from, this.doc, view, dir)
+    ) {
+      this.leftOnce.add(question);
       const back = this.asked?.from;
       if (back && all.includes(back) && isOnScreen(back, view)) return this.focus(back);
       if (this.focusFirstContent(all.filter((el) => !deepContains(question, el)))) return true;

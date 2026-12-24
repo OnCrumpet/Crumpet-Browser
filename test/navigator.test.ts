@@ -1829,7 +1829,7 @@ describe('a question across the bottom of the window', () => {
   });
 
   it('is not a low bar, nor one without words, without a button, with a field, or over the whole window', () => {
-    put(`<p>${words}</p>${button('yes', 40)}`, 0.09);
+    put(`<p>${words}</p>${button('yes', 40)}`, 0.17);
     expect(questionBelow(document, window)).toBeNull();
     put(button('yes', 200));
     expect(questionBelow(document, window)).toBeNull();
@@ -2045,5 +2045,39 @@ describe('a question across the bottom of the window', () => {
     nav.focus(document.getElementById('c2'));
     nav.move('down');
     expect(at(nav)).toBe('far');
+  });
+
+  it('is not gone round in for ever: the second time Down leads out of it, it leads on', () => {
+    put(
+      `<div role="dialog" style="position: fixed" data-rect="0,${Math.round(h() * 0.55)},${window.innerWidth},${Math.round(h() * 0.45)}">${both()}</div>`,
+    );
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    const seen = Array.from({ length: 6 }, () => {
+      nav.move('down');
+      return at(nav);
+    });
+    expect(seen).toEqual(['yes', 'no', 'c2', 'yes', 'no', 'far']);
+  });
+
+  it('is not left while its own words have more to show', () => {
+    put(
+      `<div id="words" style="overflow-y: auto" data-rect="0,${h() - 300},500,250"><p>${words}</p><a href="#" id="policy" data-rect="20,${h() - 100},140,20">policy</a></div>${button('yes', 250)}`,
+    );
+    const pane = document.getElementById('words')!;
+    const scrolled = vi.fn();
+    Object.defineProperties(pane, {
+      scrollHeight: { value: 900 },
+      clientHeight: { value: 250 },
+      scrollBy: { value: scrolled },
+    });
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('policy'));
+    nav.move('down');
+    expect(at(nav)).toBe('policy');
+    expect(scrolled).toHaveBeenCalled();
   });
 });

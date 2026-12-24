@@ -8,7 +8,7 @@ choices below are the agent's own, an assumption until Andrew has said yes.
   what it is. Twelve presses of Down went through the page behind it without
   reaching it.
 - **It is known by its shape**: fixed at the bottom, in front, three fifths
-  of the window's width or more, between 15 and 80 hundredths of its height,
+  of the window's width or more, between 20 and 80 hundredths of its height,
   with a button and at least 40 characters to read, and no field to write in
   or video. No words are looked for, so it works in every language. Lower
   bars (a music player's, a row of tabs) are left as they were, and so are
@@ -18,7 +18,7 @@ choices below are the agent's own, an assumption until Andrew has said yes.
   question is there, so that OK presses nothing behind it.
 - **Down and Up go through its answers before they lead out.** Down out of it,
   unanswered, goes to where the highlight was before, or to the page's
-  beginning. The key back leads to the answer it was left from.
+  beginning, the first time it is left. The key back leads to the answer it was left from.
 - **Left unanswered, it is not gone into again**, and the page is moved about
   in as before this change: a row can stand partly under it. Bringing every
   row out from under it was built and taken out again, since each reading of

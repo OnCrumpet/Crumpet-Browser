@@ -302,7 +302,7 @@ export function questionBelow(doc: Document, view: Window): Element | null {
     if (view.getComputedStyle(n).position !== 'fixed') continue;
     // The outermost of that shape: scripts put it in a fixed box over the whole window, or in one of no height.
     const r = n.getBoundingClientRect();
-    if (r.width >= view.innerWidth * 0.6 && r.height >= view.innerHeight * 0.15 && r.height <= view.innerHeight * 0.8)
+    if (r.width >= view.innerWidth * 0.6 && r.height >= view.innerHeight * 0.2 && r.height <= view.innerHeight * 0.8)
       bar = n;
   }
   if (!bar) return null;

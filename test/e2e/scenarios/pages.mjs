@@ -1289,6 +1289,14 @@ export default async function run() {
     await evaluate('location.reload(); 0');
     await sleep(1500);
     await walk('ArrowDown', 'ArrowDown');
+    check('Down out of it, and Up back to the same answer, which is not lost', await walk('ArrowDown', 'ArrowUp'), [
+      'c0',
+      'decline',
+    ]);
+    check('also from the answer above', await walk('ArrowUp', 'ArrowDown'), ['agree', 'decline']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
     // Unanswered: Down goes on to the page from its beginning, and is not led into it again.
     check('left unanswered, the page is walked down', await walk('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'), [
       'c0',
