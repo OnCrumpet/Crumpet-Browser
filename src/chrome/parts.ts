@@ -2,6 +2,8 @@
 // icons are drawn here, as line drawings of this project's own making (Hard
 // rule 1): nothing is loaded and nothing is copied from an icon set.
 
+import { l } from '../shared/i18n';
+
 /** The circle several icons are drawn inside. */
 const RING = 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16z';
 /** Each icon is a few strokes on a 24 by 24 grid. */
@@ -58,7 +60,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** One of the icons above, as a drawing that takes its colour and size from chrome.html. */
 export function icon(name: IconName): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'ic');
+  // An arrow that says which way the reading goes is turned round where that is from the right.
+  svg.setAttribute('class', name === 'back' || name === 'forward' || name === 'chevron' ? 'ic arrow' : 'ic');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   for (const d of ICONS[name]) {
@@ -125,6 +128,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/**
+ * A name that came from elsewhere: a site's, a page's title. It is laid out in
+ * its own direction, so that "Disney+" keeps its sign behind it on an Arabic screen.
+ */
+export function titled<K extends 'b' | 'span'>(tag: K, text: string, cls = ''): HTMLElementTagNameMap[K] {
+  const node = el(tag, { text, ...(cls ? { cls } : {}) });
+  node.dir = 'auto';
+  return node;
+}
+
 /** A plain button: a word or two, and optionally an icon in front. */
 export function button(
   id: string,
@@ -143,6 +156,8 @@ export function button(
 }
 
 export interface RowOptions {
+  /** The label is a name from elsewhere, such as a page's title, not words of Crumpet Browser's. */
+  named?: boolean;
   icon?: IconName;
   /** A line under the label that says what the row is for. */
   sub?: string;
@@ -169,7 +184,9 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
   b.type = 'button';
   b.disabled = o.disabled === true;
   if (o.icon) b.append(icon(o.icon));
-  const text = el('span', { cls: 'text' }, [el('span', { cls: 'label', text: label })]);
+  const text = el('span', { cls: 'text' }, [
+    o.named ? titled('span', label, 'label') : el('span', { cls: 'label', text: label }),
+  ]);
   if (o.sub) text.append(el('span', { cls: 'sub', text: o.sub }));
   b.append(text);
   if (o.value !== undefined) b.append(el('span', { cls: 'value', text: o.value }));
@@ -183,7 +200,7 @@ export function row(id: string, label: string, onPress: () => void, o: RowOption
     'aria-label',
     o.say ??
       (o.on !== undefined
-        ? `${label}: ${o.on ? 'on' : 'off'}`
+        ? `${label}: ${o.on ? l('on') : l('off')}`
         : o.value !== undefined
           ? `${label}: ${o.value}`
           : label),

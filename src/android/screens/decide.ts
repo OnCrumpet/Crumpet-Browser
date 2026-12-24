@@ -6,6 +6,7 @@ import type { ChromeState, MenuAction, Panel } from '../../shared/chrome';
 import type { RecentSite, SavedPage } from '../../shared/home';
 import { startersFor } from '../../shared/starters';
 import type { PageInfo, Showing } from '../native';
+import { l, uiLanguage } from '../../shared/i18n';
 
 /**
  * The menu entries the Android shell carries out. The menu shows these and
@@ -28,10 +29,10 @@ export const ANDROID_OFFERS: readonly MenuAction[] = [
 ];
 
 /** What the Android app fetches by itself, for About (Hard rule 12). */
-export const ANDROID_FETCHES =
-  'Nothing. This first Android version fetches no filter lists, profiles or new versions by itself, ' +
-  "and the engine's own lists of harmful sites are switched off. Protected video uses the TV's own " +
-  'decoder, which Android looks after.';
+export const androidFetches = (): string =>
+  l(
+    "Nothing. This first Android version fetches no filter lists, profiles or new versions by itself, and the engine's own lists of harmful sites are switched off. Protected video uses the TV's own decoder, which Android looks after.",
+  );
 
 /** What the Android shell holds; everything on its screens is drawn from this. */
 export interface AndroidModel {
@@ -82,14 +83,14 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
     version: model.version,
     // The Android app is never started with the desktop engine's `--no-sandbox`, the only thing this reports.
     unsandboxed: false,
-    shell: { offers: ANDROID_OFFERS, fetches: ANDROID_FETCHES },
+    shell: { offers: ANDROID_OFFERS, fetches: androidFetches() },
     home: {
       apps: [],
       recents: model.recents.map((r) => ({ ...r, profile: null, icon: null })),
       saved: model.saved.map((s) => ({ ...s, icon: null })),
       privateTab: false,
       starters: startersFor({
-        language: 'en',
+        language: uiLanguage(),
         onHome: [...model.recents, ...model.saved].map((x) => x.url),
         removed: model.notOffered,
       }).map(({ url, name, line }) => ({ url, name, line })),

@@ -224,8 +224,9 @@ two ways to the same settings.
 | Remote and keyboard buttons | Give a button a job by pressing it: Back, Menu, Pointer, Play or pause, Skip back, Skip forward, Search, Speak, OK. The arrows, OK, Back, Tab and plain letters cannot be reassigned. Controller buttons are given jobs in `config.json` only |
 | First page | Where settings are kept; put every setting back (button jobs too, from 0.3.34); About and help |
 
-Also under Search and starting: the language sites are asked for (next
-start). Under Size and video: the dark or light look sites are asked for,
+Also under Search and starting: the language of Crumpet Browser's screens
+and the one sites are asked for (next start), and whether Home offers sites
+to try. Under Size and video: the dark or light look sites are asked for,
 and whether videos may start by themselves. Under Privacy: keep a history
 or not, and clear it; open only pages sent privately; clear what sites
 stored when Crumpet Browser closes; clear everything at once.

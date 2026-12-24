@@ -1,4 +1,4 @@
-// Browser extensions from the Chrome Web Store. Pure, so the rules are
+import { l } from './i18n'; // Browser extensions from the Chrome Web Store. Pure, so the rules are
 // unit-tested; main/extensions.ts does the downloading and loading.
 //
 // An extension is someone else's program, run with the person's say-so: it
@@ -84,26 +84,33 @@ export function extensionFacts(manifest: unknown): ExtensionFacts {
     ),
   ].filter(Boolean);
   const can: string[] = [];
-  if (everywhere) can.push('Read and change every page you open');
+  if (everywhere) can.push(l('Read and change every page you open'));
   else if (sites.length)
     can.push(
-      `Read and change pages on ${sites.slice(0, 4).join(', ')}${sites.length > 4 ? ` and ${sites.length - 4} more` : ''}`,
+      sites.length > 4
+        ? l('Read and change pages on {sites} and {more} more', {
+            sites: sites.slice(0, 4).join(', '),
+            more: sites.length - 4,
+          })
+        : l('Read and change pages on {sites}', { sites: sites.join(', ') }),
     );
   const has = (...names: string[]): boolean => names.some((n) => permissions.includes(n));
   if (has('webRequest', 'declarativeNetRequest', 'declarativeNetRequestWithHostAccess'))
-    can.push('See or block what pages ask the network for');
-  if (has('cookies')) can.push('Read and change what sites have stored about you');
-  if (has('history', 'tabs', 'webNavigation', 'activeTab')) can.push('See which pages you open');
-  if (has('downloads')) can.push('Download files');
-  if (has('clipboardRead')) can.push('Read what you copy');
-  if (has('nativeMessaging')) can.push('Talk to programs on this machine');
-  if (!can.length) can.push('Nothing on the pages you open');
+    can.push(l('See or block what pages ask the network for'));
+  if (has('cookies')) can.push(l('Read and change what sites have stored about you'));
+  if (has('history', 'tabs', 'webNavigation', 'activeTab')) can.push(l('See which pages you open'));
+  if (has('downloads')) can.push(l('Download files'));
+  if (has('clipboardRead')) can.push(l('Read what you copy'));
+  if (has('nativeMessaging')) can.push(l('Talk to programs on this machine'));
+  if (!can.length) can.push(l('Nothing on the pages you open'));
   const cannot: string[] = [];
   // Measured 2026-11-19 on castLabs Electron 45.2.1: the engine keeps such rules and never acts on them.
   // Since 2026-12-03 Crumpet Browser acts on those that block or allow (shared/dnr.ts); the rest stay unacted on.
   if (has('declarativeNetRequest', 'declarativeNetRequestWithHostAccess') || m['declarative_net_request'])
     cannot.push(
-      'It works by handing the browser a list of rules. Rules that block a request or send it elsewhere are acted on here; rules that change what a request says are not',
+      l(
+        'It works by handing the browser a list of rules. Rules that block a request or send it elsewhere are acted on here; rules that change what a request says are not',
+      ),
     );
   return {
     popup: ownPage(action?.['default_popup']),

@@ -10,6 +10,7 @@ import { hasPermission, mayAsk, permissionDecision, withAnswers } from '../../sh
 import { type Profile } from '../../shared/profile';
 import { harmKey } from '../../shared/harmful';
 import type { Core } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface PermissionsPart {
@@ -80,12 +81,14 @@ export function createPermissions(core: Core): PermissionsPart {
       void core.extensions.enable(asked.extension).then(
         () => {
           core.layout();
-          core.notify(`"${asked.extension.name}" is added. Settings, under Extensions, opens or removes it`);
+          core.notify(
+            l('"{name}" is added. Settings, under Extensions, opens or removes it', { name: asked.extension.name }),
+          );
         },
         (err) => {
           console.error(`[longboard] extension could not be switched on: ${String(err).slice(0, 200)}`);
           core.extensions.discard(asked.extension);
-          core.notify(`"${asked.extension.name}" could not be added: this browser cannot run it`);
+          core.notify(l('"{name}" could not be added: this browser cannot run it', { name: asked.extension.name }));
         },
       );
       return;
@@ -104,8 +107,8 @@ export function createPermissions(core: Core): PermissionsPart {
         core.writeHandBack(asked.ask, line ?? DECLINED);
         core.notify(
           line
-            ? `That program is signed in to ${HAND_BACKS[asked.ask.what].site}. Going back to it`
-            : `${HAND_BACKS[asked.ask.what].site} gave no sign-in to share, so nothing was shared`,
+            ? l('That program is signed in to {site}. Going back to it', { site: HAND_BACKS[asked.ask.what].site })
+            : l('{site} gave no sign-in to share, so nothing was shared', { site: HAND_BACKS[asked.ask.what].site }),
         );
         if (line) core.backToAsker(asked.ask);
         return;
@@ -117,12 +120,16 @@ export function createPermissions(core: Core): PermissionsPart {
           const line = steamAnswer(asked.steamid, said);
           if (!line) throw new Error('not a list');
           core.writeHandBack(asked.ask, line);
-          core.notify(`The list was shared. Going back to the program that asked for it`);
+          core.notify(l('The list was shared. Going back to the program that asked for it'));
           core.backToAsker(asked.ask);
         })
         .catch(() => {
           core.writeHandBack(asked.ask, DECLINED);
-          core.notify(`The list could not be fetched from ${HAND_BACKS[asked.ask.what].site}, so nothing was shared`);
+          core.notify(
+            l('The list could not be fetched from {site}, so nothing was shared', {
+              site: HAND_BACKS[asked.ask.what].site,
+            }),
+          );
         });
       return;
     }
@@ -138,13 +145,13 @@ export function createPermissions(core: Core): PermissionsPart {
     if (asked.what === 'voiceModel') {
       core.layout();
       if (!allow) return;
-      core.notify(`Fetching the speech model, ${voiceModelSize()}. This is done once`);
+      core.notify(l('Fetching the speech model, {size}. This is done once', { size: voiceModelSize() }));
       void core.voice
         .fetchModel(() => undefined)
         .then((ok) => {
           if (core.win.isDestroyed()) return;
           if (ok) core.speak();
-          else core.notify('The speech model could not be fetched. Is this machine online?');
+          else core.notify(l('The speech model could not be fetched. Is this machine online?'));
         });
       return;
     }
@@ -158,8 +165,8 @@ export function createPermissions(core: Core): PermissionsPart {
           .then((kept) =>
             core.notify(
               kept
-                ? 'That password is kept. Settings, under Passwords, lists and removes them'
-                : 'That password could not be kept: the keyring did not take it',
+                ? l('That password is kept. Settings, under Passwords, lists and removes them')
+                : l('That password could not be kept: the keyring did not take it'),
             ),
           );
       return;

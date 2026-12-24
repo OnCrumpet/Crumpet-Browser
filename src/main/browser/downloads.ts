@@ -17,6 +17,7 @@ import { saveFile } from '../save-file';
 import { readJson, writeJson } from '../store';
 import type { Core } from './core';
 import type { Download } from './types';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface DownloadsPart {
@@ -120,18 +121,20 @@ export function createDownloads(core: Core): DownloadsPart {
         writeJson(pastFile, { saved: written });
       }
       showDownloads(true);
-      saved = { title: d.name, text: `Saved in ${folder}`, share: 1, card: true };
+      saved = { title: d.name, text: l('Saved in {folder}', { folder }), share: 1, card: true };
     } catch (err) {
       if (stop.signal.aborted) {
         rmSync(d.temp, { force: true });
         d.state = 'cancelled';
-        if (!core.win.isDestroyed()) core.notify(`The download of ${d.name} was cancelled`);
+        if (!core.win.isDestroyed()) core.notify(l('The download of {name} was cancelled', { name: d.name }));
       } else {
         const code = (err as NodeJS.ErrnoException).code;
         console.error(`[longboard] a download could not be saved: ${String(err).slice(0, 160)}`);
         // Kept, so that nothing has to be fetched again: Downloads in the menu can try once more.
         d.state = 'unsaved';
-        core.notify(`${d.name} is not saved: ${whyNotSaved(code)}. Menu, Downloads can try again`);
+        core.notify(
+          l('{name} is not saved: {why}. Menu, Downloads can try again', { name: d.name, why: whyNotSaved(code) }),
+        );
       }
     } finally {
       taking.delete(name);
@@ -147,7 +150,9 @@ export function createDownloads(core: Core): DownloadsPart {
       if (core.pending || core.surface !== 'page' || wc !== core.page) {
         event.preventDefault();
         core.notify(
-          core.pending ? 'A download was not started: another question was waiting' : 'A download was not started',
+          core.pending
+            ? l('A download was not started: another question was waiting')
+            : l('A download was not started'),
         );
         return;
       }
@@ -158,7 +163,7 @@ export function createDownloads(core: Core): DownloadsPart {
       } catch (err) {
         console.error(`[longboard] downloads cannot be held: ${String(err).slice(0, 160)}`);
         event.preventDefault();
-        core.notify('A download could not be started');
+        core.notify(l('A download could not be started'));
         return;
       }
       // Set now, so the browser never puts up a file chooser of its own.
@@ -167,7 +172,7 @@ export function createDownloads(core: Core): DownloadsPart {
       const d: Download = {
         id: ++core.lastDownload,
         name: uniqueName(item.getFilename(), taken),
-        site: siteName(url) || 'this site',
+        site: siteName(url) || l('this site'),
         private: core.isPrivate(core.partition),
         item,
         temp,
@@ -200,7 +205,9 @@ export function createDownloads(core: Core): DownloadsPart {
         if (d.state === 'asking' && !asking) return;
         d.state = state === 'cancelled' ? 'cancelled' : 'failed';
         core.notify(
-          state === 'cancelled' ? `The download of ${d.name} was cancelled` : `The download of ${d.name} failed`,
+          state === 'cancelled'
+            ? l('The download of {name} was cancelled', { name: d.name })
+            : l('The download of {name} failed', { name: d.name }),
         );
         if (core.panel === 'menu' || core.panel === 'downloads') core.refreshChrome();
       });

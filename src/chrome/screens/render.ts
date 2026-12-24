@@ -17,6 +17,7 @@ import {
 import { settingsPanel } from './settings';
 import { addAppPanel, editPanel } from './site-panels';
 import { ui } from './ui';
+import { l } from '../../shared/i18n';
 
 /** The panel last drawn: one that is already open does not slide in again each time something on it changes. */
 let drawnPanel: string | null = null;
@@ -72,7 +73,7 @@ function draw(): void {
     name.textContent = s.cover;
     const cover = el('div', { id: 'cover' }, [name, el('div', { cls: 'cover-line' }, [el('i', {})])]);
     cover.setAttribute('role', 'status');
-    cover.setAttribute('aria-label', `Opening ${s.cover}`);
+    cover.setAttribute('aria-label', l('Opening {cover}', { cover: s.cover }));
     document.body.replaceChildren(cover, ...document.querySelectorAll('longboard-overlay'));
     return;
   }

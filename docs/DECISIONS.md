@@ -7,6 +7,10 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: Crumpet Browser's own screens in twelve languages](#2026-12-24-crumpet-browsers-own-screens-in-twelve-languages)
+- [2026-12-24: the on-screen keyboard writes Chinese, Korean, Japanese kana, Russian, Arabic and Hindi](#2026-12-24-the-on-screen-keyboard-writes-chinese-korean-japanese-kana-russian-arabic-and-hindi)
+- [2026-12-24: sites to try on Home](#2026-12-24-sites-to-try-on-home)
+- [2026-12-24: the TV's own text size, in CRUMPET_SIZE](#2026-12-24-the-tvs-own-text-size-in-crumpet_size)
 - [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
@@ -122,6 +126,85 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: Crumpet Browser's own screens in twelve languages
+
+Asked for by the Crumpet OS project: its TV edition was tested with the
+system in Chinese, and Crumpet Browser was only in English.
+
+- **The languages are Crumpet Market's:** English, Arabic, Chinese
+  (simplified), French, German, Hindi, Italian, Japanese, Korean,
+  Portuguese, Russian and Spanish.
+- **Which one** (the agent's choice): the system's, as sites are asked for
+  already. "Language" in Settings, which was for sites only, now changes
+  Crumpet Browser's own screens too, from the next start.
+- **How** (the agent's choice): a text stands in the code in English inside
+  `l(...)`, and `src/i18n/<language>.json` is keyed by it, as in Crumpet
+  Market. `npm run i18n` is part of `npm run check` and fails when a table
+  lacks a text. No library: the browser's own `Intl` has the plural rules and
+  the joining of lists.
+- **What stays English:** names of files and folders, the log, the few
+  messages only a scripted run shows, and what comes from elsewhere (a
+  profile's or an extension's own words).
+- **Not checked by anybody who speaks the languages:** the translations are
+  the agent's.
+
+## 2026-12-24: the on-screen keyboard writes Chinese, Korean, Japanese kana, Russian, Arabic and Hindi
+
+- **Letters are in the order of each alphabet**, as the Latin ones are, and
+  the digits stay on the symbols. A key changes between that alphabet and the
+  Latin one. A field for an address, a number or a password starts in Latin
+  letters.
+- **Chinese is typed as pinyin**, with a row of words to pick from over the
+  letters. The words are Android's own open-source list, which the npm
+  package `pinyin-ime` carries. It is a build-time dependency only: its file
+  is read as text and never run, and becomes `dist/pinyin.txt` (1.4 MB).
+  Licences: the package is MIT, the list Apache-2.0
+  (https://android.googlesource.com/platform/packages/inputmethods/PinyinIME/);
+  both are in THIRD-PARTY-NOTICES. Everything is looked up on this machine.
+- **Japanese is written in kana only.** Kanji take a dictionary of their own;
+  none was looked for yet.
+- **Korean** letters come together by the rule in the Unicode Standard,
+  section 3.12.
+- **The Android version has no Chinese typing yet:** the word list is not in
+  it. The other alphabets are.
+
+## 2026-12-24: sites to try on Home
+
+Home was empty at a first start, and the first thing asked of a person with a
+remote was to type an address.
+
+- **A row of tiles, "Sites to try"**, under what the person has on Home
+  already. A site leaves the row once it is on Home; each can be taken off
+  with the menu, and Settings has a switch for the row.
+- **Nothing is asked of a site before it is opened:** a tile shows the first
+  letter of the name, in plain text (Hard rules 1, 6 and 12).
+- **What gets a site on the list** (the agent's choice) is having been moved
+  about in with a remote's keys: YouTube, Netflix, Prime Video, Disney+,
+  Apple TV and Spotify in the weekly streaming check, the others on
+  2026-12-24, signed out, on a Lab machine, with twelve presses of the arrows
+  each (how many moved the highlight): iQIYI 12, Pluto TV 12, ARTE 10,
+  Twitch 8, Plex 7 or 8. iQIYI is offered in Chinese only, ARTE in German and
+  French only. No film was played in that check.
+- **Tried and left out:** Tubi and the Internet Archive (2 of 12),
+  Dailymotion and Wikipedia (a large notice over the page), Bilibili (it
+  opens with its sign-in over the page).
+- **Which sites work depends on the country.** Nothing asks where the person
+  is, so the list cannot know. Nobody pays to be on it.
+
+## 2026-12-24: the TV's own text size, in CRUMPET_SIZE
+
+Crumpet OS lets a person choose a text size on the TV's home screen and
+starts programs with it in `CRUMPET_SIZE`, from 0.8 to 1.6 (its pull request
+31, a draft on this day).
+
+- **It stands in for the size in Settings** ("Size of all websites") until
+  the person sets one there, and it is for Crumpet Browser's own screens and
+  keyboard as well as for sites. Anything that is no number counts as 1.
+- **The menu beside a website was a third smaller than the same menu over
+  Home** (measured at 1920x1080): its measures are shares of the view's
+  shorter side, and there the view is only the strip. It is now the same
+  size in both, which makes it larger than before for everybody.
 
 ## 2026-12-24: ended together with all its processes, it closes instead of crashing
 

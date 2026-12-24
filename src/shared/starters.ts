@@ -9,6 +9,7 @@
 // until the person has opened the site, since fetching its icon before that
 // would tell the site about somebody who never went there (Hard rule 12).
 import { siteKey } from './address';
+import { msg } from './i18n';
 
 export interface Starter {
   url: string;
@@ -21,15 +22,24 @@ export interface Starter {
   seen: string;
 }
 
-const PAID = 'Subscription';
+const PAID = msg('Subscription');
+
+const FREE = msg('Free');
+const STREAMING = '2026-12-23, the weekly streaming check';
+const REMOTE = '2026-12-24, twelve presses of a remote each (DECISIONS.md)';
 
 export const STARTERS: readonly Starter[] = [
-  { url: 'https://www.youtube.com/', name: 'YouTube', line: 'Free', seen: '2026-12-23, streaming check' },
-  { url: 'https://www.netflix.com/', name: 'Netflix', line: PAID, seen: '2026-12-23, streaming check' },
-  { url: 'https://www.primevideo.com/', name: 'Prime Video', line: PAID, seen: '2026-12-23, streaming check' },
-  { url: 'https://www.disneyplus.com/', name: 'Disney+', line: PAID, seen: '2026-12-23, streaming check' },
-  { url: 'https://tv.apple.com/', name: 'Apple TV', line: PAID, seen: '2026-12-23, streaming check' },
-  { url: 'https://open.spotify.com/', name: 'Spotify', line: 'Free account', seen: '2026-12-23, streaming check' },
+  { url: 'https://www.youtube.com/', name: 'YouTube', line: FREE, seen: STREAMING },
+  { url: 'https://www.netflix.com/', name: 'Netflix', line: PAID, seen: STREAMING },
+  { url: 'https://www.primevideo.com/', name: 'Prime Video', line: PAID, seen: STREAMING },
+  { url: 'https://www.disneyplus.com/', name: 'Disney+', line: PAID, seen: STREAMING },
+  { url: 'https://tv.apple.com/', name: 'Apple TV', line: PAID, seen: STREAMING },
+  { url: 'https://pluto.tv/', name: 'Pluto TV', line: FREE, seen: REMOTE },
+  { url: 'https://watch.plex.tv/', name: 'Plex', line: FREE, seen: REMOTE },
+  { url: 'https://www.twitch.tv/', name: 'Twitch', line: FREE, seen: REMOTE },
+  { url: 'https://open.spotify.com/', name: 'Spotify', line: msg('Free account'), seen: STREAMING },
+  { url: 'https://www.iq.com/', name: 'iQIYI', line: msg('Partly free'), only: ['zh'], seen: REMOTE },
+  { url: 'https://www.arte.tv/', name: 'ARTE', line: FREE, only: ['de', 'fr'], seen: REMOTE },
 ];
 
 /** How many are offered at once: two rows on a TV. */

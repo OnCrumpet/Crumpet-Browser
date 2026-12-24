@@ -307,10 +307,12 @@ async function attach(target) {
     toastText: () => overlay(({ cls, text }) => (/\btoast\b/.test(cls) && /\bshow\b/.test(cls) ? text() : undefined)),
     keyboardShown: async () =>
       (await overlay(({ cls }) => (/\bosk\b/.test(cls) ? /\bshow\b/.test(cls) : undefined))) === true,
-    /** The middle of the keyboard's key with this word on it (view pixels), or null. */
+    /** The middle of the keyboard's key with this word on it, or of the highlighted key when no word is given (view pixels), or null. */
     keyboardKey: async (word) => {
       const id = await overlay(({ cls, node, text }) =>
-        /(^| )key( |$)/.test(cls) && text() === word ? node.nodeId : undefined,
+        /(^| )key( |$)/.test(cls) && (word === undefined ? /(^| )on( |$)/.test(cls) : text() === word)
+          ? node.nodeId
+          : undefined,
       );
       if (!id) return null;
       const { model } = await cdp.send('DOM.getBoxModel', { nodeId: id });
@@ -396,6 +398,8 @@ export async function launch({
       ...process.env,
       XDG_DATA_HOME: join(userData, 'xdg'),
       XDG_SESSION_TYPE: 'x11',
+      // In English whatever the machine speaks: the checks read the words. A scenario in another language names it.
+      LANGUAGE: 'en',
       ...(process.platform === 'win32' ? { APPDATA: join(userData, 'appdata') } : {}),
       ...(typeof env === 'function' ? env(userData) : env),
     };

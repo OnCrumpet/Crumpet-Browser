@@ -26,6 +26,7 @@ import keysSuggestions from './scenarios/keys-suggestions.mjs';
 import speech from './scenarios/speech.mjs';
 import keyring from './scenarios/keyring.mjs';
 import phone from './scenarios/phone.mjs';
+import languages from './scenarios/languages.mjs';
 import seeking from './scenarios/seeking.mjs';
 
 const subjects = [
@@ -45,6 +46,7 @@ const subjects = [
   apps,
   keysSuggestions,
   phone,
+  languages,
   seeking,
   speech,
   keyring,

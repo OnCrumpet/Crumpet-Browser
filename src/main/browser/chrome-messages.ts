@@ -19,6 +19,7 @@ import { suggest, type Known } from '../../shared/suggest';
 import { pngFromDataUrl } from '../../shared/icons';
 import type { Core } from './core';
 import { PROMPT_SETTLE_MS } from './core';
+import { l, ln } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ChromeMessagesPart {
@@ -39,7 +40,14 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
   core.eachPage((wc) =>
     wc.on('found-in-page', (_e, result) => {
       if (wc !== core.page || core.panel !== 'find' || !result.finalUpdate) return;
-      core.notify(result.matches > 0 ? `${result.activeMatchOrdinal} of ${result.matches}` : 'Not found on this page');
+      core.notify(
+        result.matches > 0
+          ? l('{at} of {all}', {
+              at: result.activeMatchOrdinal,
+              all: result.matches,
+            })
+          : l('Not found on this page'),
+      );
     }),
   );
   /** True while a change to Home that the PIN was just given for is being made. */
@@ -60,7 +68,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
       !core.unlocked &&
       !pinGiven
     ) {
-      core.withPin('Enter the PIN to change what is on Home', () => {
+      core.withPin(l('Enter the PIN to change what is on Home'), () => {
         pinGiven = true;
         try {
           onChrome(event, msg);
@@ -80,19 +88,25 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           } else if (core.pinFor.first !== msg.digits) {
             core.pinFor = { set: true, first: null };
             core.layout();
-            core.notify('Those two were not the same. Choose again');
+            core.notify(l('Those two were not the same. Choose again'));
           } else {
             core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false);
             core.saveLock();
             core.panel = 'settings';
             core.layout();
-            core.notify('The PIN is set');
+            core.notify(l('The PIN is set'));
           }
           break;
         }
         if (Date.now() < core.pinNotBefore) {
           core.layout();
-          core.notify(`Wait ${Math.ceil((core.pinNotBefore - Date.now()) / 1000)} seconds before trying again`);
+          core.notify(
+            ln(
+              Math.ceil((core.pinNotBefore - Date.now()) / 1000),
+              'Wait {n} second before trying again',
+              'Wait {n} seconds before trying again',
+            ),
+          );
           break;
         }
         if (!core.lock || !checkPin(core.lock, msg.digits)) {
@@ -102,8 +116,12 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.layout();
           core.notify(
             core.pinNotBefore > Date.now()
-              ? `Wrong PIN. Wait ${Math.ceil(waitAfter(core.pinFailures) / 1000)} seconds before trying again`
-              : 'Wrong PIN',
+              ? ln(
+                  Math.ceil(waitAfter(core.pinFailures) / 1000),
+                  'Wrong PIN. Wait {n} second before trying again',
+                  'Wrong PIN. Wait {n} seconds before trying again',
+                )
+              : l('Wrong PIN'),
           );
           break;
         }
@@ -125,7 +143,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         if (msg.op === 'remove') {
           void core.extensions.remove(item.id).then(() => {
             core.layout();
-            core.notify(`"${item.name}" is removed`);
+            core.notify(l('"{name}" is removed', { name: item.name }));
           });
         } else if (msg.op === 'open' && (item.options ?? item.popup))
           core.openInSharedTab(`chrome-extension://${item.id}/${item.options ?? item.popup}`);
@@ -177,7 +195,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.saveRecents();
           core.panel = null;
           core.layout();
-          core.notify('That page is no longer on Home');
+          core.notify(l('That page is no longer on Home'));
         }
         break;
       case 'suggest':
@@ -227,7 +245,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         else if (core.isFolder(msg.path)) core.pickAt = msg.path;
         // The chooser opens on the folder in use; when that is not there yet, on the home folder.
         else if (core.pickAt === null) core.pickAt = app.getPath('home');
-        else core.notify('That folder cannot be opened');
+        else core.notify(l('That folder cannot be opened'));
         core.layout();
         break;
       case 'captureButton': {
@@ -241,7 +259,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           captureTimer = setTimeout(() => {
             if (core.capturing !== asked) return;
             core.capturing = null;
-            core.notify('No button was set');
+            core.notify(l('No button was set'));
             core.layout();
           }, CAPTURE_MS);
         core.layout();
@@ -265,13 +283,13 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
             usable = false;
           }
           if (!usable) {
-            core.notify('Files cannot be saved in that folder');
+            core.notify(l('Files cannot be saved in that folder'));
             break;
           }
           core.pickAt = null;
         }
         if (!core.deps.settings.set(msg.name, msg.value)) {
-          core.notify('That setting could not be changed');
+          core.notify(l('That setting could not be changed'));
           break;
         }
         if (msg.name === 'pageSize') core.applyZoom();
@@ -287,7 +305,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         const domain = cleanDomain(msg.domain);
         if (core.panel !== 'settings' || (msg.op !== 'add' && msg.op !== 'toggle')) break;
         if (!domain) {
-          core.notify('That is not a site name. Try something like example.com');
+          core.notify(l('That is not a site name. Try something like example.com'));
           break;
         }
         const next = editStartsOff(
@@ -324,7 +342,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.saveRecents();
           core.panel = null;
           core.layout();
-          core.notify(`Removed ${name} from Home`);
+          core.notify(l('Removed {name} from Home', { name }));
         }
         break;
       case 'removeStarter': {
@@ -335,7 +353,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         core.saveRecents();
         core.panel = null;
         core.layout();
-        core.notify(`Removed ${site.name} from Home`);
+        core.notify(l('Removed {name} from Home', { name: site.name }));
         break;
       }
       case 'removeApp':
@@ -389,7 +407,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           // Only into the page it was asked for, if that page is still the one there.
           if (password === null || to.isDestroyed() || to.getURL() !== at) return;
           to.send('longboard:fill', { user, password });
-          core.notify("Filled in. Press the site's own button to sign in");
+          core.notify(l("Filled in. Press the site's own button to sign in"));
         });
         break;
       }

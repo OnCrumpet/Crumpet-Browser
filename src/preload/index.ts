@@ -340,6 +340,7 @@ const start = (): void => {
     if (a && typeof a === 'object' && (a.type === 'move' || a.type === 'select' || a.type === 'back'))
       layer.dispatch(a.type === 'move' ? { type: 'move', dir: a.dir } : { type: a.type });
   });
+  ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => layer.pinyin(typed, words));
   ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
     if (typeof text === 'string') layer.notice(text.slice(0, 200));
   });

@@ -47,6 +47,8 @@
   [hidden] { display: none !important; }
   * { cursor: none; box-sizing: border-box; }
   ::-webkit-scrollbar { width: 0; height: 0; }
+  [dir=rtl] [dir=auto] { text-align: right; }
+  [dir=rtl] svg.arrow { transform: scaleX(-1); }
   svg.ic { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* The highlight. The layer draws its ring round whatever has it; on
@@ -76,27 +78,27 @@
   #top { display: flex; align-items: center; gap: 1.6vmin; }
   #top h1 { margin: 0; font: 700 3.6vmin/1 system-ui, sans-serif; letter-spacing: .01em; }
   #top .logo { width: 5.2vmin; height: 5.2vmin; }
-  #top .badge { margin-left: 1vmin; }
-  #home-menu { margin-left: 2.4vmin; display: inline-flex; align-items: center; gap: 1vmin; padding: 1.2vmin 2.2vmin; border: 0; border-radius: 10vmin; background: var(--raised); color: var(--text); font: var(--t-label); }
-  #clock { margin-left: auto; text-align: right; font: 600 3.6vmin/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #top .badge { margin-inline-start: 1vmin; }
+  #home-menu { margin-inline-start: 2.4vmin; display: inline-flex; align-items: center; gap: 1vmin; padding: 1.2vmin 2.2vmin; border: 0; border-radius: 10vmin; background: var(--raised); color: var(--text); font: var(--t-label); }
+  #clock { margin-inline-start: auto; text-align: end; font: 600 3.6vmin/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   #clock small { display: block; margin-top: .6vmin; font: var(--t-small); color: var(--text-2); }
   .badge { display: inline-flex; align-items: center; gap: .8vmin; padding: .7vmin 1.6vmin; border-radius: 10vmin; background: var(--raised); color: var(--text-2); font: var(--t-label); }
   .badge.private { background: #3b3320; color: var(--warn); }
 
-  .field { display: flex; align-items: center; gap: 1.8vmin; width: 100%; height: 9.4vmin; padding: 0 3vmin; border: 0; border-radius: 10vmin; background: var(--raised); text-align: left; font-size: 3.2vmin; color: var(--text-2); }
+  .field { display: flex; align-items: center; gap: 1.8vmin; width: 100%; height: 9.4vmin; padding: 0 3vmin; border: 0; border-radius: 10vmin; background: var(--raised); text-align: start; font-size: 3.2vmin; color: var(--text-2); }
   .field input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--text); }
   .field { border-radius: var(--r-m); }
   .field.typing { position: relative; padding: 0; background: none; color: var(--text); }
-  .field.typing svg.ic { position: absolute; left: 3vmin; pointer-events: none; }
-  .field.typing input { padding: 0 3vmin 0 8.2vmin; border-radius: var(--r-m); background: var(--raised); box-shadow: inset 0 0 0 .35vmin var(--accent); }
+  .field.typing svg.ic { position: absolute; inset-inline-start: 3vmin; pointer-events: none; }
+  .field.typing input { padding: 0; padding-inline: 8.2vmin 3vmin; border-radius: var(--r-m); background: var(--raised); box-shadow: inset 0 0 0 .35vmin var(--accent); }
   .field input[data-longboard-focus] { background: var(--raised) !important; color: var(--text) !important; }
   .field input::placeholder { color: var(--text-3); }
 
   #suggestions { display: flex; flex-direction: column; gap: .8vmin; }
   #suggestions:empty { display: none; }
-  #suggestions button { display: flex; align-items: center; gap: 1.6vmin; width: 100%; min-height: 7vmin; padding: 1vmin 3vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #suggestions button { display: flex; align-items: center; gap: 1.6vmin; width: 100%; min-height: 7vmin; padding: 1vmin 3vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  #resume { display: flex; align-items: center; gap: 2vmin; width: 100%; min-height: 9.4vmin; padding: 1.4vmin 3vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: left; }
+  #resume { display: flex; align-items: center; gap: 2vmin; width: 100%; min-height: 9.4vmin; padding: 1.4vmin 3vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: start; }
   #resume .text { flex: 1; min-width: 0; }
   #resume .label, #resume .sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #resume .label { font-weight: 600; }
@@ -105,7 +107,7 @@
   h2 { margin: 1vmin 0 -1vmin; font: var(--t-label); color: var(--text-3); text-transform: uppercase; letter-spacing: .1em; }
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.4vmin; }
   body.large .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .tile { display: flex; flex-direction: column; justify-content: flex-end; gap: .3vmin; height: 22vmin; padding: 2vmin; border: 0; border-radius: var(--r-l); background: var(--raised); text-align: left; overflow: hidden; }
+  .tile { display: flex; flex-direction: column; justify-content: flex-end; gap: .3vmin; height: 22vmin; padding: 2vmin; border: 0; border-radius: var(--r-l); background: var(--raised); text-align: start; overflow: hidden; }
   .tile[data-longboard-focus] { transform: scale(1.04); }
   .mono { display: block; flex: none; width: 6.4vmin; height: 6.4vmin; border-radius: 1.4vmin; background: #2c6f72; color: #fff; font: 700 3.4vmin/6.4vmin system-ui, sans-serif; text-align: center; text-transform: uppercase; }
   img.mono { object-fit: contain; background: #fff; padding: .6vmin; }
@@ -114,7 +116,7 @@
   .tile .sub { font: var(--t-small); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 3.1vmin; }
   .tile { position: relative; }
   /* Never over the icon: the width left beside it (padding 2vmin each side, the icon 7.6vmin, a 2vmin gap). */
-  .tile .mark { position: absolute; top: 2vmin; right: 2vmin; padding: .4vmin 1.1vmin; border-radius: 10vmin; background: rgba(95, 208, 216, .16); color: var(--accent); font: var(--t-label); max-width: calc(100% - 13.6vmin); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .mark { position: absolute; top: 2vmin; inset-inline-end: 2vmin; padding: .4vmin 1.1vmin; border-radius: 10vmin; background: rgba(95, 208, 216, .16); color: var(--accent); font: var(--t-label); max-width: calc(100% - 13.6vmin); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .mark:empty { display: none; }
   .tile[data-longboard-focus] .mark { background: #066870; color: #fff; }
 
@@ -129,10 +131,13 @@
 
   /* ---- The panel: a strip down the right. Over Home it lies on top of it;
      over a website the view itself is the strip, so the panel fills it. ---- */
-  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(38vw, 60vw / var(--size, 1)); padding: 5vmin 5vw 5vmin 3.4vmin; display: flex; flex-direction: column; gap: 1.1vmin; background: var(--surface); box-shadow: -1vmin 0 5vmin rgba(0, 0, 0, .55); overflow-y: auto; scroll-padding: 10vmin 0; animation: panel-in .16s ease-out; }
+  #panel { position: fixed; top: 0; inset-inline-end: 0; bottom: 0; width: min(38vw, 60vw / var(--size, 1)); padding: 5vmin 0; padding-inline: 3.4vmin 5vw; display: flex; flex-direction: column; gap: 1.1vmin; background: var(--surface); box-shadow: -1vmin 0 5vmin rgba(0, 0, 0, .55); overflow-y: auto; scroll-padding: 10vmin 0; animation: panel-in .16s ease-out; }
   #panel.still { animation: none; }
+  [dir=rtl] body:not(.strip) #panel { box-shadow: 1vmin 0 5vmin rgba(0, 0, 0, .55); }
+  [dir=rtl] #panel:not(.still) { animation-name: panel-in-rtl; }
+  @keyframes panel-in-rtl { from { transform: translateX(-3vmin); opacity: 0; } }
   @keyframes panel-in { from { transform: translateX(3vmin); opacity: 0; } }
-  body.strip #panel { width: 100%; box-shadow: none; border-left: .2vmin solid var(--line); }
+  body.strip #panel { width: 100%; box-shadow: none; border-inline-start: .2vmin solid var(--line); }
   #panel > * { flex: none; }
   #panel .list { display: flex; flex-direction: column; gap: 1.1vmin; }
   #panel h1 { margin: 0 0 .6vmin; font: var(--t-title); display: flex; align-items: center; gap: 1.4vmin; }
@@ -150,7 +155,7 @@
   #panel .site .text > span { display: flex; align-items: center; gap: .8vmin; font: var(--t-small); color: var(--text-2); }
   #panel .site .text > span.warn { color: var(--warn); }
 
-  #panel button, #panel input { width: 100%; min-height: 7.4vmin; padding: 1.2vmin 2.2vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: left; }
+  #panel button, #panel input { width: 100%; min-height: 7.4vmin; padding: 1.2vmin 2.2vmin; border: 0; border-radius: var(--r-m); background: var(--raised); text-align: start; }
   #panel input { outline: none; }
   #panel input::placeholder { color: var(--text-3); }
   #panel button:disabled { color: #5d6675; background: #171c24; }
@@ -158,19 +163,20 @@
   #panel .row .text { flex: 1; min-width: 0; }
   #panel .row .label { display: block; }
   #panel .row .sub { display: block; margin-top: .2vmin; font: var(--t-small); color: var(--text-2); }
-  #panel .row .value { flex: none; max-width: 48%; text-align: right; color: var(--text-2); font: var(--t-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #panel .row .value { flex: none; max-width: 48%; text-align: end; color: var(--text-2); font: var(--t-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #panel .row.quiet { background: none; color: var(--text-2); }
   #panel .row.danger .label { color: var(--danger); }
   #panel .row.danger[data-longboard-focus] .label { color: #a3261d; }
   #panel .row.chosen { box-shadow: inset .5vmin 0 0 var(--accent); }
   .switch { flex: none; position: relative; width: 6.2vmin; height: 3.4vmin; border-radius: 10vmin; background: #414b5b; box-shadow: inset 0 0 0 .3vmin #8d97a6; transition: background-color .12s; }
-  .switch::after { content: ''; position: absolute; top: .45vmin; left: .45vmin; width: 2.5vmin; height: 2.5vmin; border-radius: 50%; background: #fff; transition: transform .12s ease-out; }
+  .switch::after { content: ''; position: absolute; top: .45vmin; inset-inline-start: .45vmin; width: 2.5vmin; height: 2.5vmin; border-radius: 50%; background: #fff; transition: transform .12s ease-out; }
   .switch.on { background: #1ba896; box-shadow: none; }
   .switch.on::after { transform: translateX(2.8vmin); }
+  [dir=rtl] .switch.on::after { transform: translateX(-2.8vmin); }
 
   #panel .pair { display: flex; gap: 1.1vmin; }
   #panel .pair button { width: auto; flex: 1 1 0; min-width: 0; padding: 0 1vmin; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #panel .pair button.grow { flex: 5 1 0; text-align: left; padding: 1.2vmin 2.2vmin; }
+  #panel .pair button.grow { flex: 5 1 0; text-align: start; padding: 1.2vmin 2.2vmin; }
   #panel .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6vmin; min-height: 10.5vmin; font: var(--t-small); }
   #panel .nav svg.ic { width: 3.6vmin; height: 3.6vmin; }
   #panel .pair button:not(.row):not(:empty) { display: inline-flex; align-items: center; justify-content: center; gap: 1vmin; }
@@ -183,7 +189,7 @@
   #panel .bar i { display: block; height: 100%; background: var(--accent); }
 
   #scan-code { display: block; width: 62%; margin: 1vmin auto 2vmin; border-radius: 1.2vmin; }
-  #panel .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1vmin; }
+  #panel .pinpad { direction: ltr; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1vmin; }
   #panel .pinpad button { width: auto; min-width: 0; min-height: 9vmin; padding: 0; text-align: center; font-size: 3.4vmin; }
   #panel .pinpad button.word { font: var(--t-small); }
   #panel #pin-dots { display: flex; justify-content: center; gap: 2.4vmin; margin: 2vmin 0 2.4vmin; }
@@ -201,8 +207,8 @@
   #reader-text p, #reader-text li, #reader-text blockquote, #reader-text pre { font-size: 1em; line-height: inherit; font-family: inherit; margin: 0 0 1em; color: #e7eaef; }
   #reader-text .where { font: 400 .7em/1.3 system-ui, sans-serif; color: var(--text-3); margin-bottom: 2em; }
   #reader-text ul { display: block; margin: 0; padding: 0; }
-  #reader-text li { display: list-item; margin-left: 1.2em; }
-  #reader-text blockquote { border-left: .2em solid var(--accent); padding-left: .8em; color: var(--text-2); font-style: italic; }
+  #reader-text li { display: list-item; margin-inline-start: 1.2em; }
+  #reader-text blockquote { border-inline-start: .2em solid var(--accent); padding-inline-start: .8em; color: var(--text-2); font-style: italic; }
   #reader-text pre { font: .8em/1.45 ui-monospace, monospace; white-space: pre-wrap; background: var(--surface); padding: .8em; border-radius: var(--r-m); }
 
   /* Upright, as on a phone: one card a row, fewer tiles to a row (Plasma Mobile at 720x1440 squeezed the cards to a word a line and cut the Menu button off, 2026-12-19). */

@@ -15,6 +15,7 @@ import { ipcRenderer } from 'electron';
 import { startLayer } from '../layer/index';
 import { genericRules } from '../layer/profile/rules';
 import { type ChromeState } from '../shared/chrome';
+import { direction, uiLanguage } from '../shared/i18n';
 import { PRODUCT } from '../shared/product';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
@@ -113,12 +114,15 @@ ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
   if (typeof id === 'number') ui.layer?.phoneText(id);
 });
 ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => ui.layer?.downloading(glance));
+ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => ui.layer?.pinyin(typed, words));
 ipcRenderer.on('longboard:notice', (_event, text: unknown) => {
   if (typeof text === 'string') ui.layer?.notice(text.slice(0, 200));
 });
 
 const start = (): void => {
   document.title = PRODUCT.name;
+  document.documentElement.lang = uiLanguage();
+  document.documentElement.dir = direction(uiLanguage());
   // A remote's number buttons, or a keyboard's, enter the PIN directly.
   document.addEventListener(
     'keydown',

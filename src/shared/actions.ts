@@ -2,6 +2,7 @@
 // Action), what a layer may ask the shell to do (a BridgeMessage), and what
 // the shell hands a layer when a page starts. Types only.
 import type { ActionName } from './config';
+import type { Words } from './i18n';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
 
@@ -38,6 +39,8 @@ export type BridgeMessage =
   | { kind: 'playerKey'; key: PlayerKey | TextKey | PlayerKeyName }
   /** Ask the shell to type text into whatever has focus, as a keyboard would. */
   | { kind: 'typeText'; text: string }
+  /** Ask the shell for the Chinese words that these Latin letters sound like (shared/pinyin.ts). */
+  | { kind: 'pinyin'; typed: string }
   /** Ask the shell to move the pointer a little, which makes a site's player show its controls. */
   /** `at`: where to move the pointer, in page pixels; the middle of the screen without it. */
   | { kind: 'revealControls'; at?: { x: number; y: number } }
@@ -121,6 +124,10 @@ export interface LayerOptions {
   noPhone?: boolean;
   /** How large the keyboard and the messages over a page are drawn: 1, or none, is the usual (shared/config.ts, screenSize). */
   size?: number;
+  /** The shell can look up Chinese words by their sound, for the keyboard. The Android one cannot yet. */
+  pinyin?: boolean;
+  /** What the layer says in the person's language; none in English. */
+  words?: Words;
 }
 
 /** Where the on-screen pointer is, in the page's CSS pixels; null when pointer mode is off. */

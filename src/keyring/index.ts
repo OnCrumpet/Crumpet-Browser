@@ -15,10 +15,13 @@ import { genericRules } from '../layer/profile/rules';
 import { type BootData, type BridgeMessage } from '../shared/actions';
 import { KEYRING_PASSWORD_MAX, keyringName, type KeyringAnswer, type KeyringAsk } from '../shared/keyrings';
 import { PRODUCT } from '../shared/product';
+import { direction, l, uiLanguage, useWords } from '../shared/i18n';
 
 const boot = ipcRenderer.sendSync('longboard:boot') as (BootData & { ask?: KeyringAsk }) | null;
 const send = (msg: BridgeMessage): void => ipcRenderer.send('longboard:msg', msg);
 const tell = (msg: KeyringAnswer): void => ipcRenderer.send('longboard:keyring', msg);
+
+useWords(boot?.options.words);
 
 let ask: KeyringAsk | undefined = boot?.ask;
 let layer: Layer | undefined;
@@ -36,7 +39,7 @@ function draw(): void {
   field.autocomplete = 'off';
   field.spellcheck = false;
   field.maxLength = KEYRING_PASSWORD_MAX;
-  field.placeholder = ask.making ? 'A password for it, or nothing' : `${name}'s password`;
+  field.placeholder = ask.making ? l('A password for it, or nothing') : l("{name}'s password", { name });
   field.setAttribute('aria-label', field.placeholder);
   field.value = typed;
   field.disabled = ask.busy;
@@ -56,55 +59,68 @@ function draw(): void {
   });
   const panel = ask.waiting
     ? el('div', { id: 'panel', cls: 'still' }, [
-        heading(`Waiting for ${name}`, 'lock'),
+        heading(l('Waiting for {name}', { name }), 'lock'),
         el('p', {
           cls: 'lead',
-          text: `${name === "the desktop's keyring" ? 'It' : name} has not answered, and ${PRODUCT.name} cannot answer for it from here. It may be asking in a window of its own, for its password or to make a new keyring, and that window needs a keyboard. Websites cannot open until it has an answer; this screen goes by itself when it does.`,
+          text: l(
+            '{name} has not answered, and {app} cannot answer for it from here. It may be asking in a window of its own, for its password or to make a new keyring, and that window needs a keyboard. Websites cannot open until it has an answer; this screen goes by itself when it does.',
+            { name: name === l("the desktop's keyring") ? l('It') : name },
+          ),
         }),
         button(
           'keyring-without',
-          'Close, and start without the keyring next time',
+          l('Close, and start without the keyring next time'),
           () => tell({ kind: 'without' }),
           false,
           'unlock',
         ),
-        button('keyring-quit', `Close ${PRODUCT.name}`, () => tell({ kind: 'quit' })),
+        button('keyring-quit', l('Close {app}'), () => tell({ kind: 'quit' })),
         note(
-          `Open ${PRODUCT.name} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`,
+          l(
+            "Open {app} again after that and it starts without the keyring, that once. Started so, it cannot read the sign-ins and kept passwords that were locked with the keyring: sites may ask you to sign in again. With a keyboard, the keyring's own window is behind this one (Alt+Tab). To not see this again, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Passwords.",
+          ),
         ),
       ])
     : el('div', { id: 'panel', cls: 'still' }, [
-        heading(ask.making ? 'This desktop has no keyring yet' : `${name} is locked`, 'lock'),
+        heading(ask.making ? l('This desktop has no keyring yet') : l('{name} is locked', { name }), 'lock'),
         el('p', {
           cls: 'lead',
           text: ask.making
-            ? `${PRODUCT.name} locks your sign-ins and kept passwords with the desktop's keyring. There is none yet, so one is made now. Choose a password for it, or leave the field empty for a keyring that never asks.`
-            : `${PRODUCT.name} locks your sign-ins and kept passwords with it. Enter its password to carry on.`,
+            ? l(
+                "{app} locks your sign-ins and kept passwords with the desktop's keyring. There is none yet, so one is made now. Choose a password for it, or leave the field empty for a keyring that never asks.",
+              )
+            : l('{app} locks your sign-ins and kept passwords with it. Enter its password to carry on.'),
         }),
         field,
         ...(ask.problem ? [note(ask.problem, 'warn')] : []),
         button(
           'keyring-open',
-          ask.busy ? 'One moment' : ask.making ? 'Make the keyring' : 'Unlock',
+          ask.busy ? l('One moment') : ask.making ? l('Make the keyring') : l('Unlock'),
           go,
           ask.busy,
           ask.making ? 'plus' : 'unlock',
         ),
         button(
           'keyring-show',
-          shown ? 'Hide what is typed' : 'Show what is typed',
+          shown ? l('Hide what is typed') : l('Show what is typed'),
           () => {
             shown = !shown;
             draw();
           },
           ask.busy,
         ),
-        button('keyring-quit', `Close ${PRODUCT.name}`, () => tell({ kind: 'quit' }), ask.busy),
+        button('keyring-quit', l('Close {app}'), () => tell({ kind: 'quit' }), ask.busy),
         note(
-          `The password goes to ${name} on this machine and nowhere else. ${PRODUCT.name} does not keep it.` +
-            (ask.making
-              ? ''
-              : ` To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in ${PRODUCT.name}'s Settings, under Passwords.`),
+          [
+            l('The password goes to {name} on this machine and nowhere else. {app} does not keep it.', { name }),
+            ...(ask.making
+              ? []
+              : [
+                  l(
+                    "To not be asked each time, have the desktop unlock its keyring when you sign in to it, or turn the keyring off in {app}'s Settings, under Passwords.",
+                  ),
+                ]),
+          ].join(' '),
         ),
       ]);
   // The panel is the whole screen here: in the middle, not down one side.
@@ -132,6 +148,8 @@ ipcRenderer.on('longboard:front', (_event, on: unknown) => layer?.front(on === n
 const start = (): void => {
   if (!boot) return;
   document.title = PRODUCT.name;
+  document.documentElement.lang = uiLanguage();
+  document.documentElement.dir = direction(uiLanguage());
   layer = startLayer({
     doc: document,
     // The on-screen keyboard stays out of password fields in a scripted run

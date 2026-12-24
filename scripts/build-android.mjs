@@ -7,6 +7,8 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
+import { gather, LANGUAGES, tableFor } from './i18n.mjs';
+
 const OUT = 'android/app/src/main/assets/crumpet';
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 
@@ -23,8 +25,14 @@ const common = {
   format: 'iife',
 };
 
+// The words in every language: all of them for the screens, the layer's few for a website (src/android/words.ts).
+const { texts } = await gather();
+const words = (layer) => ({
+  CRUMPET_WORDS: JSON.stringify(Object.fromEntries(LANGUAGES.map((x) => [x, tableFor(x, texts, layer)]))),
+});
+
 // The layer on every website.
-await build({ ...common, entryPoints: ['src/android/content.ts'], outfile: `${OUT}/content.js` });
+await build({ ...common, define: words(true), entryPoints: ['src/android/content.ts'], outfile: `${OUT}/content.js` });
 
 // Home, the menu and About: the desktop's screens, talking to the Android shell in place of Electron's.
 await build({
@@ -33,7 +41,7 @@ await build({
   outfile: `${OUT}/screens.js`,
   alias: { electron: fileURLToPath(new URL('../src/android/screens/electron.ts', import.meta.url)) },
   loader: { '.css': 'text' },
-  define: { CRUMPET_VERSION: JSON.stringify(version) },
+  define: { CRUMPET_VERSION: JSON.stringify(version), ...words(false) },
 });
 
 await copyFile('src/layer/ui/tv.css', `${OUT}/tv.css`);

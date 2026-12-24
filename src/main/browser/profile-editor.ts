@@ -4,6 +4,7 @@ import { type EditAction } from '../../shared/chrome';
 import { marksOf, startDraft, toggleMark } from '../../shared/editor';
 import type { Core } from './core';
 import { isNotice } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ProfileEditorPart {
@@ -44,14 +45,14 @@ export function createProfileEditor(core: Core): ProfileEditorPart {
     core.panel = null;
     if (!draft) {
       core.layout();
-      core.notify('A profile cannot be made for this address');
+      core.notify(l('A profile cannot be made for this address'));
       return;
     }
     core.edit = { site: siteName(url), draft, chain: [], level: 0, saving: false };
     core.setPointer(true);
     core.layout();
     showEdit();
-    core.notify('Profile editor: move the pointer onto something and press OK. Back to finish.');
+    core.notify(l('Profile editor: move the pointer onto something and press OK. Back to finish.'));
   };
   const endEdit = (saved: boolean): void => {
     if (!core.edit) return;

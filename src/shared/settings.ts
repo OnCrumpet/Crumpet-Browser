@@ -3,6 +3,7 @@
 // writes the file. Everything set here can also be set by editing the file.
 import { parseConfig } from './config';
 import { DEFAULT_SEARCH } from './address';
+import { msg } from './i18n';
 
 /** Search engines offered by name. Each is an ordinary link; there is no arrangement with any of them. */
 export const SEARCH_CHOICES: readonly { name: string; template: string }[] = [
@@ -92,32 +93,42 @@ export function resetSettings(raw: unknown): Record<string, unknown> {
   return next;
 }
 
-/** The languages offered by name; any other code can be put in config.json. The first is "whatever the system uses". */
+/**
+ * The languages offered by name, each in its own words so that whoever reads
+ * it can find it; any other code can be put in config.json. The first is
+ * "whatever the system uses". The twelve Crumpet Browser itself speaks come
+ * first; with any other its own screens are in English.
+ */
 export const LANGUAGE_CHOICES: readonly { code: string | null; name: string }[] = [
-  { code: null, name: "the system's" },
+  { code: null, name: '' },
   { code: 'en-US', name: 'English (United States)' },
   { code: 'en-GB', name: 'English (United Kingdom)' },
-  { code: 'fr', name: 'French' },
-  { code: 'de', name: 'German' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt-BR', name: 'Portuguese (Brazil)' },
-  { code: 'nl', name: 'Dutch' },
-  { code: 'sv', name: 'Swedish' },
-  { code: 'pl', name: 'Polish' },
-  { code: 'ja', name: 'Japanese' },
+  { code: 'ar', name: 'العربية' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'es', name: 'Español' },
+  { code: 'fr', name: 'Français' },
+  { code: 'hi', name: 'हिन्दी' },
+  { code: 'it', name: 'Italiano' },
+  { code: 'ja', name: '日本語' },
+  { code: 'ko', name: '한국어' },
+  { code: 'pt-BR', name: 'Português (Brasil)' },
+  { code: 'ru', name: 'Русский' },
+  { code: 'zh-CN', name: '简体中文' },
+  { code: 'nl', name: 'Nederlands' },
+  { code: 'sv', name: 'Svenska' },
+  { code: 'pl', name: 'Polski' },
 ];
 
 /** The actions a remote's button can be given, in the words Settings uses. */
 export const BUTTON_ACTIONS: readonly { action: string; words: string }[] = [
-  { action: 'back', words: 'Back' },
-  { action: 'menu', words: 'Menu' },
-  { action: 'pointer', words: 'Pointer mode on and off' },
-  { action: 'playPause', words: 'Play or pause' },
-  { action: 'seekBack', words: 'Skip back' },
-  { action: 'seekForward', words: 'Skip forward' },
-  { action: 'search', words: 'Go to search' },
-  { action: 'voice', words: 'Speak' },
+  { action: 'back', words: msg('Back') },
+  { action: 'menu', words: msg('Menu') },
+  { action: 'pointer', words: msg('Pointer mode on and off') },
+  { action: 'playPause', words: msg('Play or pause') },
+  { action: 'seekBack', words: msg('Skip back') },
+  { action: 'seekForward', words: msg('Skip forward') },
+  { action: 'search', words: msg('Go to search') },
+  { action: 'voice', words: msg('Speak') },
   { action: 'select', words: 'OK' },
 ];
 

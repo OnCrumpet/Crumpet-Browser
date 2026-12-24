@@ -6,7 +6,7 @@ import {
   homeAddress,
   newPhoneKey,
   openPhoneMessage,
-  PHONE_PAGE,
+  phonePage,
   phoneUrl,
   sealPhoneMessage,
   type PhoneMessage,
@@ -79,7 +79,7 @@ describe("this machine's address for the phone", () => {
   });
   it('carries the key after the "#", which a browser never sends', () => {
     expect(phoneUrl('192.168.1.20', 4000, 'KEY')).toBe('http://192.168.1.20:4000/#KEY');
-    expect(PHONE_PAGE).not.toMatch(/https?:\/\//);
+    expect(phonePage()).not.toMatch(/https?:\/\//);
   });
 });
 

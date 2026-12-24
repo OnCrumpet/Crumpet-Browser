@@ -179,10 +179,12 @@ describe('typableText', () => {
     expect(typableText('a')).toBe('a');
     expect(typableText(' ')).toBe(' ');
     expect(typableText('é')).toBe('é');
+    // A word picked on the Chinese keyboard is typed in one go.
+    expect(typableText('北京')).toBe('北京');
   });
 
   it('refuses control characters, long strings and non-strings', () => {
-    for (const bad of ['', '\n', '\u0008', 'a\tb', 'hello', 5, null, undefined, {}])
+    for (const bad of ['', '\n', '\u0008', 'a\tb', 'x'.repeat(81), 5, null, undefined, {}])
       expect(typableText(bad)).toBeNull();
   });
 });

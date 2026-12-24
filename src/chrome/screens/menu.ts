@@ -1,20 +1,20 @@
 // The menu panel, and its second page about the site in front.
 import { offers, type ChromeState, type MenuAction } from '../../shared/chrome';
-import { PRODUCT } from '../../shared/product';
-import { badge, button, el, heading, icon, note, row } from '../parts';
+import { badge, button, el, heading, icon, note, row, titled } from '../parts';
 import { addressField } from './home';
 import { render } from './render';
 import { tell, ui } from './ui';
 import { sure } from './settings/rows';
+import { l } from '../../shared/i18n';
 
 /** The site in front, at the top of the menu: its icon, the page's title, and whether the page was sent privately. */
 function siteBlock(page: NonNullable<ChromeState['page']>): HTMLElement {
   const line = page.secure
     ? el('span', {}, [icon('lock'), el('span', { text: page.site })])
-    : el('span', { cls: 'warn' }, [icon('warn'), el('span', { text: `${page.site}: not secure` })]);
+    : el('span', { cls: 'warn' }, [icon('warn'), el('span', { text: l('{site}: not secure', { site: page.site }) })]);
   return el('div', { cls: 'site' }, [
     badge(page.icon, page.site),
-    el('div', { cls: 'text' }, [el('b', { text: page.title || page.site }), line]),
+    el('div', { cls: 'text' }, [titled('b', page.title || page.site), line]),
   ]);
 }
 
@@ -33,32 +33,35 @@ export function menuPanel(s: ChromeState): Node[] {
   const onPage = s.surface === 'page';
   // The things about the page in front that are wanted now and then have a page of their own, to keep the menu short.
   if (ui.menuPage === 'site' && page && onPage) {
-    const items: Node[] = [heading('This page'), siteBlock(page)];
+    const items: Node[] = [heading(l('This page')), siteBlock(page)];
     if (has('savePage'))
       items.push(
         page.saved
-          ? row('menu-unsave', 'Take this page off Home', act('unsavePage'), { icon: 'star' })
-          : row('menu-save', 'Keep this page on Home', act('savePage'), { icon: 'star' }),
+          ? row('menu-unsave', l('Take this page off Home'), act('unsavePage'), { icon: 'star' })
+          : row('menu-save', l('Keep this page on Home'), act('savePage'), { icon: 'star' }),
       );
     if (page.storeExtension)
-      items.push(row('menu-add-extension', 'Add this extension', act('addExtension'), { icon: 'plug' }));
-    if (has('find')) items.push(row('menu-find', 'Find on this page', act('find'), { icon: 'search' }));
+      items.push(row('menu-add-extension', l('Add this extension'), act('addExtension'), { icon: 'plug' }));
+    if (has('find')) items.push(row('menu-find', l('Find on this page'), act('find'), { icon: 'search' }));
     if (has('reader'))
       items.push(
-        row('menu-reader', 'Reader view', act('reader'), { icon: 'book', sub: 'Only the article, in large words' }),
+        row('menu-reader', l('Reader view'), act('reader'), {
+          icon: 'book',
+          sub: l('Only the article, in large words'),
+        }),
       );
     if (has('desktop'))
       items.push(
-        row('menu-desktop', 'Desktop site', act('desktop'), {
+        row('menu-desktop', l('Desktop site'), act('desktop'), {
           icon: 'monitor',
           on: page.desktop,
-          sub: 'The full-width layout, with smaller words',
+          sub: l('The full-width layout, with smaller words'),
         }),
       );
     // What extensions add to the right-click menu of a page, which Crumpet Browser does not have.
     if (page.extensionEntries.length)
       items.push(
-        el('h2', { text: 'From extensions' }),
+        el('h2', { text: l('From extensions') }),
         ...page.extensionEntries.map((e, i) =>
           row(`menu-extension-entry-${i}`, e.title, () => tell({ kind: 'extensionEntry', key: e.key }), {
             icon: 'plug',
@@ -68,23 +71,23 @@ export function menuPanel(s: ChromeState): Node[] {
       );
     if (page.answers && has('forgetAnswers'))
       items.push(
-        el('h2', { text: 'This site' }),
+        el('h2', { text: l('This site') }),
         note(page.answers),
-        row('menu-forget', 'Forget what this site may do', act('forgetAnswers'), { icon: 'shield' }),
+        row('menu-forget', l('Forget what this site may do'), act('forgetAnswers'), { icon: 'shield' }),
       );
     if (has('editProfile'))
       items.push(
-        el('h2', { text: 'Profile' }),
+        el('h2', { text: l('Profile') }),
         note(
           page.profile
-            ? `Profile: ${page.profile}`
+            ? l('Profile: {profile}', { profile: page.profile })
             : page.profileOff
-              ? "This site's profile is switched off: the highlight finds its own way"
-              : 'No profile for this site: the highlight finds its own way',
+              ? l("This site's profile is switched off: the highlight finds its own way")
+              : l('No profile for this site: the highlight finds its own way'),
         ),
         row(
           'menu-edit',
-          page.profile ? 'Edit the profile for this site' : 'Make a profile for this site',
+          page.profile ? l('Edit the profile for this site') : l('Make a profile for this site'),
           act('editProfile'),
           { icon: 'layers', chevron: true },
         ),
@@ -92,25 +95,25 @@ export function menuPanel(s: ChromeState): Node[] {
     // A profile can change a site a great deal (its own interface for TVs); the person can always have the site without it.
     if ((page.profile || page.profileOff) && has('siteProfile'))
       items.push(
-        row('menu-site-profile', "Use this site's profile", act('siteProfile'), {
+        row('menu-site-profile', l("Use this site's profile"), act('siteProfile'), {
           icon: 'layers',
           on: !page.profileOff,
-          sub: page.profileOff ? 'Off: the site as any browser gets it' : 'On',
+          sub: page.profileOff ? l('Off: the site as any browser gets it') : l('On'),
         }),
       );
     if (page.profile && has('exportProfile'))
-      items.push(row('menu-export', 'Export this profile', act('exportProfile'), { icon: 'download' }));
+      items.push(row('menu-export', l('Export this profile'), act('exportProfile'), { icon: 'download' }));
     if (has('outline'))
       items.push(
-        row('menu-outline', 'Save page outline', act('outline'), {
+        row('menu-outline', l('Save page outline'), act('outline'), {
           icon: 'download',
-          sub: 'The structure only, for making a profile',
+          sub: l('The structure only, for making a profile'),
         }),
       );
     items.push(
       row(
         'menu-site-back',
-        'Back to the menu',
+        l('Back to the menu'),
         () => {
           ui.menuPage = 'main';
           render();
@@ -120,11 +123,11 @@ export function menuPanel(s: ChromeState): Node[] {
     );
     return items;
   }
-  const items: Node[] = [heading('Menu')];
+  const items: Node[] = [heading(l('Menu'))];
   if (page && onPage) items.push(siteBlock(page));
   if (page && onPage && !page.secure) {
     const warn = note(
-      'Not secure: this page is sent over plain http, where anyone on the way can read or change it.',
+      l('Not secure: this page is sent over plain http, where anyone on the way can read or change it.'),
       'warn',
     );
     warn.id = 'not-secure';
@@ -139,9 +142,9 @@ export function menuPanel(s: ChromeState): Node[] {
         items.push(
           row(
             `menu-fill-${i}`,
-            user ? `Sign in as ${user}` : 'Fill in the saved password',
+            user ? l('Sign in as {user}', { user }) : l('Fill in the saved password'),
             () => tell({ kind: 'fillLogin', user }),
-            { icon: 'lock', sub: "Fills in the form; you press the site's own button" },
+            { icon: 'lock', sub: l("Fills in the form; you press the site's own button") },
           ),
         ),
       );
@@ -149,7 +152,9 @@ export function menuPanel(s: ChromeState): Node[] {
       items.push(
         row(
           'menu-save-password',
-          page.keepPassword ? `Keep the password for ${page.keepPassword}` : 'Keep the password you typed',
+          page.keepPassword
+            ? l('Keep the password for {keepPassword}', { keepPassword: page.keepPassword })
+            : l('Keep the password you typed'),
           act('savePassword'),
           { icon: 'lock', chevron: true },
         ),
@@ -161,43 +166,48 @@ export function menuPanel(s: ChromeState): Node[] {
       items.push(
         row(
           `menu-extension-${i}`,
-          b.open ? `Close ${b.name}` : b.name,
+          b.open ? l('Close {name}', { name: b.name }) : b.name,
           () => tell({ kind: 'extensionButton', id: b.open ? null : b.id }),
           {
             icon: 'plug',
-            sub: b.open ? 'Its panel is open beside the page' : b.badge ? `Extension: ${b.badge}` : 'Extension',
+            sub: b.open
+              ? l('Its panel is open beside the page')
+              : b.badge
+                ? l('Extension: {badge}', { badge: b.badge })
+                : l('Extension'),
           },
         ),
       ),
     );
-  if (onPage) items.push(row('menu-home', 'Home', act('home'), { icon: 'home' }));
-  else if (page) items.push(row('menu-resume', `Back to ${page.site}`, act('resume'), { icon: 'back' }));
+  if (onPage) items.push(row('menu-home', l('Home'), act('home'), { icon: 'home' }));
+  else if (page)
+    items.push(row('menu-resume', l('Back to {site}', { site: page.site }), act('resume'), { icon: 'back' }));
   if (page && onPage) {
     items.push(
       el('div', { cls: 'pair nav' }, [
-        button('menu-back', 'Back', act('back'), !page.canGoBack, 'back'),
-        button('menu-forward', 'Forward', act('forward'), !page.canGoForward, 'forward'),
+        button('menu-back', l('Back'), act('back'), !page.canGoBack, 'back'),
+        button('menu-forward', l('Forward'), act('forward'), !page.canGoForward, 'forward'),
         page.loading
-          ? button('menu-reload', 'Stop', act('stop'), false, 'close')
-          : button('menu-reload', 'Reload', act('reload'), false, 'reload'),
+          ? button('menu-reload', l('Stop'), act('stop'), false, 'close')
+          : button('menu-reload', l('Reload'), act('reload'), false, 'reload'),
       ]),
     );
     if (has('zoomIn'))
       items.push(
         el('div', { cls: 'pair' }, [
-          button('menu-zoom-out', 'Smaller', act('zoomOut')),
+          button('menu-zoom-out', l('Smaller'), act('zoomOut')),
           named(
             button('menu-zoom-reset', `${page.zoomPercent}%`, act('zoomReset')),
-            `Usual size (now ${page.zoomPercent}%)`,
+            l('Usual size (now {percent}%)', { percent: page.zoomPercent }),
           ),
-          button('menu-zoom-in', 'Bigger', act('zoomIn')),
+          button('menu-zoom-in', l('Bigger'), act('zoomIn')),
         ]),
       );
     if (has('pointer'))
-      items.push(row('menu-pointer', 'Pointer mode', act('pointer'), { icon: 'pointer', on: page.pointer }));
+      items.push(row('menu-pointer', l('Pointer mode'), act('pointer'), { icon: 'pointer', on: page.pointer }));
     if (page.adBlocking)
       items.push(
-        row('menu-adblock', 'Ad blocking', act('adBlocking'), {
+        row('menu-adblock', l('Ad blocking'), act('adBlocking'), {
           icon: 'block',
           on: page.adBlocking.on,
           sub: page.adBlocking.note,
@@ -210,33 +220,33 @@ export function menuPanel(s: ChromeState): Node[] {
         page.app
           ? sure(
               'menu-remove-app',
-              `Remove the app "${page.app.name}"`,
-              `Press again to remove "${page.app.name}" and its sign-ins`,
+              l('Remove the app "{name}"', { name: page.app.name }),
+              l('Press again to remove "{name}" and its sign-ins', { name: page.app.name }),
               act('removeApp'),
             )
-          : row('menu-add-app', 'Add this site as an app', act('addApp'), {
+          : row('menu-add-app', l('Add this site as an app'), act('addApp'), {
               icon: 'apps',
               chevron: true,
-              sub: 'A tile on Home that opens it directly',
+              sub: l('A tile on Home that opens it directly'),
             }),
       );
     // What the page of its own holds, said in a few words: only what this shell offers there.
     const onSitePage = (
       [
-        ['savePage', 'keep'],
-        ['find', 'find'],
-        ['reader', 'reader view'],
-        ['editProfile', 'profile'],
+        ['savePage', l('keep')],
+        ['find', l('find')],
+        ['reader', l('reader view')],
+        ['editProfile', l('profile')],
       ] as const
     )
       .filter(([action]) => has(action))
       .map(([, words]) => words)
-      .join(', ');
+      .join(l(', '));
     if (onSitePage)
       items.push(
         row(
           'menu-site',
-          'This page',
+          l('This page'),
           () => {
             ui.menuPage = 'site';
             render();
@@ -249,29 +259,39 @@ export function menuPanel(s: ChromeState): Node[] {
     items.push(
       el('div', { cls: 'pair' }, [
         ...(has('tabs')
-          ? [button('menu-tabs', s.tabs.length > 1 ? `Tabs (${s.tabs.length})` : 'Tabs', act('tabs'), false, 'tabs')]
+          ? [
+              button(
+                'menu-tabs',
+                s.tabs.length > 1 ? l('Tabs ({n})', { n: s.tabs.length }) : l('Tabs'),
+                act('tabs'),
+                false,
+                'tabs',
+              ),
+            ]
           : []),
-        ...(has('history') ? [button('menu-history', 'History', act('history'), false, 'history')] : []),
+        ...(has('history') ? [button('menu-history', l('History'), act('history'), false, 'history')] : []),
       ]),
     );
   if (has('voice'))
-    items.push(row('menu-voice', 'Speak', act('voice'), { icon: 'mic', sub: 'Say an address or what to search for' }));
+    items.push(
+      row('menu-voice', l('Speak'), act('voice'), { icon: 'mic', sub: l('Say an address or what to search for') }),
+    );
   if (has('phone'))
     items.push(
-      row('menu-phone', 'Type from a phone', act('phone'), {
+      row('menu-phone', l('Type from a phone'), act('phone'), {
         icon: 'remote',
         chevron: true,
-        ...(s.phoneOn ? { value: 'On' } : {}),
+        ...(s.phoneOn ? { value: l('On') } : {}),
       }),
     );
   if ((s.downloads.length > 0 || s.pastDownloads.length > 0) && has('downloads')) {
     const going = s.downloads.filter((d) => d.state === 'going' || d.state === 'saving').length;
     items.push(
-      row('menu-downloads', 'Downloads', act('downloads'), {
+      row('menu-downloads', l('Downloads'), act('downloads'), {
         icon: 'download',
         chevron: true,
-        ...(going ? { value: `${going} under way` } : {}),
-        say: going ? `Downloads (${going} under way)` : 'Downloads',
+        ...(going ? { value: l('{going} under way', { going }) } : {}),
+        say: going ? l('Downloads ({going} under way)', { going }) : l('Downloads'),
       }),
     );
   }
@@ -279,7 +299,7 @@ export function menuPanel(s: ChromeState): Node[] {
     items.push(
       row(
         'menu-lock',
-        s.lock.unlocked ? 'Lock again: only the sites on Home' : 'Unlock every site (PIN)',
+        s.lock.unlocked ? l('Lock again: only the sites on Home') : l('Unlock every site (PIN)'),
         act('lock'),
         { icon: s.lock.unlocked ? 'lock' : 'unlock' },
       ),
@@ -289,33 +309,36 @@ export function menuPanel(s: ChromeState): Node[] {
     const tileFor = ui.menuFor;
     items.push(
       tileFor.kind === 'recent' || tileFor.kind === 'starter'
-        ? sure('menu-remove-tile', `Remove ${tileFor.name} from Home`, `Press again to remove ${tileFor.name}`, () =>
-            tell({ kind: tileFor.kind === 'recent' ? 'removeRecent' : 'removeStarter', url: tileFor.url }),
+        ? sure(
+            'menu-remove-tile',
+            l('Remove {name} from Home', { name: tileFor.name }),
+            l('Press again to remove {name}', { name: tileFor.name }),
+            () => tell({ kind: tileFor.kind === 'recent' ? 'removeRecent' : 'removeStarter', url: tileFor.url }),
           )
         : tileFor.kind === 'saved'
           ? sure(
               'menu-remove-tile',
-              `Remove "${tileFor.name}" from Home`,
-              `Press again to remove "${tileFor.name}"`,
+              l('Remove "{name}" from Home', { name: tileFor.name }),
+              l('Press again to remove "{name}"', { name: tileFor.name }),
               () => tell({ kind: 'removeSaved', url: tileFor.url }),
             )
           : sure(
               'menu-remove-tile',
-              `Remove the app "${tileFor.name}"`,
-              `Press again to remove "${tileFor.name}" and its sign-ins`,
+              l('Remove the app "{name}"', { name: tileFor.name }),
+              l('Press again to remove "{name}" and its sign-ins', { name: tileFor.name }),
               () => tell({ kind: 'removeApp', id: tileFor.id }),
             ),
     );
   }
   if (has('settings'))
-    items.push(row('menu-settings', 'Settings', act('settings'), { icon: 'settings', chevron: true }));
+    items.push(row('menu-settings', l('Settings'), act('settings'), { icon: 'settings', chevron: true }));
   items.push(
     // Each on a line of its own: side by side, "Quit Crumpet Browser" was wider than
     // half the panel (it fitted when the name was shorter), and both were cut short.
-    row('menu-about', 'About and help', act('about'), { icon: 'info' }),
+    row('menu-about', l('About and help'), act('about'), { icon: 'info' }),
     row(
       'menu-quit',
-      ui.confirming === 'menu-quit' ? 'Press again to quit' : `Quit ${PRODUCT.name}`,
+      ui.confirming === 'menu-quit' ? l('Press again to quit') : l('Quit {app}'),
       () => {
         if (ui.confirming === 'menu-quit') act('quit')();
         else {

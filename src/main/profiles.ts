@@ -20,6 +20,7 @@ import {
 } from '../shared/profile';
 import { NEWER_FILE, parseNewer } from '../shared/catalogue';
 import { readJson, writeJson } from './store';
+import { l } from '../shared/i18n';
 
 /** Where each kind of profile is kept on disk. */
 export interface ProfileFolders {
@@ -215,10 +216,10 @@ export class ProfileStore {
 /** How a profile's source is said on screen. */
 export function sourceLabel(source: ProfileSource): string {
   return source === 'local'
-    ? 'your own'
+    ? l('your own')
     : source === 'imported'
-      ? 'imported, not reviewed'
+      ? l('imported, not reviewed')
       : source === 'catalogue'
-        ? 'reviewed'
-        : 'reviewed, built in';
+        ? l('reviewed')
+        : l('reviewed, built in');
 }

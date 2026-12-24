@@ -13,6 +13,7 @@ import { rulesFromUntrusted } from '../layer/profile/rules';
 import type { BridgeMessage } from '../shared/actions';
 import { connectNative, toPage } from './native';
 import { typeInto } from './typing';
+import { androidWords } from './words';
 
 /**
  * The app moves the page's pointer in screen pixels, and the layer names
@@ -38,9 +39,10 @@ function forApp(msg: BridgeMessage): BridgeMessage {
 const start = (): void => {
   const port = connectNative();
   if (!port) return;
+  const words = androidWords();
   const layer = startLayer({
     doc: document,
-    options: { dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
+    options: { ...(words ? { words } : {}), dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
     rules: rulesFromUntrusted(null, document),
     send: (msg) => {
       if (msg.kind === 'typeText') typeInto(document, msg.text);

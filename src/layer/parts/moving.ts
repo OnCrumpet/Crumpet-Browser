@@ -12,6 +12,7 @@ import { edgeControl, rowArrow } from '../spatial/scrolling';
 import { clipRowOf, cutOffSideways, isPinned, isVisible } from '../spatial/visibility';
 import type { LayerCore } from './core';
 import { BIG_FRAME_SHARE } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds for the other parts to use. */
 export interface MovingPart {
@@ -148,7 +149,7 @@ export function createMoving(
     if (edge === 'menu') core.send({ kind: 'menu' });
     else if (edge === 'hint' && hintsShown < 3) {
       hintsShown += 1;
-      core.overlay.toast('Press Up again for the menu');
+      core.overlay.toast(l('Press Up again for the menu'));
     }
     return edge;
   };

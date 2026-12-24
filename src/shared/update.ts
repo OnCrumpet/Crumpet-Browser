@@ -16,6 +16,8 @@
 // (tuf-repo-cdn.sigstore.dev) when the copy kept on this machine is out of
 // date. Neither is sent anything about the person.
 
+import { l } from './i18n';
+
 /** Where the newest release is described. */
 export const RELEASE_FEED = 'https://api.github.com/repos/OnCrumpet/Crumpet-Browser/releases/latest';
 /** GitHub is asked no more often than this. */
@@ -177,15 +179,21 @@ export function parseUpdateState(raw: unknown): UpdateState {
 /** One line for Settings about where things stand. */
 export function updateWords(current: string, state: UpdateState, mode: UpdateMode): string {
   if (state.staged && isNewer(state.staged.version, current))
-    return `Version ${state.staged.version} is ready: it is installed when Crumpet Browser closes.`;
+    return l('Version {version} is ready: it is installed when {app} closes.', {
+      version: state.staged.version,
+    });
   if (state.installed && isNewer(state.installed, current))
-    return `Version ${state.installed} is in place: close and open Crumpet Browser to use it.`;
+    return l('Version {installed} is in place: close and open {app} to use it.', {
+      installed: state.installed,
+    });
   if (state.available && isNewer(state.available, current))
-    return `Version ${state.available} is out. This copy cannot replace itself; get the new one where you got this one.`;
-  if (mode === 'off') return 'New versions are not looked for.';
+    return l('Version {available} is out. This copy cannot replace itself; get the new one where you got this one.', {
+      available: state.available,
+    });
+  if (mode === 'off') return l('New versions are not looked for.');
   return state.checkedAt !== undefined
-    ? `Up to date when last looked, ${new Date(state.checkedAt).toISOString().slice(0, 10)}.`
-    : 'Not looked yet.';
+    ? l('Up to date when last looked, {date}.', { date: new Date(state.checkedAt).toISOString().slice(0, 10) })
+    : l('Not looked yet.');
 }
 
 /** How this copy was installed, as far as updating it goes. */
@@ -219,19 +227,31 @@ export function packagingOf(
  */
 export function howToUpdate(packaging: Packaging, canInstall: boolean): string {
   if (packaging === 'system')
-    return 'Crumpet Browser is part of this system and is updated with it. It does not look for new versions of its own.';
-  const ask = 'Once a day Crumpet Browser asks GitHub whether there is a newer release.';
+    return l('{app} is part of this system and is updated with it. It does not look for new versions of its own.');
+  const ask = l('Once a day {app} asks GitHub whether there is a newer release.');
   if (packaging === 'appimage' && canInstall)
-    return `${ask} A new one is downloaded, checked against the checksum the release states, and used from the next start.`;
+    return `${ask} ${l(
+      'A new one is downloaded, checked against the checksum the release states, and used from the next start.',
+    )}`;
   if (packaging === 'appimage')
-    return `${ask} This AppImage is in a folder it cannot write to, so it cannot replace itself: it only tells you. To update, download the new AppImage from the release page and put it where this one is.`;
+    return `${ask} ${l(
+      'This AppImage is in a folder it cannot write to, so it cannot replace itself: it only tells you. To update, download the new AppImage from the release page and put it where this one is.',
+    )}`;
   if (packaging === 'windows' && canInstall)
-    return `${ask} The new installer is downloaded, checked against the checksum the release states, and run when Crumpet Browser closes.`;
+    return `${ask} ${l(
+      'The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.',
+    )}`;
   if (packaging === 'windows')
-    return `${ask} This copy was unpacked from the zip, so it cannot replace itself: it only tells you. To update, download the new zip from the release page and unpack it over this folder, or use the Windows installer, which updates itself.`;
+    return `${ask} ${l(
+      'This copy was unpacked from the zip, so it cannot replace itself: it only tells you. To update, download the new zip from the release page and unpack it over this folder, or use the Windows installer, which updates itself.',
+    )}`;
   if (packaging === 'flatpak')
-    return `${ask} This is the Flatpak file. It was installed from a file, not from a Flatpak repository, so "flatpak update" and the software centre never bring a new version of it: it only tells you. To update, download the new .flatpak file from the release page and install it the way you installed this one. Your settings, sign-ins and apps stay.`;
-  return `${ask} This copy cannot replace itself: it only tells you. To update, download the new tar.gz from the release page and unpack it over this folder.`;
+    return `${ask} ${l(
+      'This is the Flatpak file. It was installed from a file, not from a Flatpak repository, so "flatpak update" and the software centre never bring a new version of it: it only tells you. To update, download the new .flatpak file from the release page and install it the way you installed this one. Your settings, sign-ins and apps stay.',
+    )}`;
+  return `${ask} ${l(
+    'This copy cannot replace itself: it only tells you. To update, download the new tar.gz from the release page and unpack it over this folder.',
+  )}`;
 }
 
 /** Where GitHub lists the attestations of a file, by its SHA-256. */

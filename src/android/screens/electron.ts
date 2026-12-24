@@ -5,15 +5,18 @@
 // shell beside them in the same page (shell.ts); what that shell says is
 // handed to the listeners the screens set up.
 import type { BootData } from '../../shared/actions';
+import { androidWords } from '../words';
 
 type Listener = (event: null, ...args: unknown[]) => void;
 
 const listeners = new Map<string, Listener[]>();
 let handler: (channel: string, msg: unknown) => void = () => undefined;
 
+const words = androidWords();
+
 /** What the screens are told as they start. The first state follows once the shell has it. */
 const boot: BootData = {
-  options: { dev: false, automation: false, surface: 'chrome', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
+  options: { ...(words ? { words } : {}), dev: false, automation: false, surface: 'chrome', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
   profile: null,
 };
 

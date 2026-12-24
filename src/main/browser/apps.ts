@@ -17,6 +17,7 @@ import {
 import { formerLauncherFileName, staleFormerLauncher } from '../../shared/takeover';
 import { answer, takeIcon, writeAppLauncherIn } from '../app-requests';
 import type { Core } from './core';
+import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface AppsPart {
@@ -57,7 +58,7 @@ export function createApps(core: Core): AppsPart {
     core.panel = null;
     if (!added) {
       core.layout();
-      core.notify('This page cannot be added as an app');
+      core.notify(l('This page cannot be added as an app'));
       return;
     }
     core.apps = added.list;
@@ -75,10 +76,16 @@ export function createApps(core: Core): AppsPart {
     }
     // The apps file says where the picture is, for Crumpet Market.
     core.saveApps();
-    let said = `Added "${item.name}" to Home`;
-    if (item.launcher)
-      said += writeAppLauncher(item) ? ` and to ${appListName()}` : `. It could not be put in ${appListName()}`;
-    if (item.ownSession) said += '. Open it from Home to use its own sign-ins';
+    const { name } = item;
+    const where = appListName();
+    const said = [
+      !item.launcher
+        ? l('Added "{name}" to Home', { name })
+        : writeAppLauncher(item)
+          ? l('Added "{name}" to Home and to {where}', { name, where })
+          : l('Added "{name}" to Home. It could not be put in {where}', { name, where }),
+      ...(item.ownSession ? [l('Open it from Home to use its own sign-ins')] : []),
+    ].join('. ');
     core.layout();
     core.notify(said);
   };
@@ -107,7 +114,7 @@ export function createApps(core: Core): AppsPart {
         .clearStorageData()
         .catch(() => undefined);
     }
-    core.notify(`Removed the app "${item.name}"`);
+    core.notify(l('Removed the app "{name}"', { name: item.name }));
   };
   // Another program's request, made while Crumpet Browser runs: the same as
   // when it is started for it alone (main/app-requests.ts), on the list in

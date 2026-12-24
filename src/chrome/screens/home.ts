@@ -2,9 +2,10 @@
 import { siteName } from '../../shared/address';
 import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
-import { badge, button, el, icon, logo, type IconName } from '../parts';
+import { badge, button, el, icon, logo, type IconName, titled } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
+import { l, ln } from '../../shared/i18n';
 
 /** The tile with the highlight on Home, worked out from the id of the button drawn for it. */
 export function focusedTile(s: ChromeState): typeof ui.menuFor {
@@ -27,14 +28,14 @@ export function focusedTile(s: ChromeState): typeof ui.menuFor {
   return a ? { kind: 'app', id: a.id, name: a.name } : null;
 }
 
-const SEARCH_WORDS = 'Search or enter an address';
+const searchWords = (): string => l('Search or enter an address');
 
 /** A field for an address or search words; Enter opens what was typed. */
 export function addressField(id: string): HTMLInputElement {
   const input = el('input', { id });
   input.type = 'text';
-  input.placeholder = SEARCH_WORDS;
-  input.setAttribute('aria-label', SEARCH_WORDS);
+  input.placeholder = searchWords();
+  input.setAttribute('aria-label', searchWords());
   input.setAttribute('enterkeyhint', 'go');
   input.autocapitalize = 'off';
   input.spellcheck = false;
@@ -108,7 +109,7 @@ function tile(
   t.className = 'tile';
   t.append(
     badge(pic, name),
-    el('span', { cls: 'site', text: name }),
+    titled('span', name, 'site'),
     el('span', { cls: 'sub title', text: sub }),
     el('span', { cls: 'mark', text: mark }),
   );
@@ -149,7 +150,7 @@ export function home(s: ChromeState): HTMLElement {
   } else {
     go = button(
       'go',
-      SEARCH_WORDS,
+      searchWords(),
       () => {
         ui.typing = true;
         render();
@@ -163,8 +164,8 @@ export function home(s: ChromeState): HTMLElement {
   }
   const tiles = s.home.recents.map((r, i) => {
     // Short words on the tile, where the label shares a row with the site's icon; the whole phrase is read out.
-    const mark = r.profile === 'own' ? 'Yours' : r.profile === 'reviewed' ? 'Reviewed' : '';
-    const said = r.profile === 'own' ? 'Your profile' : r.profile === 'reviewed' ? 'Reviewed profile' : '';
+    const mark = r.profile === 'own' ? l('Yours') : r.profile === 'reviewed' ? l('Reviewed') : '';
+    const said = r.profile === 'own' ? l('Your profile') : r.profile === 'reviewed' ? l('Reviewed profile') : '';
     return tile(
       `tile-${i}`,
       r.icon,
@@ -176,7 +177,7 @@ export function home(s: ChromeState): HTMLElement {
     );
   });
   const apps = s.home.apps.map((a, i) =>
-    tile(`app-${i}`, a.icon, a.name, a.site, a.ownSession ? 'Own sign-ins' : '', () =>
+    tile(`app-${i}`, a.icon, a.name, a.site, a.ownSession ? l('Own sign-ins') : '', () =>
       tell({ kind: 'openApp', id: a.id }),
     ),
   );
@@ -186,20 +187,25 @@ export function home(s: ChromeState): HTMLElement {
   });
 
   const starters = s.home.starters.map((x, i) =>
-    tile(`starter-${i}`, null, x.name, x.line, '', () => tell({ kind: 'openStarter', url: x.url })),
+    tile(`starter-${i}`, null, x.name, l(x.line), '', () => tell({ kind: 'openStarter', url: x.url })),
   );
 
   const [time, day] = clockWords();
   const top = el('header', { id: 'top' }, [logo(), el('h1', { text: PRODUCT.name })]);
   if (s.home.privateTab)
     top.append(
-      el('span', { id: 'private-badge', cls: 'badge private' }, [icon('private'), el('span', { text: 'Private tab' })]),
+      el('span', { id: 'private-badge', cls: 'badge private' }, [
+        icon('private'),
+        el('span', { text: l('Private tab') }),
+      ]),
     );
   if (s.tabs.length > 1)
-    top.append(el('span', { cls: 'badge' }, [icon('tabs'), el('span', { text: `${s.tabs.length} tabs` })]));
+    top.append(
+      el('span', { cls: 'badge' }, [icon('tabs'), el('span', { text: ln(s.tabs.length, '{n} tab', '{n} tabs') })]),
+    );
   top.append(el('div', { id: 'clock' }, [document.createTextNode(time), el('small', { text: day })]));
   // The menu, for a remote that has no button for it: everything else (Settings, the pointer, giving a button a job) is behind it.
-  const menuButton = button('home-menu', 'Menu', () => tell({ kind: 'menu', action: 'open' }), false, 'menu');
+  const menuButton = button('home-menu', l('Menu'), () => tell({ kind: 'menu', action: 'open' }), false, 'menu');
   top.append(menuButton);
 
   const main = el('main', { id: 'home' }, [top, go]);
@@ -208,7 +214,9 @@ export function home(s: ChromeState): HTMLElement {
       el('p', {
         id: 'private',
         cls: 'where',
-        text: 'Nothing opened in this tab is kept: no history, no recent sites, and what its sites store goes when the tab is closed.',
+        text: l(
+          'Nothing opened in this tab is kept: no history, no recent sites, and what its sites store goes when the tab is closed.',
+        ),
       }),
     );
   if (s.unsandboxed)
@@ -216,7 +224,9 @@ export function home(s: ChromeState): HTMLElement {
       el('p', {
         id: 'unsandboxed',
         cls: 'where',
-        text: `${PRODUCT.name} is running without its sandbox, which keeps a website that breaks into the browser away from the rest of this computer. This system did not let it make one. About and help, in the menu, says how to have it back.`,
+        text: l(
+          '{app} is running without its sandbox, which keeps a website that breaks into the browser away from the rest of this computer. This system did not let it make one. About and help, in the menu, says how to have it back.',
+        ),
       }),
     );
   // The page left behind Home is one press away.
@@ -226,21 +236,22 @@ export function home(s: ChromeState): HTMLElement {
       badge(s.page.icon, s.page.site),
       el('span', { cls: 'text' }, [
         el('span', { cls: 'label', text: s.page.title || s.page.site }),
-        el('span', { cls: 'sub', text: `Carry on at ${s.page.site}` }),
+        el('span', { cls: 'sub', text: l('Carry on at {site}', { site: s.page.site }) }),
       ]),
       icon('chevron'),
     );
-    back.setAttribute('aria-label', `Carry on at ${s.page.site}`);
+    back.setAttribute('aria-label', l('Carry on at {site}', { site: s.page.site }));
     main.append(back);
   }
   if (savedTiles.length)
-    main.append(el('h2', { text: 'Saved pages' }), el('div', { id: 'saved', cls: 'tiles' }, savedTiles));
-  if (apps.length) main.append(el('h2', { text: 'Apps' }), el('div', { id: 'apps', cls: 'tiles' }, apps));
-  if (tiles.length) main.append(el('h2', { text: 'Recently opened' }), el('div', { id: 'tiles', cls: 'tiles' }, tiles));
+    main.append(el('h2', { text: l('Saved pages') }), el('div', { id: 'saved', cls: 'tiles' }, savedTiles));
+  if (apps.length) main.append(el('h2', { text: l('Apps') }), el('div', { id: 'apps', cls: 'tiles' }, apps));
+  if (tiles.length)
+    main.append(el('h2', { text: l('Recently opened') }), el('div', { id: 'tiles', cls: 'tiles' }, tiles));
   const isNew = !tiles.length && !apps.length && !savedTiles.length && !s.home.privateTab;
-  if (isNew) main.append(el('p', { id: 'welcome-title', text: `Welcome to ${PRODUCT.name}` }));
+  if (isNew) main.append(el('p', { id: 'welcome-title', text: l('Welcome to {app}') }));
   if (starters.length)
-    main.append(el('h2', { text: 'Sites to try' }), el('div', { id: 'starters', cls: 'tiles' }, starters));
+    main.append(el('h2', { text: l('Sites to try') }), el('div', { id: 'starters', cls: 'tiles' }, starters));
   if (isNew) {
     const card = (pic: IconName, title: string, text: string): HTMLElement =>
       el('div', {}, [icon(pic), el('b', { text: title }), el('span', { text })]);
@@ -248,25 +259,33 @@ export function home(s: ChromeState): HTMLElement {
       el('div', { id: 'welcome' }, [
         card(
           'search',
-          'Search or go to a site',
-          'Press OK on the bar above and type with the on-screen keyboard. A keyboard that is plugged in works too.',
+          l('Search or go to a site'),
+          l('Press OK on the bar above and type with the on-screen keyboard. A keyboard that is plugged in works too.'),
         ),
         card(
           'apps',
-          'Your sites live here',
-          `Sites you open will appear here. The menu can keep a page on Home${offers(s, 'addApp') ? ', or add a site as an app' : ''}. On a website, press Up twice at the top of the page for the menu.`,
+          l('Your sites live here'),
+          offers(s, 'addApp')
+            ? l(
+                'Sites you open will appear here. The menu can keep a page on Home, or add a site as an app. On a website, press Up twice at the top of the page for the menu.',
+              )
+            : l(
+                'Sites you open will appear here. The menu can keep a page on Home. On a website, press Up twice at the top of the page for the menu.',
+              ),
         ),
         // Only where the shell has pointer mode (the Android one has not; a remote's own pointer works there).
         offers(s, 'pointer')
           ? card(
               'pointer',
-              'A pointer when you need one',
-              'The arrows move between links and buttons. For a site that needs a mouse, "Pointer mode" in the menu puts an arrow on the screen that you steer.',
+              l('A pointer when you need one'),
+              l(
+                'The arrows move between links and buttons. For a site that needs a mouse, "Pointer mode" in the menu puts an arrow on the screen that you steer.',
+              ),
             )
           : card(
               'menu',
-              'Back and the menu',
-              "Back closes what is open, then goes back a page. The remote's menu button opens the menu anywhere.",
+              l('Back and the menu'),
+              l("Back closes what is open, then goes back a page. The remote's menu button opens the menu anywhere."),
             ),
       ]),
     );

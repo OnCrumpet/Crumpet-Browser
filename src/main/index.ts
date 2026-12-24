@@ -41,6 +41,7 @@ import { verify as verifyBuildRecord } from 'sigstore';
 import { FilterStore } from './adblock';
 import { HARMFUL_KEPT_MS, HARMFUL_LISTS, warnsOfHarm } from '../shared/harmful';
 import { createBrowser } from './browser';
+import { speak } from './words';
 import { dataFolder, osRelease } from '../platform';
 import { engineMediaKeysOff, startMediaControls, windowMediaCommands } from './media-controls';
 import { refreshCatalogue } from './catalogue';
@@ -230,6 +231,8 @@ async function main(): Promise<void> {
   app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
   await app.whenReady();
   session.defaultSession.setSpellCheckerEnabled(false);
+  // From here on everything said on screen is in the person's language.
+  speak(config.language ? [config.language] : app.getPreferredSystemLanguages());
   // With the desktop's keyring in use, it is opened before there is a browser.
   // A locked keyring answers the engine with a window of its own, which a
   // remote cannot type into; so when it is one Crumpet Browser can open itself,

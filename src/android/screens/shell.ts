@@ -23,6 +23,7 @@ import { typeInto } from '../typing';
 import { connectNative, toScreens, type FromScreens, type Showing } from '../native';
 import { androidOffers, backOnScreens, chromeStateFor, showingFor, type AndroidModel } from './decide';
 import { takeSends, tellScreens } from './electron';
+import { l } from '../../shared/i18n';
 
 declare const CRUMPET_VERSION: string;
 
@@ -102,7 +103,7 @@ function toggleMenu(): void {
 
 function menu(action: MenuAction): void {
   if (!androidOffers(action)) {
-    toApp({ do: 'notice', text: 'Not in Crumpet Browser for Android yet' });
+    toApp({ do: 'notice', text: l('Not in {app} for Android yet') });
     return;
   }
   switch (action) {
@@ -191,7 +192,7 @@ function fromScreens(msg: ChromeMessage): void {
       update();
       return;
     default:
-      toApp({ do: 'notice', text: 'Not in Crumpet Browser for Android yet' });
+      toApp({ do: 'notice', text: l('Not in {app} for Android yet') });
   }
 }
 

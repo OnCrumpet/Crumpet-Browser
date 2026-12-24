@@ -7,6 +7,7 @@ import type { DownloadGlance } from '../../shared/downloads';
 import type { OskKey, OskPlace } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
+import { l } from '../../shared/i18n';
 
 /** The tag of the one element the layer adds to a page. Everything it draws is inside it. */
 export const HOST_TAG = 'longboard-overlay';
@@ -94,23 +95,29 @@ const CSS = `
   --key: min(7.4vmin, calc((98vw / var(--fit, 1) - 12.5vmin) / 10));
   position: fixed; left: 50%; bottom: 4vmin;
   transform: translateX(-50%) scale(var(--fit, 1)); transform-origin: 50% 100%;
+  /* The alphabets lay their own rows out; Arabic's already begins at the right (shared/osk-scripts.ts). */
+  direction: ltr;
   display: none; grid-template-columns: repeat(10, var(--key)); gap: .9vmin;
   padding: 2.2vmin; border-radius: 2.6vmin; background: rgba(20,25,32,.98);
   box-shadow: 0 0 0 .2vmin #2b3441, 0 1vmin 6vmin rgba(0,0,0,.7);
 }
+.osk .key.word { font-weight: 500; font-size: min(3.2vmin, calc(var(--key) * .43)); white-space: nowrap; overflow: hidden; }
+.osk .key.typed { background: transparent; box-shadow: inset 0 0 0 .2vmin #3a4554; color: #5fd0d8; }
 .osk.show { display: grid; pointer-events: auto; }
 .osk.top { bottom: auto; top: 4vmin; transform-origin: 50% 0; }
 .osk .key {
   height: 7.4vmin; border-radius: 1.3vmin; background: #283140; color: #f1f3f6;
   font: 500 min(3.5vmin, calc(var(--key) * .47))/7.4vmin system-ui, sans-serif; text-align: center;
 }
-.osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * .33)); font-weight: 600; background: #1d242e; color: #b7bfcb; }
-/* A five-letter word on a key one column wide ("phone"): smaller, or it touches the key's edges. */
-.osk .key.wide.long { font-size: min(2.15vmin, calc(var(--key) * .28)); }
+.osk .key.wide { font-size: min(2.6vmin, calc(var(--key) * var(--fit, .33))); font-weight: 600; white-space: nowrap; background: #1d242e; color: #b7bfcb; }
 .osk .key.wide.go { background: #5fd0d8; color: #054e54; }
 .osk .key.on, .osk .key.wide.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 .45vmin rgba(255,255,255,.3); transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .ring, .toast, .seek, .loading i, .dl i { animation: none !important; transition: none !important; } }
 `;
+
+/** About how many Latin letters' room a word takes: Chinese, Japanese and Korean signs are twice as broad, and marks on a letter take none. */
+const breadth = (word: string): number =>
+  [...word].reduce((n, c) => n + (/\p{M}/u.test(c) ? 0 : /[\u2E80-\uD7AF]/.test(c) ? 1.8 : 1), 0);
 
 /** How long the ring is followed frame by frame after it was last seen to move. */
 const FOLLOW_MS = 700;
@@ -162,7 +169,7 @@ export class Overlay {
     this.oskEl = doc.createElement('div');
     this.oskEl.className = 'osk';
     this.oskEl.setAttribute('role', 'group');
-    this.oskEl.setAttribute('aria-label', 'On-screen keyboard');
+    this.oskEl.setAttribute('aria-label', l('On-screen keyboard'));
     // The pointer: a plain arrow drawn here, with its tip at the top-left corner.
     const SVG = 'http://www.w3.org/2000/svg';
     this.pointerEl = doc.createElementNS(SVG, 'svg');
@@ -348,13 +355,21 @@ export class Overlay {
     rows.forEach((row, r) =>
       row.forEach((key, i) => {
         const el = this.doc.createElement('div');
-        el.className = `key${key.kind !== 'char' ? ' wide' : ''}${key.kind === 'submit' ? ' go' : ''}${key.span === 1 && key.label.length > 4 ? ' long' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
+        el.className = `key${key.kind === 'char' ? '' : key.kind === 'word' ? ' word' : key.kind === 'typed' ? ' word typed' : ' wide'}${key.kind === 'submit' ? ' go' : ''}${active && active.row === r && active.index === i ? ' on' : ''}`;
         el.dataset.row = String(r);
         el.dataset.index = String(i);
         el.setAttribute('role', 'button');
-        if (key.name) el.setAttribute('aria-label', key.name);
+        if (key.name) el.setAttribute('aria-label', l(key.name));
         el.style.gridColumn = `span ${key.span}`;
-        el.textContent = key.kind === 'submit' && submitLabel ? submitLabel : key.label;
+        el.textContent =
+          key.kind === 'submit' && submitLabel
+            ? submitLabel
+            : key.kind === 'char' || key.kind === 'word' || key.kind === 'typed'
+              ? key.label
+              : l(key.label);
+        // A long word on a narrow key is drawn smaller, or it runs over the key's edges.
+        if (key.kind !== 'char' && key.kind !== 'word' && key.kind !== 'typed')
+          el.style.setProperty('--fit', String(Math.min(0.33, (1.5 * key.span) / breadth(el.textContent))));
         keys.push(el);
       }),
     );

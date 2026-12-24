@@ -1,5 +1,8 @@
 // The on-screen keyboard: opening it on a text field, and typing through the shell.
-import { oskPlace, OskModel, type OskPlace } from '../../shared/osk';
+import { l, msg, uiLanguage } from '../../shared/i18n';
+import { isSecretField, OSK_HEIGHT, OSK_HEIGHT_PICKS, oskPlace, OskModel, type OskPlace } from '../../shared/osk';
+import { SCRIPTS, type Script } from '../../shared/osk-scripts';
+import type { PinyinWord } from '../../shared/pinyin';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { looksLikeSearch } from '../search-field';
 import { deepActiveElement, throughFrame } from '../spatial/deep';
@@ -28,9 +31,22 @@ export interface KeyboardPart {
   frameFieldMoved: (field: { top: number; bottom: number }) => void;
   /** OK on the highlighted key: types it through the shell, or puts the keyboard away. */
   pressOsk: () => void;
+  /** The shell's answer: the words some letters could be. */
+  offerWords: (typed: string, words: readonly PinyinWord[]) => void;
+  /** Letters typed towards a word that was not picked are typed as they are: the keyboard is being put away. */
+  finishTyping: () => void;
   /** A real click at a place on the keyboard (view pixels): the highlight goes to the key there, and it is pressed. */
   clickOsk: (x: number, y: number) => void;
 }
+
+/** What a page may ask the Enter key to say (the standard enterkeyhint attribute). */
+const SUBMIT_WORDS: readonly string[] = [msg('go'), msg('search'), msg('send'), msg('next'), msg('done')];
+
+/** Between typing a word and the key pressed with it: they reach the page by different roads, and must not change places. */
+const KEY_WAITS_MS = 80;
+
+/** Fields that hold an address, a number or a password: the keyboard comes up in Latin letters. */
+const LATIN = /^(email|url|tel|number|password|numeric|decimal)$/;
 
 /** How long after a finger's press Crumpet Browser's keyboard stays down. */
 const FINGER_MS = 1500;
@@ -44,9 +60,13 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   /** The word on the keyboard's Enter key. */
   let oskSubmit = 'enter';
   let place: OskPlace = { side: 'bottom', scale: 1 };
+  /** Where the field being typed into was when the keyboard came up; the keyboard's height changes with its alphabet. */
+  let fieldAt = { top: 0, bottom: 0 };
+  /** The alphabet the person last chose here with its key; until then the field decides. */
+  let chosen: boolean | undefined;
   core.frameTyping = false;
   const drawOsk = (): void =>
-    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, oskSubmit, place);
+    core.overlay.keyboard(core.oskOpen ? osk.rows : null, { row: osk.row, index: osk.index }, l(oskSubmit), place);
   const isSearchField = (el: Element): boolean => {
     try {
       if (el.matches([...core.rules.selectors.searchInput, ...GENERIC_SEARCH].join(','))) return true;
@@ -57,7 +77,34 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   };
   /** Keeps the keyboard off the field, so what is typed can be seen. */
   const placeFor = (field: { top: number; bottom: number }): OskPlace =>
-    oskPlace(field, core.doc.defaultView?.innerHeight ?? 0, core.options.size);
+    oskPlace(
+      (fieldAt = field),
+      core.doc.defaultView?.innerHeight ?? 0,
+      core.options.size,
+      osk.picks ? OSK_HEIGHT_PICKS : OSK_HEIGHT,
+    );
+  /**
+   * The person's own alphabet, where the field can take it. One that goes by
+   * way of a row to pick from shows what is typed, so it is not offered for a
+   * password, nor in a frame, where the page cannot tell which field it is.
+   */
+  const scriptFor = (field: Element | null): Script | undefined => {
+    const script = SCRIPTS[uiLanguage()];
+    if (!script?.compose) return script;
+    if (script.compose === 'pinyin' && !core.options.pinyin) return undefined;
+    if (!field) return undefined;
+    const secret = isSecretField(
+      field.getAttribute('type'),
+      field.getAttribute('autocomplete'),
+      `${field.getAttribute('name') ?? ''} ${field.id}`,
+    );
+    return secret ? undefined : script;
+  };
+  const prefersOwn = (field: Element | null): boolean =>
+    field !== null &&
+    !LATIN.test((field.getAttribute('type') ?? '').toLowerCase()) &&
+    !LATIN.test((field.getAttribute('inputmode') ?? '').toLowerCase()) &&
+    (chosen ?? true);
   /**
    * Whether the keyboard has its "phone" key: for a website's fields, and for
    * the address field of Crumpet Browser's own screens, which comes back after
@@ -78,16 +125,15 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     }
     // The keyboard needs the arrows; the pointer gives them up.
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
-    if (!core.oskOpen) osk.reset();
+    const script = scriptFor(field);
+    const fresh = !core.oskOpen || script !== osk.script;
+    osk.script = script;
     osk.phone = takesPhone(field);
+    if (fresh) osk.reset(prefersOwn(field));
     // The key says what it does: the page's own word for it when it gives
     // one (the standard enterkeyhint attribute), "search" in a search field.
     const hint = (field.getAttribute('enterkeyhint') ?? '').toLowerCase();
-    oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(hint)
-      ? hint
-      : isSearchField(field)
-        ? 'search'
-        : 'enter';
+    oskSubmit = SUBMIT_WORDS.includes(hint) ? hint : isSearchField(field) ? 'search' : 'enter';
     const box = field.getBoundingClientRect();
     place = placeFor(box);
     if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
@@ -97,6 +143,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   const closeOsk = (): void => {
     if (!core.oskOpen) return;
     core.oskOpen = false;
+    osk.forget();
     core.send({ kind: 'keyboard', up: false });
     if (core.frameTyping) {
       core.frameTyping = false;
@@ -110,8 +157,9 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
       return;
     }
     if (core.pointerOn) core.send({ kind: 'pointerOff' });
-    if (!core.oskOpen) osk.reset();
+    osk.script = scriptFor(null);
     osk.phone = !core.options.noPhone;
+    if (!core.oskOpen) osk.reset();
     oskSubmit = ['go', 'search', 'send', 'next', 'done'].includes(field.hint) ? field.hint : 'enter';
     place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;
@@ -150,23 +198,40 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
       closeOsk();
       return;
     }
-    const key = osk.key;
-    if (osk.switchPage()) {
+    const press = osk.press();
+    if (!press) {
+      finishTyping();
+      if (osk.key.kind === 'script') chosen = !osk.own;
+      osk.switchPage();
+      place = placeFor(fieldAt);
       drawOsk();
       return;
     }
-    if (key.kind === 'char' || key.kind === 'space') {
-      core.send({ kind: 'typeText', text: key.text ?? '' });
+    if (press.text) core.send({ kind: 'typeText', text: press.text });
+    if (press.ask) core.send({ kind: 'pinyin', typed: press.ask });
+    if (!press.key) {
+      if (osk.picks) drawOsk();
       return;
     }
     // Delete, enter and the two cursor keys are real key presses in the field.
-    const name =
-      key.kind === 'backspace' ? 'backspace' : key.kind === 'left' ? 'left' : key.kind === 'right' ? 'right' : 'enter';
-    const info = playerKeyInfo(name);
-    if (!info) return;
-    core.injected.expect(info.domKey, Date.now());
-    core.send({ kind: 'playerKey', key: name });
-    if (key.kind === 'submit') closeOsk();
+    const name = press.key === 'submit' ? 'enter' : press.key;
+    const go = (): void => {
+      const info = playerKeyInfo(name);
+      if (!info) return;
+      core.injected.expect(info.domKey, Date.now());
+      core.send({ kind: 'playerKey', key: name });
+      if (press.key === 'submit') closeOsk();
+      else if (osk.picks) drawOsk();
+    };
+    if (press.text) setTimeout(go, KEY_WAITS_MS);
+    else go();
+  };
+  const finishTyping = (): void => {
+    const text = osk.finish();
+    if (text) core.send({ kind: 'typeText', text });
+  };
+  const offerWords = (typed: string, words: readonly PinyinWord[]): void => {
+    if (core.oskOpen && osk.offer(typed, words)) drawOsk();
   };
   const clickOsk = (x: number, y: number): void => {
     const at = core.oskOpen ? core.overlay.keyAt(x, y) : null;
@@ -174,5 +239,17 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     drawOsk();
     pressOsk();
   };
-  return { osk, drawOsk, isSearchField, openOsk, closeOsk, frameField, frameFieldMoved, pressOsk, clickOsk };
+  return {
+    osk,
+    drawOsk,
+    isSearchField,
+    openOsk,
+    closeOsk,
+    frameField,
+    frameFieldMoved,
+    pressOsk,
+    offerWords,
+    finishTyping,
+    clickOsk,
+  };
 }
