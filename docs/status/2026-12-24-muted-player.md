@@ -6,9 +6,9 @@
   See the decision of the day.
 - **Tried on the real sites** (signed out, Ubuntu's desktop in a virtual
   machine, by script with real key presses): an episode on arte.tv in German
-  from the start page on, before and after the change; a YouTube Short,
-  through the desktop's media controls.
-- **Not verified:** a real remote or TV; Crumpet OS itself; arte.tv in
-  French; other sites that start muted; a clip inside another site's frame,
-  which the desktop's pause does not reach; the Android version, which was
-  only built.
+  from the start page on, before and after the change, and in French (where
+  it started with sound); a YouTube Short, through the desktop's media
+  controls.
+- **Not verified:** a real remote or TV; Crumpet OS itself; other sites that
+  start muted; a clip inside another site's frame, which the desktop's pause
+  does not reach; the Android version, which was only built.
