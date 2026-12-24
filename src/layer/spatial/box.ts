@@ -1,6 +1,32 @@
 // The box a control is seen to occupy.
 import type { Rect } from './geometry';
 
+/**
+ * Boxes read during one listing of what can be reached, which moves nothing:
+ * each control's box is asked for by five or six rules one after the other.
+ * Null outside a listing.
+ */
+let read: Map<Element, DOMRect> | null = null;
+
+/** Runs `list` with every box read once. Nothing in it may scroll the page or change its layout. */
+export function readingOnce<T>(list: () => T): T {
+  if (read) return list();
+  read = new Map();
+  try {
+    return list();
+  } finally {
+    read = null;
+  }
+}
+
+/** The element's rectangle, from this listing when there is one. */
+export function rectOf(el: Element): DOMRect {
+  if (!read) return el.getBoundingClientRect();
+  let r = read.get(el);
+  if (!r) read.set(el, (r = el.getBoundingClientRect()));
+  return r;
+}
+
 /** How deep into a link's contents the look goes. */
 const DEPTH = 4;
 
@@ -15,7 +41,7 @@ const DEPTH = 4;
  * the far end of the row).
  */
 export function boxOf(el: Element, view: Window | null = el.ownerDocument.defaultView): Rect {
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   const box: Rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
   if (!view || view.getComputedStyle(el).display !== 'inline') return box;
   const take = (parent: Element, depth: number): void => {

@@ -7,6 +7,10 @@ re-argue it without new information.
 
 Newest first; each line links to its entry. An entry that a later one changed says so in its first lines or in its heading.
 
+- [2026-12-24: filter lists are read on a thread of their own](#2026-12-24-filter-lists-are-read-on-a-thread-of-their-own)
+- [2026-12-24: what is built is made smaller, and the build-record library is read when it is needed](#2026-12-24-what-is-built-is-made-smaller-and-the-build-record-library-is-read-when-it-is-needed)
+- [2026-12-24: the navigator reads less of the page, and how late that may make it](#2026-12-24-the-navigator-reads-less-of-the-page-and-how-late-that-may-make-it)
+- [2026-12-24: game controllers are asked about only while the system has one (Linux)](#2026-12-24-game-controllers-are-asked-about-only-while-the-system-has-one-linux)
 - [2026-12-24: ended together with all its processes, it closes instead of crashing](#2026-12-24-ended-together-with-all-its-processes-it-closes-instead-of-crashing)
 - [2026-12-23: the highlight starts by itself where a profile says, and a page changed in place is a new page](#2026-12-23-the-highlight-starts-by-itself-where-a-profile-says-and-a-page-changed-in-place-is-a-new-page)
 - [2026-12-23: a seek is aimed at the player and taken to its end: a click on the player's bar, or its keys one at a time](#2026-12-23-a-seek-is-aimed-at-the-player-and-taken-to-its-end-a-click-on-the-players-bar-or-its-keys-one-at-a-time)
@@ -122,6 +126,109 @@ Newest first; each line links to its entry. An entry that a later one changed sa
 - [2026-11-18: project interview](#2026-11-18-project-interview)
 - [2026-11-18: name screening](#2026-11-18-name-screening)
 - [2026-11-18: build a browser, not a set of apps](#2026-11-18-build-a-browser-not-a-set-of-apps)
+
+## 2026-12-24: filter lists are read on a thread of their own
+
+Reading fetched lists held up the shell, which passes on every press of the
+remote. **Measured** on one machine: a made-up list of 16 MB took 2.7 s to read and
+one of 2.2 MB 0.3 s; taking in what the thread hands back takes 40 and 4 ms. A TV
+box is slower.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- A worker thread, `dist/filter-worker.js`, built beside the program and packaged with
+  everything else there on every system. It fetches nothing and is given nothing but the
+  lists' text (Hard rules 5 and 12 are untouched).
+- If the thread fails in any way (its file missing, no memory, an answer that cannot be
+  used), the terminal is told and the lists are read on the main thread as before.
+- Two refreshes can now overlap. They read and write one after the other, and what
+  was asked for last is kept, so the files of two never mix.
+- The files are written to a temporary name first, since the program can now be
+  closed in the middle of it.
+- Left as it was: at a start with no usable prepared copy (the first after the filtering
+  library changes its format), the kept lists are read on the main thread, before
+  the window, so that blocking works from the first page.
+
+## 2026-12-24: what is built is made smaller, and the build-record library is read when it is needed
+
+The program itself goes from 3.1 to 1.8 MB, the layer from 280 to 147 kB,
+Crumpet Browser's own screens from 338 to 188 kB. The engine's first reading of
+the program took 30 ms and not 42 on the machine it was measured on. What that
+is worth on a small TV box has not been measured.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- `minify` for every file `scripts/build.mjs` makes. Licence notes in the
+  libraries' own files are kept by the build tool, and `THIRD-PARTY-NOTICES.md` is
+  written as before. The source is what is in the repository; the maps are made
+  as before and, as before, not packaged.
+- In the program itself classes keep their names, since the build-record
+  library names its errors by them and the terminal shows them. Not in the preloads:
+  they hand functions to a page's world as text (the corrected answers about
+  sound and pictures), and the names would be kept by a helper that is not
+  there. A test makes those two functions small the same way and runs them alone.
+- `sigstore`, which checks a new version's build record, is read into memory only
+  when there is one to check. Checked with the made-smaller library: the real record of
+  0.5.3's AppImage holds, and is refused as 0.5.2's. (With the keys the library
+  carries; fetching the current ones was not possible there. The update inside the
+  app has not been tried with this change.)
+- The Android build is left as it was.
+
+## 2026-12-24: the navigator reads less of the page, and how late that may make it
+
+**Measured** on one machine that was busy with other work, a made-up page of
+3,000 cards, main thread of the page, before and after this change: at rest 0.84
+and 0.89 % busy before, 0.49 % after (twice each). A press of Down took 122 to
+165 ms of work before (five runs of 40 presses) and 84 to 167 ms after (five runs):
+less on the whole, with one run that was not, so no figure is claimed for it.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+| Question | Choice | Why |
+|---|---|---|
+| A control's box, asked for by five or six rules while the targets are listed | Read once for each listing | Listing moves nothing. Outside a listing it is read afresh |
+| Which controls lie on which (the backdrop rule) | Found by the order of their tops, not by asking about every pair | The same answer, checked against every pair on made-up pages |
+| What is round a control off the screen (a list of its own, something fixed) | Remembered for one listing, unless the walk outwards was given up at its limit | The same answer for each, whichever is asked first |
+| Shadow roots of the page | Between whole looks, only what the page has added is gone through | A page that stands still is asked about several times a second (is there a video?) |
+| How old a whole look may be | 4 s when looking for a player; 1.5 s, as before, when the targets are listed for a press | Only a plain element given a shadow root some time after it was added is found by a whole look alone. Ten seconds was tried: 0.32 % at rest and not 0.49 %, not worth the wait |
+| A component (a name with a dash) drawn after it was added | Looked at again twice a second | It was up to 1.5 s before |
+| Looking for things that only show the hand cursor | At once when the page was added to or scrolled; otherwise half a second after the last look, never left out | A held key asked for a look ten times a second. What shows by a change of style alone is found half a second after a press, not before it: as before, it can be reached by the press after |
+
+## 2026-12-24: game controllers are asked about only while the system has one (Linux)
+
+**Measured** (the coordinating agent, an Ubuntu Lab VM, a trial of this
+change): once a page has asked the engine about controllers, or listens for
+one to be connected, the engine reads them 250 times a second on a thread of
+its own, with or without a controller, 1.2 % of a processor for as long as the
+page is in view. Every view of Crumpet Browser asked once a second. With the
+change, 13 wake-ups a second with no controller; a virtual controller plugged
+in while it ran was read and moved the highlight; back to 13 once it was taken
+out.
+
+**Choices** (the agent's; assumptions until Andrew says otherwise):
+
+- The shell looks at `/dev/input`, which has a `jsN` entry for each
+  controller, and watches it (`src/platform/pads.ts`). The views are told; while there
+  is none they neither ask nor listen. The engine goes by the same entries: it
+  numbers a controller by its `jsN` and drops one that has none
+  ([its source](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/device/gamepad/gamepad_platform_data_fetcher_linux.cc),
+  read 2026-12-24). It leaves Nintendo's controllers to other code, which has not
+  been read; those have a `jsN` too where the kernel has a driver for them (a
+  guess, not tried).
+- "Cannot say" is an answer of its own, and the views then look for
+  themselves as before: on Windows, where `/dev/input` is missing or cannot be
+  read or watched, and once the folder is taken away while the browser runs.
+- Once the shell says the last controller has gone, the loop that reads them asks no
+  more, not even once: a question after the listener has been let go of sets the
+  engine reading again for as long as the page is in view (251 wake-ups a second
+  on the Lab VM, 17 with this).
+- Other things than controllers can have a `jsN` (some motion sensors do). The
+  browser then does what it did before.
+- The Flatpak has `--device=all`, which carries the machine's own `/dev/input`
+  into the sandbox. Nothing is added to what it may reach. Watching the folder
+  from inside the sandbox has not been tried.
+- A website that asks about controllers itself still sets the engine's reading
+  going. That is the site's.
 
 ## 2026-12-24: ended together with all its processes, it closes instead of crashing
 

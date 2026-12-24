@@ -150,3 +150,34 @@ export function pickInitial(candidates: readonly Rect[]): number {
   });
   return best;
 }
+
+/** True when `outer` wholly contains `inner` and is at least four times its area. */
+export function covers(outer: Rect, inner: Rect): boolean {
+  if (inner.left < outer.left || inner.right > outer.right || inner.top < outer.top || inner.bottom > outer.bottom)
+    return false;
+  const area = (r: Rect): number => (r.right - r.left) * (r.bottom - r.top);
+  return area(outer) >= 4 * area(inner);
+}
+
+/**
+ * For a list of boxes: which of them each asked-for box `covers`, as their
+ * places in the list. Every link of a long page is asked about, so they are
+ * put in the order of their tops first and not all gone through each time:
+ * only one that begins between a box's top and its bottom can lie inside it.
+ */
+export function insideOf(rects: readonly Rect[]): (box: Rect) => number[] {
+  const byTop = rects.map((_, i) => i).sort((a, b) => rects[a]!.top - rects[b]!.top);
+  return (box) => {
+    let low = 0;
+    let high = byTop.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (rects[byTop[middle]!]!.top < box.top) low = middle + 1;
+      else high = middle;
+    }
+    const found: number[] = [];
+    for (let k = low; k < byTop.length && rects[byTop[k]!]!.top <= box.bottom; k++)
+      if (covers(box, rects[byTop[k]!]!)) found.push(byTop[k]!);
+    return found;
+  };
+}

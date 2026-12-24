@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickInitial, pickNext, score, type Rect } from '../src/layer/spatial/geometry';
+import { covers, insideOf, pickInitial, pickNext, score, type Rect } from '../src/layer/spatial/geometry';
 
 const box = (left: number, top: number, w = 100, h = 60): Rect => ({ left, top, right: left + w, bottom: top + h });
 
@@ -121,5 +121,44 @@ describe('things in one row are beside each other, not above or below', () => {
   it('something that reaches further down still counts as below', () => {
     expect(score(box(0, 0, 100, 40), box(0, 30, 100, 40), 'down')).not.toBeNull();
     expect(score(box(0, 30, 100, 40), box(0, 0, 100, 40), 'up')).not.toBeNull();
+  });
+});
+
+describe('what lies inside a box, found by the order of the tops', () => {
+  /** A made-up page of boxes, the same for the same seed. Many share an edge or a place, as cards in rows do. */
+  const page = (seed: number, count: number): Rect[] => {
+    let n = seed;
+    const next = (most: number): number => (n = (n * 48271) % 2147483647) % most;
+    return Array.from({ length: count }, () => box(next(12) * 40, next(60) * 25, next(9) * 45, next(9) * 25));
+  };
+  const everyPair = (rects: readonly Rect[], outer: Rect): number[] =>
+    rects.flatMap((r, i) => (covers(outer, r) ? [i] : []));
+
+  it('is what asking about every pair finds', () => {
+    let found = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const rects = page(seed, 120);
+      const inside = insideOf(rects);
+      for (const outer of [...rects, box(-10, -10, 9999, 9999), box(100, 300, 200, 200)]) {
+        const want = everyPair(rects, outer);
+        found += want.length;
+        expect([...inside(outer)].sort((a, b) => a - b)).toEqual(want);
+      }
+    }
+    // The pages do have boxes inside boxes: the two agree on something.
+    expect(found).toBeGreaterThan(1000);
+  });
+
+  it('is nothing for a part that shows nowhere, whose edges are the wrong way about, and for an empty list', () => {
+    const rects = page(7, 50);
+    const none = { left: 200, right: 100, top: 400, bottom: 300 };
+    expect(insideOf(rects)(none)).toEqual(everyPair(rects, none));
+    expect(insideOf([])(box(0, 0))).toEqual([]);
+  });
+
+  it('counts a box that begins exactly at its top or lies flat on its bottom edge', () => {
+    const outer = box(0, 100, 400, 200);
+    const rects = [outer, box(0, 100, 50, 50), box(10, 300, 50, 0), box(0, 99, 50, 50), box(0, 260, 50, 50)];
+    expect(insideOf(rects)(outer).sort()).toEqual([1, 2]);
   });
 });
