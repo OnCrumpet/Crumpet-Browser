@@ -1289,48 +1289,14 @@ export default async function run() {
     await evaluate('location.reload(); 0');
     await sleep(1500);
     await walk('ArrowDown', 'ArrowDown');
-    // Unanswered: the page is walked down past it, and what is highlighted stands clear above it.
-    const rows = [];
-    let hidden = 0;
-    for (let i = 0; i < 4; i++) {
-      await press('ArrowDown', 900);
-      rows.push(await focused());
-      hidden += await evaluate(
-        '+(document.querySelector("[data-longboard-focus]").getBoundingClientRect().bottom > document.getElementById("question").getBoundingClientRect().top + 1)',
-      );
-    }
-    check(
-      'unanswered, it is not gone into again on the way down',
-      rows.filter((id) => !/^c\d+$/.test(id)),
-      [],
-    );
-    check('every press goes on, from the first row it covers', rows, ['c5', 'c8', 'c11', 'c14']);
-    check('and nothing highlighted is left under it', hidden, 0);
+    // Unanswered: Down goes on to the page from its beginning, and is not led into it again.
+    check('left unanswered, the page is walked down', await walk('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'), [
+      'c0',
+      'c3',
+      'c6',
+      'c9',
+    ]);
   });
-
-  await scenario(
-    'a row that slides, with a question left unanswered',
-    { url: `${site.origin}/question.html?row` },
-    async (app) => {
-      const page = await app.page(site.origin);
-      const { press, focused, evaluate } = page;
-      await takesKeys(page);
-      for (let i = 0; i < 8 && !/^r/.test((await focused()) ?? ''); i++) await press('ArrowDown', 800);
-      check('the arrows come to the row', /^r\d$/.test((await focused()) ?? ''), true);
-      const seen = [];
-      for (let i = 0; i < 4; i++) {
-        await press('ArrowRight', 800);
-        seen.push(
-          await evaluate(
-            `(() => { const r = document.querySelector("[data-longboard-focus]").getBoundingClientRect();
-              return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= document.getElementById("question").getBoundingClientRect().top + 1; })()`,
-          ),
-        );
-      }
-      check('every card gone to along it is in sight', seen, [true, true, true, true]);
-      check('and it was gone along', /^r[4-8]$/.test(await focused()), true);
-    },
-  );
 
   await scenario(
     'a low bar at the bottom that is no question',

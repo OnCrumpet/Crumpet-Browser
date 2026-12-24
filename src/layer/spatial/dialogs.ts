@@ -333,8 +333,7 @@ function hasWords(el: Element, view: Window, least: number): boolean {
 }
 
 /**
- * Notices on screen that call themselves dialogs, or ask a question across
- * the bottom of the window (`questionBelow`), and are pinned to it: a
+ * Notices on screen that call themselves dialogs and are pinned to it: a
  * cookie notice across the bottom, a sign-up prompt in a corner. Not what
  * `openDialog` or `coveringLayer` answer for; those hold the highlight.
  */
@@ -347,9 +346,6 @@ export function pinnedNotices(doc: Document, view: Window): Element[] {
     if (!isPinned(el, view) || !isVisible(el, view)) continue;
     out.push(el);
   }
-  const question = questionBelow(doc, view);
-  // One element for one notice, whichever way it is found.
-  if (question) return [...out.filter((el) => !deepContains(question, el) && !deepContains(el, question)), question];
   return out;
 }
 

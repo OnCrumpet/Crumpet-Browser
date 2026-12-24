@@ -18,7 +18,7 @@ import {
 } from './controls';
 import { uncovered, underBar } from './covered';
 import { composedParent, deepClosest, deepContains, deepQueryAll, HOSTS_KEPT_MS, pageChanges } from './deep';
-import { MENU_ENTRY, openDialog, openMenuOf, pinnedNotices, questionBelow } from './dialogs';
+import { MENU_ENTRY, openMenuOf, pinnedNotices, questionBelow } from './dialogs';
 import { aligned, covers, insideOf, pickInitial, pickNext, type Rect } from './geometry';
 import { pageScrolls, paneWithMore, rowOf, scrollWithinList } from './scrolling';
 import {
@@ -840,21 +840,7 @@ export class SpatialNavigator {
     }
     const now = this.focused;
     if (now && now !== before) {
-      const question = this.doc.defaultView ? questionBelow(this.doc, this.doc.defaultView) : null;
-      const was = !!question && !!before && deepContains(question, before);
-      if (question && deepContains(question, now)) {
-        this.offered.add(question);
-        const answer = this.called(now);
-        if (this.asked?.question === question) this.asked.answer = answer;
-        else this.asked = { question, from: was ? null : before, box: was ? null : beforeBox, answer };
-        this.wentOut = null;
-      } else {
-        this.asked = null;
-        this.wentOut =
-          was && before && (dir === 'up' || dir === 'down')
-            ? { from: before, to: now, back: dir === 'up' ? 'down' : 'up' }
-            : null;
-      }
+      this.keepQuestion(dir, before, beforeBox, now);
       this.arrival = before && beforeBox ? { from: before, fromBox: beforeBox, known: this.knownHere } : null;
       this.knownHere = new WeakSet(near);
     }
@@ -936,10 +922,43 @@ export class SpatialNavigator {
 
   /** Pinned notices, and strips beside a scrolling pane, the highlight has already been taken to once. */
   private offered = new WeakSet<Element>();
-  /** The question across the bottom that has the highlight, and what had it before. Null once the highlight is elsewhere. */
+  /**
+   * The question across the bottom of the window (`questionBelow`) that has
+   * the highlight, what had it before, and what the answer it is on is
+   * called. Null once the highlight is elsewhere.
+   */
   private asked: { question: Element; from: Element | null; box: Rect | null; answer: string } | null = null;
   /** The answer the highlight went out of such a question from, to what, and the key that leads back. */
   private wentOut: { from: Element; to: Element; back: Direction } | null = null;
+
+  /** A question across the bottom of the window the highlight has not been in yet. */
+  newQuestion(): Element | null {
+    const view = this.doc.defaultView;
+    const question = view ? questionBelow(this.doc, view) : null;
+    return question && !this.offered.has(question) ? question : null;
+  }
+
+  /** After a move from `before` to `now`: what has to be known of a question across the bottom later on. */
+  private keepQuestion(dir: Direction, before: Element | null, box: Rect | null, now: Element): void {
+    const view = this.doc.defaultView;
+    const question = view ? questionBelow(this.doc, view) : null;
+    const was = !!question && !!before && deepContains(question, before);
+    this.wentOut = null;
+    if (question && deepContains(question, now)) {
+      this.offered.add(question);
+      // The dialog in it, or round it, is the same notice.
+      if (view)
+        for (const n of pinnedNotices(this.doc, view))
+          if (deepContains(question, n) || deepContains(n, question)) this.offered.add(n);
+      const answer = this.called(now);
+      if (this.asked?.question === question) this.asked.answer = answer;
+      else this.asked = { question, from: was ? null : before, box: was ? null : box, answer };
+      return;
+    }
+    this.asked = null;
+    if (was && before && (dir === 'up' || dir === 'down'))
+      this.wentOut = { from: before, to: now, back: dir === 'up' ? 'down' : 'up' };
+  }
 
   /**
    * A question that has been answered and is gone leaves the highlight where
@@ -949,8 +968,8 @@ export class SpatialNavigator {
   private leaveAnswered(): boolean {
     const view = this.doc.defaultView;
     const asked = this.asked;
-    if (!view || !asked || openDialog(this.doc)) return false;
-    const { question } = asked;
+    if (!view || !asked) return false;
+    const { question, from } = asked;
     // The page has put the highlight somewhere else since.
     if (this.focused && !deepContains(question, this.focused)) {
       this.asked = null;
@@ -959,53 +978,34 @@ export class SpatialNavigator {
     // Sites take it away, hide it, fade it or slide it off the screen.
     if (question.isConnected && isLaidOut(question, view) && isOnScreen(question, view) && isVisible(question, view))
       return false;
-    // Only drawn again (one that counts down): the highlight stays in it.
-    // One that holds nothing of the same name is another question.
+    // The answer brought something up in front of where the highlight was.
+    const scope = this.opts.scope?.();
+    if (scope && from && !deepContains(scope, from)) return false;
+    // Only drawn again: the highlight stays in it. One with nothing in the
+    // same place or of the same name (numbers count down) is another question.
     const now = questionBelow(this.doc, view);
-    if (now && now !== question && this.answers(now).some((el) => this.called(el) === asked.answer)) {
-      asked.question = now;
-      this.offered.add(now);
-      return false;
+    if (now && now !== question) {
+      const name = (called: string): string => called.replace(/\d+/g, '');
+      const place = this.lostBox();
+      const controls = deepQueryAll(now, 'button, [role="button"], a[href], input');
+      if (
+        (place && this.standIn(place, controls)) ||
+        controls.some((c) => name(this.called(c)) === name(asked.answer))
+      ) {
+        asked.question = now;
+        this.offered.add(now);
+        return false;
+      }
     }
     this.asked = null;
     this.arrival = null;
     this.fleeting = null;
     this.clear();
-    if (asked.from && isLaidOut(asked.from, view) && isOnScreen(asked.from, view))
-      this.focus(asked.from, { scroll: false });
+    if (from && isLaidOut(from, view) && isOnScreen(from, view)) this.focus(from, { scroll: false });
     else this.lastBox = asked.box;
     return true;
   }
 
-  private answers(question: Element): Element[] {
-    return deepQueryAll(question, 'button, [role="button"], a[href], input');
-  }
-
-  /** What scrolls `el` up and down: the pane it is in, or the page. Null when nothing does. */
-  private scrollerOf(el: Element, view: Window): Element | null {
-    for (let n = composedParent(el), i = 0; n && n !== this.doc.body && i < 60; n = composedParent(n), i++) {
-      if (n === this.doc.documentElement || n.scrollHeight <= n.clientHeight + 8) continue;
-      const overflow = view.getComputedStyle(n).overflowY;
-      if (overflow === 'auto' || overflow === 'scroll') return n;
-    }
-    return pageScrolls(this.doc, view) ? this.doc.scrollingElement : null;
-  }
-
-  /** Whether `el` can be scrolled far enough up to show above a question across the bottom of the window. */
-  private canClear(el: Element, question: Element, view: Window): boolean {
-    const over = el.getBoundingClientRect().bottom - question.getBoundingClientRect().top;
-    const by = this.scrollerOf(el, view);
-    if (!by) return over <= 0;
-    const shows = by === this.doc.scrollingElement ? view.innerHeight : by.clientHeight;
-    return over <= by.scrollHeight - shows - by.scrollTop;
-  }
-
-  /** A question across the bottom of the window the highlight has not been in yet. */
-  newQuestion(): Element | null {
-    const view = this.doc.defaultView;
-    const question = view ? questionBelow(this.doc, view) : null;
-    return question && !this.offered.has(question) ? question : null;
-  }
   /** The strip beside a pane the highlight was last taken to, which way, and what in the pane it came from. */
   private aside: { strip: Element; dir: Direction; from: Element } | null = null;
 
@@ -1089,27 +1089,22 @@ export class SpatialNavigator {
     // page behind it is no nearer. (Seen on a broadcaster's site: Down from
     // "Agree" went to a tab at the window's edge, not to "Decline" below it.)
     const question = view && (dir === 'up' || dir === 'down') ? questionBelow(this.doc, view) : null;
-    const answers =
-      view && question && deepContains(question, from)
-        ? others.filter(
-            (el) => deepContains(question, el) && isVisible(el, view) && !clippedAwayFrom(el, from, view, true),
-          )
-        : [];
+    const within = view && question && deepContains(question, from);
+    const answers = within
+      ? others.filter(
+          (el) => deepContains(question, el) && isVisible(el, view) && !clippedAwayFrom(el, from, view, true),
+        )
+      : [];
     const more = pickNext(toRect(from), answers.map(toRect), dir) !== -1;
     if (more) others = answers;
-    else if (view && question && dir === 'down' && deepContains(question, from)) {
-      // Out of it downwards goes on with the first row it covers, not with
-      // what lies below the window: the rows between would never be seen.
-      const bars = new Map<Element, boolean>();
-      others = others.filter((el) => !deepContains(question, el));
-      others = others.filter((el) => this.inBar(el, view, bars) || this.canClear(el, question, view));
-      const covered = others.filter(
-        (el) =>
-          !this.inBar(el, view, bars) && el.getBoundingClientRect().bottom > question.getBoundingClientRect().top + 8,
-      );
-      const line = Math.min(...covered.map((el) => el.getBoundingClientRect().top)) - 1;
-      const next = covered[pickNext({ ...toRect(from), top: line - 1, bottom: line }, covered.map(toRect), dir)];
-      if (next) return this.focus(this.rowEntry(next, from, others));
+    // Down out of it, unanswered, is on to the page: to where the highlight
+    // was before, or to the page's beginning, not to what lies below the
+    // window, past everything the person has not seen yet. (Not out of one
+    // that covers the middle of the window: next to nothing shows above it.)
+    else if (within && dir === 'down' && question.getBoundingClientRect().top > view.innerHeight / 2) {
+      const back = this.asked?.from;
+      if (back && all.includes(back) && isOnScreen(back, view)) return this.focus(back);
+      if (this.focusFirstContent(all.filter((el) => !deepContains(question, el)))) return true;
     }
     // Up and down follow the page. A bar pinned to the screen is always
     // "nearest" once the page has scrolled under it, and focusing it jumps
@@ -1299,7 +1294,11 @@ export class SpatialNavigator {
     if (target && view && (dir === 'up' || dir === 'down')) {
       const t = target.getBoundingClientRect();
       const f = from.getBoundingClientRect();
-      for (const notice of pinnedNotices(this.doc, view)) {
+      // A question across the bottom that says nothing of itself is one too, until the highlight has been in it.
+      const notices = pinnedNotices(this.doc, view);
+      const asks = this.newQuestion();
+      if (asks && !notices.some((n) => deepContains(asks, n) || deepContains(n, asks))) notices.push(asks);
+      for (const notice of notices) {
         if (deepContains(notice, from) || deepContains(notice, target)) continue;
         const n = notice.getBoundingClientRect();
         if (dir === 'down' ? (n.top + n.bottom) / 2 <= f.bottom : (n.top + n.bottom) / 2 >= f.top) continue;
@@ -1312,12 +1311,6 @@ export class SpatialNavigator {
         // the bar went over it to the page.)
         const middle = (n.top + n.bottom) / 2;
         const passed = !away && (dir === 'down' ? middle < y && n.bottom <= t.bottom : middle > y && n.top >= t.top);
-        // A question that was gone past stays passed: it covers the next row
-        // almost every time, and a page could not be walked down without
-        // answering it. What it covers is brought out from under it
-        // (`focus`), except at the foot of the page: there it is in the way.
-        const passable = notice === question && this.offered.has(notice);
-        if (passable && (!under || this.canClear(target, notice, view))) continue;
         if (!under && !passed && !(away && !this.offered.has(notice))) continue;
         const inside = all.filter((el) => el !== from && deepContains(notice, el) && isVisible(el, view));
         if (inside.length === 0) continue;
@@ -1569,21 +1562,8 @@ export class SpatialNavigator {
     }
     const top = view ? shown.getBoundingClientRect().top + view.scrollY : Infinity;
     const bottom = view ? top + shown.getBoundingClientRect().height : Infinity;
-    // With a question across the bottom of the window, the middle of what is left above it.
-    const question = view && how.scroll !== false ? questionBelow(this.doc, view) : null;
-    const room = question && !deepContains(question, el) ? question.getBoundingClientRect().top : Infinity;
     if (how.scroll === false) {
       // Already where the person is looking; the page stays put.
-    } else if (view && question && bottom > room && !isPinned(el, view) && this.scrollerOf(el, view)) {
-      // The browser is told for this one scroll that what lies under the question is not to be counted.
-      const by = this.scrollerOf(el, view)!;
-      const whole = by === this.doc.scrollingElement;
-      const pane = (whole ? this.doc.documentElement : by) as HTMLElement;
-      const was = pane.style.scrollPaddingBottom;
-      const end = whole ? view.innerHeight : by.getBoundingClientRect().bottom;
-      pane.style.scrollPaddingBottom = `${Math.max(0, Math.round(end - room))}px`;
-      shown.scrollIntoView({ block: 'center', inline: 'center', behavior: slideOrJump(view, this.rapid) });
-      pane.style.scrollPaddingBottom = was;
     } else if (view && bottom <= view.innerHeight) {
       // Only this: a second scroll request would replace it and stop short of the top.
       view.scrollTo({ top: 0, behavior: slideOrJump(view, this.rapid) });

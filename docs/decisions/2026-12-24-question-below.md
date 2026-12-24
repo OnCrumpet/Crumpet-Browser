@@ -16,13 +16,13 @@ choices below are the agent's own, an assumption until Andrew has said yes.
 - **The first arrow goes to it, once**; Up still goes to the bar at the top.
   Where a profile names a starting place, the highlight waits while the
   question is there, so that OK presses nothing behind it.
-- **Down and Up go through its answers before they lead out.** Out of it
-  downwards goes on with the first row it covers.
-- **Left unanswered, it stays passed.** What is highlighted is scrolled clear
-  above it, and only the key back, or the foot of the page, leads into it
-  again. Before the review it took the highlight again at nearly every row.
-- **What cannot be scrolled clear** (a page that has shut its scrolling off)
-  leads into the question again, since it could not be seen.
+- **Down and Up go through its answers before they lead out.** Down out of it,
+  unanswered, goes to where the highlight was before, or to the page's
+  beginning. The key back leads to the answer it was left from.
+- **Left unanswered, it is not gone into again**, and the page is moved about
+  in as before this change: a row can stand partly under it. Bringing every
+  row out from under it was built and taken out again, since each reading of
+  that found new faults in it, on pages that scroll in other ways.
 - **Once it is answered, the highlight goes on from where it was before**, and
   a page just opened starts at its beginning.
 - **The highlight starts on its topmost answer**, which on arte.tv is

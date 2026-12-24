@@ -1860,15 +1860,6 @@ describe('a question across the bottom of the window', () => {
   });
 
   const h = (): number => window.innerHeight;
-  /** jsdom has nothing that scrolls: a page of this height, for as long as the test runs. */
-  const pageOf = (scrollHeight: number): void => {
-    const page = { scrollHeight, scrollTop: 0, clientHeight: h() };
-    Object.defineProperty(document, 'scrollingElement', { value: page, configurable: true });
-  };
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'scrollingElement');
-    document.body.removeAttribute('style');
-  });
   const both = (): string => `<p>${words}</p>${button('yes', 200)}${button('no', 120)}`;
   const at = (nav: SpatialNavigator): string | undefined => nav.focused?.id;
   /** c1, with the question gone into from it and "no" reached. */
@@ -1926,27 +1917,6 @@ describe('a question across the bottom of the window', () => {
     expect(at(slid)).toBe('c2');
   });
 
-  it('is not pressed upon someone who went past it, and is there again for the opposite key', () => {
-    put(both());
-    pageOf(9000);
-    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
-    const nav = new SpatialNavigator(document);
-    nav.move('down');
-    nav.move('up');
-    expect(at(nav)).toBe('c2');
-    nav.move('down');
-    expect(at(nav)).toBe('yes');
-    nav.focus(document.getElementById('c1'));
-    nav.move('down');
-    nav.move('down');
-    expect(at(nav)).toBe('under');
-    // Where the page cannot be scrolled any further, what lies under it cannot be shown.
-    pageOf(h());
-    nav.focus(document.getElementById('c2'));
-    nav.move('down');
-    expect(at(nav)).toBe('yes');
-  });
-
   it('leaves the highlight alone when it goes while the highlight is elsewhere', () => {
     put(both());
     const nav = new SpatialNavigator(document);
@@ -1974,54 +1944,6 @@ describe('a question across the bottom of the window', () => {
     expect(at(nav)).toBe('no');
   });
 
-  const under = (): void => document.body.insertAdjacentHTML('afterbegin', card('under', 600, h() - 180));
-
-  it('is left downwards for the page, also when it covers most of the window, and Up leads back to the answer', () => {
-    put(both(), 0.65);
-    document.body.insertAdjacentHTML('afterbegin', card('under', 600, h() + 60));
-    pageOf(9000);
-    const nav = new SpatialNavigator(document);
-    for (const id of ['yes', 'no', 'under']) {
-      nav.move('down');
-      expect(at(nav)).toBe(id);
-    }
-    nav.move('up');
-    expect(at(nav)).toBe('no');
-  });
-
-  it('is not gone back into by Down after it was left sideways', () => {
-    put(both());
-    document.body.insertAdjacentHTML('afterbegin', card('beside', 300, h() - 130) + card('next', 300, h() - 60));
-    pageOf(9000);
-    const nav = new SpatialNavigator(document);
-    nav.focus(document.getElementById('no'));
-    nav.move('left');
-    expect(at(nav)).toBe('beside');
-    nav.move('down');
-    expect(at(nav)).toBe('next');
-  });
-
-  it('is in the way of what cannot be scrolled out from under it: a page that does not scroll, but not a pane', () => {
-    put(both());
-    under();
-    pageOf(9000);
-    document.body.style.overflowY = 'hidden';
-    const nav = new SpatialNavigator(document);
-    nav.move('down');
-    nav.focus(document.getElementById('c2'));
-    nav.move('down');
-    expect(at(nav)).toBe('yes');
-    const pane = document.createElement('div');
-    pane.style.overflowY = 'auto';
-    Object.defineProperties(pane, { scrollHeight: { value: 9000 }, clientHeight: { value: h() } });
-    pane.setAttribute('data-rect', `0,0,${window.innerWidth},${h()}`);
-    document.body.prepend(pane);
-    pane.append(document.getElementById('c2')!, document.getElementById('under')!);
-    nav.focus(document.getElementById('c2'));
-    nav.move('down');
-    expect(at(nav)).toBe('under');
-  });
-
   it('followed by another question, the other one is new', () => {
     const nav = answering();
     const q = document.getElementById('q')!;
@@ -2045,5 +1967,78 @@ describe('a question across the bottom of the window', () => {
     app.move('right');
     expect(at(app)).toBe('c2');
     expect(at(nav)).toBeUndefined();
+  });
+
+  it('left unanswered, leads down to the page from its beginning, and the key back to the answer it was left from', () => {
+    put(both());
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'c1']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+    nav.move('up');
+    expect(at(nav)).toBe('no');
+    nav.move('down');
+    nav.move('down');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('left unanswered, leads down to what had the highlight before it', () => {
+    const nav = answering();
+    nav.move('down');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('left unanswered when it covers most of the window, leads on below it', () => {
+    put(both(), 0.65);
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'far']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('keeps the highlight when it counts down in the button itself', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    nav.move('down');
+    const q = document.getElementById('q')!;
+    const again = q.cloneNode(true) as Element;
+    again.querySelector('#yes')!.textContent = 'yes, in 8';
+    q.replaceWith(again);
+    nav.leaveHidden();
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+  });
+
+  it('answered with a panel over the window, does not put the highlight on the page behind that', () => {
+    put(both());
+    let panel: Element | null = null;
+    const nav = new SpatialNavigator(document, { scope: () => panel });
+    nav.focus(document.getElementById('c2'));
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    nav.move('down');
+    document.getElementById('q')!.remove();
+    panel = document.createElement('div');
+    document.body.append(panel);
+    nav.leaveHidden();
+    expect(at(nav)).toBeUndefined();
+  });
+
+  it('is offered once, also when a dialog stands in it', () => {
+    put(
+      `<div role="dialog" data-rect="0,${Math.round(h() * 0.55)},${window.innerWidth},${Math.round(h() * 0.45)}">${both()}</div>`,
+    );
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    expect(at(nav)).toBe('yes');
+    nav.focus(document.getElementById('c2'));
+    nav.move('down');
+    expect(at(nav)).toBe('far');
   });
 });
