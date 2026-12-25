@@ -2073,7 +2073,7 @@ describe('a question across the bottom of the window', () => {
       clientHeight: { value: 250 },
       scrollBy: { value: scrolled },
     });
-    document.body.insertAdjacentHTML('beforeend', card('edge', 0, h() - 40));
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
     const nav = new SpatialNavigator(document);
     nav.focus(document.getElementById('policy'));
     nav.move('down');
@@ -2098,5 +2098,15 @@ describe('a question across the bottom of the window', () => {
       nav.move('down');
       expect(at(nav)).toBe(id);
     }
+  });
+
+  it('is not left out of a menu open in it', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 260},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,200"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 60},120,30">Deutsch</div></div>${button('yes', 200)}`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('last'));
+    nav.move('down');
+    expect(at(nav)).toBe('last');
   });
 });
