@@ -23,13 +23,36 @@ the new tests were seen to fail with the faults put back. Three things have no
 test of their own: a site shown as an app for TVs keeping black behind it, the
 once a week of the pictures, and a page left while the microphone is looked for.
 
+**Tried on YouTube itself**, signed out, on Linux in a cloud container that can
+reach www.youtube.com but not the servers its videos come from:
+
+- **Restricted Mode, website:** with the lock on, the page says that it is on;
+  without the lock it does not.
+- **Restricted Mode, TV interface:** one search ("horror film trailer"), three
+  times with the lock and three times without. The full-length results differed
+  each time in the same way: trailers of new horror films without the lock,
+  mostly milder ones with it. Horror Shorts were still offered with the lock on,
+  and the interface does not say that the mode is on.
+- **Microphone, TV interface:** YouTube asks for sound itself (`getUserMedia`).
+  With a made-up microphone, the first press brings YouTube's own question, and
+  after "Allow" another press brings Crumpet Browser's. With none, YouTube shows
+  no microphone button at all.
+
 **Not verified, or not done:**
 
-
-- Nothing here has been tried on YouTube itself, on a TV, or signed in.
-- A site that asks for sound itself (`getUserMedia`) on a machine without a
-  microphone is told so by the engine before the shell hears of it, so nothing
-  is said then. Which of the two ways YouTube uses is not known.
+- **The silent microphone on the audience's TV was not seen again.** YouTube hid
+  its button here, so that TV probably listed some sound input that gave nothing
+  **[guess]**. The new message would not come then: it is shown only when no
+  input is listed.
+- After "No" to Crumpet Browser's question, YouTube's TV interface says nothing.
+- YouTube's website never asks for the microphone. It says to allow it in the
+  browser's settings, probably because a permission not yet asked about is
+  reported to pages as "denied" **[inferred: `permissions.query` answers so]**.
+  Left as it is: the engine's check can only say yes or no, and yes would be
+  untrue.
+- Carrying on a video on YouTube itself, a real TV, and anything signed in.
+- A site that asks for sound itself on a machine without a microphone is told so
+  by the engine before the shell hears of it, so nothing is said then.
 - A site's speech recognition cannot work here even with a microphone, as far as
   is known **[guess: the engine has no speech service]**.
 - Android has none of this: its first screen has neither the button nor the

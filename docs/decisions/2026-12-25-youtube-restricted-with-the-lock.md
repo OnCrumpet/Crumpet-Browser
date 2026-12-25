@@ -16,4 +16,6 @@ not what a site then shows.
   YouTube page sent under the other rule is loaded again, the one in front at
   once and any other when it comes to the front; its video goes on where it was.
 - **Not a promise.** The switch says that YouTube decides and can miss some.
-- **[Not verified]** against YouTube itself: see the status note of the same day.
+- **Tried on YouTube itself**, signed out: the website says that the mode is on,
+  and the TV interface's search results change, but horror Shorts were still
+  offered there. What was seen is in the status note of the same day.
