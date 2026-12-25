@@ -1,4 +1,4 @@
-# 2026-12-24: how releases are signed and packed (not released)
+# 2026-12-24: how releases are signed and packed (0.6.0)
 
 Android packages are signed in a job that runs only Android's own tools, and
 the engine is checked against the checksums that come with its npm package

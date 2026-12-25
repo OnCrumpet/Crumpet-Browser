@@ -1,4 +1,4 @@
-# 2026-12-24: pages that stop, stay or ask, and what clearing clears (not released)
+# 2026-12-24: pages that stop, stay or ask, and what clearing clears (0.6.0)
 
 A page that crashes gives way to a notice, a page cannot keep itself open,
 a new page no press asked for is asked about, a certificate is sent only

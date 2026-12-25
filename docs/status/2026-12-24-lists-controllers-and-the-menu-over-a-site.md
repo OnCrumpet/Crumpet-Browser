@@ -1,4 +1,4 @@
-# 2026-12-24: lists, controllers and the menu over a site (not released)
+# 2026-12-24: lists, controllers and the menu over a site (0.6.0)
 
 What changed and why is in DECISIONS of the same day: the remote reaches
 every row of a list that scrolls by itself, a controller works on every site

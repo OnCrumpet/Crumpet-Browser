@@ -1,4 +1,4 @@
-# 2026-12-24: the Android version gone over (not built, not released)
+# 2026-12-24: the Android version gone over (in the source, not in the packages)
 
 What a review of the Android code found, and what the code does now. What
 was chosen, and why, is in DECISIONS of the same day.

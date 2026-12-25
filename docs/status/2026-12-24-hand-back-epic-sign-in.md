@@ -1,4 +1,4 @@
-# 2026-12-24: a hand-back may be a sign-in to Epic Games
+# 2026-12-24: a hand-back may be a sign-in to Epic Games (0.6.0)
 
 - Another program may ask for `--hand-back=epic-sign-in`: Crumpet Browser opens
   Epic's sign-in page, asks "Sign that program in?" and writes the one-time code

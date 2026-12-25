@@ -1,4 +1,4 @@
-# 2026-12-24: an extension is kept to the sites it asked for (not released)
+# 2026-12-24: an extension is kept to the sites it asked for (0.6.0)
 
 Redirect rules, tabs' addresses and titles, styles put into pages and
 cookies now go by the sites an extension's manifest names, one by one
