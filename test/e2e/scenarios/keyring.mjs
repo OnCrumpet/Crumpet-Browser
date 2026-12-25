@@ -194,11 +194,24 @@ async function oneKeyring(kind) {
         await app.close();
 
         // 3. Open already: nothing is asked.
+        // The engine writes its own key into the keyring in these same moments. GNOME Keyring was once
+        // (2026-12-25, on an arm64 machine) not "open" when asked right then; why is not known. So it is asked
+        // for a few seconds, and what it said the first time is written down.
+        const stillOpen = async () => {
+          if (services.isOpen()) return true;
+          console.log(`     not open when first asked; it said: ${services.said().trim() || 'nothing'}`);
+          return until(
+            () => services.isOpen(),
+            (open) => open,
+            20,
+            200,
+          );
+        };
         app = await launch(options());
         chrome = await app.chrome();
         check(
           'with the keyring open, Crumpet Browser starts without asking',
-          [!!chrome, await app.view((u) => u === ASK, 3), services.isOpen()],
+          [!!chrome, await app.view((u) => u === ASK, 3), await stillOpen()],
           [true, null, true],
         );
         await app.close();

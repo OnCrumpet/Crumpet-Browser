@@ -11,6 +11,49 @@ import {
 } from '../src/shared/config';
 import { keyToAction } from '../src/layer/input/keys';
 import { Btn, buttonToAction } from '../src/layer/input/gamepad';
+import { driveRoots } from '../src/platform';
+import { changeSetting } from '../src/shared/settings';
+
+describe('the folder for downloads', () => {
+  it('is a full path as any of the systems writes one, from Settings as from the file', () => {
+    for (const path of [
+      '/home/x/Films',
+      'C:\\Users\\x\\Music',
+      'C:\\Users\\x/Music',
+      'D:\\',
+      'D:/Films',
+      '\\\\nas\\films',
+    ]) {
+      expect(parseConfig({ downloads: path })).toEqual({ config: { keys: {}, downloads: path }, problems: [] });
+      expect(changeSetting({}, 'downloads', path)).toEqual({ downloads: path });
+    }
+  });
+  it('is nothing else', () => {
+    for (const path of [
+      '',
+      'Films',
+      '../x',
+      'C:',
+      'C:Films',
+      '\\Films',
+      '~/Films',
+      '/a\u0000b',
+      `/${'x'.repeat(1000)}`,
+      5,
+    ])
+      expect(changeSetting({}, 'downloads', path), String(path)).toBeNull();
+  });
+  it("can be on another of Windows' drives, those that answer in a moment", async () => {
+    const there = (path: string): Promise<unknown> =>
+      path === 'C:\\' || path === 'D:\\'
+        ? Promise.resolve()
+        : path === 'N:\\'
+          ? new Promise(() => undefined)
+          : Promise.reject(new Error('ENOENT'));
+    expect(await driveRoots('win32', there, 20)).toEqual(['C:\\', 'D:\\']);
+    expect(await driveRoots('linux', there, 20)).toEqual([]);
+  });
+});
 
 describe('parseConfig', () => {
   it('treats a missing file as empty', () => {

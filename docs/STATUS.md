@@ -10,7 +10,7 @@ written: "not released" in an old heading may since have been released
 (the tags say: `git tag`). **Headings up to 0.3.27 run up to a day ahead of
 the calendar in places** (the agent's slip; the commit dates are right).
 
-- **Released:** 0.5.3 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
+- **Released:** 0.6.0 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
   Linux as AppImage (updates itself, only to a file whose build record
   holds), a Flatpak file and tar.gz; on Windows, since 0.5.0, as an
   installer and a zip. With checksums, a build attestation and the build
@@ -32,7 +32,8 @@ the calendar in places** (the agent's slip; the commit dates are right).
   0.3.27.
 - **Android** (2026-12-20, brought up to 0.5.2 on 2026-12-22, not released): a
   first version on GeckoView, tried on the Lab's Google TV, Android TV,
-  phone and tablet emulators; never on a real device (entry below).
+  phone and tablet emulators; never on a real device (entry below). Much of
+  the app changed on 2026-12-24 and has **not been built or run since**.
 - **Never tested by anyone:** an ARM TV box; Kinoite with Plasma
   Bigscreen after 0.3.18; the Steam hand-back signed in; anybody's TV but
   Andrew's; a remote's fast forward and rewind on his TV.
@@ -53,7 +54,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
-## 2026-12-24: less work for the machine (not released)
+## 2026-12-24: less work for the machine (0.6.0)
 
 Four changes, each with its reasons and figures in DECISIONS, 2026-12-24: game
 controllers are asked about only while one is plugged in (Linux), the navigator
@@ -85,7 +86,7 @@ any machine slower than the test machines; Windows and ARM; real websites; a who
 update from inside the app; the Android app with the changed navigator (its files
 are built by `npm run check`; the app was not run).
 
-## 2026-12-24: no crash when all processes are ended at once (not released)
+## 2026-12-24: no crash when all processes are ended at once (0.6.0)
 
 - **Fixed:** see DECISIONS of the same day. A new end-to-end scenario ("every
   process ended at once") fails on the released 0.5.3 and passes with the
@@ -428,7 +429,10 @@ never signed in to Google; pictures in
 | YouTube video playing | not reached (search and results only) | - | - | - | - |
 
 **Found and fixed on the way:** Back closed the app on Android 13 and
-later (the system's own Back now goes to a callback); the on-screen
+later (the system's own Back now goes to a callback). **[Corrected
+2026-12-24: that held for Android 16 and 17, the two tried. On 13, 14 and
+15 Back still closed the app, since those versions drop the callback unless
+the manifest asks for it; it does since 2026-12-24.]** Also: the on-screen
 keyboard went away after one letter (text is now typed with insertText);
 the menu's address field emptied while typed in (the screens are drawn
 again only when they change); the emulators' graphics stalled for good

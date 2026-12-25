@@ -1,5 +1,5 @@
 // Kinds of page: players, long articles, results, forms.
-import { check, fail, sleep, until } from '../harness.mjs';
+import { check, fail, sleep, takesKeys, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
@@ -1257,4 +1257,64 @@ export default async function run() {
       2,
     );
   });
+
+  await scenario('a question across the bottom of the window', { url: `${site.origin}/question.html` }, async (app) => {
+    const page = await app.page(site.origin);
+    const { press, focused, evaluate } = page;
+    await takesKeys(page);
+    const walk = async (...keys) => {
+      const seen = [];
+      for (const key of keys) {
+        await press(key, 700);
+        seen.push(await focused());
+      }
+      return seen;
+    };
+    check('is what the first arrow goes to, and Down goes through its answers', await walk('ArrowDown', 'ArrowDown'), [
+      'agree',
+      'decline',
+    ]);
+    check('nothing in it was pressed on the way', await evaluate('!!document.getElementById("question")'), true);
+    check('Up leads back through it and out of it', (await walk('ArrowUp', 'ArrowUp'))[0], 'agree');
+    check('out of it', await evaluate('!document.querySelector("#question [data-longboard-focus]")'), true);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    await press('Enter', 700);
+    check('OK gives the answer', await evaluate('[document.title, !!document.getElementById("question")]'), [
+      'decline',
+      false,
+    ]);
+    check('and the page then starts at its beginning', await walk('ArrowDown'), ['c0']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    check('Down out of it, and Up back to the same answer, which is not lost', await walk('ArrowDown', 'ArrowUp'), [
+      'c0',
+      'decline',
+    ]);
+    check('also from the answer above', await walk('ArrowUp', 'ArrowDown'), ['agree', 'decline']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    // Unanswered: Down goes on to the page from its beginning, and is not led into it again.
+    check('left unanswered, the page is walked down', await walk('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'), [
+      'c0',
+      'c3',
+      'c6',
+      'c9',
+    ]);
+  });
+
+  await scenario(
+    'a low bar at the bottom that is no question',
+    { url: `${site.origin}/question.html?player` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused } = page;
+      await takesKeys(page);
+      await press('ArrowDown', 700);
+      check('does not take the first arrow', await focused(), 'c0');
+    },
+  );
 }

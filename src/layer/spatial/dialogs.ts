@@ -282,6 +282,57 @@ export function coveringLayer(doc: Document): Element | null {
 }
 
 /**
+ * A question the page has laid across the bottom of the window without
+ * calling it a dialog: something fixed there, in front of the page, that
+ * has words to read and a button. Told from what else lives at the bottom
+ * of a window by its shape: a music player's bar and a row of tabs are
+ * lower, and a field to write in is no question. No words are looked for,
+ * so it works in every language. (Seen on a broadcaster's site: its cookie
+ * question covered the lower half of the window, and twelve presses of Down
+ * went through the page behind it.)
+ */
+export function questionBelow(doc: Document, view: Window): Element | null {
+  if (typeof doc.elementFromPoint !== 'function' || view.innerWidth < 1 || view.innerHeight < 1) return null;
+  let bar: Element | null = null;
+  for (
+    let n = deepElementFromPoint(doc, view.innerWidth / 2, view.innerHeight * 0.92), i = 0;
+    n && n !== doc.body && n !== doc.documentElement && i < 60;
+    n = composedParent(n), i++
+  ) {
+    if (view.getComputedStyle(n).position !== 'fixed') continue;
+    // The outermost of that shape: scripts put it in a fixed box over the whole window, or in one of no height.
+    const r = n.getBoundingClientRect();
+    if (r.width >= view.innerWidth * 0.6 && r.height >= view.innerHeight * 0.2 && r.height <= view.innerHeight * 0.8)
+      bar = n;
+  }
+  if (!bar) return null;
+  const pressed = 'button, [role="button"], input[type="submit"], input[type="button"]';
+  if (!deepQueryAll(bar, pressed).some((c) => isVisible(c, view))) return null;
+  const fields =
+    'video, textarea, select, input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="image"], [type="reset"])';
+  if (deepQueryAll(bar, fields).some((f) => isVisible(f, view))) return null;
+  return hasWords(bar, view, 40) ? bar : null;
+}
+
+/** True when `el` shows at least `least` characters to read, not counting what its links and buttons say. */
+function hasWords(el: Element, view: Window, least: number): boolean {
+  let found = 0;
+  const read = (node: Node): void => {
+    if (found >= least) return;
+    if (node.nodeType === 3) found += (node.nodeValue ?? '').replace(/\s+/g, ' ').trim().length;
+    if (node.nodeType !== 1) return;
+    const e = node as Element;
+    if (e.matches('button, [role="button"], a[href]')) return;
+    const style = view.getComputedStyle(e);
+    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const given = e instanceof HTMLSlotElement ? e.assignedNodes() : [];
+    for (const child of given.length ? given : (e.shadowRoot ?? e).childNodes) read(child);
+  };
+  read(el);
+  return found >= least;
+}
+
+/**
  * Notices on screen that call themselves dialogs and are pinned to it: a
  * cookie notice across the bottom, a sign-up prompt in a corner. Not what
  * `openDialog` or `coveringLayer` answer for; those hold the highlight.

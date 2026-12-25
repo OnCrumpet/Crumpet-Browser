@@ -164,6 +164,13 @@ export interface PointerPad {
   held: (dirs: Direction[]) => void;
 }
 
+/**
+ * How long after a view comes to the front a button that is down counts as
+ * pressed before it came. A view that was hidden can be handed an old reading
+ * first, in which the button is not down yet; shorter than a person's next press.
+ */
+export const COME_FORWARD_MS = 120;
+
 /** How often a view with no pad reading looks for one that came without its event. */
 export const LOOK_FOR_PADS_MS = 1000;
 
@@ -184,19 +191,38 @@ export function startPolling(
   keyboardUp?: () => boolean,
   /** False while the shell knows that no controller is plugged in (platform/pads.ts). Without it, one may be. */
   mayBe: () => boolean = () => true,
+  /** How many times the shell has brought this view to the front from behind another. */
+  timesBroughtForward?: () => number,
 ): (() => void) & { again: () => void } {
   const trackers = new Map<number, RepeatTracker>();
   // In pointer mode Back is told from a hold, which leaves pointer mode (shared/hold.ts).
   const backHolds = new Map<number, { tell: BackHold; swallow: boolean }>();
   let stopped = false;
   let focused = true;
+  // A button is one press for whichever view it was pressed in. The menu
+  // acts as the button goes down and is gone while the thumb is still on it:
+  // the page behind took the same press for its own and went back as well,
+  // and an answer to a question pressed what was highlighted under it. So
+  // what is down as this view comes to the front is used up until it is let go.
+  const usedUp = new Map<number, Set<number>>();
+  let usedUntil = 0;
+  /** The view has come to the front, and the next reading is its first there. */
+  let cameForward = false;
+  let forwards = timesBroughtForward?.() ?? 0;
+  /** Whether the view was in front at the last reading. */
+  let wasInFront = true;
+  const comesForward = (): void => {
+    // With no pad known yet only the time counts: a pad's first press may come much later.
+    cameForward = running;
+    usedUntil = view.performance.now() + COME_FORWARD_MS;
+  };
   const onFocus = (): void => {
     focused = true;
+    comesForward();
     start();
   };
   const onBlur = (): void => {
     focused = false;
-    trackers.forEach((t) => t.reset());
   };
   view.addEventListener('focus', onFocus);
   view.addEventListener('blur', onBlur);
@@ -205,23 +231,43 @@ export function startPolling(
   // nothing to read, and a callback every frame for as long as the app is
   // open is work a small TV box should not be doing.
   let running = false;
+  // A site can keep its pages from reading a controller, and the browser
+  // then answers with an error, not with none. The shell takes that word out
+  // of what a site says (main/controllers.ts); where it still comes, there is
+  // no pad to read, and the once-a-second look goes on asking.
+  const connectedPads = (): Gamepad[] => {
+    try {
+      return [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected);
+    } catch {
+      return [];
+    }
+  };
   let reported = '';
   const tick = (): void => {
     if (stopped) return;
     // Not asked once the shell says the last one is gone: a single question more, after
     // `listen` has let go, sets the engine reading again for as long as the page is in view.
-    const pads = mayBe() ? [...view.navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected) : [];
+    const pads = mayBe() ? connectedPads() : [];
     if (pads.length === 0) {
       running = false;
       trackers.clear();
       backHolds.clear();
+      usedUp.clear();
       return;
     }
     // A view the shell says is behind another never acts; one it says is in
     // front does, even if the window's own focus event was missed (seen at a
     // TV: the menu open and a press still moving the page behind it).
     const told = toldFront?.();
-    if (told !== false && (focused || told === true)) {
+    const inFront = told !== false && (focused || told === true);
+    const times = timesBroughtForward?.() ?? 0;
+    if (inFront && (!wasInFront || times !== forwards)) comesForward();
+    forwards = times;
+    wasInFront = inFront;
+    if (inFront) {
+      const now = view.performance.now();
+      if (cameForward) usedUntil = Math.max(usedUntil, now + COME_FORWARD_MS);
+      cameForward = false;
       const steam = pads.find((p) => STEAM_VIRTUAL_PAD.test(p.id));
       for (const pad of steam ? [steam] : pads) {
         let tracker = trackers.get(pad.index);
@@ -229,7 +275,10 @@ export function startPolling(
           tracker = new RepeatTracker();
           trackers.set(pad.index, tracker);
         }
-        const held = heldButtons({ buttons: pad.buttons.map((b) => b.pressed), axes: pad.axes });
+        const down = heldButtons({ buttons: pad.buttons.map((b) => b.pressed), axes: pad.axes });
+        const used = new Set([...down].filter((b) => now < usedUntil || usedUp.get(pad.index)?.has(b)));
+        usedUp.set(pad.index, used);
+        const held = new Set([...down].filter((b) => !used.has(b)));
         const pointing = pointer?.active() === true;
         if (pointer) {
           const dirs = pointing ? heldDirections(held) : [];
@@ -243,7 +292,7 @@ export function startPolling(
           hold = { tell: new BackHold(), swallow: false };
           backHolds.set(pad.index, hold);
         }
-        for (const b of tracker.update(held, view.performance.now())) {
+        for (const b of tracker.update(held, now)) {
           const action = buttonToAction(b, getMode(), overrides);
           if (!action || (pointing && action.type === 'move')) continue;
           if (action.type === 'back' && (pointing || hold.swallow)) continue;
@@ -260,7 +309,7 @@ export function startPolling(
         // The B that has just left pointer mode, or put the keyboard away, is not Back as well while it is still held.
         if (!backDown) hold.swallow = false;
         if (pointing && !hold.swallow) {
-          const what = backDown ? hold.tell.repeat(view.performance.now()) : hold.tell.release();
+          const what = backDown ? hold.tell.repeat(now) : hold.tell.release();
           if (what === 'back') dispatch({ type: 'back' });
           else if (what === 'leave') {
             hold.swallow = true;
@@ -294,7 +343,7 @@ export function startPolling(
   // finds a pad no event told of. That look is all there is while no pad
   // is connected.
   const look = view.setInterval(() => {
-    if (!running && !stopped && mayBe() && [...view.navigator.getGamepads()].some((p) => !!p && p.connected)) start();
+    if (!running && !stopped && mayBe() && connectedPads().length > 0) start();
   }, LOOK_FOR_PADS_MS);
 
   const stop = (): void => {

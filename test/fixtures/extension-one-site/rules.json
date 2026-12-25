@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "redirect", "redirect": { "transform": { "path": "/swapped.txt" } } },
+    "condition": { "urlFilter": "/asked.txt", "resourceTypes": ["xmlhttprequest"] }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "redirect", "redirect": { "transform": { "path": "/elsewhere" } } },
+    "condition": { "urlFilter": "/login", "resourceTypes": ["main_frame"] }
+  }
+]

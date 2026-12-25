@@ -1,0 +1,441 @@
+// Pages, lists and buttons that must stay within reach: scrolling lists both
+// ways, menus that shut, pages that redraw themselves, and a controller's
+// one press doing one thing.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { check, serveFixtures, sleep, until } from '../harness.mjs';
+import { scenario } from './setup.mjs';
+
+const page = (body, headers = {}) => [
+  (_req, res) =>
+    res
+      .writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers })
+      .end(`<!doctype html><title>Invented page</title>${body}`),
+];
+const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
+const longTitle = 'An invented page with a title that goes on for much longer than any button is wide, and then some';
+
+const pages = {
+  '/list': page(
+    `<style>html,body{margin:0;height:100%;overflow:hidden}#pane{height:85vh;margin-top:15vh;overflow-y:auto}
+     .r{display:block;height:110px;margin:16px;background:#ccc}</style>
+     <div id="pane">${many(20, (i) => `<a class="r" href="#" id="r${i}">Row ${i}</a>`)}</div>`,
+  ),
+  '/grid': page(
+    `<style>*{box-sizing:border-box}body{margin:0;overflow:hidden}header{height:64px}
+     #pane{height:calc(100vh - 64px);overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:20px}
+     #pane a{height:180px;background:#bbb}</style>
+     <header><a href="#" id="top">Top</a></header>
+     <div id="pane">${many(32, (i) => `<a href="#" id="c${i}">Card ${i}</a>`)}</div>`,
+  ),
+  '/pad': page(
+    `<a href="#" id="one">One</a><br><br><a href="#" id="two">Two</a>
+     <script>window.clicks=0;one.onclick=two.onclick=(e)=>{e.preventDefault();clicks++}</script>`,
+  ),
+  '/first': page('<a href="/pad">Go</a>'),
+  '/no-pads': page('<a href="#" id="one">One</a><br><br><a href="#" id="two">Two</a>', {
+    'permissions-policy': 'accelerometer=(), camera=(), gamepad=(), microphone=()',
+  }),
+  // The button is inside the component; its words are written outside it.
+  '/component': page(
+    `<made-button id="buy">Buy now</made-button><br><br><made-button id="hello">Say hello</made-button>
+     <script>window.hits=[];customElements.define('made-button',class extends HTMLElement{constructor(){super();
+     this.attachShadow({mode:'open'}).innerHTML='<button><slot></slot></button>';
+     this.shadowRoot.querySelector('button').onclick=()=>hits.push(this.id)}})</script>`,
+  ),
+  // The bar stays when the page is changed in place; its menu shuts itself.
+  '/menu': page(
+    `<style>body{margin:0}li{list-style:none}#m{display:none}#li:hover #m{display:block}
+     a,button{display:block;height:40px;width:200px}</style>
+     <ul style="margin:0;padding:0"><li id="li"><button id="t" aria-expanded="false">Menu</button>
+     <div id="m"><a id="e1" href="#x">One</a><a id="e2" href="#y">Two</a></div></li></ul>
+     <main id="main"><a id="c0" href="#">Old</a></main>
+     <script>e1.onclick=()=>{m.style.display='none';main.innerHTML='<a id="c1" href="#p">New 1</a><a id="c2" href="#q">New 2</a>'};
+     li.onmouseenter=()=>t.setAttribute('aria-expanded','true');li.onmouseleave=()=>t.setAttribute('aria-expanded','false')</script>`,
+  ),
+  // Cards taken out of the page and put back, the same elements.
+  '/keep': page(
+    `<style>.c{cursor:pointer;height:80px;width:300px;margin:10px;background:#ddd}</style>
+     <div id="root"><div id="view"><div class="c" id="a1">A 1</div><div class="c" id="a2">A 2</div></div></div>
+     <script>const v=view;a1.addEventListener('click',()=>{v.remove();
+     root.innerHTML='<a href="#" id="back">Back to the cards</a>';
+     back.onclick=(e)=>{e.preventDefault();root.innerHTML='';root.append(v)}})</script>`,
+  ),
+  // The whole document is thrown away and drawn again, root and all.
+  '/redraw': page(
+    `<a href="#" id="old">Before</a><script>window.redraw=()=>{const h=document.createElement('html');
+     h.innerHTML='<head><title>Drawn again</title></head><body><a href="#" id="n1">One</a><br><br><input id="field"></body>';
+     document.documentElement.replaceWith(h)}</script>`,
+  ),
+  '/one': page('<title>One</title><button id="b">One</button>'),
+  '/two': page('<title>Two</title><button id="b">Two</button>'),
+  '/slow': [
+    (_req, res) =>
+      setTimeout(
+        () =>
+          res
+            .writeHead(200, { 'content-type': 'text/html' })
+            .end('<!doctype html><title>Arrived</title><button>Here</button>'),
+        5000,
+      ),
+  ],
+  '/long-title': page(`<script>document.title=${JSON.stringify(longTitle)}</script><button>Here</button>`),
+  '/asks': page('<script>setTimeout(()=>navigator.geolocation.getCurrentPosition(()=>{},()=>{}),1500)</script>'),
+};
+
+/** A made-up controller, in the layer's own world only: the page and the engine know nothing of it. */
+const PAD = `(() => {
+  globalThis.madePad = { index: 0, id: 'Made-up pad (STANDARD GAMEPAD)', connected: true, axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  navigator.getGamepads = () => [globalThis.madePad];
+  return 1;
+})()`;
+
+/** Runs this file's scenarios, one after another. */
+export default async function run() {
+  const site = await serveFixtures(Object.fromEntries(Object.entries(pages).map(([path, [answer]]) => [path, answer])));
+  const go = (view, path) => view.evaluate(`location.href = ${JSON.stringify(site.origin + path)}; 0`);
+  const walk = async (view, key, times, wait = 250) => {
+    const seen = [];
+    for (let i = 0; i < times; i++) {
+      await view.press(key, wait);
+      seen.push(await view.focused());
+    }
+    return seen;
+  };
+  const arrowTo = async (chrome, id, key = 'ArrowDown') => {
+    for (let i = 0; i < 60 && (await chrome.focused()) !== id; i++) await chrome.press(key, 100);
+    return (await chrome.focused()) === id;
+  };
+  const showing = (chrome) => chrome.evaluate('document.visibilityState === "visible"');
+
+  await scenario('a list that scrolls by itself, down and up', { url: `${site.origin}/list` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1200);
+    await walk(view, 'ArrowDown', 10);
+    const at = Number((await view.focused()).slice(1));
+    check('Down goes down the list', at >= 8, true);
+    check(
+      'Up goes back through every row of it',
+      await walk(view, 'ArrowUp', 5, 500),
+      Array.from({ length: 5 }, (_, i) => `r${at - 1 - i}`),
+    );
+    const down = await walk(view, 'ArrowDown', 5, 400);
+    check(
+      'and none of them is left out on the way down again',
+      down,
+      Array.from({ length: 5 }, (_, i) => `r${at - 4 + i}`),
+    );
+    await go(view, '/grid');
+    await sleep(1500);
+    await walk(view, 'ArrowDown', 7, 400);
+    const card = Number((await view.focused()).slice(1));
+    check(
+      'a grid of cards goes up row by row too',
+      await walk(view, 'ArrowUp', 4, 500),
+      Array.from({ length: 4 }, (_, i) => `c${card - 4 * (i + 1)}`),
+    );
+  });
+
+  await scenario(
+    'every row of a long Settings page, up as well as down',
+    { url: `${site.origin}/one` },
+    async (app) => {
+      const view = await app.page(site.origin);
+      const chrome = await app.chrome();
+      await sleep(1000);
+      await view.press('ContextMenu', 600);
+      await arrowTo(chrome, 'menu-settings');
+      await chrome.press('Enter', 500);
+      await arrowTo(chrome, 'settings-privacy');
+      await chrome.press('Enter', 500);
+      const rows = await chrome.evaluate(
+        '[...document.querySelectorAll("#panel button:not(:disabled), #panel input")].map((b) => b.id)',
+      );
+      const down = [await chrome.focused(), ...(await walk(chrome, 'ArrowDown', rows.length * 2, 150))];
+      const up = await walk(chrome, 'ArrowUp', rows.length * 2, 150);
+      check('there are enough rows for the page to scroll', rows.length > 8, true);
+      check(
+        'Down reaches all',
+        rows.filter((id) => !down.includes(id)),
+        [],
+      );
+      check(
+        'and so does Up',
+        rows.filter((id) => !up.includes(id)),
+        [],
+      );
+    },
+  );
+
+  await scenario('one press of a controller does one thing', { url: `${site.origin}/first` }, async (app) => {
+    const view = await app.page(site.origin);
+    const chrome = await app.chrome();
+    await sleep(1000);
+    const both = (expression) => Promise.all([view, chrome].map((v) => v.inLayer(expression)));
+    const tap = async (button, ms) => {
+      await both(`if (globalThis.madePad) madePad.buttons[${button}] = { pressed: true }; 1`);
+      await sleep(ms);
+      await both(`if (globalThis.madePad) madePad.buttons[${button}] = { pressed: false }; 1`);
+      await sleep(900);
+    };
+    for (const ms of [40, 140, 300]) {
+      await go(view, '/first');
+      await sleep(800);
+      await view.evaluate('location.href = "/pad"; 0');
+      await sleep(1200);
+      await both(PAD);
+      await sleep(1300);
+      await tap(9, ms);
+      check(`Start, held ${ms} ms, opens the menu and leaves it open`, await showing(chrome), true);
+      await tap(1, ms);
+      check(
+        'B shuts it, and the page behind does not go back as well',
+        [await showing(chrome), await view.evaluate('location.pathname')],
+        [false, '/pad'],
+      );
+    }
+    await tap(1, 90);
+    check('the next B is the page’s own', await view.evaluate('location.pathname'), '/first');
+  });
+
+  await scenario('a site that lets nothing read a controller', { url: `${site.origin}/no-pads` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1000);
+    check(
+      'the highlight can read one there all the same',
+      await view.inLayer(
+        '(() => { try { return typeof navigator.getGamepads().length } catch (e) { return e.name } })()',
+      ),
+      'number',
+    );
+    check(
+      'and the rest of what the site said still holds',
+      await view.evaluate('["camera", "microphone"].map((name) => document.featurePolicy.allowsFeature(name))'),
+      [false, false],
+    );
+  });
+
+  await scenario('buttons made of a component', { url: `${site.origin}/component` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1000);
+    for (let i = 0; i < 4; i++) {
+      await view.press('ArrowDown', 300);
+      await view.press('Enter', 400);
+    }
+    check('a purchase in one is refused, and another works', await view.evaluate('[...new Set(hits)]'), ['hello']);
+  });
+
+  await scenario('a menu that shuts when an entry is chosen', { url: `${site.origin}/menu` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1000);
+    for (let i = 0; i < 3 && (await view.focused()) !== 't'; i++) await view.press('ArrowUp', 300);
+    await view.press('Enter', 900);
+    for (let i = 0; i < 3 && (await view.focused()) !== 'e1'; i++) await view.press('ArrowDown', 300);
+    check('its entries are reached', await view.focused(), 'e1');
+    await view.press('Enter', 1000);
+    const seen = await walk(view, 'ArrowDown', 3, 300);
+    check(
+      'and then what the page shows instead',
+      ['c1', 'c2'].filter((id) => !seen.includes(id)),
+      [],
+    );
+  });
+
+  await scenario('cards taken away and put back', { url: `${site.origin}/keep` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1000);
+    for (let i = 0; i < 3 && (await view.focused()) !== 'a1'; i++) await view.press('ArrowDown', 300);
+    check('a card has the highlight', await view.focused(), 'a1');
+    await view.press('Enter', 800);
+    for (let i = 0; i < 3 && (await view.focused()) !== 'back'; i++) await view.press('ArrowDown', 300);
+    await view.press('Enter', 1200);
+    const seen = [
+      await view.focused(),
+      ...(await walk(view, 'ArrowDown', 3, 500)),
+      ...(await walk(view, 'ArrowUp', 2)),
+    ];
+    check(
+      'they are reached again',
+      ['a1', 'a2'].filter((id) => !seen.includes(id)),
+      [],
+    );
+  });
+
+  await scenario('a page that draws itself again, root and all', { url: `${site.origin}/redraw` }, async (app) => {
+    const view = await app.page(site.origin);
+    await sleep(1000);
+    await view.press('ArrowDown', 300);
+    await view.evaluate('redraw(); 0');
+    await sleep(800);
+    await view.press('ArrowDown', 400);
+    check('the highlight is drawn on the new page', (await view.ringBox()) !== null, true);
+    for (let i = 0; i < 3 && (await view.focused()) !== 'field'; i++) await view.press('ArrowDown', 300);
+    await view.press('Enter', 600);
+    check(
+      'and the on-screen keyboard comes up in it',
+      [await view.focused(), await view.keyboardShown()],
+      ['field', true],
+    );
+  });
+
+  await scenario(
+    'the menu while a page arrives',
+    { url: `${site.origin}/one`, width: 1920, height: 1080 },
+    async (app) => {
+      const view = await app.page(site.origin);
+      const chrome = await app.chrome();
+      await sleep(1000);
+      await go(view, '/two');
+      await sleep(1200);
+      const visits = () => JSON.parse(readFileSync(join(app.userData, 'history.json'), 'utf8')).visits;
+      await go(view, '/slow');
+      await sleep(200);
+      await view.press('ContextMenu', 500);
+      const sizes = () =>
+        chrome.evaluate(
+          '[...document.querySelectorAll("#panel h1, #panel button .text")].slice(0, 6).map((n) => parseFloat(getComputedStyle(n).fontSize))',
+        );
+      const beside = await sizes();
+      check('it is a strip beside the page', await chrome.evaluate('innerWidth < screen.width * 0.9'), true);
+      await arrowTo(chrome, 'menu-address', 'ArrowUp');
+      await chrome.press('Enter', 300);
+      await chrome.type('typed so far');
+      const arrived = () =>
+        until(
+          async () => (await visits()).some((v) => v.title === 'Arrived'),
+          (there) => there,
+          90,
+        );
+      await arrived();
+      await sleep(500);
+      check(
+        'what is being typed in its address field is kept',
+        await chrome.evaluate('document.getElementById("menu-address").value'),
+        'typed so far',
+      );
+      for (let i = 0; i < 4 && (await showing(chrome)); i++) await chrome.press('Escape', 500);
+
+      await go(view, '/one');
+      await sleep(1200);
+      await go(view, '/slow?again');
+      await sleep(200);
+      await view.press('ContextMenu', 500);
+      await arrowTo(chrome, 'menu-tabs');
+      if ((await chrome.focused()) !== 'menu-history') await chrome.press('ArrowRight', 150);
+      await chrome.press('Enter', 500);
+      await arrowTo(chrome, `visit-${site.origin}/two`);
+      await chrome.press('ArrowRight', 200);
+      const row = await chrome.focused();
+      check('a page in the history has a cross beside it', row.startsWith('forget-visit-'), true);
+      await until(visits, (v) => v[0]?.url.endsWith('/slow?again'), 90);
+      await sleep(500);
+      check('and the highlight stays with that page when another arrives above it', await chrome.focused(), row);
+      await chrome.press('Enter', 500);
+      const gone = row.slice('forget-visit-'.length);
+      const left = (await visits()).map((v) => v.url);
+      check(
+        'so that one is forgotten, and not the new one',
+        [left.includes(gone), left.some((u) => u.endsWith('/slow?again'))],
+        [false, true],
+      );
+
+      for (let i = 0; i < 4 && (await showing(chrome)); i++) await chrome.press('Escape', 500);
+      await go(view, '/long-title');
+      await sleep(1200);
+      await view.press('ContextMenu', 500);
+      await arrowTo(chrome, 'menu-address', 'ArrowUp');
+      await chrome.press('Enter', 300);
+      await chrome.press('Escape', 200);
+      for (let i = 0; i < 20; i++) await chrome.press('Backspace', 10);
+      await chrome.type('invented');
+      const site1 = `(() => { const s = document.querySelector('#suggest-0 .sub'); const b = s?.closest('button');
+        return s && s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom ? s.textContent : null })()`;
+      check(
+        'a suggestion says which site it goes to, however long its title',
+        await until(
+          () => chrome.evaluate(site1),
+          (t) => !!t,
+          30,
+        ),
+        '127.0.0.1',
+      );
+      for (let i = 0; i < 4 && (await showing(chrome)); i++) await chrome.press('Escape', 500);
+      await view.press('BrowserHome', 1000);
+      await chrome.press('ContextMenu', 600);
+      const alone = await sizes();
+      check(
+        'the menu over Home is as wide as the screen',
+        await chrome.evaluate('innerWidth >= screen.width * 0.9'),
+        true,
+      );
+      check('and its words are no larger than they are beside a page', beside.slice(0, 3), alone.slice(0, 3));
+    },
+  );
+
+  await scenario(
+    'what a site inside another was allowed',
+    { url: `${site.origin}/one`, args: ['--host-resolver-rules=MAP framed.test 127.0.0.1'] },
+    async (app) => {
+      const view = await app.page(site.origin);
+      const chrome = await app.chrome();
+      await sleep(800);
+      const kept = () => {
+        try {
+          return JSON.parse(readFileSync(join(app.userData, 'sites.json'), 'utf8'));
+        } catch {
+          return {};
+        }
+      };
+      await view.evaluate(`(() => { const f = document.createElement('iframe'); f.allow = 'geolocation';
+        f.src = ${JSON.stringify(`${site.origin.replace('127.0.0.1', 'localhost')}/asks`)}; document.body.append(f) })(); 0`);
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'prompt-deny',
+        60,
+      );
+      await chrome.press('Enter', 600);
+      check('the answer is kept under its own name', Object.keys(kept()), ['localhost']);
+      await view.press('ContextMenu', 500);
+      await arrowTo(chrome, 'menu-settings');
+      await chrome.press('Enter', 500);
+      await arrowTo(chrome, 'settings-access');
+      await chrome.press('Enter', 500);
+      check('Settings lists it', await arrowTo(chrome, 'answered-localhost'), true);
+      await chrome.press('Enter', 400);
+      check('one press only asks', Object.keys(kept()), ['localhost']);
+      await chrome.press('Enter', 600);
+      check(
+        'and a second forgets it',
+        [Object.keys(kept()), await chrome.evaluate('!!document.getElementById("answered-localhost")')],
+        [[], false],
+      );
+    },
+  );
+
+  await scenario(
+    'a button given another job, after everything is put back',
+    { url: `${site.origin}/one`, config: { keys: { F6: 'back' } } },
+    async (app) => {
+      const view = await app.page(site.origin);
+      const chrome = await app.chrome();
+      await sleep(800);
+      await go(view, '/two');
+      await sleep(1000);
+      await view.press('F6', 1000);
+      check('the job works', await view.evaluate('location.pathname'), '/one');
+      await go(view, '/two');
+      await sleep(1000);
+      await view.press('ContextMenu', 500);
+      await arrowTo(chrome, 'menu-settings');
+      await chrome.press('Enter', 500);
+      await arrowTo(chrome, 'settings-reset');
+      await chrome.press('Enter', 400);
+      await chrome.press('Enter', 800);
+      for (let i = 0; i < 4 && (await showing(chrome)); i++) await chrome.press('Escape', 500);
+      await view.press('F6', 1000);
+      check('and is gone at once when Settings are put back', await view.evaluate('location.pathname'), '/two');
+    },
+  );
+  site.close();
+}

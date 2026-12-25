@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -643,6 +643,28 @@ describe('validateProfile, tolerant (reviewed profiles from the catalogue; docs/
       expect(tolerant(raw).profile, JSON.stringify(raw)).toBeNull();
   });
 
+  it('leaves out a selector key whose value it cannot read, and uses the rest', () => {
+    const many = Array.from({ length: 51 }, (_, i) => `.c${i}`);
+    for (const [part, name] of [
+      [{ focus: { include: ['a.card'], initial: ['.first'] } }, 'focus.initial'],
+      [{ focus: { include: ['a.card'], exclude: many } }, 'focus.exclude'],
+      [{ focus: { include: ['a.card'], groups: [{ name: 'r', selector: ['.r'], axis: 'grid' }] } }, 'groups'],
+      [{ focus: { include: ['a.card'] }, dismiss: '.close' }, 'dismiss'],
+      [{ focus: { include: ['a.card'] }, text: { search: ['input'] } }, 'text.search'],
+      [{ focus: { include: ['a.card'] }, player: { container: { css: '.p' } } }, 'player.container'],
+    ] as const) {
+      const { profile, dropped } = tolerant(base(part));
+      expect(profile?.focus?.include, name).toEqual(['a.card']);
+      expect(dropped.join(' | ')).toContain(name);
+      expect(validateProfile(base(part)).profile, name).toBeNull();
+    }
+  });
+  it('refuses a purchase guard it cannot read, so the copy from before keeps guarding (Hard rule 11)', () => {
+    for (const guard of [{ purchase: '.buy' }, { purchase: [{ css: '.buy' }] }, ['.buy']])
+      expect(tolerant(base({ guard })).profile, JSON.stringify(guard)).toBeNull();
+    expect(tolerant(base({ guard: { purchase: ['.buy'], later: 1 } })).profile?.guard).toEqual({ purchase: ['.buy'] });
+  });
+
   it('says when a profile is in a later format, so the copy from before is kept', () => {
     const later = tolerant(base({ longboard: 2, somethingNew: {} }));
     expect(later.profile).toBeNull();
@@ -676,6 +698,34 @@ describe('validateProfile, tolerant (reviewed profiles from the catalogue; docs/
       expect(store.choose('https://example.com/')).toMatchObject({ kind: 'use', source: 'catalogue' });
       expect(notes.join('\n')).toMatch(/mine\.json is not a usable profile/);
       expect(store.betterInNewer).toEqual(['Example Video']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("uses the later of two of the person's own with one id, whatever their files are called", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'longboard-own-'));
+    try {
+      const local = join(dir, 'local');
+      mkdirSync(local);
+      // Put there by hand, under a name that sorts first.
+      writeFileSync(join(local, 'cinema.json'), JSON.stringify(base({ id: 'my-site', version: '1.9.0' })));
+      writeFileSync(join(local, 'other.json'), JSON.stringify(base({ id: 'other', match: { hosts: ['b.example'] } })));
+      const none = join(dir, 'none');
+      const store = new ProfileStore(
+        { builtin: none, catalogue: none, local, imported: none, exports: none, answers: join(dir, 'answers.json') },
+        () => undefined,
+      );
+      const inUse = (): string | null => {
+        const choice = store.choose('https://example.com/');
+        return choice.kind === 'use' ? choice.profile.version : null;
+      };
+      expect([inUse(), store.count]).toEqual(['1.9.0', 2]);
+      // Changed in the editor, which raises the version and saves under the id.
+      const { profile } = validateProfile(base({ id: 'my-site', version: '1.10.0' }));
+      expect(store.saveLocal(profile!, 'outline')).toBe(join(local, 'my-site.json'));
+      expect([inUse(), store.count]).toEqual(['1.10.0', 2]);
+      expect(existsSync(join(local, 'cinema.json'))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

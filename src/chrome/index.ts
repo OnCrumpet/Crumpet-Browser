@@ -20,6 +20,7 @@ import { direction, uiLanguage } from '../shared/i18n';
 import { cutAtWord } from '../shared/notice';
 import { PRODUCT } from '../shared/product';
 import { unreadStep, type Span } from '../shared/reading';
+import { type Suggestion } from '../shared/suggest';
 import { drawClock, focusedTile, showSuggestions } from './screens/home';
 import { pinKey } from './screens/panels';
 import { render } from './screens/render';
@@ -98,16 +99,13 @@ ipcRenderer.on('longboard:keys', (_event, keys: unknown) => {
   for (const [key, action] of Object.entries(keys as Record<string, unknown>).slice(0, 200))
     if (typeof action === 'string') held[key] = action;
 });
-ipcRenderer.on(
-  'longboard:suggestions',
-  (_event, reply: { text: string; list: Array<{ url: string; text: string; search?: boolean }> }) => {
-    const field = (document.getElementById('address') ??
-      document.getElementById('menu-address')) as HTMLInputElement | null;
-    // Only for what is in the field now: an answer to something typed earlier is out of date.
-    if (!reply || !field || field.value !== reply.text || !Array.isArray(reply.list)) return;
-    showSuggestions(reply.list.slice(0, 7).filter((x) => x && typeof x.url === 'string' && typeof x.text === 'string'));
-  },
-);
+ipcRenderer.on('longboard:suggestions', (_event, reply: { text: string; list: Suggestion[] }) => {
+  const field = (document.getElementById('address') ??
+    document.getElementById('menu-address')) as HTMLInputElement | null;
+  // Only for what is in the field now: an answer to something typed earlier is out of date.
+  if (!reply || !field || field.value !== reply.text || !Array.isArray(reply.list)) return;
+  showSuggestions(reply.list.slice(0, 7).filter((x) => x && typeof x.url === 'string' && typeof x.text === 'string'));
+});
 // Ctrl+L on a keyboard: straight into the address field, on Home or in the menu.
 ipcRenderer.on('longboard:type-address', () => {
   const inMenu = document.getElementById('menu-address');
@@ -208,6 +206,17 @@ const start = (): void => {
         if (movesWords()) {
           panel.scrollBy({ top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.6, behavior: slideOrJump(window) });
           return true;
+        }
+        // A question longer than the panel is read before it goes round: its answers stay in sight at the foot.
+        if (ui.state?.panel === 'prompt') {
+          const room = dir === 'up' ? panel.scrollTop : panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+          if (room > 4) {
+            panel.scrollBy({
+              top: (dir === 'down' ? 1 : -1) * panel.clientHeight * 0.4,
+              behavior: slideOrJump(window),
+            });
+            return true;
+          }
         }
         const all = controlsOf(panel);
         const to = dir === 'up' ? all[all.length - 1] : all[0];

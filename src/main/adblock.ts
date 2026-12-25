@@ -13,7 +13,7 @@ import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
-import { LISTS_KEPT_MS, listsDue, looksLikeFilterList } from '../shared/adblock';
+import { LISTS_KEPT_MS, listsDue, looksLikeFilterList, MATCHED_LENGTH, withoutReasons } from '../shared/adblock';
 import { readJson, writeJson } from './store';
 
 /** The most one fetched list may weigh; a bigger answer is not taken. */
@@ -58,7 +58,7 @@ export class FilterSet {
   private constructor(private readonly engine: FiltersEngine) {}
 
   static parse(text: string): FilterSet {
-    return new FilterSet(FiltersEngine.parse(text, ENGINE_OPTIONS));
+    return new FilterSet(FiltersEngine.parse(withoutReasons(text), ENGINE_OPTIONS));
   }
 
   /** From `save()`. Throws when the bytes are from another version of the engine. */
@@ -78,8 +78,18 @@ export class FilterSet {
    */
   refuses(url: string, pageUrl: string, kind: RequestKind): boolean {
     if (kind === 'mainFrame') return false;
+    return this.names(url, pageUrl, kind);
+  }
+
+  private names(url: string, sourceUrl: string, type: RequestKind): boolean {
     try {
-      return this.engine.match(Request.fromRawDetails({ url, sourceUrl: pageUrl, type: kind })).match === true;
+      // Only the start of a long address is looked at (MATCHED_LENGTH says why).
+      const request = Request.fromRawDetails({
+        url: url.slice(0, MATCHED_LENGTH),
+        sourceUrl: sourceUrl.slice(0, MATCHED_LENGTH),
+        type,
+      });
+      return this.engine.match(request).match === true;
     } catch {
       return false;
     }
@@ -91,11 +101,7 @@ export class FilterSet {
    * asked about the page the person is opening and nothing else.
    */
   listsPage(url: string): boolean {
-    try {
-      return this.engine.match(Request.fromRawDetails({ url, sourceUrl: url, type: 'mainFrame' })).match === true;
-    } catch {
-      return false;
-    }
+    return this.names(url, url, 'mainFrame');
   }
 }
 
@@ -254,7 +260,14 @@ export function filterSession(
     url: string,
     kind: RequestKind,
     contents: Electron.WebContents | undefined,
-    from: { topDocument: boolean; referrer: string; method: string; document: string | null; id: number },
+    from: {
+      topDocument: boolean;
+      referrer: string;
+      method: string;
+      document: string | null;
+      origin: string | null;
+      id: number;
+    },
   ) => boolean | { redirect: string },
 ): void {
   ses.webRequest.onBeforeRequest(
@@ -269,6 +282,8 @@ export function filterSession(
           method: details.method,
           // The document that asked: what an extension's rules call the initiator.
           document: frame ? frame.url : null,
+          // Whose document it is: for an empty frame a page made, the page's; "null" for one that is nobody's.
+          origin: frame ? frame.origin : null,
           id: details.id,
         });
       } catch {
