@@ -7,7 +7,7 @@
      What it plays is made here: ten minutes of silence, as a sound file in memory, which a
      video element plays and can be sought through like any film. The player answers Space with play or pause and the arrow keys on the window with five seconds each, as players commonly do,
      and counts the keys it hears and the seeks it makes. With ?first=40 what plays first is forty
-     seconds long, as an advertisement is. With ?refuse it refuses every seek,
+     seconds long, as an advertisement is. With ?paused it waits to be played. With ?refuse it refuses every seek,
      as a player does during an advertisement. With ?inpage the player is one part of a longer
      page, under a link that has the page's cursor, and only the box round the video hears its
      keys, as some players in pages do. With ?preview it answers the way an app made for TVs
@@ -54,7 +54,7 @@
   };
   video.src = window.__silence(Number(new URLSearchParams(location.search).get('first')) || 600);
   video.muted = false;
-  video.play();
+  if (!location.search.includes('paused')) video.play();
   video.addEventListener('seeking', () => {
     state.seeks += 1;
     state.at.push(Math.round(video.currentTime));

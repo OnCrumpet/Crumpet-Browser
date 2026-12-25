@@ -253,6 +253,8 @@ export function createMenu(core: Core): MenuPart {
           core.withPin(l('Enter the PIN to unlock every site'), () => {
             core.unlocked = true;
             core.matchYoutube();
+            // The sites to try are on Home again, with their pictures where those were asked for.
+            void core.refreshStarterIcons();
             core.layout();
             core.notify(l('Unlocked until you lock again or {app} closes'));
           });

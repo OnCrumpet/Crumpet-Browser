@@ -405,12 +405,18 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         const video = videoOf(wc);
         return { place, url: wc?.getURL() ?? '', title: wc?.getTitle() ?? '', ...(video ? { video } : {}) };
       });
-    // The tab in front, once it has a page: until then the one that was in front last time still is.
-    const front = open.find((tab) => tab.place === core.lastTab && /^https?:/i.test(tab.url));
-    if (front) for (const tab of open) delete tab.front;
-    if (front) front.front = true;
+    // The tab in front, once it has a page: until then the one that was in front before it still is.
+    const web = open.filter((tab) => /^https?:/i.test(tab.url));
+    const front = web.find((tab) => tab.place === core.lastTab) ?? web.find((tab) => tab.place === frontPlace);
+    if (front) {
+      frontPlace = front.place;
+      for (const tab of open) delete tab.front;
+      front.front = true;
+    }
     writeJson(tabsFile, tabsToKeep(open));
   };
+  /** The tab last written down as the one in front. */
+  let frontPlace: string | null = null;
   /** A page's title comes a moment after its address, and some pages change theirs often: one write for the lot. */
   const saveTabsSoon = (): void => {
     clearTimeout(tabsTimer);
@@ -418,6 +424,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   core.eachPage((wc) => {
     wc.on('did-navigate', saveTabsSoon);
+    // Another page: what was cleared with the one before it is over.
+    wc.on('did-navigate', (_e, url) => forgotten.get(wc) !== url && forgotten.delete(wc));
     wc.on('did-navigate-in-page', (_e, _url, isMainFrame) => isMainFrame && saveTabsSoon());
     wc.on('page-title-updated', saveTabsSoon);
   });

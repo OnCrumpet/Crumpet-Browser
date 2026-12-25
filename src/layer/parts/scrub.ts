@@ -350,7 +350,9 @@ export function createScrub(core: LayerCore): ScrubPart {
 
   const goTo = async (v: HTMLVideoElement, to: number): Promise<boolean> => {
     const mine = (): boolean => !scrub.busy && v.isConnected;
-    const there = (): boolean => !v.seeking && Math.abs(v.currentTime - to) <= Math.max(siteStep, v.duration / 100);
+    // On a long film a click on the bar lands less exactly. But never so far off that not having moved would count.
+    const near = Math.min(v.duration / 100, Math.abs(to - v.currentTime) / 4);
+    const there = (): boolean => !v.seeking && Math.abs(v.currentTime - to) <= Math.max(siteStep / 2 + 1, near);
     if (core.rules.seekByVideo) v.currentTime = to;
     else if (core.rules.seekByPreview) {
       const presses = Math.round((to - v.currentTime) / PREVIEW_STEP);

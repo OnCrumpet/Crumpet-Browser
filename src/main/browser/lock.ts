@@ -113,9 +113,21 @@ export function createLock(
   };
   /** Whether the page in each view was asked for in Restricted Mode. */
   const askedRestricted = new WeakMap<Electron.WebContents, boolean>();
-  core.eachPage((wc) =>
-    wc.on('did-navigate', () => askedRestricted.set(wc, restrictsYoutube(core.lock, core.unlocked))),
-  );
+  core.eachPage((wc) => {
+    // As it was when the page was asked for, which on a slow site is not how it is when the page comes.
+    let was = false;
+    const note = (d: { isMainFrame: boolean; isSameDocument: boolean }): void => {
+      if (d.isMainFrame && !d.isSameDocument) was = restrictsYoutube(core.lock, core.unlocked);
+    };
+    wc.on('did-start-navigation', note);
+    wc.on('did-redirect-navigation', note);
+    wc.on('did-navigate', () => {
+      askedRestricted.set(wc, was);
+      setImmediate(() => {
+        if (!core.win.isDestroyed()) matchYoutube();
+      });
+    });
+  });
   const matchYoutube = (): void => {
     const wc = core.page;
     if (core.surface !== 'page' || wc.isDestroyed() || !isYoutube(wc.getURL())) return;

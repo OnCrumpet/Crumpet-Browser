@@ -67,6 +67,13 @@ const STARTERS = [
   'open.spotify.com',
 ];
 
+/** Whether anything is said over the page that matches, in the time given. A message is gone again after a few seconds, so it is looked for all along. */
+const saysWithin = async (view, words, ms) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200))
+    if (words.test((await view.toastText()) ?? '')) return true;
+  return false;
+};
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
   // ---- A page that sets no colours of its own ----
@@ -105,14 +112,14 @@ export default async function run() {
 
   // ---- A video is gone on with ----
   // What a run that ended with a film at five minutes leaves behind, and a second tab nobody was in.
-  const watched = (at, address = `${site.origin}/seek.html`) => ({
+  const watched = (at, address = `${site.origin}/seek.html`, length = 600) => ({
     seed: (data) =>
       writeFileSync(
         join(data, 'tabs.json'),
         JSON.stringify({
           tabs: [
             { url: `${site.origin}/article.html`, title: 'Not in front' },
-            { url: address, title: 'The film', front: true, video: { at, length: 600 } },
+            { url: address, title: 'The film', front: true, video: { at, length } },
           ],
         }),
       ),
@@ -246,6 +253,77 @@ export default async function run() {
   });
 
   await scenario(
+    'a long film, not far in, that refuses to go on',
+    watched(63, `${site.origin}/seek.html?first=7200&refuse`, 7200),
+    async (app) => {
+      const { view } = await carryOn(app, `${site.origin}/seek.html`);
+      await until(
+        () => view.evaluate('__seek.keys'),
+        (n) => n > 0,
+        100,
+      );
+      check('is not said to have gone on', await saysWithin(view, /Carrying on/, 7000), false);
+    },
+  );
+
+  await scenario(
+    'a video not begun yet keeps its place',
+    watched(300, `${site.origin}/seek.html?paused`),
+    async (app) => {
+      const place = () =>
+        JSON.parse(readFileSync(join(app.userData, 'tabs.json'), 'utf8')).tabs.find((t) => t.front)?.video;
+      const { view } = await carryOn(app, `${site.origin}/seek.html`);
+      await until(
+        () => view.evaluate('document.querySelector("video").readyState'),
+        (n) => n > 0,
+      );
+      await sleep(5000);
+      app.child.kill();
+      await app.exited;
+      check('closed before it was played', place(), { at: 300, length: 600 });
+    },
+  );
+
+  await scenario(
+    'a film left the last time, with another page opened since',
+    { ...watched(75), url: `${site.origin}/home.html` },
+    async (app) => {
+      const view = await app.page(`${site.origin}/home.html`);
+      const chrome = await app.chrome();
+      await sleep(800);
+      await view.press('ArrowDown');
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-tabs');
+      await chooseIn(chrome, 'tab-new', 'ArrowUp');
+      check(
+        'is not what a new tab offers to carry on with',
+        await chrome.evaluate('[!!document.getElementById("home"), !!document.getElementById("resume")]'),
+        [true, false],
+      );
+    },
+  );
+
+  await scenario('a place cleared before its tab is opened', watched(300), async (app) => {
+    const chrome = await app.chrome();
+    await until(
+      () => chrome.focused(),
+      (id) => id === 'resume',
+    );
+    await chrome.press('ContextMenu', 500);
+    await chooseIn(chrome, 'menu-settings');
+    await chooseIn(chrome, 'settings-privacy');
+    await chooseIn(chrome, 'clear-history');
+    await chrome.press('Enter', 400);
+    app.child.kill();
+    await app.exited;
+    check(
+      'is gone, and the tab is kept',
+      JSON.parse(readFileSync(join(app.userData, 'tabs.json'), 'utf8')).tabs.map((t) => 'video' in t),
+      [false, false],
+    );
+  });
+
+  await scenario(
     'a video that refuses to go on plays from where it is',
     watched(75, `${site.origin}/seek.html?refuse`),
     async (app) => {
@@ -256,10 +334,10 @@ export default async function run() {
         100,
       );
       // Its answers are waited for: longer than all of them together.
-      await sleep(7000);
+      const untrue = await saysWithin(view, /Carrying on/, 7000);
       check(
         'it is asked no more than a few times, and nothing untrue is said',
-        [(await view.evaluate('__seek.keys')) <= 4, /Carrying on/.test((await view.toastText()) ?? '')],
+        [(await view.evaluate('__seek.keys')) <= 4, untrue],
         [true, false],
       );
     },
@@ -333,6 +411,42 @@ export default async function run() {
   );
   named.close();
 
+  // The fifth site keeps its visitor waiting, so that the choice is changed in the middle of a round.
+  let release = () => undefined;
+  const held = new Promise((done) => (release = done));
+  let waits = false;
+  const icon = (_req, res) => res.writeHead(302, { location: `${site.origin}/favicon.ico` }).end();
+  const halting = await serveFixtures({
+    '/favicon.ico': icon,
+    [`/${STARTERS[4]}/`]: (_req, res) => {
+      waits = true;
+      void held.then(() => res.writeHead(404).end());
+    },
+  });
+  await scenario(
+    'pictures switched off and on while they are being fetched',
+    { config: { siteSuggestions: true, starterIcons: true }, args: [`--starter-pictures=${halting.origin}`] },
+    async (app) => {
+      const chrome = await app.chrome();
+      const files = () =>
+        existsSync(join(app.userData, 'icons')) ? readdirSync(join(app.userData, 'icons')).length : 0;
+      await until(
+        () => waits,
+        (w) => w,
+      );
+      check('a round is half way', files(), 4);
+      await chrome.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-settings');
+      await chooseIn(chrome, 'settings-privacy');
+      await chooseIn(chrome, 'set-starter-icons');
+      check('off, they are gone', await until(files, (n) => n === 0), 0);
+      await chrome.press('Enter', 400);
+      release();
+      check('on, all of them come', await until(files, (n) => n === 9, 80), 9);
+    },
+  );
+  halting.close();
+
   const silent = await serveFixtures();
   await scenario(
     'pictures that do not come are not passed over in silence',
@@ -354,7 +468,16 @@ export default async function run() {
   // ---- YouTube with the parental lock on ----
   /** What each request to the made-up YouTube carried, newest last. */
   const said = [];
+  /** Whether the slow page has been answered. */
+  let came = false;
   const tube = await serveFixtures({
+    '/slow': (req, res) => {
+      said.push(req.headers['youtube-restrict'] ?? null);
+      setTimeout(() => {
+        came = true;
+        res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>slow</title>');
+      }, 9000);
+    },
     '/': (req, res) => {
       said.push(req.headers['youtube-restrict'] ?? null);
       res
@@ -370,19 +493,19 @@ export default async function run() {
   ];
   const salt = 'cd'.repeat(16);
   const hash = scryptSync('1234', Buffer.from(salt, 'hex'), 32).toString('hex');
+  const url = 'http://www.youtube-nocookie.com/';
   const seed =
-    (lock, onHome = true) =>
+    (lock, onHome = url) =>
     (data) => {
       writeFileSync(join(data, 'lock.json'), JSON.stringify({ salt, hash, ...lock }));
       writeFileSync(
         join(data, 'home.json'),
         JSON.stringify({
-          saved: onHome ? [{ url: 'http://www.youtube-nocookie.com/', title: 'YouTube', at: 1 }] : [],
+          saved: onHome ? [{ url: onHome, title: 'YouTube', at: 1 }] : [],
           recents: [],
         }),
       );
     };
-  const url = 'http://www.youtube-nocookie.com/';
   await scenario(
     'YouTube is asked to be restricted while locked',
     { url, args, seed: seed({ homeOnly: true }) },
@@ -502,6 +625,99 @@ export default async function run() {
           (all) => all.length > 0,
         ),
         ['Strict'],
+      );
+      // Once is enough, and in front it is loaded again at once.
+      await sleep(1000);
+      await view.press('ArrowDown');
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-home');
+      await chooseIn(chrome, 'resume', 'ArrowUp');
+      await sleep(1500);
+      check('coming to the front again does not load it again', [...said], ['Strict']);
+      said.length = 0;
+      await view.press('ArrowDown');
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-settings');
+      await pin(chrome);
+      await chooseIn(chrome, 'settings-lock');
+      await chooseIn(chrome, 'lock-youtube');
+      check(
+        'switched off with it in front, it is loaded again without',
+        await until(
+          () => [...said],
+          (all) => all.length > 0,
+        ),
+        [null],
+      );
+    },
+  );
+  await scenario(
+    'YouTube goes on with its film when the PIN is given',
+    { url: `${url}seek.html`, args, seed: seed({ homeOnly: true }) },
+    async (app) => {
+      const view = await app.page(url);
+      const chrome = await app.chrome();
+      await until(
+        () => seconds(view),
+        (t) => t >= 1,
+        100,
+      );
+      await view.evaluate('document.querySelector("video").currentTime = 70; 0');
+      // The place is told every two seconds.
+      await sleep(3000);
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-lock');
+      await pin(chrome);
+      check(
+        'it is loaded again',
+        (await until(
+          () => seconds(view),
+          (t) => t < 10,
+        )) < 10,
+        true,
+      );
+      const at = await until(
+        () => seconds(view),
+        (t) => t >= 70,
+        100,
+      );
+      check('its film goes on', at >= 70, true);
+    },
+  );
+  said.length = 0;
+  await scenario(
+    'YouTube asked for before locking, and come after it',
+    { args, seed: seed({ homeOnly: true }, `${url}slow`) },
+    async (app) => {
+      const chrome = await app.chrome();
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'saved-0',
+      );
+      await chrome.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-lock');
+      await pin(chrome);
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'saved-0',
+      );
+      await chooseIn(chrome, 'saved-0');
+      await until(
+        () => said.length,
+        (n) => n === 1,
+      );
+      // Its page is not there yet, so Home's menu is asked for from outside the page.
+      await chrome.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-lock');
+      check('it had not come yet', came, false);
+      check(
+        'it is asked for again, restricted',
+        await until(
+          () => [...said],
+          (all) => all.length === 2,
+          120,
+        ),
+        [null, 'Strict'],
       );
     },
   );

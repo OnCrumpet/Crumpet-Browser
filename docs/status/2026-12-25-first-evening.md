@@ -18,7 +18,13 @@ Each was looked for in main first, and each was still there.
 (`test/e2e/scenarios/first-evening.mjs`), one of YouTube's names included, answered by
 a made-up server.
 
+**Read by three Claudes that did not write it.** What they found was mended, and
+the new tests were seen to fail with the faults put back. Three things have no
+test of their own: a site shown as an app for TVs keeping black behind it, the
+once a week of the pictures, and a page left while the microphone is looked for.
+
 **Not verified, or not done:**
+
 
 - Nothing here has been tried on YouTube itself, on a TV, or signed in.
 - A site that asks for sound itself (`getUserMedia`) on a machine without a

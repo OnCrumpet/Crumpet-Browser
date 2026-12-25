@@ -224,9 +224,15 @@ export function createIcons(core: Core): IconsPart {
   /** When each was last asked, whatever came of it: one with no picture to give is not asked again and again. */
   const askedAt = new Map<string, number>();
   let asking = false;
+  /** Asked for again while a round was under way: another follows it, for what was thrown away meanwhile. */
+  let again = false;
   /** Asked for by the person just now: every one that has none is asked, whenever that was last done. */
   const askForPictures = (): void => {
     askedAt.clear();
+    if (asking) {
+      again = true;
+      return;
+    }
     void refreshStarterIcons().then((came) => {
       if (!came && !core.win.isDestroyed())
         core.notify(l('No picture came from any of them. They are asked again at the next start'));
@@ -258,6 +264,10 @@ export function createIcons(core: Core): IconsPart {
       return asked === 0 || came > 0;
     } finally {
       asking = false;
+      if (again && !core.win.isDestroyed()) {
+        again = false;
+        askForPictures();
+      }
     }
   };
   return { iconLinks, iconsFor, refreshIcons, startersNow, refreshStarterIcons, askForPictures, drawing, saveIcon };
