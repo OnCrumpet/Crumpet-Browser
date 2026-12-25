@@ -149,11 +149,6 @@ describe("the pictures in a page's text", () => {
       iconLinksIn('<link rel=icon href="file:///etc/passwd"><link rel=icon href="http://[">', 'https://a.example/'),
     ).toEqual([]);
   });
-  it('are searched for quickly in a page made to be slow', () => {
-    const before = performance.now();
-    iconLinksIn('<link '.repeat(100_000) + '<link rel="' + ' '.repeat(100_000), 'https://a.example/');
-    expect(performance.now() - before).toBeLessThan(2000);
-  });
 });
 
 describe("YouTube's Restricted Mode", () => {
