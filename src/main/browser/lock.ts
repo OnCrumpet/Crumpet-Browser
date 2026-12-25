@@ -90,6 +90,7 @@ export function createLock(
   const lockViews = (): void => {
     const sites = onlySites();
     if (!sites) return;
+    core.closePrivate();
     for (const view of core.views.values()) {
       const wc = view.webContents;
       if (wc.isDestroyed()) continue;

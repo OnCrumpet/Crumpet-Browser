@@ -294,7 +294,8 @@ embedded frame are not seen.
 Settings, "Parental lock", sets a four-digit PIN. From then on Settings asks
 for it. A second switch, "Only the sites on Home open without the PIN",
 limits browsing to the person's apps and saved pages; anything else asks for
-the PIN, and so do adding to Home and taking off it. The menu then has
+the PIN, and so do adding to Home, taking off it and a new private tab. The
+menu then has
 "Unlock every site (PIN)" and, once unlocked, "Lock again". The PIN screen
 is a pad of digits for OK, and takes a remote's number buttons. Wrong tries
 are slowed. It keeps a child with the remote out; deleting `lock.json`

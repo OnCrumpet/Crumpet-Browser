@@ -1,5 +1,6 @@
 // The window as a whole: starting up, pages standing still, saved pages, icons, reader view, the parental lock.
 import { execFileSync } from 'node:child_process';
+import { scryptSync } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
@@ -745,6 +746,135 @@ export default async function run() {
       check('where a new one can be set', await reach('lock-set'), 'lock-set');
     },
   );
+
+  // What a parent chose on a site (an age, say) is stored by the site: while only Home's sites open, each opens where
+  // that is and not beside it.
+  {
+    const chosenPage = `${site.origin}/article.html`;
+    const salt = 'ab'.repeat(16);
+    const locked = (app) => ({
+      args: ['--app=kids'],
+      seed: (data) => {
+        const hash = scryptSync('1234', Buffer.from(salt, 'hex'), 32).toString('hex');
+        writeFileSync(join(data, 'lock.json'), JSON.stringify({ salt, hash, homeOnly: true }));
+        writeFileSync(
+          join(data, 'apps.json'),
+          JSON.stringify({ apps: [{ id: 'kids', url: chosenPage, name: 'Kids', launcher: true, ...app }] }),
+        );
+        writeFileSync(
+          join(data, 'home.json'),
+          JSON.stringify({ recents: [], saved: [{ url: chosenPage, title: 'A saved page', at: 1 }] }),
+        );
+      },
+    });
+    const helpers = async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id, key = 'ArrowDown') => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press(key);
+        return chrome.focused();
+      };
+      return {
+        chrome,
+        reach,
+        asked: () => chrome.evaluate('document.querySelector("#panel h1 + p")?.textContent ?? null'),
+        badge: () => chrome.evaluate('document.getElementById("private-badge")?.textContent ?? null'),
+        pin: async () => {
+          for (const digit of '1234') {
+            await chrome.evaluate(`document.getElementById("pin-${digit}").click(); 0`);
+            await sleep(250);
+          }
+          await sleep(600);
+        },
+        /** What the site in front has stored: the choice, or null. */
+        choice: async () => (await app.frontPage(chosenPage))?.evaluate('localStorage.getItem("age")'),
+        privateTab: async (from) => {
+          await from.press('ContextMenu', 500);
+          await reach('menu-tabs');
+          await chrome.press('Enter', 500);
+          await reach('tab-private', 'ArrowRight');
+          await chrome.press('Enter', 700);
+        },
+      };
+    };
+    const choose = async (app) => {
+      const page = await app.page(chosenPage);
+      await sleep(900);
+      await page.evaluate('localStorage.setItem("age", "small"); 0');
+      return page;
+    };
+
+    await scenario('a private tab with the parental lock', locked({ ownSession: false }), async (app) => {
+      const page = await choose(app);
+      const { chrome, reach, asked, badge, pin, choice, privateTab } = await helpers(app);
+      await privateTab(page);
+      check('a new private tab asks for the PIN', await asked(), 'Enter the PIN to unlock every site');
+      await chrome.press('Escape', 600);
+      check('and without it none is opened', [await badge(), await choice()], [null, 'small']);
+      await privateTab(page);
+      await pin();
+      check('with it, one is', await badge(), 'Private tab');
+      await reach('saved-0');
+      await chrome.press('Enter', 1000);
+      const secret = await app.frontPage(chosenPage);
+      check('where the site knows nothing', await secret?.evaluate('localStorage.getItem("age")'), null);
+      await secret.press('ContextMenu', 500);
+      await reach('menu-lock');
+      await chrome.press('Enter', 900);
+      check('"Lock again" closes it, and what was chosen counts again', await choice(), 'small');
+      // The private tab as the only one there is.
+      await privateTab(page);
+      await pin();
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-tabs');
+      await chrome.press('Enter', 500);
+      await chrome.evaluate('document.getElementById("tab-close-0").click(); 0');
+      await sleep(700);
+      check(
+        'with the other tab closed it is the only one',
+        await chrome.evaluate(
+          '[...document.querySelectorAll("#panel button")].map((b) => b.id).filter((id) => /^tab-(close-)?[0-9]/.test(id))',
+        ),
+        ['tab-0'],
+      );
+      await chrome.press('Escape', 400);
+      await chrome.press('Escape', 400);
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-lock');
+      await chrome.press('Enter', 900);
+      check(
+        'locking then leaves an ordinary empty tab, on Home',
+        [await badge(), await chrome.evaluate('Boolean(document.getElementById("home"))')],
+        [null, true],
+      );
+      await reach('saved-0');
+      await chrome.press('Enter', 1000);
+      check('where the site has what was chosen', await choice(), 'small');
+    });
+
+    await scenario(
+      'an app with sign-ins of its own, with the parental lock',
+      locked({ ownSession: true }),
+      async (app) => {
+        const page = await choose(app);
+        const { chrome, reach, choice } = await helpers(app);
+        await page.press('ContextMenu', 500);
+        await reach('menu-home');
+        await chrome.press('Enter', 600);
+        await reach('go', 'ArrowUp');
+        await chrome.press('Enter', 400);
+        await chrome.press('Escape', 200);
+        await chrome.type(chosenPage.replace('http://', ''));
+        await chrome.press('Enter', 1000);
+        check('its address, typed, opens in the app', await choice(), 'small');
+        await (await app.frontPage(chosenPage)).press('ContextMenu', 500);
+        await reach('menu-home');
+        await chrome.press('Enter', 600);
+        await reach('saved-0');
+        await chrome.press('Enter', 1000);
+        check('and so does a saved page of it', await choice(), 'small');
+      },
+    );
+  }
 
   // Sites on a public list of harmful sites. The made-up list names
   // harmful.test, which is this machine under another name.
