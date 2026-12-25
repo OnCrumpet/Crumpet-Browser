@@ -20,6 +20,17 @@ export interface Lock {
   homeOnly: boolean;
 }
 
+/**
+ * What stands in when a lock was set and neither its file nor the copy can be
+ * read: only the sites on Home open, as under the strictest lock, but the PIN
+ * is lost, so none is asked for. A parent is never shut out by a damaged file;
+ * the screen says at start what happened, and a new PIN ends it.
+ */
+export const LOST_PIN: Lock = { salt: '', hash: '', homeOnly: true };
+
+/** True when there is a PIN to ask for. */
+export const hasPin = (lock: Lock | null): lock is Lock => lock !== null && lock.hash !== '';
+
 const HEX = /^[0-9a-f]{32,128}$/;
 
 /** Validates lock.json. Null when there is no usable lock in it. */

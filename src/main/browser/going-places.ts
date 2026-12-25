@@ -6,6 +6,7 @@
 import { powerSaveBlocker, type WebContents } from 'electron';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasPin } from '../../shared/lock';
 import { searchUrl, siteName } from '../../shared/address';
 import { addRecent, titleRecent } from '../../shared/home';
 import {
@@ -424,7 +425,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     // A site whose profile says its interface for a TV starts elsewhere: its front page opens there.
     const url = entryAt(asked, inSession) ?? asked;
     const reason = blockReason(url, core.navRules());
-    if (reason === 'locked') {
+    // (With the PIN lost there is none to ask for: it is refused like any other, and the menu unlocks.)
+    if (reason === 'locked' && hasPin(core.lock)) {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
       core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;

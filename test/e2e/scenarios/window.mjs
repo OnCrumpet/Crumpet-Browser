@@ -715,6 +715,37 @@ export default async function run() {
     check('the right PIN opens Settings', await title(), 'Settings');
   });
 
+  // Its file damaged, by a power cut for one, with no copy beside it.
+  await scenario(
+    'a damaged parental lock',
+    { seed: (data) => writeFileSync(join(data, 'lock.json'), '') },
+    async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id) => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        return chrome.focused();
+      };
+      const said = (words) =>
+        until(
+          async () => ((await chrome.toastText()) ?? '').startsWith(words),
+          (yes) => yes,
+          40,
+        );
+      check('is said to be so', await said('The parental lock is damaged and its PIN is lost'), true);
+      await app.again([`--url=${site.origin}/home.html`]);
+      check('does not open every site', await said('Locked: only the sites on Home can be opened'), true);
+      check('which stays unopened', Boolean(await app.page(site.origin, 5).catch(() => null)), false);
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-settings');
+      await chrome.press('Enter', 500);
+      const title = () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null');
+      check('and shuts nobody out: Settings opens without a PIN', await title(), 'Settings');
+      await reach('settings-lock');
+      await chrome.press('Enter', 400);
+      check('where a new one can be set', await reach('lock-set'), 'lock-set');
+    },
+  );
+
   // Sites on a public list of harmful sites. The made-up list names
   // harmful.test, which is this machine under another name.
   const harmfulArgs = [

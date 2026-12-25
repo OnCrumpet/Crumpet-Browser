@@ -272,7 +272,8 @@ Reader view: the page's layer reads the article's text (`src/layer/reader.ts`)
 and sends it to the shell, which checks it (`src/shared/reader.ts`) and has
 Crumpet Browser's own screen draw it. The page is only read.
 
-The parental lock: `lock.json` holds a salted hash of the PIN
+The parental lock: `lock.json` holds a salted hash of the PIN, and
+`lock-copy.json` the same again in case that is damaged
 (`src/main/lock.ts`). The rules are pure (`src/shared/lock.ts`); "only the
 sites on Home" is one more reason in `blockReason` (`src/main/navigation.ts`),
 so it is applied wherever a page view is about to go anywhere.
