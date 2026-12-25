@@ -10,6 +10,7 @@ import {
   isWatchAction,
   openDialog,
   openMenuOf,
+  questionBelow,
 } from '../src/layer/spatial/dialogs';
 import { FOCUS_ATTR, SpatialNavigator } from '../src/layer/spatial/navigator';
 import { edgeControl, rowArrow, scrollWithinList } from '../src/layer/spatial/scrolling';
@@ -1794,5 +1795,435 @@ describe('a card whose only link is its title', () => {
     expect(cardAround(at('t2'), window)).toBeNull();
     expect(cardAround(at('plain'), window)).toBeNull();
     expect(cardAround(at('t3'), window)).toBeNull();
+  });
+});
+
+// Shape seen on a broadcaster's site: a cookie question over the lower half of the window, with nothing in its markup
+// that says what it is.
+describe('a question across the bottom of the window', () => {
+  const original = document.elementFromPoint;
+  afterEach(() => {
+    document.elementFromPoint = original;
+  });
+  const words = 'This made-up page asks whether it may remember something about you.';
+  const put = (inner: string, share = 0.45): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const top = Math.round(h * (1 - share));
+    document.body.innerHTML = `${card('c1', 0, 80)}${card('c2', 0, 200)}
+      <div id="q" style="position: fixed" data-rect="0,${top},${w},${h - top}">${inner}</div>`;
+    document.elementFromPoint = (x, y) =>
+      y >= top
+        ? document.getElementById('q')
+        : ([...document.querySelectorAll('a')].find((a) => {
+            const r = a.getBoundingClientRect();
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+          }) ?? document.body);
+  };
+  const button = (id: string, down: number): string =>
+    `<button id="${id}" data-rect="600,${window.innerHeight - down},140,40">${id}</button>`;
+
+  it('is known by its shape', () => {
+    put(`<p>${words}</p>${button('yes', 200)}`);
+    expect(questionBelow(document, window)?.id).toBe('q');
+  });
+
+  it('is not a low bar, nor one without words, without a button, with a field, or over the whole window', () => {
+    put(`<p>${words}</p>${button('yes', 40)}`, 0.17);
+    expect(questionBelow(document, window)).toBeNull();
+    put(button('yes', 200));
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p>`);
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p><textarea data-rect="0,400,300,60"></textarea>${button('yes', 200)}`);
+    expect(questionBelow(document, window)).toBeNull();
+    put(`<p>${words}</p>${button('yes', 200)}`, 1);
+    expect(questionBelow(document, window)).toBeNull();
+  });
+
+  it('comes first, once, is gone through, and gives the highlight back when it is answered', () => {
+    put(`<p>${words}</p>${button('yes', 200)}${button('no', 120)}`);
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    expect(nav.focused?.id).toBe('yes');
+    nav.move('down');
+    expect(nav.focused?.id).toBe('no');
+    nav.clear();
+    nav.move('down');
+    expect(nav.focused?.id).toBe('c1');
+    put(`<p>${words}</p>${button('yes', 200)}${button('no', 120)}`);
+    const fresh = new SpatialNavigator(document);
+    fresh.move('down');
+    document.getElementById('q')!.remove();
+    fresh.move('down');
+    expect(fresh.focused?.id).toBe('c1');
+  });
+
+  const h = (): number => window.innerHeight;
+  const both = (): string => `<p>${words}</p>${button('yes', 200)}${button('no', 120)}`;
+  const at = (nav: SpatialNavigator): string | undefined => nav.focused?.id;
+  /** c1, with the question gone into from it and "no" reached. */
+  const answering = (): SpatialNavigator => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    document.getElementById('c1')!.insertAdjacentHTML('beforebegin', card('under', 0, h() - 180));
+    nav.move('down');
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+    return nav;
+  };
+
+  it('is known as a form, in a fixed box over the whole window, and as a web component', () => {
+    put(
+      `<form><input type="hidden" name="t"><p>${words}</p><input type="submit" data-rect="600,${window.innerHeight - 200},140,40"></form>`,
+    );
+    expect(questionBelow(document, window)?.id).toBe('q');
+    put(`<p>${words}</p>${button('yes', 200)}`);
+    const q = document.getElementById('q')!;
+    const over = document.createElement('div');
+    over.style.position = 'fixed';
+    over.setAttribute('data-rect', `0,0,${window.innerWidth},${h()}`);
+    q.replaceWith(over);
+    over.append(q);
+    expect(questionBelow(document, window)?.id).toBe('q');
+    put('');
+    const root = document.getElementById('q')!.attachShadow({ mode: 'open' });
+    root.innerHTML = `<p>${words}</p>${button('yes', 200)}`;
+    Object.assign(root, { elementFromPoint: () => null });
+    expect(questionBelow(document, window)?.id).toBe('q');
+  });
+
+  it('is not a bar whose only words are its styles or are hidden', () => {
+    put(`<style>${'.a { color: red } '.repeat(5)}</style><p style="display: none">${words}</p>${button('yes', 200)}`);
+    expect(questionBelow(document, window)).toBeNull();
+  });
+
+  it('gives the highlight back to what had it, and it stays there when nothing lies the way of the next key', () => {
+    const nav = answering();
+    document.getElementById('q')!.remove();
+    nav.move('right');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('gives it back as well when the question is hidden, or slid off the screen', () => {
+    const hidden = answering();
+    document.getElementById('q')!.style.display = 'none';
+    hidden.leaveHidden();
+    expect(at(hidden)).toBe('c2');
+    const slid = answering();
+    for (const el of document.querySelectorAll('#q, #q button')) el.setAttribute('data-rect', `0,${h() + 50},300,40`);
+    slid.move('right');
+    expect(at(slid)).toBe('c2');
+  });
+
+  it('leaves the highlight alone when it goes while the highlight is elsewhere', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    nav.move('up');
+    expect(at(nav)).toBe('c2');
+    document.getElementById('q')!.remove();
+    document.getElementById('c2')!.outerHTML = card('again', 0, 200) + card('below', 0, 300);
+    nav.move('down');
+    expect(at(nav)).toBe('below');
+    const other = answering();
+    other.focus(document.getElementById('c1'));
+    document.getElementById('q')!.remove();
+    other.move('right');
+    expect(at(other)).toBe('c1');
+  });
+
+  it('keeps the highlight in it when the page draws it again', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    const q = document.getElementById('q')!;
+    q.replaceWith(q.cloneNode(true));
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+  });
+
+  it('followed by another question, the other one is new', () => {
+    const nav = answering();
+    const q = document.getElementById('q')!;
+    const next = q.cloneNode(false) as Element;
+    next.innerHTML = `<p>${words}</p>${button('later', 200)}`;
+    q.replaceWith(next);
+    nav.leaveHidden();
+    expect(nav.newQuestion()).toBe(next);
+    expect(at(nav)).toBe('c2');
+    nav.move('down');
+    expect(at(nav)).toBe('later');
+  });
+
+  it('gives the highlight back in an app whose whole page is one fixed box', () => {
+    const nav = answering();
+    const app = new SpatialNavigator(document, { scope: () => document.body });
+    app.focus(document.getElementById('c2'));
+    app.move('down');
+    expect(at(app)).toBe('yes');
+    document.getElementById('q')!.remove();
+    app.move('right');
+    expect(at(app)).toBe('c2');
+    expect(at(nav)).toBeUndefined();
+  });
+
+  it('left unanswered, leads down to the page from its beginning, and the key back to the answer it was left from', () => {
+    put(both());
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'c1']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+    nav.move('up');
+    expect(at(nav)).toBe('no');
+    nav.move('down');
+    nav.move('down');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('left unanswered, leads down to what had the highlight before it', () => {
+    const nav = answering();
+    nav.move('down');
+    expect(at(nav)).toBe('c2');
+  });
+
+  it('left unanswered when it covers most of the window, leads on below it', () => {
+    put(both(), 0.65);
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'far']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('keeps the highlight when it counts down in the button itself', () => {
+    put(both());
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    nav.move('down');
+    const q = document.getElementById('q')!;
+    const again = q.cloneNode(true) as Element;
+    q.querySelector('#yes')!.textContent = 'yes, in 9';
+    nav.move('down');
+    nav.move('up');
+    again.querySelector('#yes')!.textContent = 'yes, in 8';
+    // It is wider now, and stands elsewhere.
+    again.querySelector('#yes')!.setAttribute('data-rect', `100,${h() - 60},400,40`);
+    q.replaceWith(again);
+    nav.leaveHidden();
+    expect(at(nav)).not.toBe('c2');
+    expect(nav.newQuestion()).toBeNull();
+  });
+
+  it('answered with a panel over the window, does not put the highlight on the page behind that', () => {
+    put(both());
+    let panel: Element | null = null;
+    const nav = new SpatialNavigator(document, { scope: () => panel });
+    nav.focus(document.getElementById('c2'));
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    nav.move('down');
+    document.getElementById('q')!.remove();
+    panel = document.createElement('div');
+    document.body.append(panel);
+    nav.leaveHidden();
+    expect(at(nav)).toBeUndefined();
+  });
+
+  it('is offered once, also when a dialog stands in it', () => {
+    put(
+      `<div role="dialog" data-rect="0,${Math.round(h() * 0.55)},${window.innerWidth},${Math.round(h() * 0.45)}">${both()}</div>`,
+    );
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.move('down');
+    expect(at(nav)).toBe('yes');
+    nav.focus(document.getElementById('c2'));
+    nav.move('down');
+    expect(at(nav)).toBe('far');
+  });
+
+  it('is not gone round in for ever: the second time Down leads out of it, it leads on', () => {
+    put(
+      `<div role="dialog" style="position: fixed" data-rect="0,${Math.round(h() * 0.55)},${window.innerWidth},${Math.round(h() * 0.45)}">${both()}</div>`,
+    );
+    document.body.insertAdjacentHTML('afterbegin', card('under', 0, h() - 180));
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('c2'));
+    const seen = Array.from({ length: 6 }, () => {
+      nav.move('down');
+      return at(nav);
+    });
+    expect(seen).toEqual(['yes', 'no', 'c2', 'yes', 'no', 'far']);
+  });
+
+  it('is not left while its own words have more to show', () => {
+    put(
+      `<div id="words" style="overflow-y: auto" data-rect="0,${h() - 300},500,250"><p>${words}</p><a href="#" id="policy" data-rect="20,${h() - 100},140,20">policy</a></div>${button('yes', 250)}`,
+    );
+    const pane = document.getElementById('words')!;
+    const scrolled = vi.fn();
+    Object.defineProperties(pane, {
+      scrollHeight: { value: 900 },
+      clientHeight: { value: 250 },
+      scrollBy: { value: scrolled },
+    });
+    document.body.insertAdjacentHTML('beforeend', card('far', 0, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('policy'));
+    nav.move('down');
+    expect(at(nav)).toBe('policy');
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['static', 0],
+    ['fixed', 0],
+    ['fixed', 60],
+  ] as const)('leads down to the beginning also where the page scrolls in a %s box, %i down', (position, top) => {
+    put(both());
+    const app = document.createElement('div');
+    app.style.overflowY = 'auto';
+    app.style.position = position;
+    app.setAttribute('data-rect', `0,${top},${window.innerWidth},${h() - top}`);
+    app.append(...document.body.childNodes);
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    Object.defineProperties(app, {
+      scrollHeight: { value: 4000 },
+      clientHeight: { value: h() },
+      scrollBy: { value: vi.fn() },
+    });
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'c1']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('is not left out of a menu open in it', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 260},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,200"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 60},120,30">Deutsch</div></div>${button('yes', 200)}`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('last'));
+    nav.move('down');
+    expect(at(nav)).toBe('last');
+  });
+
+  it('leaves the button of an open menu to the rules for menus', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 60},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,150"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 110},120,30">Deutsch</div></div>`,
+    );
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('langs'));
+    nav.move('down');
+    expect(at(nav)).toBe('far');
+  });
+
+  it('is not left from a button whose open menu is drawn over it', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 60},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,190"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 60},120,30">Deutsch</div></div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('langs'));
+    nav.move('down');
+    expect(at(nav)).toBe('last');
+  });
+
+  it('does not lead up to a fixed header when the page has nothing to press', () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      `<div style="position: fixed" data-rect="0,0,${window.innerWidth},60">${card('logo', 0, 10)}</div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('no'));
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+    // And once the page has come, to its beginning all the same.
+    document.body.insertAdjacentHTML('beforeend', card('late', 0, 120) + card('far', 600, h() + 60));
+    nav.move('down');
+    expect(at(nav)).toBe('late');
+  });
+
+  it('is not left from a button whose open menu hangs below it, outside the question', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 200},120,30">Language</button>${button('yes', 45)}`,
+    );
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="list" role="listbox" data-rect="600,${h() - 160},120,120"><div role="option" tabindex="0" id="first" data-rect="600,${h() - 150},120,30">Deutsch</div><div role="option" tabindex="0" id="second" data-rect="600,${h() - 110},120,30">Français</div></div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    for (const [dir, id] of [
+      ['down', 'langs'],
+      ['down', 'first'],
+      ['down', 'second'],
+      ['up', 'first'],
+    ] as const) {
+      nav.move(dir);
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('gives the arrows to a menu drawn over its button, outside the question', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 120},120,30">Language</button>`,
+    );
+    const option = (id: string, down: number, more = ''): string =>
+      `<div role="option" tabindex="0" id="${id}" ${more} data-rect="600,${h() - down},120,30">${id}</div>`;
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="list" role="listbox" data-rect="600,${h() - 165},120,120">${option('one', 160)}${option('two', 115, 'aria-selected="true"')}${option('three', 80)}</div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    for (const [dir, id] of [
+      ['down', 'langs'],
+      ['down', 'two'],
+      ['up', 'one'],
+    ] as const) {
+      nav.move(dir);
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('does not lead past a long text to its first link, far below', () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML('beforeend', card('deep', 0, h() * 5));
+    const scrolled = vi.fn();
+    const root = document.documentElement as unknown as Record<string, unknown>;
+    const sizes = { scrollHeight: h() * 6, clientHeight: h(), scrollBy: scrolled };
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(root, name, { value, configurable: true });
+    const nav = new SpatialNavigator(document, { readingScroll: true });
+    for (let i = 0; i < 3; i++) nav.move('down');
+    for (const name of Object.keys(sizes)) delete root[name];
+    expect(at(nav)).toBe('no');
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it("leads to the page's first button also when it starts just below the window", () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<button id="play" data-rect="0,${h() + 20},300,60">Play</button>${card('row', 600, h() + 40)}`,
+    );
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'play']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
   });
 });

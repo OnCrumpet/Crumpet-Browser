@@ -74,6 +74,13 @@ export function createArriving(core: LayerCore): ArrivingPart {
         seen = close;
         return;
       }
+      // A question across the bottom of the window comes before the page's own start too, but only at a key press:
+      // the highlight would stand on one of its answers by itself.
+      if (core.nav.newQuestion()) {
+        if (placed) core.nav.clear();
+        placed = seen = null;
+        return;
+      }
       if (placed && core.nav.focused === placed) return;
       // The quick question first: listing what can be reached is slow on a long page.
       if (!deepQueryAll(core.doc, start).length) return;
@@ -83,8 +90,7 @@ export function createArriving(core: LayerCore): ArrivingPart {
         // A notice is often drawn a second or two after the page. (Seen on a music
         // site: the highlight was on its first link by then, and the notice's X was
         // five presses away or more.) Until a key is pressed, it can still move there.
-        if (core.rules.selectors.dismiss.length) placed = first;
-        else stopArriving();
+        placed = first;
         core.nav.focus(first);
       }
       seen = first;

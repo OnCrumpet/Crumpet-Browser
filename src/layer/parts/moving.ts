@@ -305,6 +305,8 @@ export function createMoving(
       tries++
     ) {
       if (isUp(core.nav.focused, cameFrom)) break;
+      // Back into a question at the bottom of the window that Down had led out of.
+      if (core.nav.asking()) break;
       core.jumpers.add(core.nav.focused);
       core.nav.focus(cameFrom);
       moved = core.nav.move(dir);
