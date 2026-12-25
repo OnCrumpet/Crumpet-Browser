@@ -1140,10 +1140,15 @@ export class SpatialNavigator {
       !(pane && deepContains(question, pane))
     ) {
       const back = this.asked?.from;
-      // Only to what is in view: a long text with its first link far below is read on through.
-      const page = all.filter((el) => !deepContains(question, el) && isOnScreen(el, view));
+      // Only to what is in view, or just past the edge as a single press goes:
+      // a long text with its first link far below is read on through.
+      const near = (el: Element): boolean => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return bottom > 0 && top <= view.innerHeight * (1 + READING_REACH);
+      };
+      const page = all.filter((el) => !deepContains(question, el) && near(el));
       // The last: all of the page is in one fixed box, which looks like a bar.
-      const shown = page.filter((el) => inPageBox(el, view));
+      const shown = page.filter((el) => isOnScreen(el, view) && inPageBox(el, view));
       if (
         (back && all.includes(back) && isOnScreen(back, view) && this.focus(back)) ||
         this.focusFirstContent(page) ||

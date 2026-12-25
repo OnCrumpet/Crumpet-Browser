@@ -5,6 +5,9 @@
   the decision of the day.
 - **Tried on arte.tv** in German, signed out, in a virtual machine, by script
   with real key presses: reaching it, going through its answers, declining,
-  going on from the top of the page, going past it unanswered, and back up. On twitch.tv and zdf.de the first
-  arrow was looked at: neither has such a question, and nothing went wrong.
+  going on from the top of the page, going past it unanswered, and back up.
+  Rare cases (menus open in the question, pages in a fixed box, long texts)
+  were mended after that and tried on invented pages only. On twitch.tv and
+  zdf.de the first arrow was looked at: neither has such a question, and
+  nothing went wrong.
 - **Not verified:** a real remote or TV; other sites with such a question.

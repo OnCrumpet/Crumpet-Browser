@@ -2211,4 +2211,19 @@ describe('a question across the bottom of the window', () => {
     expect(at(nav)).toBe('no');
     expect(scrolled).toHaveBeenCalled();
   });
+
+  it("leads to the page's first button also when it starts just below the window", () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<button id="play" data-rect="0,${h() + 20},300,60">Play</button>${card('row', 600, h() + 40)}`,
+    );
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'play']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+  });
 });
