@@ -8,7 +8,7 @@ import { app, net, type WebContents } from 'electron';
 import { voiceModelSize } from '../../shared/voice';
 import { offeredAt } from '../../shared/passwords';
 import { usesKeyring } from '../../shared/keyring';
-import { HAND_BACKS } from '../handback';
+import { HAND_BACKS, wholeAccount } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
@@ -373,7 +373,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                 what: 'handBack',
                 kind: HAND_BACKS[core.pending.ask.what].kind,
                 site: HAND_BACKS[core.pending.ask.what].site,
-                whole: core.pending.ask.what === 'epic-sign-in',
+                whole: wholeAccount(core.pending.ask.what),
                 wants: l(HAND_BACKS[core.pending.ask.what].wants),
                 to: core.pending.ask.to,
               }

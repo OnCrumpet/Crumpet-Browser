@@ -159,6 +159,14 @@ export default async function run() {
             authorizationCode: /epic=me/.test(req.headers.cookie ?? '') ? '0123456789abcdef0123456789abcdef' : null,
           }),
         ),
+      // A fourth, which calls the code by a longer name and wants what was made up for it.
+      '/proofs/login/': (_req, res) =>
+        html(
+          res,
+          '<h1>Sign in</h1><script>setTimeout(() => { location.href = "/proofs/on_login_success?openid.mode=id_res&openid.oa2.authorization_code=ANpretend123"; }, 2500);</script>',
+        ),
+      '/proofs/on_login_success': (_req, res) => html(res, '<h1 id="done">Signed in</h1>'),
+      '/proofs/': (_req, res) => html(res, '<h1 id="front">Front page of the fourth store</h1>'),
       '/answers/': (_req, res) => html(res, '<h1 id="front">Front page of the third store</h1>'),
       ...answering('late', (time, code) => (time < 2 ? null : code)),
       ...answering('nobody', () => null),
@@ -486,6 +494,46 @@ export default async function run() {
           'a yes writes the code, and nothing else',
           existsSync(answeredFile) ? readFileSync(answeredFile, 'utf8') : null,
           '{"code":"0123456789abcdef0123456789abcdef"}',
+        );
+      },
+    );
+
+    const provenFile = join(folder, 'proven.json');
+    await scenario(
+      'signing another program in to a store that wants proof of who asked',
+      {
+        args: ['--hand-back=amazon-sign-in', `--hand-back-to=${provenFile}`, `--hand-back-site=${store.origin}/proofs`],
+      },
+      async (app) => {
+        const chrome = await app.chrome();
+        check(
+          'once the store has signed the person in, they are asked',
+          await asksToSignIn(chrome),
+          'Sign that program in?',
+        );
+        const question = await chrome.evaluate(`document.body.innerText`);
+        check(
+          'and told that the whole account could be used',
+          question.includes('use your whole Amazon account as you do, not only your games'),
+          true,
+        );
+        check('and nothing written before the answer', existsSync(provenFile), false);
+        await sayYes(chrome, 300);
+        await until(
+          () => existsSync(provenFile),
+          (there) => there,
+          60,
+        );
+        const said = existsSync(provenFile) ? JSON.parse(readFileSync(provenFile, 'utf8')) : {};
+        check(
+          'a yes writes the code with what was made up for it',
+          [
+            said.code,
+            /^[0-9A-F]{32}$/.test(said.serial),
+            /^[0-9a-f]{64}$/.test(said.verifier),
+            Object.keys(said).length,
+          ],
+          ['ANpretend123', true, true, 3],
         );
       },
     );
