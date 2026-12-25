@@ -18,7 +18,10 @@ choices below are the agent's own, an assumption until Andrew has said yes.
   question is there, so that OK presses nothing behind it.
 - **Down and Up go through its answers before they lead out.** Down out of it,
   unanswered, goes to where the highlight was before, or to the page's
-  beginning, the first time it is left. The key back leads to the answer it was left from.
+  beginning, the first time it is left. The key back leads to the answer it
+  was left from. (2026-12-25: also out of one that covers up to three fifths of the
+  window. On a TV's screen, 1920 by 1080, arte.tv's begins one pixel above the
+  middle, and Down went on by position to a half covered button.)
 - **Left unanswered, it is not gone into again**, and the page is moved about
   in as before this change: a row can stand partly under it. Bringing every
   row out from under it was built and taken out again, since each reading of
