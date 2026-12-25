@@ -2081,10 +2081,12 @@ describe('a question across the bottom of the window', () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
-  it('leads down to the beginning also where the page scrolls in a box of its own', () => {
+  it.each(['static', 'fixed'])('leads down to the beginning also where the page scrolls in a %s box', (position) => {
     put(both());
     const app = document.createElement('div');
     app.style.overflowY = 'auto';
+    app.style.position = position;
+    app.setAttribute('data-rect', `0,0,${window.innerWidth},${h()}`);
     app.append(...document.body.childNodes);
     document.body.append(app);
     app.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
@@ -2108,5 +2110,16 @@ describe('a question across the bottom of the window', () => {
     nav.focus(document.getElementById('last'));
     nav.move('down');
     expect(at(nav)).toBe('last');
+  });
+
+  it('is left from the button of a menu open above it', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 60},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,150"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 110},120,30">Deutsch</div></div>`,
+    );
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('langs'));
+    nav.move('down');
+    expect(at(nav)).toBe('c1');
   });
 });

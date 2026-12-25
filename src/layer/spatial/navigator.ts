@@ -1123,13 +1123,18 @@ export class SpatialNavigator {
       dir === 'down' &&
       !this.leftOnce.has(question) &&
       question.getBoundingClientRect().top > view.innerHeight / 2 &&
-      !openMenuOf(from, this.doc) &&
+      !(from.matches(MENU_ENTRY) && openMenuOf(from, this.doc)) &&
       !(pane && deepContains(question, pane))
     ) {
       this.leftOnce.add(question);
       const back = this.asked?.from;
       if (back && all.includes(back) && isOnScreen(back, view)) return this.focus(back);
-      if (this.focusFirstContent(all.filter((el) => !deepContains(question, el)))) return true;
+      const page = all.filter((el) => !deepContains(question, el));
+      if (this.focusFirstContent(page)) return true;
+      // All of the page is in one fixed box, which looks like a bar.
+      const shown = page.filter((el) => isOnScreen(el, view));
+      const i = pickInitial(shown.map(toRect));
+      if (i !== -1) return this.focus(shown[i] ?? null);
     }
     // Up and down follow the page. A bar pinned to the screen is always
     // "nearest" once the page has scrolled under it, and focusing it jumps
