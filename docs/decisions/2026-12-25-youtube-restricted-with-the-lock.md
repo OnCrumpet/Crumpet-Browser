@@ -12,8 +12,8 @@ not what a site then shows.
   choice), also for a lock set before this, since that is the switch of
   somebody making a place for a child. Its own switch under Parental lock turns
   it on or off apart from that.
-- **Giving the PIN to unlock every site lifts it** until locked again. YouTube's
-  pages are loaded again at both moments, since what is on screen was sent
-  under the old rule.
+- **Giving the PIN to unlock every site lifts it** until locked again. A
+  YouTube page sent under the other rule is loaded again, the one in front at
+  once and any other when it comes to the front; its video goes on where it was.
 - **Not a promise.** The switch says that YouTube decides and can miss some.
 - **[Not verified]** against YouTube itself: see the status note of the same day.

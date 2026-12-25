@@ -82,7 +82,7 @@ const YOUTUBE = new Set([
 /** True for an address whose requests YouTube's Restricted Mode is asked for with. */
 export function isYoutube(url: string): boolean {
   try {
-    return YOUTUBE.has(new URL(url).hostname);
+    return YOUTUBE.has(new URL(url).hostname.replace(/\.$/, ''));
   } catch {
     return false;
   }

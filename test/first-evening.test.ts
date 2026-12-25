@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isBare } from '../src/layer/paper';
 import { carryOn } from '../src/layer/parts/carry-on';
 import type { LayerCore } from '../src/layer/parts/core';
+import { checkPin, makeLock } from '../src/main/lock';
 import { privacySignals } from '../src/main/signals';
 import { iconLinksIn } from '../src/shared/icons';
 import { parseLock, restrictsYoutube, type Lock } from '../src/shared/lock';
 import { isYoutube, withRestrictedMode } from '../src/shared/privacy';
-import { isSameVideo, parseTabs, tabsToKeep, worthKeeping } from '../src/shared/tabs';
+import { isSameVideo, MAX_KEPT_TABS, nextPlace, parseTabs, tabsToKeep, worthKeeping } from '../src/shared/tabs';
 
 describe('a page with nothing behind it', () => {
   const styled = (html: string, body: string): boolean => {
@@ -49,6 +50,42 @@ describe('the place in a video', () => {
     expect(isSameVideo({ at: 63, length: 600 }, 30)).toBe(false);
     expect(isSameVideo({ at: 63, length: 600 }, NaN)).toBe(false);
   });
+  it('is not kept in one as short as an advertisement', () => {
+    expect(worthKeeping(30, 90)).toBeNull();
+    expect(worthKeeping(30, 120)).not.toBeNull();
+  });
+  it('is not lost to an advertisement in it, whatever that says', () => {
+    const had = { at: 300, length: 600 };
+    for (const [at, length] of [
+      [13, 40],
+      [2, 40],
+      [40, 40],
+      [100, 200],
+      [5, NaN],
+      [5, undefined],
+    ])
+      expect(nextPlace(had, at, length)).toEqual(had);
+  });
+  it('moves with its own video, and ends with it', () => {
+    const had = { at: 300, length: 600 };
+    expect(nextPlace(had, 320, 600)).toEqual({ at: 320, length: 600 });
+    expect(nextPlace(had, 600, 600)).toBeNull();
+    expect(nextPlace(had, 2, 600)).toBeNull();
+    expect(nextPlace(had, 20, 6000)).toEqual({ at: 20, length: 6000 });
+    expect(nextPlace(undefined, 20, 600)).toEqual({ at: 20, length: 600 });
+  });
+  it('is kept for the tab in front however many are open, and one tab is that', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      url: `https://s${i}.example/`,
+      title: '',
+      ...(i === 9 ? { front: true as const } : {}),
+    }));
+    const kept = tabsToKeep(many).tabs;
+    expect(kept).toHaveLength(MAX_KEPT_TABS);
+    expect(kept.at(-1)).toEqual(many[9]);
+    const two = many.slice(0, 2).map((t) => ({ ...t, front: true }));
+    expect(parseTabs({ tabs: two }).map((t) => t.front)).toEqual([true, undefined]);
+  });
   it('goes to the file and back with its tab, and the one tab in front is marked', () => {
     const tabs = [
       { url: 'https://a.example/', title: 'A' },
@@ -69,12 +106,14 @@ describe('going on with a video', () => {
   let goTo: ReturnType<typeof vi.fn>;
   let toast: ReturnType<typeof vi.fn>;
   let busy: boolean;
+  let done: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     vi.useFakeTimers();
     busy = false;
     video = { currentTime: 1, duration: 600, paused: false, seeking: false, readyState: 4 };
     goTo = vi.fn(async () => true);
     toast = vi.fn();
+    done = vi.fn();
     carryOn(
       {
         doc: { hidden: false },
@@ -85,9 +124,14 @@ describe('going on with a video', () => {
         overlay: { toast },
       } as unknown as LayerCore,
       place,
+      done as unknown as () => void,
     );
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    // However it went, the video's place is listened to again, once.
+    expect(done).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 
   it('asks the site once, when the video has run a little, and says so', async () => {
     await vi.advanceTimersByTimeAsync(1000);
@@ -116,7 +160,7 @@ describe('going on with a video', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(goTo).not.toHaveBeenCalled();
   });
-  it('gives up for good once the person has skipped, or after three minutes', async () => {
+  it('gives up for good once the person has skipped', async () => {
     busy = true;
     await vi.advanceTimersByTimeAsync(1000);
     busy = false;
@@ -171,6 +215,12 @@ describe("YouTube's Restricted Mode", () => {
       expect(parseLock(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
     expect(parseLock({ ...lock({}), youtube: 'no' })).toEqual(lock({}));
   });
+  it('stays as chosen when the PIN is changed', () => {
+    const changed = makeLock('1234', true, false);
+    expect(checkPin(changed, '1234')).toBe(true);
+    expect(restrictsYoutube(changed, false)).toBe(false);
+    expect('youtube' in makeLock('1234', true)).toBe(false);
+  });
   it('is asked of the names Google lists, and of nobody else', () => {
     for (const host of [
       'www.youtube.com',
@@ -180,6 +230,7 @@ describe("YouTube's Restricted Mode", () => {
       'www.youtube-nocookie.com',
     ])
       expect(isYoutube(`https://${host}/watch?v=1`)).toBe(true);
+    expect(isYoutube('https://www.youtube.com./')).toBe(true);
     for (const url of [
       'https://www.youtube.com.evil.example/',
       'https://evil.example/www.youtube.com',

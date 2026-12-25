@@ -361,11 +361,15 @@ export function createScrub(core: LayerCore): ScrubPart {
       lastSkipAt = Date.now();
       playPreviewSoon();
     } else {
+      const presses = (): number => Math.round((to - v.currentTime) / siteStep);
       if (stepFor !== v) {
         siteStep = 10;
         learn(v);
+        // One press tells how far the site's key goes, and so how many it would take.
+        await travel(v, to, presses() > MOST_UNASKED ? 0 : 1, mine);
+        if (stepFor !== v || !mine() || presses() > MOST_UNASKED) return mine() && there();
       }
-      await travel(v, to, (to - v.currentTime) / siteStep <= MOST_UNASKED ? MOST_KEYS : 0, mine);
+      if (!there()) await travel(v, to, presses() > MOST_UNASKED ? 0 : MOST_UNASKED, mine);
     }
     await until(() => !mine() || there(), PREVIEW_PLAY_DELAY_MS + BAR_MS);
     return mine() && there();

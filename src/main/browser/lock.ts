@@ -6,6 +6,7 @@ import { readJson, writeJson } from '../store';
 import { homeSites, onHomeSite, parseLock, type Lock } from '../../shared/lock';
 import { harmKey, warnsOfHarm } from '../../shared/harmful';
 import { isYoutube } from '../../shared/privacy';
+import { restrictsYoutube } from '../../shared/lock';
 import type { Core } from './core';
 import { isNotice } from './core';
 import { l } from '../../shared/i18n';
@@ -41,7 +42,7 @@ export interface LockPart {
    */
   lockViews: () => void;
   /** Loads the pages of YouTube again: what they show was asked for with or without its Restricted Mode, which has just changed. */
-  reloadYoutube: () => void;
+  matchYoutube: () => void;
   /** Does `then` at once when there is no PIN, and after the PIN has been given when there is. */
   withPin: (title: string, then: () => void) => void;
   /** The same, for changes to what is on Home: asked for only while Home decides which sites open. */
@@ -110,9 +111,19 @@ export function createLock(
         });
     }
   };
-  const reloadYoutube = (): void => {
-    for (const view of core.views.values())
-      if (!view.webContents.isDestroyed() && isYoutube(view.webContents.getURL())) view.webContents.reload();
+  /** Whether the page in each view was asked for in Restricted Mode. */
+  const askedRestricted = new WeakMap<Electron.WebContents, boolean>();
+  core.eachPage((wc) =>
+    wc.on('did-navigate', () => askedRestricted.set(wc, restrictsYoutube(core.lock, core.unlocked))),
+  );
+  const matchYoutube = (): void => {
+    const wc = core.page;
+    if (core.surface !== 'page' || wc.isDestroyed() || !isYoutube(wc.getURL())) return;
+    if (askedRestricted.get(wc) === restrictsYoutube(core.lock, core.unlocked)) return;
+    // One that gives way to the notice (lockViews) is on its way out: loading it again would keep it.
+    const sites = onlySites();
+    if (sites && !onHomeSite(wc.getURL(), sites)) return;
+    core.reloadInPlace(wc);
   };
   const withPin = (title: string, then: () => void): void => {
     if (!core.lock) return then();
@@ -122,5 +133,5 @@ export function createLock(
   };
   const withPinForHome = (then: () => void): void =>
     core.lock?.homeOnly && !core.unlocked ? withPin(l('Enter the PIN to change what is on Home'), then) : then();
-  return { saveLock, navRules, openedAnyway, lockViews, reloadYoutube, withPin, withPinForHome };
+  return { saveLock, navRules, openedAnyway, lockViews, matchYoutube, withPin, withPinForHome };
 }

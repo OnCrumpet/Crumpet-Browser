@@ -34,7 +34,7 @@ import {
   parseTabs,
   tabForApp,
   tabsToKeep,
-  worthKeeping,
+  nextPlace,
   type KeptTab,
   type VideoPlace,
 } from '../../shared/tabs';
@@ -67,8 +67,10 @@ export interface GoingPlacesPart {
   videoAt: (wc: WebContents, at: unknown, length: unknown) => void;
   /** The place a kept tab's video was at, for the page now starting in its view at that address. Given once. */
   takeVideo: (wc: WebContents, url: string) => VideoPlace | undefined;
-  /** Forgets how far every video had got: part of clearing what was opened. */
+  /** Forgets how far every video had got: part of clearing what was opened. A page still open is not listened to again until it shows another address. */
   forgetVideos: () => void;
+  /** Loads the page in a view again, with its video going on where it was. */
+  reloadInPlace: (wc: WebContents) => void;
   /** The tab that was in front when Crumpet Browser was last closed, while it has not been opened and nothing else has. */
   leftTab: () => { place: string; tab: KeptTab } | null;
   /** Offers the tabs kept from the last run again, behind the tab Crumpet Browser starts in. Called once, at the start. */
@@ -152,6 +154,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.thaw(core.page);
     core.page.setAudioMuted(false);
     if (core.page.isCrashed()) core.page.reload();
+    core.matchYoutube();
   };
   const showPage = (): void => {
     core.surface = 'page';
@@ -198,7 +201,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       const kept = waiting.get(id);
       if (kept) {
         // Kept from the last run and not looked at until now: this is when it loads.
-        waiting.delete(id);
+        // Behind the PIN it stays in the list until the PIN is given.
+        if (blockReason(kept.url, core.navRules()) !== 'locked') waiting.delete(id);
         returning = kept;
         open(kept.url, false, id);
         returning = null;
@@ -311,17 +315,24 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
 
   /** How far the video in each view has got, and at which address. */
   const videos = new Map<WebContents, { url: string; video: VideoPlace }>();
+  /** Pages whose video's place was cleared while they were open, by address. */
+  const forgotten = new WeakMap<WebContents, string>();
   let videosWrittenAt = 0;
   /** The place last written down for each view, so that a video standing still is written once. */
   const writtenAt = new WeakMap<WebContents, number>();
   const videoAt = (wc: WebContents, at: unknown, length: unknown): void => {
-    const had = videos.get(wc);
-    const video = worthKeeping(at, length);
+    const url = wc.getURL();
+    if (forgotten.get(wc) === url) return;
+    forgotten.delete(wc);
+    const kept = videos.get(wc);
+    const had = kept?.url === url ? kept : undefined;
+    const video = nextPlace(had?.video, at, length);
     if (!video) {
       videos.delete(wc);
+      if (had) saveTabsSoon();
       return;
     }
-    videos.set(wc, { url: wc.getURL(), video });
+    videos.set(wc, { url, video });
     // Written as the window closes, and once a minute for a power cut; and when it has stopped, which is when people
     // leave. Once then: the page goes on saying the same, and a write put off again each time would never come.
     const stopped = had?.video.at === video.at;
@@ -336,7 +347,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     return said && said.url === wc.getURL() ? said.video : undefined;
   };
   /** Videos to go on with, by view: until the page they are on has started, or for as long as a site's own questions before it may take. */
-  const resumed = new WeakMap<WebContents, { url: string; video: VideoPlace; until: number }>();
+  let resumed = new WeakMap<WebContents, { url: string; video: VideoPlace; until: number }>();
   const RESUME_MS = 10 * 60_000;
   const takeVideo = (wc: WebContents, url: string): VideoPlace | undefined => {
     const to = resumed.get(wc);
@@ -349,8 +360,19 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   /** The kept tab being opened, for the length of that call. */
   let returning: KeptTab | null = null;
+  /** The video of a kept tab that a question (the PIN, a listed site) came before: for when that address opens after all. */
+  let asked: { url: string; video: VideoPlace } | null = null;
+  const reloadInPlace = (wc: WebContents): void => {
+    const video = videoOf(wc);
+    if (video) resumed.set(wc, { url: wc.getURL(), video, until: Date.now() + RESUME_MS });
+    wc.reload();
+  };
   const forgetVideos = (): void => {
+    for (const view of core.views.values())
+      if (!view.webContents.isDestroyed()) forgotten.set(view.webContents, view.webContents.getURL());
     videos.clear();
+    resumed = new WeakMap();
+    asked = null;
     for (const [place, tab] of waiting) {
       const { video: _gone, ...rest } = tab;
       waiting.set(place, rest);
@@ -358,6 +380,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     saveTabs();
   };
   const leftTab = (): { place: string; tab: KeptTab } | null => {
+    // Once a page has been opened, that is the one to go back to.
+    if (tabPlaces().some((place) => /^https?:/i.test(core.views.get(place)?.webContents.getURL() ?? ''))) return null;
     const left = [...waiting].find(([, tab]) => tab.front);
     return left ? { place: left[0], tab: left[1] } : null;
   };
@@ -499,15 +523,16 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
     return true;
   };
-  const open = (asked: string, remember: boolean, inSession = core.lastTab): void => {
+  const open = (address: string, remember: boolean, inSession = core.lastTab): void => {
     // A site whose profile says its interface for a TV starts elsewhere: its front page opens there.
-    const url = entryAt(asked, inSession) ?? asked;
+    const url = entryAt(address, inSession) ?? address;
+    const video = returning?.video ?? (asked?.url === url ? asked.video : undefined);
     const reason = blockReason(url, core.navRules());
+    if (video && (reason === 'locked' || reason === 'harmful')) asked = { url, video };
     if (reason === 'locked') {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
       core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;
-        core.reloadYoutube();
         open(url, remember, inSession);
       });
       return;
@@ -537,9 +562,10 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     // Another site than the one this tab shows, or the tab's first: covered until it has come.
     if (core.otherSite(core.page.getURL(), url)) core.coverFor(url);
     // A tab kept from the last run: its video goes on where it was. Anything else opened here has nothing to go on with.
-    if (returning?.video) resumed.set(core.page, { url, video: returning.video, until: Date.now() + RESUME_MS });
-    else resumed.delete(core.page);
     showPage();
+    asked = null;
+    if (video) resumed.set(core.page, { url, video, until: Date.now() + RESUME_MS });
+    else resumed.delete(core.page);
     void core.page.loadURL(url).catch(() => undefined);
   };
 
@@ -901,6 +927,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     videoAt,
     takeVideo,
     forgetVideos,
+    reloadInPlace,
     leftTab,
     restoreTabs,
     openAppInTab,

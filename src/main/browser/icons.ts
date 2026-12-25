@@ -16,7 +16,7 @@ import {
   MAX_ICON_BYTES,
   type IconLink,
 } from '../../shared/icons';
-import { uiLanguage } from '../../shared/i18n';
+import { l, uiLanguage } from '../../shared/i18n';
 import { startersFor, type Starter } from '../../shared/starters';
 import type { Core } from './core';
 import { ICON_KEPT_MS, ICON_RETRY_MS, ICON_WAIT_MS, isNotice } from './core';
@@ -48,6 +48,8 @@ export interface IconsPart {
    * when there were some to ask and not one gave a picture.
    */
   refreshStarterIcons: () => Promise<boolean>;
+  /** The same, asked for by the person, who is told when none came. */
+  askForPictures: () => void;
   /** Saves the first of the candidates that can be read as a picture, under `id`. False when none can. */
   saveIcon: (id: string, candidates: readonly string[], from: Electron.Session) => Promise<boolean>;
 }
@@ -222,6 +224,14 @@ export function createIcons(core: Core): IconsPart {
   /** When each was last asked, whatever came of it: one with no picture to give is not asked again and again. */
   const askedAt = new Map<string, number>();
   let asking = false;
+  /** Asked for by the person just now: every one that has none is asked, whenever that was last done. */
+  const askForPictures = (): void => {
+    askedAt.clear();
+    void refreshStarterIcons().then((came) => {
+      if (!came && !core.win.isDestroyed())
+        core.notify(l('No picture came from any of them. They are asked again at the next start'));
+    });
+  };
   const refreshStarterIcons = async (): Promise<boolean> => {
     // A scripted run asks the made-up site it is pointed at, and none otherwise.
     const from = core.deps.picturesFrom;
@@ -250,5 +260,5 @@ export function createIcons(core: Core): IconsPart {
       asking = false;
     }
   };
-  return { iconLinks, iconsFor, refreshIcons, startersNow, refreshStarterIcons, drawing, saveIcon };
+  return { iconLinks, iconsFor, refreshIcons, startersNow, refreshStarterIcons, askForPictures, drawing, saveIcon };
 }

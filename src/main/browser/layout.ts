@@ -160,7 +160,8 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     );
     // A site that is no longer on Home does not keep its icon here.
     // (The sites to try are on Home too, where their pictures were asked for.)
-    const tries = core.config.starterIcons === true ? STARTERS : [];
+    const { starterIcons, siteIcons, siteSuggestions } = core.config;
+    const tries = starterIcons === true && siteIcons !== false && siteSuggestions !== false ? STARTERS : [];
     const kept = new Set([...core.recents, ...core.saved, ...tries].map((r) => `${core.siteIconId(r.url)}.png`));
     try {
       for (const file of readdirSync(core.iconsDir)) {

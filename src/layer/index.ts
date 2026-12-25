@@ -29,7 +29,6 @@ import { deepActiveElement } from './spatial/deep';
 import { HOST_TAG } from './ui/overlay';
 import type { PinyinWord } from '../shared/pinyin';
 import { l, useWords } from '../shared/i18n';
-import { worthKeeping } from '../shared/tabs';
 
 export type { LayerDeps, Layer } from './parts/core';
 
@@ -119,14 +118,13 @@ export function startLayer(deps: LayerDeps): Layer {
   // How far the video has got, for the tab to be kept with. Said as it plays
   // and as it is paused: the window can close at any moment, and a page is
   // not asked then.
-  let toldPlace = false;
+  /** A video is being gone on with: until it has got there or been given up, what plays says nothing about its place. */
+  let carrying = false;
   const tellPlace = (): void => {
-    if (core.frame || core.options.surface === 'chrome') return;
+    if (carrying || core.frame || core.options.surface === 'chrome') return;
     const v = placedVideo(core);
-    const place = v && v.readyState > 0 && !v.ended ? worthKeeping(v.currentTime, v.duration) : null;
-    if (!place && !toldPlace) return;
-    toldPlace = place !== null;
-    core.send({ kind: 'videoPlace', at: place?.at ?? 0, length: place?.length ?? 0 });
+    if (!v || !v.readyState || !Number.isFinite(v.duration)) return;
+    core.send({ kind: 'videoPlace', at: v.ended ? v.duration : v.currentTime, length: v.duration });
   };
   core.doc.addEventListener('pause', tellPlace, true);
   core.doc.addEventListener('resume', () => tellPlaying(playsForSystem()));
@@ -190,7 +188,12 @@ export function startLayer(deps: LayerDeps): Layer {
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
-    carryOn: (place) => carryOn(core, place),
+    carryOn: (place) => {
+      carrying = true;
+      carryOn(core, place, () => {
+        carrying = false;
+      });
+    },
     pads: (here) => {
       padsHere = here;
       polling.again();

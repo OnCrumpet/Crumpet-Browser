@@ -245,14 +245,14 @@ export function createMenu(core: Core): MenuPart {
         if (core.unlocked) {
           core.unlocked = false;
           core.lockViews();
-          core.reloadYoutube();
+          core.matchYoutube();
           core.panel = null;
           core.layout();
           core.notify(l('Locked: only the sites on Home open now'));
         } else {
           core.withPin(l('Enter the PIN to unlock every site'), () => {
             core.unlocked = true;
-            core.reloadYoutube();
+            core.matchYoutube();
             core.layout();
             core.notify(l('Unlocked until you lock again or {app} closes'));
           });

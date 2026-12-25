@@ -152,17 +152,17 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.lock = null;
           core.unlocked = false;
           core.saveLock();
-          core.reloadYoutube();
+          core.matchYoutube();
         } else if (msg.op === 'homeOnly' && core.lock) {
           core.lock = { ...core.lock, homeOnly: !core.lock.homeOnly };
           core.unlocked = false;
           core.saveLock();
           core.lockViews();
-          core.reloadYoutube();
+          core.matchYoutube();
         } else if (msg.op === 'youtube' && core.lock) {
           core.lock = { ...core.lock, youtube: !(core.lock.youtube ?? core.lock.homeOnly) };
           core.saveLock();
-          core.reloadYoutube();
+          core.matchYoutube();
         }
         core.layout();
         break;
@@ -181,10 +181,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         core.withPin(l('Enter the PIN to change what is on Home'), () => {
           core.deps.settings.set('starterIcons', true);
           core.layout();
-          void core.refreshStarterIcons().then((came) => {
-            if (!came && !core.win.isDestroyed())
-              core.notify(l('No picture came from any of them. They are asked again at the next start'));
-          });
+          core.askForPictures();
         });
         break;
       case 'openApp':
@@ -313,7 +310,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         if (msg.name === 'starterIcons' || msg.name === 'siteIcons' || msg.name === 'siteSuggestions') {
           // Off again, the pictures go.
           core.saveRecents();
-          void core.refreshStarterIcons();
+          core.askForPictures();
         }
         core.applyPrivacy();
         core.layout();

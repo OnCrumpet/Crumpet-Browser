@@ -21,6 +21,11 @@ export interface VideoPlace {
 
 /** Closer to either end than this, a video has not been begun or is over: nothing is lost by starting it again. */
 const EDGE_SECONDS = 10;
+/**
+ * Shorter than this, a video is begun again without loss, and many of them are
+ * advertisements: a place in one is never kept, so that none is ever skipped in.
+ */
+const SHORTEST = 120;
 /** The longest a video can say it is and be believed: a week. */
 const LONGEST = 7 * 24 * 60 * 60;
 
@@ -28,12 +33,23 @@ const LONGEST = 7 * 24 * 60 * 60;
 export function worthKeeping(at: unknown, length: unknown): VideoPlace | null {
   if (typeof at !== 'number' || typeof length !== 'number' || !Number.isFinite(at) || !Number.isFinite(length))
     return null;
-  if (length > LONGEST || at < EDGE_SECONDS || at > length - EDGE_SECONDS) return null;
+  if (length < SHORTEST || length > LONGEST || at < EDGE_SECONDS || at > length - EDGE_SECONDS) return null;
   return { at: Math.floor(at), length: Math.round(length) };
 }
 
 /** Whether a video that is `length` seconds long is the one a place was kept for. An advertisement before it is not. */
 export const isSameVideo = (kept: VideoPlace, length: number): boolean => Math.abs(length - kept.length) <= 2;
+
+/**
+ * The place to keep after a page has said where a video of its is, given the
+ * one kept for that page till now. A shorter video than the one a place is
+ * kept for is an advertisement in it, or a trailer: it changes nothing.
+ */
+export function nextPlace(had: VideoPlace | undefined, at: unknown, length: unknown): VideoPlace | null {
+  if (had && (typeof length !== 'number' || !Number.isFinite(length))) return had;
+  if (had && !isSameVideo(had, length as number) && (length as number) < had.length) return had;
+  return worthKeeping(at, length);
+}
 
 /** A tab from the last run goes behind the one Crumpet Browser starts in, so one fewer than the most that can be open. */
 export const MAX_KEPT_TABS = 7;
