@@ -7,9 +7,11 @@ import {
   DECLINED,
   EPIC,
   GOG,
+  HAND_BACKS,
   HAND_BACK_WAIT_MS,
   handBackExpired,
   handBackFrom,
+  type HandBackName,
   markAllowedIn,
   secondRequest,
   signInAnswer,
@@ -24,6 +26,7 @@ import {
   steamAnswer,
   steamStorePage,
   steamWho,
+  wholeAccount,
 } from '../src/main/handback';
 
 describe('what another program may ask Crumpet Browser to hand back', () => {
@@ -196,6 +199,13 @@ describe('a sign-in asked for by another program', () => {
     expect(signInCode('https://www.amazon.de/?openid.oa2.authorization_code=ANabcdefgh', AMAZON)).toBeNull();
     expect(signInCode(url.href, AMAZON)).toBeNull();
     expect(JSON.parse(signInAnswer('ANabcdefgh', made) ?? '')).toEqual({ code: 'ANabcdefgh', ...made });
+  });
+
+  it('says of Epic and Amazon that the code is good for the whole account', () => {
+    expect((Object.keys(HAND_BACKS) as HandBackName[]).filter(wholeAccount)).toEqual([
+      'epic-sign-in',
+      'amazon-sign-in',
+    ]);
   });
 
   it('keeps where the code is on a stand-in in a scripted run', () => {

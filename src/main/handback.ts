@@ -32,6 +32,11 @@ export const HAND_BACKS = {
 } as const;
 export type HandBackName = keyof typeof HAND_BACKS;
 
+/** Whether the code is good for the whole account there, and not only for its games: the question says so. */
+export function wholeAccount(what: HandBackName): boolean {
+  return what === 'epic-sign-in' || what === 'amazon-sign-in';
+}
+
 /** The three addresses a hand-back uses: where signing in starts, the page that says who is signed in, and the list. */
 export interface Addresses {
   signIn: string;

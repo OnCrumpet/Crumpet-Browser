@@ -511,6 +511,12 @@ export default async function run() {
           await asksToSignIn(chrome),
           'Sign that program in?',
         );
+        const question = await chrome.evaluate(`document.body.innerText`);
+        check(
+          'and told that the whole account could be used',
+          question.includes('use your whole Amazon account as you do, not only your games'),
+          true,
+        );
         check('and nothing written before the answer', existsSync(provenFile), false);
         await sayYes(chrome, 300);
         await until(
