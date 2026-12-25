@@ -9,6 +9,7 @@ import { buildYear, chipName, identityFor, systemName, tvBrowserUserAgent, tvUse
 import { filterSession } from '../adblock';
 import { privacySignals } from '../signals';
 import { allowControllers } from '../controllers';
+import { restrictsYoutube } from '../../shared/lock';
 import { PRODUCT } from '../../shared/product';
 import type { Core } from './core';
 
@@ -87,7 +88,9 @@ export function createPrivacy(core: Core): PrivacyPart {
   // track" signals (main/signals.ts), and keeping the device's address on the
   // home network from sites that set up calls.
   const signalSession = (web: Electron.Session): void =>
-    privacySignals(web, core.config.doNotTrack === true, identity.header);
+    privacySignals(web, core.config.doNotTrack === true, identity.header, () =>
+      restrictsYoutube(core.lock, core.unlocked),
+    );
   const guardAddress = (wc: WebContents): void => {
     if (!wc.isDestroyed())
       wc.setWebRTCIPHandlingPolicy(core.config.hideLocalAddress === true ? 'default_public_interface_only' : 'default');

@@ -10,6 +10,7 @@ import { installPurchaseGuard } from '../layer/guard/purchase-guard';
 import { startLayer, type Layer } from '../layer/index';
 import { isTextEntry } from '../layer/parts/core';
 import { fillLogin, watchLogins } from '../layer/logins';
+import { watchPaper } from '../layer/paper';
 import { loginPlace } from '../shared/passwords';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
@@ -302,6 +303,8 @@ const start = (): void => {
     send({ kind: 'icons', list });
   };
   if (/^https?:$/.test(location.protocol)) {
+    watchPaper(document, () => send({ kind: 'bare' }));
+    if (boot.video) layer.carryOn(boot.video);
     sayIcons();
     if (document.readyState !== 'complete') window.addEventListener('load', sayIcons, { once: true });
   }

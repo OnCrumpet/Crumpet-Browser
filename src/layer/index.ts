@@ -9,6 +9,7 @@ import { installPurchaseGuard, isSpendControl } from './guard/purchase-guard';
 import { startPolling } from './input/gamepad';
 import { createArriving } from './parts/arriving';
 import { createBack } from './parts/back';
+import { carryOn, placedVideo } from './parts/carry-on';
 import type { Layer, LayerCore, LayerDeps } from './parts/core';
 import { isTextEntry } from './parts/core';
 import { createDialogs } from './parts/dialogs';
@@ -28,6 +29,7 @@ import { deepActiveElement } from './spatial/deep';
 import { HOST_TAG } from './ui/overlay';
 import type { PinyinWord } from '../shared/pinyin';
 import { l, useWords } from '../shared/i18n';
+import { worthKeeping } from '../shared/tabs';
 
 export type { LayerDeps, Layer } from './parts/core';
 
@@ -114,6 +116,19 @@ export function startLayer(deps: LayerDeps): Layer {
   // stopped by the engine and runs nothing more, the two-second look below
   // included: it is said now, while the page can still speak.
   core.doc.addEventListener('freeze', () => tellPlaying(false));
+  // How far the video has got, for the tab to be kept with. Said as it plays
+  // and as it is paused: the window can close at any moment, and a page is
+  // not asked then.
+  let toldPlace = false;
+  const tellPlace = (): void => {
+    if (core.frame || core.options.surface === 'chrome') return;
+    const v = placedVideo(core);
+    const place = v && v.readyState > 0 && !v.ended ? worthKeeping(v.currentTime, v.duration) : null;
+    if (!place && !toldPlace) return;
+    toldPlace = place !== null;
+    core.send({ kind: 'videoPlace', at: place?.at ?? 0, length: place?.length ?? 0 });
+  };
+  core.doc.addEventListener('pause', tellPlace, true);
   core.doc.addEventListener('resume', () => tellPlaying(playsForSystem()));
   /** What carries the player mark now. */
   let marked: Element | null = null;
@@ -145,6 +160,7 @@ export function startLayer(deps: LayerDeps): Layer {
     // A pop-up that opened on its own takes focus too.
     if (!playing) core.enterDialog();
     tellPlaying(playing || isHeard(core.doc));
+    tellPlace();
   }, 2000);
 
   if (core.options.automation)
@@ -174,6 +190,7 @@ export function startLayer(deps: LayerDeps): Layer {
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
+    carryOn: (place) => carryOn(core, place),
     pads: (here) => {
       padsHere = here;
       polling.again();

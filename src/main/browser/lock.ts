@@ -5,6 +5,7 @@ import { noticePageUrl } from '../navigation';
 import { readJson, writeJson } from '../store';
 import { homeSites, onHomeSite, parseLock, type Lock } from '../../shared/lock';
 import { harmKey, warnsOfHarm } from '../../shared/harmful';
+import { isYoutube } from '../../shared/privacy';
 import type { Core } from './core';
 import { isNotice } from './core';
 import { l } from '../../shared/i18n';
@@ -39,6 +40,8 @@ export interface LockPart {
    * it was unlocked.
    */
   lockViews: () => void;
+  /** Loads the pages of YouTube again: what they show was asked for with or without its Restricted Mode, which has just changed. */
+  reloadYoutube: () => void;
   /** Does `then` at once when there is no PIN, and after the PIN has been given when there is. */
   withPin: (title: string, then: () => void) => void;
   /** The same, for changes to what is on Home: asked for only while Home decides which sites open. */
@@ -107,6 +110,10 @@ export function createLock(
         });
     }
   };
+  const reloadYoutube = (): void => {
+    for (const view of core.views.values())
+      if (!view.webContents.isDestroyed() && isYoutube(view.webContents.getURL())) view.webContents.reload();
+  };
   const withPin = (title: string, then: () => void): void => {
     if (!core.lock) return then();
     core.pinFor = { title, note: '', then };
@@ -115,5 +122,5 @@ export function createLock(
   };
   const withPinForHome = (then: () => void): void =>
     core.lock?.homeOnly && !core.unlocked ? withPin(l('Enter the PIN to change what is on Home'), then) : then();
-  return { saveLock, navRules, openedAnyway, lockViews, withPin, withPinForHome };
+  return { saveLock, navRules, openedAnyway, lockViews, reloadYoutube, withPin, withPinForHome };
 }

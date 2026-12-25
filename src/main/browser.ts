@@ -106,6 +106,8 @@ export function createBrowser(deps: BrowserDeps): Browser {
   }
 
   core.restoreTabs();
+  // Once its own screens are up: they draw the pictures.
+  core.chrome.once('did-finish-load', () => void core.refreshStarterIcons());
   void core.chrome.loadURL(SCREENS_URL);
   const startApp = core.deps.startApp ? core.apps.find((a) => a.id === core.deps.startApp) : undefined;
   if (core.deps.startApp && !startApp)

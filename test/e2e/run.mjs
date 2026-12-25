@@ -32,6 +32,7 @@ import reaching from './scenarios/reaching.mjs';
 import languages from './scenarios/languages.mjs';
 import seeking from './scenarios/seeking.mjs';
 import everyone from './scenarios/everyone.mjs';
+import firstEvening from './scenarios/first-evening.mjs';
 
 const subjects = [
   arrows,
@@ -53,6 +54,7 @@ const subjects = [
   languages,
   seeking,
   everyone,
+  firstEvening,
   mends,
   siteAsks,
   reaching,

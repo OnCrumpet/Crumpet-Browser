@@ -18,7 +18,13 @@ export interface Lock {
   hash: string;
   /** True when only the sites on Home (apps and saved pages) open without the PIN. */
   homeOnly: boolean;
+  /** The person's own choice for YouTube's Restricted Mode. Without one it goes with `homeOnly`. */
+  youtube?: boolean;
 }
+
+/** Whether YouTube is asked for its Restricted Mode: while the lock says so, and not once the PIN has been given for browsing. */
+export const restrictsYoutube = (lock: Lock | null, unlocked: boolean): boolean =>
+  lock !== null && !unlocked && (lock.youtube ?? lock.homeOnly);
 
 const HEX = /^[0-9a-f]{32,128}$/;
 
@@ -28,7 +34,12 @@ export function parseLock(raw: unknown): Lock | null {
   const r = raw as Record<string, unknown>;
   if (typeof r['salt'] !== 'string' || typeof r['hash'] !== 'string' || !HEX.test(r['salt']) || !HEX.test(r['hash']))
     return null;
-  return { salt: r['salt'], hash: r['hash'], homeOnly: r['homeOnly'] === true };
+  return {
+    salt: r['salt'],
+    hash: r['hash'],
+    homeOnly: r['homeOnly'] === true,
+    ...(typeof r['youtube'] === 'boolean' ? { youtube: r['youtube'] } : {}),
+  };
 }
 
 /** True for what a PIN is: exactly PIN_LENGTH digits. */

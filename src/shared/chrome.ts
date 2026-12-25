@@ -60,8 +60,12 @@ export interface ChromeState {
     recents: Array<RecentSite & { profile: 'reviewed' | 'own' | null; icon: string | null }>;
     /** Pages the person asked to keep on Home. */
     saved: Array<{ url: string; title: string; icon: string | null }>;
+    /** The page that was in front when Crumpet Browser was last closed, while nothing has been opened since. */
+    left: { site: string; title: string; icon: string | null } | null;
     /** Sites offered to somebody who has not been to them (shared/starters.ts). */
-    starters: Array<{ url: string; name: string; line: string }>;
+    starters: Array<{ url: string; name: string; line: string; icon: string | null }>;
+    /** Whether Home offers to fetch pictures for them: not once that was chosen, nor with icons off. */
+    offerPictures: boolean;
     /** True when the tab in front is a private one: nothing opened in it is kept. */
     privateTab: boolean;
   };
@@ -205,7 +209,7 @@ export interface ChromeState {
       howTo: string;
     };
     /** The parental lock, when a PIN is set. */
-    lock: { homeOnly: boolean } | null;
+    lock: { homeOnly: boolean; youtube: boolean } | null;
     doNotTrack: boolean;
     blockTrackers: boolean;
     hideLocalAddress: boolean;
@@ -222,6 +226,8 @@ export interface ChromeState {
     /** Whether a warning comes before a site on a list of harmful sites, and the lists it goes by. */
     harmfulSites: boolean;
     siteIcons: boolean;
+    /** Whether the sites to try are asked for their pictures. */
+    starterIcons: boolean;
     harmfulLists: string[];
     /** The language sites are asked for, as a code; null for the system's. */
     language: string | null;
@@ -397,6 +403,8 @@ export type ChromeMessage =
   | { kind: 'tab'; op: 'new' | 'private' | 'switch' | 'close' | 'reopen'; id?: string }
   /** A page kept on Home: open it, or take it off. */
   | { kind: 'openSaved'; url: string }
+  /** Home's button: ask the sites to try for their pictures, from now on. */
+  | { kind: 'starterPictures' }
   | { kind: 'removeSaved'; url: string }
   /** What has been typed in an address field so far, to get suggestions for; and opening one. */
   | { kind: 'suggest'; text: string }
@@ -417,7 +425,7 @@ export type ChromeMessage =
   /** Four digits entered on the PIN screen. */
   | { kind: 'pin'; digits: string }
   /** The parental lock's own settings: set or change the PIN, remove it, or switch "only sites on Home". */
-  | { kind: 'lock'; op: 'set' | 'remove' | 'homeOnly' }
+  | { kind: 'lock'; op: 'set' | 'remove' | 'homeOnly' | 'youtube' }
   /** An installed extension: open its own page, or remove it. */
   | { kind: 'extension'; op: 'open' | 'remove'; id: string }
   /** An extension's toolbar button, chosen in the menu; `id` null shuts the panel that is open. */

@@ -45,6 +45,7 @@ const SETTING_KEYS = [
   'harmfulSites',
   'siteIcons',
   'siteSuggestions',
+  'starterIcons',
   'downloads',
   'language',
   'httpsOnly',
@@ -150,6 +151,8 @@ export interface UserConfig {
   siteIcons?: boolean;
   /** Set to false to have no "Sites to try" on Home. */
   siteSuggestions?: boolean;
+  /** Set to true to ask the sites to try for their pictures before the person has been there. */
+  starterIcons?: boolean;
   /** Where downloaded files are saved: a folder's full path. The desktop's Downloads folder without it. */
   downloads?: string;
   /** The language sites are asked for, such as "fr" or "en-GB". The system's without it. Read at start. */
@@ -292,6 +295,10 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
   if (r['siteIcons'] !== undefined) {
     if (typeof r['siteIcons'] === 'boolean') config.siteIcons = r['siteIcons'];
     else problems.push('"siteIcons" must be true or false');
+  }
+  if (r['starterIcons'] !== undefined) {
+    if (typeof r['starterIcons'] === 'boolean') config.starterIcons = r['starterIcons'];
+    else problems.push('"starterIcons" must be true or false');
   }
   if (r['siteSuggestions'] !== undefined) {
     if (typeof r['siteSuggestions'] === 'boolean') config.siteSuggestions = r['siteSuggestions'];

@@ -7,7 +7,33 @@
 export interface KeptTab {
   url: string;
   title: string;
+  /** Where its video was, when it was part-way through one (`worthKeeping`). */
+  video?: VideoPlace;
+  /** The tab that was in front: Home offers it first at the next start. */
+  front?: true;
 }
+
+/** How far a video had got, in seconds, and how long it is: the length is how the same video is known again. */
+export interface VideoPlace {
+  at: number;
+  length: number;
+}
+
+/** Closer to either end than this, a video has not been begun or is over: nothing is lost by starting it again. */
+const EDGE_SECONDS = 10;
+/** The longest a video can say it is and be believed: a week. */
+const LONGEST = 7 * 24 * 60 * 60;
+
+/** The place in a video, whole seconds, or null when there is none worth coming back to. */
+export function worthKeeping(at: unknown, length: unknown): VideoPlace | null {
+  if (typeof at !== 'number' || typeof length !== 'number' || !Number.isFinite(at) || !Number.isFinite(length))
+    return null;
+  if (length > LONGEST || at < EDGE_SECONDS || at > length - EDGE_SECONDS) return null;
+  return { at: Math.floor(at), length: Math.round(length) };
+}
+
+/** Whether a video that is `length` seconds long is the one a place was kept for. An advertisement before it is not. */
+export const isSameVideo = (kept: VideoPlace, length: number): boolean => Math.abs(length - kept.length) <= 2;
 
 /** A tab from the last run goes behind the one Crumpet Browser starts in, so one fewer than the most that can be open. */
 export const MAX_KEPT_TABS = 7;
@@ -18,12 +44,19 @@ const isWeb = (url: unknown): url is string =>
   typeof url === 'string' && url.length <= 2000 && /^https?:\/\//i.test(url);
 
 /** What to write down for the tabs that are open: web pages only, in order, no more than can be offered again. */
-export function tabsToKeep(open: ReadonlyArray<{ url: string; title: string }>): { tabs: KeptTab[] } {
+export function tabsToKeep(open: readonly KeptTab[]): { tabs: KeptTab[] } {
+  const web = open.filter((tab) => isWeb(tab.url));
+  const kept = web.slice(0, MAX_KEPT_TABS);
+  // The one that was in front is always among them.
+  const front = web.find((tab) => tab.front);
+  if (front && !kept.includes(front)) kept[kept.length - 1] = front;
   return {
-    tabs: open
-      .filter((tab) => isWeb(tab.url))
-      .slice(0, MAX_KEPT_TABS)
-      .map((tab) => ({ url: tab.url, title: clean(tab.title, 120) })),
+    tabs: kept.map((tab) => ({
+      url: tab.url,
+      title: clean(tab.title, 120),
+      ...(tab.video ? { video: tab.video } : {}),
+      ...(tab === front ? { front: true as const } : {}),
+    })),
   };
 }
 
@@ -36,7 +69,14 @@ export function parseTabs(raw: unknown): KeptTab[] {
     if (!item || typeof item !== 'object') continue;
     const tab = item as Record<string, unknown>;
     if (!isWeb(tab['url'])) continue;
-    out.push({ url: tab['url'], title: clean(tab['title'], 120) });
+    const at = tab['video'] as Record<string, unknown> | null | undefined;
+    const video = at && typeof at === 'object' ? worthKeeping(at['at'], at['length']) : null;
+    out.push({
+      url: tab['url'],
+      title: clean(tab['title'], 120),
+      ...(video ? { video } : {}),
+      ...(tab['front'] === true && !out.some((o) => o.front) ? { front: true as const } : {}),
+    });
     if (out.length >= MAX_KEPT_TABS) break;
   }
   return out;

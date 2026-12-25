@@ -65,3 +65,31 @@ export function listsInUse(usual: readonly string[], own: readonly string[] | un
   if (trackers && !out.includes(TRACKER_LIST)) out.push(TRACKER_LIST);
   return out;
 }
+
+/**
+ * The names YouTube is asked for its Restricted Mode at, as Google lists them
+ * for whoever runs a school's or an office's network
+ * (knowledge.workspace.google.com/admin/youtube/control-youtube-content-available-to-users, read 2026-12-25).
+ */
+const YOUTUBE = new Set([
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtubei.googleapis.com',
+  'youtube.googleapis.com',
+  'www.youtube-nocookie.com',
+]);
+
+/** True for an address whose requests YouTube's Restricted Mode is asked for with. */
+export function isYoutube(url: string): boolean {
+  try {
+    return YOUTUBE.has(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** The headers of a request with YouTube asked to leave out what it takes for unsuitable. One the page set itself is replaced. */
+export function withRestrictedMode(headers: Record<string, string>): Record<string, string> {
+  const out = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^youtube-restrict$/i.test(name)));
+  return { ...out, 'YouTube-Restrict': 'Strict' };
+}

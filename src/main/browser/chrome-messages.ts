@@ -95,7 +95,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
             core.layout();
             core.notify(l('Those two were not the same. Choose again'));
           } else {
-            core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false);
+            core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false, core.lock?.youtube);
             core.saveLock();
             // Wrong tries at the PIN before this one say nothing about it: the right new one is taken at once. (A
             // PIN is set only where there is none, or after the one there is was given.)
@@ -152,11 +152,17 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.lock = null;
           core.unlocked = false;
           core.saveLock();
+          core.reloadYoutube();
         } else if (msg.op === 'homeOnly' && core.lock) {
           core.lock = { ...core.lock, homeOnly: !core.lock.homeOnly };
           core.unlocked = false;
           core.saveLock();
           core.lockViews();
+          core.reloadYoutube();
+        } else if (msg.op === 'youtube' && core.lock) {
+          core.lock = { ...core.lock, youtube: !(core.lock.youtube ?? core.lock.homeOnly) };
+          core.saveLock();
+          core.reloadYoutube();
         }
         core.layout();
         break;
@@ -168,6 +174,18 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         break;
       case 'openStarter':
         if (STARTERS.some((x) => x.url === msg.url)) core.open(msg.url, true);
+        break;
+      case 'starterPictures':
+        // A setting like the others, so behind the PIN like them; and a change to Home.
+        if (core.surface !== 'home') break;
+        core.withPin(l('Enter the PIN to change what is on Home'), () => {
+          core.deps.settings.set('starterIcons', true);
+          core.layout();
+          void core.refreshStarterIcons().then((came) => {
+            if (!came && !core.win.isDestroyed())
+              core.notify(l('No picture came from any of them. They are asked again at the next start'));
+          });
+        });
         break;
       case 'openApp':
         if (typeof msg.id === 'string') core.openApp(msg.id);
@@ -291,6 +309,11 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         if (msg.name === 'siteSuggestions' && msg.value !== false) {
           core.notOffered = [];
           core.saveRecents();
+        }
+        if (msg.name === 'starterIcons' || msg.name === 'siteIcons' || msg.name === 'siteSuggestions') {
+          // Off again, the pictures go.
+          core.saveRecents();
+          void core.refreshStarterIcons();
         }
         core.applyPrivacy();
         core.layout();

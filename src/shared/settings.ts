@@ -43,6 +43,7 @@ export const SETTING_NAMES = [
   'harmfulSites',
   'siteIcons',
   'siteSuggestions',
+  'starterIcons',
   'downloads',
   'language',
   'httpsOnly',
