@@ -1,4 +1,4 @@
-# 2026-12-24: the day's fixes and the twelve languages, put together (not released)
+# 2026-12-24: the day's fixes and the twelve languages, put together (0.6.0)
 
 - **New texts translated:** the questions about windows, certificates and a
   site's plain sign-in, the notices, the phone page, the words about updates

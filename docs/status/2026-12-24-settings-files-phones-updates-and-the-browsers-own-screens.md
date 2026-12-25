@@ -1,4 +1,4 @@
-# 2026-12-24: settings files, phones, updates and the browser's own screens (not released)
+# 2026-12-24: settings files, phones, updates and the browser's own screens (0.6.0)
 
 Fixed as in DECISIONS of the same day. Also: a kept sign-in is offered when a
 site changes its address without loading a page; pressing Speak again stops

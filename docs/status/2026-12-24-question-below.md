@@ -1,4 +1,4 @@
-# 2026-12-24: a question across the bottom of the window (a trial, not released)
+# 2026-12-24: a question across the bottom of the window (0.6.0)
 
 - **New:** a cookie question laid over the lower part of a page is reached
   with the first arrow, also where the site does not mark it as a dialog. See

@@ -1,4 +1,4 @@
-# 2026-12-24: extensions and the browser itself (not released)
+# 2026-12-24: extensions and the browser itself (0.6.0)
 
 An extension not agreed to is never among the installed ones; one that closes
 its window, opens its panel or gets a long answer from a desktop program no

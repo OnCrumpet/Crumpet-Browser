@@ -10,7 +10,7 @@ written: "not released" in an old heading may since have been released
 (the tags say: `git tag`). **Headings up to 0.3.27 run up to a day ahead of
 the calendar in places** (the agent's slip; the commit dates are right).
 
-- **Released:** 0.5.3 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
+- **Released:** 0.6.0 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
   Linux as AppImage (updates itself, only to a file whose build record
   holds), a Flatpak file and tar.gz; on Windows, since 0.5.0, as an
   installer and a zip. With checksums, a build attestation and the build
@@ -54,7 +54,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
 - **Waiting on others:** castLabs' December release (then the AC-3
   stopgap goes).
 
-## 2026-12-24: less work for the machine (not released)
+## 2026-12-24: less work for the machine (0.6.0)
 
 Four changes, each with its reasons and figures in DECISIONS, 2026-12-24: game
 controllers are asked about only while one is plugged in (Linux), the navigator
@@ -86,7 +86,7 @@ any machine slower than the test machines; Windows and ARM; real websites; a who
 update from inside the app; the Android app with the changed navigator (its files
 are built by `npm run check`; the app was not run).
 
-## 2026-12-24: no crash when all processes are ended at once (not released)
+## 2026-12-24: no crash when all processes are ended at once (0.6.0)
 
 - **Fixed:** see DECISIONS of the same day. A new end-to-end scenario ("every
   process ended at once") fails on the released 0.5.3 and passes with the

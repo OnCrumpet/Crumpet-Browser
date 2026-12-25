@@ -3,6 +3,50 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.6.0:
+
+- **Crumpet Browser's own screens are in twelve languages**, and the on-screen
+  keyboard writes Chinese (pinyin), Korean, Japanese kana, Russian, Arabic
+  and Hindi. It follows the system's language. The translations have not
+  been read by native speakers yet: corrections are welcome.
+
+- **Sites to try on Home**, for a first start, and the TV's own text size is
+  followed where the system gives one.
+
+- **An extension keeps to the sites it asked for**, and nothing of one is
+  installed before you agree. An extension that closes its window or gives a
+  very long answer no longer takes the browser with it.
+
+- **Pages that crash, stay or ask.** A page that crashes gives way to a
+  notice, a page can no longer keep itself open, and a new page that no press
+  asked for is asked about. A certificate is sent only after your yes, and
+  a router's plain sign-in has a screen of its own.
+
+- **Clearing leaves nothing behind**, and Settings lists what each site was
+  allowed.
+
+- **The remote and a controller reach more.** Every row of a list that scrolls
+  by itself, every site with a controller, and the menu as large over a site
+  as over Home.
+
+- **An episode that starts silent** fills the screen with its sound on after one
+  OK, and Play/Pause works on short clips.
+
+- **A cookie question across the bottom of a page** is reached with the first
+  arrow.
+
+- **Another program can ask for a sign-in to Epic Games.** Crumpet Browser shows
+  Epic's own page, and asks you before it hands anything back.
+
+- **For everyone:** a screen reader is told what the keyboard's keys, questions
+  and settings are, pale words are darker, and messages stay long enough to
+  be read.
+
+- **Less work at rest**, on long pages and when filter lists are read.
+
+The Flatpak does not update itself: take the new file from this page and
+install it over the old one. What you have saved and signed in to stays.
+
 New in 0.5.3:
 
 - **Fast forward and rewind move the video, not only the counter.** On

@@ -1,4 +1,4 @@
-# 2026-12-24: Spotify's notice first again, and Right opens nothing by itself (not released)
+# 2026-12-24: Spotify's notice first again, and Right opens nothing by itself (0.6.0)
 
 - **Fixed:** two faults the weekly test of streaming sites found in 0.5.3; see
   the decision of the day. Also: when Back closes a notice whose X has the

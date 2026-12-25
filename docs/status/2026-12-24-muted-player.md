@@ -1,4 +1,4 @@
-# 2026-12-24: players that start silent, and clips (a trial, not released)
+# 2026-12-24: players that start silent, and clips (0.6.0)
 
 - **New:** one OK on an episode just opened fills the screen and turns the
   sound on, also where the site starts it muted; Play/Pause and the desktop's
