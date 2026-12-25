@@ -1129,14 +1129,15 @@ export class SpatialNavigator {
     // was before, or to the page's beginning, not to what lies below the
     // window, past everything the person has not seen yet. Once: someone who
     // comes to it again has been there. (Not out of one that covers the
-    // middle of the window, above which next to nothing shows. Nor while the
-    // words it is written in scroll by themselves and have more to show: a
-    // pane's own rule, below, sees to that.)
+    // middle of the window, above which next to nothing shows. One over half
+    // of it still counts: that broadcaster's begins a pixel above the middle
+    // on a TV's screen. Nor while the words it is written in scroll by
+    // themselves and have more to show: a pane's own rule, below, sees to that.)
     else if (
       within &&
       dir === 'down' &&
       !this.leftOnce.has(question) &&
-      question.getBoundingClientRect().top > view.innerHeight / 2 &&
+      question.getBoundingClientRect().top > view.innerHeight * 0.4 &&
       !(pane && deepContains(question, pane))
     ) {
       const back = this.asked?.from;

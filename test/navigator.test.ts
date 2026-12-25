@@ -1990,6 +1990,16 @@ describe('a question across the bottom of the window', () => {
     expect(at(nav)).toBe('c2');
   });
 
+  it('left unanswered when it covers half of the window, still leads to the beginning', () => {
+    put(both(), 0.502);
+    document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
+    const nav = new SpatialNavigator(document);
+    for (const id of ['yes', 'no', 'c1']) {
+      nav.move('down');
+      expect(at(nav)).toBe(id);
+    }
+  });
+
   it('left unanswered when it covers most of the window, leads on below it', () => {
     put(both(), 0.65);
     document.body.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
