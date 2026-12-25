@@ -2174,4 +2174,41 @@ describe('a question across the bottom of the window', () => {
       expect(at(nav)).toBe(id);
     }
   });
+
+  it('gives the arrows to a menu drawn over its button, outside the question', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 120},120,30">Language</button>`,
+    );
+    const option = (id: string, down: number, more = ''): string =>
+      `<div role="option" tabindex="0" id="${id}" ${more} data-rect="600,${h() - down},120,30">${id}</div>`;
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="list" role="listbox" data-rect="600,${h() - 165},120,120">${option('one', 160)}${option('two', 115, 'aria-selected="true"')}${option('three', 80)}</div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    for (const [dir, id] of [
+      ['down', 'langs'],
+      ['down', 'two'],
+      ['up', 'one'],
+    ] as const) {
+      nav.move(dir);
+      expect(at(nav)).toBe(id);
+    }
+  });
+
+  it('does not lead past a long text to its first link, far below', () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML('beforeend', card('deep', 0, h() * 5));
+    const scrolled = vi.fn();
+    const root = document.documentElement as unknown as Record<string, unknown>;
+    const sizes = { scrollHeight: h() * 6, clientHeight: h(), scrollBy: scrolled };
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(root, name, { value, configurable: true });
+    const nav = new SpatialNavigator(document, { readingScroll: true });
+    for (let i = 0; i < 3; i++) nav.move('down');
+    for (const name of Object.keys(sizes)) delete root[name];
+    expect(at(nav)).toBe('no');
+    expect(scrolled).toHaveBeenCalled();
+  });
 });
