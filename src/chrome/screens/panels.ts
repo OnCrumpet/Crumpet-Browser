@@ -527,10 +527,15 @@ function questionOf(s: ChromeState): Node[] {
       lead(l('The program that opened {app} is asking {wants}.', { wants: s.prompt.wants })),
       // Said in plain words: this is more than a list.
       el('p', {
-        text: l(
-          'It would be able to act as you on {site}: to see what you own there and download it, until you sign it out. Your password is not shared.',
-          { site: s.prompt.site },
-        ),
+        text: s.prompt.whole
+          ? l(
+              'It would be able to use your whole {site} account as you do, not only your games, until you sign it out. Your password is not shared.',
+              { site: s.prompt.site },
+            )
+          : l(
+              'It would be able to act as you on {site}: to see what you own there and download it, until you sign it out. Your password is not shared.',
+              { site: s.prompt.site },
+            ),
       }),
       note(
         l('{app} cannot tell which program that is. The sign-in would be written to this file: {to}', {

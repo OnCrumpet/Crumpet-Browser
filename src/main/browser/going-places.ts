@@ -628,6 +628,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       cleared.delete(wc);
     }
     if (wc !== core.page || isNotice(url) || core.config.history === false || core.isPrivate(core.partition)) return;
+    // The address a sign-in ends at, which may carry its code, is no page to come back to.
+    if (core.showsCode(url)) return;
     core.visits = addVisit(core.visits, url, Date.now());
     core.saveHistory();
   };
