@@ -182,6 +182,16 @@ export const READING_REACH = 0.35;
 /** Moves closer together than this are a held key (or a very quick thumb). */
 const RAPID_MS = 220;
 
+/** Whether the first fixed box round `el` is the whole window: an app's page, not a bar. */
+function inWholeWindow(el: Element, view: Window): boolean {
+  for (let node: Element | null = el, i = 0; node && i < 40; node = composedParent(node), i++) {
+    if (view.getComputedStyle(node).position !== 'fixed') continue;
+    const r = node.getBoundingClientRect();
+    return r.width >= view.innerWidth * 0.9 && r.height >= view.innerHeight * 0.9;
+  }
+  return false;
+}
+
 /**
  * Keeps the highlight for one document. `candidates` lists what it can go
  * to, `move` takes it one step in a direction, `focus` puts it on an element.
@@ -1111,31 +1121,6 @@ export class SpatialNavigator {
     const more = pickNext(toRect(from), answers.map(toRect), dir) !== -1;
     const pane = within && dir === 'down' ? paneWithMore(from, this.doc, view, dir) : null;
     if (more) others = answers;
-    // Down out of it, unanswered, is on to the page: to where the highlight
-    // was before, or to the page's beginning, not to what lies below the
-    // window, past everything the person has not seen yet. Once: someone who
-    // comes to it again has been there. (Not out of one that covers the
-    // middle of the window, above which next to nothing shows, nor out of a
-    // menu open in it. Nor while the words it is written in scroll by
-    // themselves and have more to show: a pane's own rule, below, sees to that.)
-    else if (
-      within &&
-      dir === 'down' &&
-      !this.leftOnce.has(question) &&
-      question.getBoundingClientRect().top > view.innerHeight / 2 &&
-      !(from.matches(MENU_ENTRY) && openMenuOf(from, this.doc)) &&
-      !(pane && deepContains(question, pane))
-    ) {
-      this.leftOnce.add(question);
-      const back = this.asked?.from;
-      if (back && all.includes(back) && isOnScreen(back, view)) return this.focus(back);
-      const page = all.filter((el) => !deepContains(question, el));
-      if (this.focusFirstContent(page)) return true;
-      // All of the page is in one fixed box, which looks like a bar.
-      const shown = page.filter((el) => isOnScreen(el, view));
-      const i = pickInitial(shown.map(toRect));
-      if (i !== -1) return this.focus(shown[i] ?? null);
-    }
     // Up and down follow the page. A bar pinned to the screen is always
     // "nearest" once the page has scrolled under it, and focusing it jumps
     // the page back to where the bar lives; so from page content it is only
@@ -1220,6 +1205,34 @@ export class SpatialNavigator {
       else if (dir === 'up' && others.includes(popup.trigger)) return this.focus(popup.trigger);
       // Nowhere in the menu that way: nothing happens (the ring says so), and nothing beneath is reached.
       else return false;
+    }
+    // Down out of it, unanswered, is on to the page: to where the highlight
+    // was before, or to the page's beginning, not to what lies below the
+    // window, past everything the person has not seen yet. Once: someone who
+    // comes to it again has been there. (Not out of one that covers the
+    // middle of the window, above which next to nothing shows, nor out of a
+    // button whose open menu goes on that way. Nor while the words it is
+    // written in scroll by themselves and have more to show: a pane's own
+    // rule, below, sees to that.)
+    const entries = own ? all.filter((el) => el !== from && deepContains(own.menu, el)) : [];
+    if (
+      !more &&
+      within &&
+      dir === 'down' &&
+      !this.leftOnce.has(question) &&
+      question.getBoundingClientRect().top > view.innerHeight / 2 &&
+      pickNext(toRect(from), entries.map(toRect), dir) === -1 &&
+      !(pane && deepContains(question, pane))
+    ) {
+      this.leftOnce.add(question);
+      const back = this.asked?.from;
+      if (back && all.includes(back) && isOnScreen(back, view)) return this.focus(back);
+      const page = all.filter((el) => !deepContains(question, el));
+      if (this.focusFirstContent(page)) return true;
+      // All of the page is in one fixed box, which looks like a bar.
+      const shown = page.filter((el) => isOnScreen(el, view) && inWholeWindow(el, view));
+      const i = pickInitial(shown.map(toRect));
+      if (i !== -1) return this.focus(shown[i] ?? null);
     }
     if ((dir === 'up' || dir === 'down') && from.matches(MENU_ENTRY)) {
       // Within the list the entry says it belongs to. Without one, only a

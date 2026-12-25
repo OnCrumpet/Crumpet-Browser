@@ -2122,4 +2122,42 @@ describe('a question across the bottom of the window', () => {
     nav.move('down');
     expect(at(nav)).toBe('c1');
   });
+
+  it('is not left from a button whose open menu is drawn over it', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 60},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,190"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 60},120,30">Deutsch</div></div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('langs'));
+    nav.move('down');
+    expect(at(nav)).toBe('last');
+  });
+
+  it('does not lead up to a fixed header when the page has nothing to press', () => {
+    put(both());
+    document.getElementById('c1')!.remove();
+    document.getElementById('c2')!.remove();
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      `<div style="position: fixed" data-rect="0,0,${window.innerWidth},60">${card('logo', 0, 10)}</div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('no'));
+    nav.move('down');
+    expect(at(nav)).toBe('no');
+  });
+
+  it('is not left from a button whose open menu hangs below it, outside the question', () => {
+    put(
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 200},120,30">Language</button>`,
+    );
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="list" role="listbox" data-rect="600,${h() - 160},120,120"><div role="option" tabindex="0" id="first" data-rect="600,${h() - 150},120,30">Deutsch</div></div>`,
+    );
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('langs'));
+    nav.move('down');
+    expect(at(nav)).toBe('first');
+  });
 });
