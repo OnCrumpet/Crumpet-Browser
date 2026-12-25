@@ -2081,12 +2081,16 @@ describe('a question across the bottom of the window', () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
-  it.each(['static', 'fixed'])('leads down to the beginning also where the page scrolls in a %s box', (position) => {
+  it.each([
+    ['static', 0],
+    ['fixed', 0],
+    ['fixed', 60],
+  ] as const)('leads down to the beginning also where the page scrolls in a %s box, %i down', (position, top) => {
     put(both());
     const app = document.createElement('div');
     app.style.overflowY = 'auto';
     app.style.position = position;
-    app.setAttribute('data-rect', `0,0,${window.innerWidth},${h()}`);
+    app.setAttribute('data-rect', `0,${top},${window.innerWidth},${h() - top}`);
     app.append(...document.body.childNodes);
     document.body.append(app);
     app.insertAdjacentHTML('beforeend', card('far', 600, h() + 60));
@@ -2112,7 +2116,7 @@ describe('a question across the bottom of the window', () => {
     expect(at(nav)).toBe('last');
   });
 
-  it('is left from the button of a menu open above it', () => {
+  it('leaves the button of an open menu to the rules for menus', () => {
     put(
       `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 60},120,30">Language</button><div id="list" role="listbox" data-rect="600,${h() - 220},120,150"><div role="option" tabindex="0" id="last" data-rect="600,${h() - 110},120,30">Deutsch</div></div>`,
     );
@@ -2120,7 +2124,7 @@ describe('a question across the bottom of the window', () => {
     const nav = new SpatialNavigator(document);
     nav.focus(document.getElementById('langs'));
     nav.move('down');
-    expect(at(nav)).toBe('c1');
+    expect(at(nav)).toBe('far');
   });
 
   it('is not left from a button whose open menu is drawn over it', () => {
@@ -2145,19 +2149,29 @@ describe('a question across the bottom of the window', () => {
     nav.focus(document.getElementById('no'));
     nav.move('down');
     expect(at(nav)).toBe('no');
+    // And once the page has come, to its beginning all the same.
+    document.body.insertAdjacentHTML('beforeend', card('late', 0, 120) + card('far', 600, h() + 60));
+    nav.move('down');
+    expect(at(nav)).toBe('late');
   });
 
   it('is not left from a button whose open menu hangs below it, outside the question', () => {
     put(
-      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 200},120,30">Language</button>`,
+      `<p>${words}</p><button id="langs" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-rect="600,${h() - 200},120,30">Language</button>${button('yes', 45)}`,
     );
     document.body.insertAdjacentHTML(
       'beforeend',
-      `<div id="list" role="listbox" data-rect="600,${h() - 160},120,120"><div role="option" tabindex="0" id="first" data-rect="600,${h() - 150},120,30">Deutsch</div></div>`,
+      `<div id="list" role="listbox" data-rect="600,${h() - 160},120,120"><div role="option" tabindex="0" id="first" data-rect="600,${h() - 150},120,30">Deutsch</div><div role="option" tabindex="0" id="second" data-rect="600,${h() - 110},120,30">Français</div></div>`,
     );
     const nav = new SpatialNavigator(document);
-    nav.focus(document.getElementById('langs'));
-    nav.move('down');
-    expect(at(nav)).toBe('first');
+    for (const [dir, id] of [
+      ['down', 'langs'],
+      ['down', 'first'],
+      ['down', 'second'],
+      ['up', 'first'],
+    ] as const) {
+      nav.move(dir);
+      expect(at(nav)).toBe(id);
+    }
   });
 });
