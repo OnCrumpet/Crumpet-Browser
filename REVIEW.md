@@ -39,7 +39,8 @@ Questions that find the most faults in apps like this one.
    an empty one. The old copy goes only once the new one works.
 4. **What if two happen at once?** A second press, a second window, the other Crumpet app,
    a late answer to an earlier question, an automatic update meanwhile.
-5. **Which one is it?** Apps, files and folders are told apart by an id.
+5. **Which one is it?** Apps, files and folders are told apart by an id, never only by a
+   name, a file name, an address or how a name begins.
 6. **What comes from outside?** Text, pictures, lists and pages may be huge, broken or
    hostile. One bad entry must not lose the rest, stop the app or widen what was allowed.
 7. **Does it match on words?** Other programs answer in the person's language. Accents,
@@ -63,6 +64,7 @@ Questions that find the most faults in apps like this one.
 - What **an extension** may do matches what the person was asked.
 - **With a remote and a controller:** one press does one thing, and the highlight is never
   lost, also after the page draws itself again.
+- Private tabs leave nothing on the disk.
 - What is kept, and for how long, is what Settings and the privacy text say.
 - What Linux does is checked on Windows and Android too, or said not to be.
 - An end-to-end check that fails now and then is a fault to mend, not to run again.
