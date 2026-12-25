@@ -13,6 +13,10 @@ agent's assumption**, and so are these:
   secret, of which its page is told only the SHA-256 (PKCE, RFC 7636). They are
   made here for each request and written beside the code, only after a yes. Had the
   asking program made them, they would be on a command line other programs can read.
+- **The made-up device number is an exception to Hard rule 3**, which says that no
+  device ID or serial is invented. Andrew allowed it on 2026-12-25, for Amazon's sign-in
+  only: Amazon asks for one with each sign-in, and Nile and Heroic make one up too. It is
+  random, new each time, names no maker's device, and is never sent to any other site.
 - **The code is good for more than games.** What it is swapped for is the kind of key
   Amazon's own apps have, so the question says "your Amazon account", not "your games".
 - **The addresses** are those the Amazon Games app, Nile and Heroic use. Amazon
