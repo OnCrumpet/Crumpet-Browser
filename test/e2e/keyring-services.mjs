@@ -172,6 +172,7 @@ export async function startKeyring(kind, { desktop } = {}) {
     )?.[1];
     return path && path !== '/' ? path : null;
   };
+  let said = '';
   return {
     started,
     env,
@@ -180,19 +181,19 @@ export async function startKeyring(kind, { desktop } = {}) {
     isOpen: () => {
       if (kind === 'kwallet') return /boolean true/.test(kw('isOpen', 'string:kdewallet'));
       const path = gnomeDefault();
-      return (
-        !!path &&
-        /boolean false/.test(
-          send(
+      said = path
+        ? send(
             owns,
             path,
             'org.freedesktop.DBus.Properties.Get',
             'string:org.freedesktop.Secret.Collection',
             'string:Locked',
-          ),
-        )
-      );
+          )
+        : 'no keyring';
+      return /boolean false/.test(said);
     },
+    /** What GNOME Keyring last answered when asked whether it is open: "" is no answer. */
+    said: () => said,
     /** True when a keyring has been made. */
     exists: () => (kind === 'kwallet' ? /string "kdewallet"/.test(kw('wallets')) : !!gnomeDefault()),
     /** Locks it the way a restart of the machine does: the service goes and comes back. */
