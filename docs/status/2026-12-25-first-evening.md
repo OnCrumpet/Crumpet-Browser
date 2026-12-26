@@ -35,6 +35,11 @@ Mended: a page on its way when the lock went on or off gave way to the one befor
 it, and a kept tab whose site is an app of its own was no longer kept once opened.
 A page still on its way when the lock goes on is looked at when it comes.
 
+**An older fault, mended with it.** A check failed on GitHub and showed it: after
+Back had closed a pop-up, the highlight could go to what lay nearest instead of
+to what had opened it, depending on the moment (4 of 12 tries here, none of 12
+since).
+
 **Tried on YouTube itself**, signed out, on Linux in a cloud container that can
 reach www.youtube.com but not the servers its videos come from:
 
