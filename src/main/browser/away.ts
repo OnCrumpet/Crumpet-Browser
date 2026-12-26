@@ -1,6 +1,7 @@
 // The window losing the screen to another program, and getting it back.
-import { tvShell } from '../../platform';
-import type { WebContents } from 'electron';
+import { crumpetTv, tvShell } from '../../platform';
+import { screen, type WebContents } from 'electron';
+import { isSmallPicture } from '../../shared/small-picture';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -11,6 +12,8 @@ export interface AwayPart {
   returned: () => void;
   /** True while the window is off the screen or minimised because it lost the screen in full screen. */
   awayFromFullScreen: () => boolean;
+  /** True while the window is a small picture over another app, which has the keys. */
+  besideAnother: () => boolean;
 }
 
 export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
@@ -46,8 +49,50 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     wc.on('render-process-gone', answered);
     wc.once('destroyed', answered);
   });
+  // On a TV with Crumpet OS the window can be a small picture in a corner, over
+  // another app: seen and perhaps heard, only without the keys. What plays goes on
+  // (docs/decisions, 2026-12-26). The size says so, and is there before the keys go.
+  const small = (): boolean => {
+    if (!crumpetTv() || core.win.isDestroyed() || !core.win.isVisible() || core.win.isMinimized()) return false;
+    const bounds = core.win.getBounds();
+    return isSmallPicture(bounds, screen.getDisplayMatching(bounds).bounds);
+  };
+  /** Watched without the keys: awake and with its sound, but a controller's buttons are for the app in front. */
+  let beside = false;
+  /** It was so since it last had the keys: what came in front meanwhile was not given them (layout.ts). */
+  let owed = false;
+  const goOnBeside = (): void => {
+    beside = true;
+    owed = true;
+    clearTimeout(core.awayTimer);
+    core.awayAt = 0;
+    core.windowAway = true;
+    core.tellFront();
+    if (core.page.isDestroyed() || core.surface !== 'page') return;
+    core.thaw(core.page);
+    core.page.setAudioMuted(false);
+  };
+  core.win.on('resize', () => {
+    if (core.win.isFocused()) return;
+    if (small()) {
+      if (!beside) goOnBeside();
+      return;
+    }
+    if (!beside) return;
+    // Large again. If the two change places, the keys come only once the other
+    // one is small, which may take it seconds (Crumpet OS waits up to six); else this one is covered now.
+    clearTimeout(core.awayTimer);
+    core.awayTimer = setTimeout(() => {
+      if (beside && !core.win.isDestroyed() && !core.win.isFocused() && !small()) away();
+    }, 6500);
+  });
   const away = (): void => {
     if (core.page.isDestroyed() || asking.size > 0) return;
+    if (small()) {
+      goOnBeside();
+      return;
+    }
+    beside = false;
     core.page.send('longboard:away');
     core.page.setAudioMuted(true);
     // Everything else on the page stops too, once the window has really lost
@@ -58,7 +103,14 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.tellFront();
     clearTimeout(core.awayTimer);
     core.awayTimer = setTimeout(() => {
-      if (core.win.isDestroyed() || !core.win.isFullScreen() || core.win.isFocused() || !core.win.isVisible()) return;
+      if (
+        core.win.isDestroyed() ||
+        !core.win.isFullScreen() ||
+        core.win.isFocused() ||
+        !core.win.isVisible() ||
+        small()
+      )
+        return;
       // On a TV's desktop the window is taken off the screen altogether, not
       // minimised. Plasma Bigscreen, choosing an entry whose window is still
       // there, only brings that window back as it was, and it counts this
@@ -86,9 +138,20 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
       if (!core.win.isFullScreen()) core.win.setFullScreen(true);
     }
     clearTimeout(core.awayTimer);
+    // Back on the screen, but small and beside another app.
+    if (small() && !core.win.isFocused()) {
+      goOnBeside();
+      return;
+    }
+    beside = false;
     core.awayAt = 0;
     core.windowAway = false;
     core.tellFront();
+    if (owed && core.win.isFocused()) {
+      owed = false;
+      const front = core.active();
+      if (!front.isDestroyed()) front.focus();
+    }
     if (!core.page.isDestroyed() && core.surface === 'page') {
       core.thaw(core.page);
       core.page.setAudioMuted(false);
@@ -100,5 +163,5 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   core.win.on('focus', returned);
   core.win.on('restore', returned);
   core.win.on('show', returned);
-  return { returned, awayFromFullScreen: () => fromFullScreen };
+  return { returned, awayFromFullScreen: () => fromFullScreen, besideAnother: () => beside && !core.win.isFocused() };
 }

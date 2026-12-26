@@ -140,7 +140,19 @@ async function attach(target) {
     windowsVirtualKeyCode: VK[name],
     nativeVirtualKeyCode: VK[name],
   });
+  // The engine throws away what is pressed before a page is drawn for the first time, which on a slow machine can
+  // take longer than any pause a scenario makes.
+  let drawn = false;
+  const onceDrawn = async () => {
+    if (drawn) return;
+    drawn = true;
+    // (Hidden is no answer: a page is hidden until it has come.)
+    const there = `performance.getEntriesByType('paint').length > 0`;
+    for (let i = 0; i < 100 && !(await evaluate(there)); i++) await sleep(100);
+  };
   const press = async (name, wait = 150) => {
+    // (Arrows only: Home or the menu are also pressed on purpose while a page has yet to come.)
+    if (name.startsWith('Arrow')) await onceDrawn();
     await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key(name) });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key(name) });
     await sleep(wait);
