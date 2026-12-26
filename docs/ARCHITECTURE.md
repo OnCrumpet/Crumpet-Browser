@@ -272,10 +272,15 @@ Reader view: the page's layer reads the article's text (`src/layer/reader.ts`)
 and sends it to the shell, which checks it (`src/shared/reader.ts`) and has
 Crumpet Browser's own screen draw it. The page is only read.
 
-The parental lock: `lock.json` holds a salted hash of the PIN
+The parental lock: `lock.json` holds a salted hash of the PIN, and
+`lock-copy.json` the same again in case that is damaged
 (`src/main/lock.ts`). The rules are pure (`src/shared/lock.ts`); "only the
 sites on Home" is one more reason in `blockReason` (`src/main/navigation.ts`),
-so it is applied wherever a page view is about to go anywhere.
+so it is applied wherever a page view is about to go anywhere. While it
+applies, a private tab needs the PIN and locking closes those that are open, and
+a site that is an app with its own session opens in that session only
+(`placeFor` in `src/main/browser/going-places.ts`), so that what a parent chose
+on a site is there wherever it opens.
 
 ## 7. Web apps
 

@@ -87,6 +87,11 @@ export function changeSetting(raw: unknown, name: unknown, value: unknown): Reco
  * many looks like every setting gone.
  */
 export function unreadableWords(files: readonly string[]): string | null {
+  // The sites that no longer open need saying before any setting does.
+  if (files.includes('lock.json'))
+    return l(
+      'The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open',
+    );
   if (files.includes('config.json'))
     return l(
       'config.json has a mistake in it, so your settings are not in use. Your file is kept as config.json.broken when you change one',
