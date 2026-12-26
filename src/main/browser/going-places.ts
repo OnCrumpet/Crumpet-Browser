@@ -6,6 +6,7 @@
 import { powerSaveBlocker, type WebContents } from 'electron';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasPin } from '../../shared/lock';
 import { searchUrl, siteName } from '../../shared/address';
 import { addRecent, titleRecent } from '../../shared/home';
 import {
@@ -38,6 +39,7 @@ import {
   type KeptTab,
   type VideoPlace,
 } from '../../shared/tabs';
+import { appFor, appPartition } from '../../shared/apps';
 import type { Core } from './core';
 import { isNotice, SCREENS_URL } from './core';
 import { goesWithPage } from './site-asks';
@@ -61,6 +63,8 @@ export interface GoingPlacesPart {
   lastTab: string;
   /** The places of the open tabs, in the order they were opened; those kept from the last run and not yet looked at come last. */
   tabPlaces: () => string[];
+  /** Closes every private tab: part of locking. */
+  closePrivate: () => void;
   /** A tab kept from the last run that has not been opened yet: what it will show. Undefined for any other tab. */
   keptTab: (place: string) => KeptTab | undefined;
   /** The page in a view says how far its video has got; 0 of 0 for none. Kept with the tab. */
@@ -180,6 +184,16 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         core.notify(ln(MAX_TABS, '{n} tab is open. Close it first', '{n} tabs are open. Close one first'));
         return;
       }
+      // A private tab starts with nothing stored, so also without what a parent chose on a site: it needs the PIN.
+      if (op === 'private' && core.lock?.homeOnly && !core.unlocked) {
+        if (!hasPin(core.lock)) return core.notify(blockedMessage('locked'));
+        core.withPin(l('Enter the PIN to unlock every site'), () => {
+          core.unlocked = true;
+          void core.refreshStarterIcons();
+          tabAction('private', undefined);
+        });
+        return;
+      }
       if (core.surface === 'page') core.setPointer(false);
       usePartition(`${op === 'private' ? 'private' : 'tab'}:${++tabCount}`);
       core.surface = 'home';
@@ -231,10 +245,10 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       core.surface = core.pageLoaded() ? 'page' : 'home';
       if (core.surface === 'page') wakePage();
       // One kept from the last run loads now, as when it is chosen. One that
-      // may not open without asking (the PIN, a listed site) stays in the
-      // list, with Home in front.
+      // may not open without asking (the PIN, a listed site), or that opens in
+      // an app of its own, stays in the list, with Home in front.
       next = waiting.get(nearest);
-      if (next && blockReason(next.url, core.navRules())) next = undefined;
+      if (next && (blockReason(next.url, core.navRules()) || placeFor(next.url, nearest) !== nearest)) next = undefined;
       if (next) {
         waiting.delete(nearest);
         core.surface = 'page';
@@ -264,6 +278,15 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.privateSites.delete(id);
     saveTabs();
     core.layout();
+  };
+
+  /** Closes every private tab; when there is no other tab, an empty one is left. */
+  const closePrivate = (): void => {
+    const open = tabPlaces().filter(core.isPrivate);
+    if (!open.length) return;
+    // Made behind whatever is in front, which may be an app's own view.
+    if (open.length === tabPlaces().length) core.makeView(`tab:${++tabCount}`);
+    for (const place of open) tabAction('close', place);
   };
 
   const showHome = (): void => {
@@ -536,13 +559,25 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
     return true;
   };
-  const open = (address: string, remember: boolean, inSession = core.lastTab): void => {
+  /**
+   * Where an address opens. While only Home's sites do, one that is an app
+   * with sign-ins of its own opens in that app and nowhere else: what a
+   * parent chose on the site is stored there.
+   */
+  const placeFor = (url: string, place: string): string => {
+    const item = core.lock?.homeOnly && !core.unlocked ? appFor(core.apps, url) : null;
+    return item?.ownSession ? appPartition(item) : place;
+  };
+  const open = (address: string, remember: boolean, session = core.lastTab): void => {
+    const inSession = placeFor(address, session);
     // A site whose profile says its interface for a TV starts elsewhere: its front page opens there.
     const url = entryAt(address, inSession) ?? address;
     const video = returning?.video ?? (asked?.url === url ? asked.video : undefined);
     const reason = blockReason(url, core.navRules());
-    if (video && (reason === 'locked' || reason === 'harmful')) asked = { url, video };
-    if (reason === 'locked') {
+    const asksPin = reason === 'locked' && hasPin(core.lock);
+    if (video && (asksPin || reason === 'harmful')) asked = { url, video };
+    // (With the PIN lost there is none to ask for: it is refused like any other, and the menu unlocks.)
+    if (asksPin) {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
       core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;
@@ -937,6 +972,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     tabAction,
     showHome,
     tabPlaces,
+    closePrivate,
     keptTab,
     videoAt,
     takeVideo,

@@ -565,6 +565,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "有新的安装程序时会下载，与发布页面上的校验和核对，并在 {app} 关闭时运行。",
   "The only tab cannot be closed": "唯一的标签页无法关闭",
   "The page": "这个网页",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "家长锁已损坏，PIN 码已丢失。在设置中选择新的 PIN 码之前，只能打开首页上的网站",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "密码只会交给这台设备上的{name}，不会发送到其他地方。{app} 不会保存它。",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "手机必须与这台电视连接同一个家庭网络。二维码会打开 {url} 上的一个页面，其中的密钥只存在于二维码里。",
   "The profile could not be saved": "无法保存配置",

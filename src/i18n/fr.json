@@ -571,6 +571,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "Le nouvel installateur est téléchargé, comparé à la somme de contrôle publiée, et lancé à la fermeture de {app}.",
   "The only tab cannot be closed": "Le seul onglet ouvert ne peut pas être fermé",
   "The page": "La page",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "Le verrou parental est endommagé et son code PIN est perdu. Tant que vous n’avez pas choisi un nouveau code PIN dans les réglages, seuls les sites de l’accueil s’ouvrent",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "Le mot de passe est transmis ici, sur cet appareil : {name}, et nulle part ailleurs. {app} ne le garde pas.",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "Le téléphone doit être sur le même réseau domestique que cette TV. Le code ouvre une page à l’adresse {url}, avec une clé qui ne se trouve que dans le code.",
   "The profile could not be saved": "Le profil n’a pas pu être enregistré",

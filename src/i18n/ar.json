@@ -580,6 +580,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "يُنزَّل برنامج التثبيت الجديد ويُطابَق مع المجموع الاختباري المذكور في صفحة الإصدار، ويُشغَّل عندما يُغلق {app}.",
   "The only tab cannot be closed": "لا يمكن إغلاق علامة التبويب الوحيدة",
   "The page": "الصفحة",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "قفل الوالدين تالف وفُقد رمز PIN الخاص به. إلى أن تختار رمز PIN جديدًا في الإعدادات، لا تُفتح إلا مواقع الرئيسية",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "لا تُسلَّم كلمة المرور إلا هنا، على هذا الجهاز: {name}. لا يحتفظ بها {app}.",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "يجب أن يكون الهاتف على شبكة المنزل نفسها التي يتصل بها هذا التلفاز. يفتح الرمز صفحة على {url} بمفتاح لا يوجد إلا في الرمز.",
   "The profile could not be saved": "تعذر حفظ الملف التعريفي",

@@ -568,6 +568,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "नया इंस्टॉलर डाउनलोड होता है, रिलीज़ में दिए चेकसम से मिलाया जाता है, और {app} बंद होने पर चलता है।",
   "The only tab cannot be closed": "इकलौता टैब बंद नहीं किया जा सकता",
   "The page": "यह पेज",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "बच्चों के लिए लॉक खराब हो गया है और उसका PIN खो गया है। जब तक आप सेटिंग्स में नया PIN नहीं चुनते, सिर्फ़ होम की साइटें खुलेंगी",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "पासवर्ड सिर्फ़ यहीं, इसी डिवाइस पर जाता है: {name}। {app} उसे नहीं रखता।",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "फ़ोन उसी घरेलू नेटवर्क पर होना चाहिए जिस पर यह TV है। कोड {url} पर एक पेज खोलता है, जिसकी कुंजी सिर्फ़ कोड में होती है।",
   "The profile could not be saved": "प्रोफ़ाइल नहीं सहेजी जा सकी",
