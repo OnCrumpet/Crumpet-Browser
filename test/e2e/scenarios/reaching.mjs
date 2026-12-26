@@ -171,7 +171,15 @@ export default async function run() {
   await scenario('one press of a controller does one thing', { url: `${site.origin}/first` }, async (app) => {
     const view = await app.page(site.origin);
     const chrome = await app.chrome();
-    await sleep(1000);
+    // A controller is only heard in the window that has the keys, and one that lost them leaves the screen after a
+    // second. No window manager gives them out here, so chance can take them: then the window is asked for again.
+    const inFront = async () =>
+      (await Promise.all([view, chrome].map((v) => v.evaluate('document.hasFocus()')))).some(Boolean);
+    const settle = async (ms) => {
+      for (const end = Date.now() + ms; Date.now() < end; await sleep(200))
+        if (!(await inFront())) await app.again([`--url=${site.origin}/first`]);
+    };
+    await settle(1000);
     const both = (expression) => Promise.all([view, chrome].map((v) => v.inLayer(expression)));
     const tap = async (button, ms) => {
       await both(`if (globalThis.madePad) madePad.buttons[${button}] = { pressed: true }; 1`);
@@ -181,7 +189,7 @@ export default async function run() {
     };
     for (const ms of [40, 140, 300]) {
       await go(view, '/first');
-      await sleep(800);
+      await settle(800);
       await view.evaluate('location.href = "/pad"; 0');
       await sleep(1200);
       await both(PAD);
