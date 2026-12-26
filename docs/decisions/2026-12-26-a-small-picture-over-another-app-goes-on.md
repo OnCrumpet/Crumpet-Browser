@@ -9,7 +9,7 @@ film or a game. That window has lost the keys, but somebody watches it. So there
   it gives the keys to another app, so the size is there first. Asking the home screen over D-Bus was the
   other way; it needs an answer in the moment when the keys go, and another program to be there.
 - **Large again without the keys:** when the two change places, the keys come only once the other one is small.
-  So it waits two seconds before it takes itself for covered, and stops then as ever.
+  So it waits six and a half seconds before it takes itself for covered, and stops then as ever.
 - **What stays:** a controller's buttons are for the app in front only. Which of the two is heard is the home
   screen's to say, not this browser's. On every other desktop nothing changes.
 

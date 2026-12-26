@@ -59,8 +59,11 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   };
   /** Watched without the keys: awake and with its sound, but a controller's buttons are for the app in front. */
   let beside = false;
+  /** It was so since it last had the keys: what came in front meanwhile was not given them (layout.ts). */
+  let owed = false;
   const goOnBeside = (): void => {
     beside = true;
+    owed = true;
     clearTimeout(core.awayTimer);
     core.awayAt = 0;
     core.windowAway = true;
@@ -77,11 +80,11 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     }
     if (!beside) return;
     // Large again. If the two change places, the keys come only once the other
-    // one is small, which may take it seconds; else this one is covered now.
+    // one is small, which may take it seconds (Crumpet OS waits up to six); else this one is covered now.
     clearTimeout(core.awayTimer);
     core.awayTimer = setTimeout(() => {
       if (beside && !core.win.isDestroyed() && !core.win.isFocused() && !small()) away();
-    }, 2000);
+    }, 6500);
   });
   const away = (): void => {
     if (core.page.isDestroyed() || asking.size > 0) return;
@@ -144,6 +147,11 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.awayAt = 0;
     core.windowAway = false;
     core.tellFront();
+    if (owed && core.win.isFocused()) {
+      owed = false;
+      const front = core.active();
+      if (!front.isDestroyed()) front.focus();
+    }
     if (!core.page.isDestroyed() && core.surface === 'page') {
       core.thaw(core.page);
       core.page.setAudioMuted(false);

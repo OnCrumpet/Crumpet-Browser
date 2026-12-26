@@ -32,6 +32,7 @@ function browser() {
   const core = {
     win,
     surface: 'page',
+    active: () => ({ isDestroyed: () => false, focus: () => did.push('keys to what is in front') }),
     eachPage: () => undefined,
     tellFront: () => undefined,
     freezeSoon: () => did.push('frozen'),
@@ -87,8 +88,11 @@ describe('losing the keys to another app on a TV with Crumpet OS', () => {
     const did = b.did();
     for (const not of ['paused', 'silent', 'frozen', 'minimised']) expect(did).not.toContain(not);
     expect(b.core.besideAnother()).toBe(true);
+    b.did();
     b.keys(true);
     expect(b.core.besideAnother()).toBe(false);
+    // What came in front while it was small was not given the keys then.
+    expect(b.did()).toContain('keys to what is in front');
   });
   it('goes on when it changes places, though the keys come later than the size', () => {
     const b = browser();
@@ -96,7 +100,7 @@ describe('losing the keys to another app on a TV with Crumpet OS', () => {
     b.keys(false);
     b.did();
     b.size(large);
-    b.wait(1500);
+    b.wait(5900);
     b.keys(true);
     b.wait(5000);
     expect(b.did()).not.toContain('paused');
@@ -108,7 +112,7 @@ describe('losing the keys to another app on a TV with Crumpet OS', () => {
     b.keys(false);
     b.did();
     b.size(large);
-    b.wait(5000);
+    b.wait(8000);
     expect(b.did()).toEqual(expect.arrayContaining(['paused', 'silent', 'minimised']));
   });
   it('wakes as a small picture after it left the screen, and still stops after that', () => {
@@ -121,12 +125,12 @@ describe('losing the keys to another app on a TV with Crumpet OS', () => {
     b.wake();
     b.keys(true);
     b.keys(false);
-    b.wait(5000);
+    b.wait(8000);
     const did = b.did();
     expect(did).toEqual(expect.arrayContaining(['awake', 'heard']));
     expect(did).not.toContain('silent');
     b.size(large);
-    b.wait(5000);
+    b.wait(8000);
     expect(b.did()).toEqual(expect.arrayContaining(['paused', 'silent']));
   });
   it('stops on every other desktop, whatever its size', () => {
