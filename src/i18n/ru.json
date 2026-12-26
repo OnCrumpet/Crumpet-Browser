@@ -568,6 +568,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "Новый установщик загружается, сверяется с опубликованной контрольной суммой и запускается, когда {app} закрывается.",
   "The only tab cannot be closed": "Единственную вкладку закрыть нельзя",
   "The page": "Страница",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "Родительская блокировка повреждена, и её PIN-код утерян. Пока вы не зададите новый PIN-код в настройках, открываются только сайты на Главной",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "Пароль передаётся только сюда, на этом устройстве: {name}. {app} его не хранит.",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "Телефон должен быть в той же домашней сети, что и телевизор. Код открывает страницу по адресу {url} с ключом, который есть только в самом коде.",
   "The profile could not be saved": "Не удалось сохранить профиль",

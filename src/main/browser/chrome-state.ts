@@ -30,6 +30,7 @@ import type { Core } from './core';
 import { askedBySite } from './site-asks';
 import { isNotice } from './core';
 import { l, ln, uiLanguage } from '../../shared/i18n';
+import { hasPin } from '../../shared/lock';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ChromeStatePart {
@@ -255,7 +256,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                   }
                 : null,
             update: core.deps.settings.update(),
-            lock: core.lock ? { homeOnly: core.lock.homeOnly } : null,
+            // (With the PIN lost, a new one is to be set there.)
+            lock: hasPin(core.lock) ? { homeOnly: core.lock.homeOnly } : null,
             doNotTrack: core.config.doNotTrack === true,
             blockTrackers: core.config.blockTrackers === true,
             hideLocalAddress: core.config.hideLocalAddress === true,

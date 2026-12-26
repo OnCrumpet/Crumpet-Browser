@@ -565,6 +565,7 @@
   "The new installer is downloaded, checked against the checksum the release states, and run when {app} closes.": "Il nuovo programma di installazione viene scaricato, confrontato con il checksum pubblicato ed eseguito alla chiusura di {app}.",
   "The only tab cannot be closed": "L'unica scheda aperta non si può chiudere",
   "The page": "La pagina",
+  "The parental lock is damaged and its PIN is lost. Until you choose a new PIN in Settings, only the sites on Home open": "Il blocco genitori è danneggiato e il suo PIN è perso. Finché non scegli un nuovo PIN nelle Impostazioni, si aprono solo i siti nella Home",
   "The password goes to {name} on this machine and nowhere else. {app} does not keep it.": "La password viene consegnata solo qui, su questo dispositivo: {name}. {app} non la conserva.",
   "The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.": "Il telefono deve essere sulla stessa rete di casa di questa TV. Il codice apre una pagina all'indirizzo {url}, con una chiave che si trova solo nel codice.",
   "The profile could not be saved": "Non è stato possibile salvare il profilo",

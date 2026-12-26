@@ -1,9 +1,9 @@
 // The parental lock: which sites are allowed and when a PIN is asked for (shared/lock.ts decides).
-import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { noticePageUrl } from '../navigation';
-import { readJson, writeJson } from '../store';
-import { homeSites, onHomeSite, parseLock, type Lock } from '../../shared/lock';
+import { readLock, writeLock } from '../lock';
+import { readJson } from '../store';
+import { hasPin, homeSites, onHomeSite, type Lock } from '../../shared/lock';
 import { harmKey, warnsOfHarm } from '../../shared/harmful';
 import type { Core } from './core';
 import { isNotice } from './core';
@@ -11,7 +11,7 @@ import { l } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LockPart {
-  /** The lock as saved in lock.json, or null when no PIN is set. */
+  /** The lock as saved in lock.json, LOST_PIN when that is damaged, or null when no PIN is set. */
   lock: Lock | null;
   /** True once the PIN has been given for browsing; until "Lock again" or the end of this run. */
   unlocked: boolean;
@@ -39,7 +39,7 @@ export interface LockPart {
    * it was unlocked.
    */
   lockViews: () => void;
-  /** Does `then` at once when there is no PIN, and after the PIN has been given when there is. */
+  /** Does `then` at once when there is no PIN to ask for, and after the PIN has been given when there is. */
   withPin: (title: string, then: () => void) => void;
   /** The same, for changes to what is on Home: asked for only while Home decides which sites open. */
   withPinForHome: (then: () => void) => void;
@@ -48,8 +48,10 @@ export interface LockPart {
 export function createLock(
   core: Core,
 ): Omit<LockPart, 'lock' | 'unlocked' | 'pinFailures' | 'pinNotBefore' | 'pinFor'> {
-  const lockFile = join(core.dataDir, 'lock.json');
-  core.lock = parseLock(readJson(lockFile, core.complain('lock.json')));
+  core.lock = readLock(core.dataDir, (why) => {
+    core.complain('lock.json')(why);
+    core.unreadable.push('lock.json');
+  });
   /** True once the PIN has been given for browsing; until "Lock again" or the end of this run. */
   core.unlocked = false;
   // Wrong PINs are counted across starts: closing Crumpet Browser from the TV's
@@ -66,10 +68,7 @@ export function createLock(
       : 0;
   /** What the PIN on screen is being asked for. `set` is the two entries of a new PIN. */
   core.pinFor = null;
-  const saveLock = (): void => {
-    if (core.lock) writeJson(lockFile, core.lock);
-    else rmSync(lockFile, { force: true });
-  };
+  const saveLock = (): void => writeLock(core.dataDir, core.lock);
   /** The sites that open without the PIN, or null when every site does. */
   const onlySites = (): string[] | null =>
     core.lock?.homeOnly && !core.unlocked ? homeSites([...core.apps, ...core.saved]) : null;
@@ -91,6 +90,7 @@ export function createLock(
   const lockViews = (): void => {
     const sites = onlySites();
     if (!sites) return;
+    core.closePrivate();
     for (const view of core.views.values()) {
       const wc = view.webContents;
       if (wc.isDestroyed()) continue;
@@ -108,7 +108,7 @@ export function createLock(
     }
   };
   const withPin = (title: string, then: () => void): void => {
-    if (!core.lock) return then();
+    if (!hasPin(core.lock)) return then();
     core.pinFor = { title, note: '', then };
     core.panel = 'pin';
     core.layout();
