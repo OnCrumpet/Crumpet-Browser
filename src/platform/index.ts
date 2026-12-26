@@ -102,6 +102,11 @@ export function tvShell(env: NodeJS.ProcessEnv = process.env): boolean {
   return (env['PLASMA_PLATFORM'] ?? '').split(':').includes('mediacenter');
 }
 
+/** Whether this is the home screen of a TV with Crumpet OS, which can show one app small over another. */
+export function crumpetTv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env['XDG_SESSION_DESKTOP'] === 'crumpet-bigscreen';
+}
+
 /** The name this copy runs under as a Flatpak, or null when it is not one. */
 export function flatpakId(env: NodeJS.ProcessEnv = process.env): string | null {
   const id = env['FLATPAK_ID'];

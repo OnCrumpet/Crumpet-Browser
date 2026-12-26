@@ -1,6 +1,7 @@
 // The window losing the screen to another program, and getting it back.
-import { tvShell } from '../../platform';
-import type { WebContents } from 'electron';
+import { crumpetTv, tvShell } from '../../platform';
+import { screen, type WebContents } from 'electron';
+import { isSmallPicture } from '../../shared/small-picture';
 import type { Core } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -46,8 +47,39 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     wc.on('render-process-gone', answered);
     wc.once('destroyed', answered);
   });
+  // On a TV with Crumpet OS the window can be a small picture in a corner, over
+  // another app: seen and perhaps heard, only without the keys. What plays goes on
+  // (docs/decisions, 2026-12-26). The size says so, and is there before the keys go.
+  const small = (): boolean => {
+    if (!crumpetTv() || core.win.isDestroyed() || !core.win.isVisible() || core.win.isMinimized()) return false;
+    const bounds = core.win.getBounds();
+    return isSmallPicture(bounds, screen.getDisplayMatching(bounds).bounds);
+  };
+  /** Watched without the keys: awake and with its sound, but a controller's buttons are for the app in front. */
+  const besideAnother = (): void => {
+    clearTimeout(core.awayTimer);
+    core.awayAt = 0;
+    core.windowAway = true;
+    core.tellFront();
+    if (core.page.isDestroyed() || core.surface !== 'page') return;
+    core.thaw(core.page);
+    core.page.setAudioMuted(false);
+  };
+  let wasSmall = false;
+  core.win.on('resize', () => {
+    const now = small();
+    if (now === wasSmall) return;
+    wasSmall = now;
+    if (core.win.isFocused()) return;
+    if (now) besideAnother();
+    else away();
+  });
   const away = (): void => {
     if (core.page.isDestroyed() || asking.size > 0) return;
+    if (small()) {
+      besideAnother();
+      return;
+    }
     core.page.send('longboard:away');
     core.page.setAudioMuted(true);
     // Everything else on the page stops too, once the window has really lost
@@ -58,7 +90,14 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.tellFront();
     clearTimeout(core.awayTimer);
     core.awayTimer = setTimeout(() => {
-      if (core.win.isDestroyed() || !core.win.isFullScreen() || core.win.isFocused() || !core.win.isVisible()) return;
+      if (
+        core.win.isDestroyed() ||
+        !core.win.isFullScreen() ||
+        core.win.isFocused() ||
+        !core.win.isVisible() ||
+        small()
+      )
+        return;
       // On a TV's desktop the window is taken off the screen altogether, not
       // minimised. Plasma Bigscreen, choosing an entry whose window is still
       // there, only brings that window back as it was, and it counts this
@@ -86,6 +125,11 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
       if (!core.win.isFullScreen()) core.win.setFullScreen(true);
     }
     clearTimeout(core.awayTimer);
+    // Back on the screen, but small and beside another app.
+    if (small() && !core.win.isFocused()) {
+      besideAnother();
+      return;
+    }
     core.awayAt = 0;
     core.windowAway = false;
     core.tellFront();
