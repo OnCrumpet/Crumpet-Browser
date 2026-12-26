@@ -151,7 +151,8 @@ async function attach(target) {
     for (let i = 0; i < 100 && !(await evaluate(there)); i++) await sleep(100);
   };
   const press = async (name, wait = 150) => {
-    await onceDrawn();
+    // (Arrows only: Home or the menu are also pressed on purpose while a page has yet to come.)
+    if (name.startsWith('Arrow')) await onceDrawn();
     await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key(name) });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key(name) });
     await sleep(wait);
