@@ -199,6 +199,8 @@ export function createScrub(core: LayerCore): ScrubPart {
         const left = to - v.currentTime;
         if (Math.abs(left) < siteStep / 2 || Math.sign(left) !== Math.sign(to - from)) break;
         const before = v.currentTime;
+        // From a key only: how far a click on the bar went says nothing about it.
+        if (stepFor !== v) learn(v);
         core.seekAtPlayer(left < 0 ? 'seekBack' : 'seekForward');
         // Playing on is not an answer; a jump is.
         const jumped = (): boolean => !v.seeking && Math.abs(v.currentTime - before) >= Math.min(2, siteStep / 2);
@@ -364,14 +366,15 @@ export function createScrub(core: LayerCore): ScrubPart {
       playPreviewSoon();
     } else {
       const presses = (): number => Math.round((to - v.currentTime) / siteStep);
+      let done = false;
       if (stepFor !== v) {
         siteStep = 10;
-        learn(v);
-        // One press tells how far the site's key goes, and so how many it would take.
+        // Where there is no bar, one press tells how far the site's key goes, and so how many it would take.
         await travel(v, to, presses() > MOST_UNASKED ? 0 : 1, mine);
-        if (stepFor !== v || !mine() || presses() > MOST_UNASKED) return mine() && there();
+        // By its bar, by no key at all, or too far for its keys.
+        done = stepFor !== v || presses() > MOST_UNASKED;
       }
-      if (!there()) await travel(v, to, presses() > MOST_UNASKED ? 0 : MOST_UNASKED, mine);
+      if (!done && mine() && !there()) await travel(v, to, presses() > MOST_UNASKED ? 0 : MOST_UNASKED, mine);
     }
     await until(() => !mine() || there(), PREVIEW_PLAY_DELAY_MS + BAR_MS);
     return mine() && there();

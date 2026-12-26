@@ -23,6 +23,13 @@ the new tests were seen to fail with the faults put back. Three things have no
 test of their own: a site shown as an app for TVs keeping black behind it, the
 once a week of the pictures, and a page left while the microphone is looked for.
 
+A fourth read the last of those mends on 2026-12-26 and found, mended since: a
+film's place lost when YouTube was locked before its page had come; skips of the
+wrong length after a film had gone on by a click on its bar; pictures still asked
+for after the sites to try had been switched off or locked away; and pictures
+not asked for when those sites came back another way than by the menu. Each has a
+test now, seen to fail with the fault put back.
+
 **Tried on YouTube itself**, signed out, on Linux in a cloud container that can
 reach www.youtube.com but not the servers its videos come from:
 

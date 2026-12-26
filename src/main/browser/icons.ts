@@ -247,6 +247,8 @@ export function createIcons(core: Core): IconsPart {
     try {
       for (const { url } of startersNow()) {
         if (!wanted() || core.win.isDestroyed()) return true;
+        // Locked, switched off or taken away since the round began: no longer asked.
+        if (!startersNow().some((s) => s.url === url)) continue;
         const id = core.siteIconId(url);
         if (!isOld(id) || Date.now() - (askedAt.get(id) ?? -Infinity) < ICON_RETRY_MS) continue;
         askedAt.set(id, Date.now());
@@ -258,7 +260,8 @@ export function createIcons(core: Core): IconsPart {
         const done = await saveIcon(id, iconCandidates(links, [], [], base), pictures());
         if (done) came += 1;
         // Chosen otherwise, or taken off Home, while it was on the way.
-        if (!wanted()) rmSync(join(core.iconsDir, `${id}.png`), { force: true });
+        if (!wanted() || core.config.siteSuggestions === false)
+          rmSync(join(core.iconsDir, `${id}.png`), { force: true });
         if (done && core.surface === 'home' && !core.win.isDestroyed()) core.refreshChrome();
       }
       return asked === 0 || came > 0;

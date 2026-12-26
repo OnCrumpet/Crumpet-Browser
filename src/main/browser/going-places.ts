@@ -349,7 +349,11 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   /** Videos to go on with, by view: until the page they are on has started, or for as long as a site's own questions before it may take. */
   let resumed = new WeakMap<WebContents, { url: string; video: VideoPlace; until: number }>();
   const RESUME_MS = 10 * 60_000;
+  /** Views whose page is being loaded again: the one on its way out is not given what the next is to go on with. */
+  const reloading = new WeakSet<WebContents>();
+  core.eachPage((wc) => wc.on('did-navigate', () => reloading.delete(wc)));
   const takeVideo = (wc: WebContents, url: string): VideoPlace | undefined => {
+    if (reloading.has(wc)) return undefined;
     const to = resumed.get(wc);
     if (!to || to.url !== url) return undefined;
     resumed.delete(wc);
@@ -365,6 +369,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const reloadInPlace = (wc: WebContents): void => {
     const video = videoOf(wc);
     if (video) resumed.set(wc, { url: wc.getURL(), video, until: Date.now() + RESUME_MS });
+    reloading.add(wc);
     wc.reload();
   };
   const forgetVideos = (): void => {
@@ -541,6 +546,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
       core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;
+        void core.refreshStarterIcons();
         open(url, remember, inSession);
       });
       return;

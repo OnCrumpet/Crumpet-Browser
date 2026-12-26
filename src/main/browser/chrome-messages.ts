@@ -153,12 +153,15 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           core.unlocked = false;
           core.saveLock();
           core.matchYoutube();
+          void core.refreshStarterIcons();
         } else if (msg.op === 'homeOnly' && core.lock) {
           core.lock = { ...core.lock, homeOnly: !core.lock.homeOnly };
           core.unlocked = false;
           core.saveLock();
           core.lockViews();
           core.matchYoutube();
+          // The sites to try may be on Home again, with their pictures where those were asked for.
+          void core.refreshStarterIcons();
         } else if (msg.op === 'youtube' && core.lock) {
           core.lock = { ...core.lock, youtube: !(core.lock.youtube ?? core.lock.homeOnly) };
           core.saveLock();
