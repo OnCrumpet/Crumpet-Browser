@@ -24,6 +24,7 @@ export const background = (): string =>
     l(
       "For the tiles on Home it fetches each site's icon from the site itself when you open it, and again after a week; Settings, under Privacy, can stop that.",
     ),
+    l('With pictures for the sites to try switched on, each of those sites is asked for its picture once a week.'),
     l(
       'To warn before sites that may be harmful it downloads three public lists of such sites twice a day, each whole and from its own publisher (malware-filter.gitlab.io, ublockorigin.github.io, phishing.army); no address you open is sent anywhere. Settings, under Privacy, can stop that.',
     ),

@@ -172,7 +172,9 @@ function draw(): void {
     // About is read from its top; its one button, at the foot, is in sight all the while.
     if (first) ui.layer.focus(first, { scroll: s.panel !== 'about' });
   } else {
-    const first = document.querySelector('.tiles button') ?? document.getElementById('go');
+    // After a start, the page left at the last closing comes first: OK goes on with it.
+    const left = s.page ? null : document.getElementById('resume');
+    const first = left ?? document.querySelector('.tiles button') ?? document.getElementById('go');
     if (first) ui.layer.focus(first);
   }
 }

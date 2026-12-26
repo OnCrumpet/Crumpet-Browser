@@ -109,7 +109,9 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
         language: uiLanguage(),
         onHome: [...model.recents, ...model.saved].map((x) => x.url),
         removed: model.notOffered,
-      }).map(({ url, name, line }) => ({ url, name, line })),
+      }).map(({ url, name, line }) => ({ url, name, line, icon: null })),
+      left: null,
+      offerPictures: false,
     },
     page: page
       ? {

@@ -8,6 +8,7 @@ import { zoomStep } from '../../shared/sites';
 import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
+import { STARTERS } from '../../shared/starters';
 import type { Core } from './core';
 import { framesIn } from './core';
 import { panelWidth, sizeOf } from '../../shared/config';
@@ -158,7 +159,10 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
       { irreplaceable: true },
     );
     // A site that is no longer on Home does not keep its icon here.
-    const kept = new Set([...core.recents, ...core.saved].map((r) => `${core.siteIconId(r.url)}.png`));
+    // (The sites to try are on Home too, where their pictures were asked for.)
+    const { starterIcons, siteIcons, siteSuggestions } = core.config;
+    const tries = starterIcons === true && siteIcons !== false && siteSuggestions !== false ? STARTERS : [];
+    const kept = new Set([...core.recents, ...core.saved, ...tries].map((r) => `${core.siteIconId(r.url)}.png`));
     try {
       for (const file of readdirSync(core.iconsDir)) {
         if (!file.startsWith('site-') || kept.has(file)) continue;

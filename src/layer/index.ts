@@ -9,6 +9,7 @@ import { installPurchaseGuard, isSpendControl } from './guard/purchase-guard';
 import { startPolling } from './input/gamepad';
 import { createArriving } from './parts/arriving';
 import { createBack } from './parts/back';
+import { carryOn, placedVideo } from './parts/carry-on';
 import type { Layer, LayerCore, LayerDeps } from './parts/core';
 import { isTextEntry } from './parts/core';
 import { createDialogs } from './parts/dialogs';
@@ -114,6 +115,18 @@ export function startLayer(deps: LayerDeps): Layer {
   // stopped by the engine and runs nothing more, the two-second look below
   // included: it is said now, while the page can still speak.
   core.doc.addEventListener('freeze', () => tellPlaying(false));
+  // How far the video has got, for the tab to be kept with. Said as it plays
+  // and as it is paused: the window can close at any moment, and a page is
+  // not asked then.
+  /** A video is being gone on with: until it has got there or been given up, what plays says nothing about its place. */
+  let carrying = false;
+  const tellPlace = (): void => {
+    if (carrying || core.frame || core.options.surface === 'chrome') return;
+    const v = placedVideo(core);
+    if (!v || !v.readyState || !Number.isFinite(v.duration)) return;
+    core.send({ kind: 'videoPlace', at: v.ended ? v.duration : v.currentTime, length: v.duration });
+  };
+  core.doc.addEventListener('pause', tellPlace, true);
   core.doc.addEventListener('resume', () => tellPlaying(playsForSystem()));
   /** What carries the player mark now. */
   let marked: Element | null = null;
@@ -145,6 +158,7 @@ export function startLayer(deps: LayerDeps): Layer {
     // A pop-up that opened on its own takes focus too.
     if (!playing) core.enterDialog();
     tellPlaying(playing || isHeard(core.doc));
+    tellPlace();
   }, 2000);
 
   if (core.options.automation)
@@ -174,6 +188,12 @@ export function startLayer(deps: LayerDeps): Layer {
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
+    carryOn: (place) => {
+      carrying = true;
+      carryOn(core, place, () => {
+        carrying = false;
+      });
+    },
     pads: (here) => {
       padsHere = here;
       polling.again();

@@ -5,6 +5,7 @@ import type { ActionName } from './config';
 import type { Words } from './i18n';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
+import type { VideoPlace } from './tabs';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -36,6 +37,10 @@ export type ActionType = Action['type'];
 export type BridgeMessage =
   | { kind: 'exit' }
   | { kind: 'playback'; playing: boolean }
+  /** How far the video being watched has got, and its length, in seconds: kept with the tab (shared/tabs.ts). */
+  | { kind: 'videoPlace'; at: number; length: number }
+  /** The page has drawn something and has no background of its own: it counts on a browser's being white. */
+  | { kind: 'bare' }
   | { kind: 'playerKey'; key: PlayerKey | TextKey | PlayerKeyName }
   /**
    * On one of Crumpet Browser's own notices (a data: page the shell put up):
@@ -148,4 +153,6 @@ export interface BootData {
   options: LayerOptions;
   /** The profile for this address, already validated by the shell, or null for generic mode. */
   profile: unknown;
+  /** Where the video on this page was when the tab was kept: the site is asked to go there. */
+  video?: VideoPlace;
 }

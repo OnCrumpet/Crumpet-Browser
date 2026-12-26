@@ -10,9 +10,9 @@ import { readJson, writeJson } from './store';
 const digest = (pin: string, salt: string): Buffer => scryptSync(pin, Buffer.from(salt, 'hex'), 32);
 
 /** A new lock for a PIN. */
-export function makeLock(pin: string, homeOnly: boolean): Lock {
+export function makeLock(pin: string, homeOnly: boolean, youtube?: boolean): Lock {
   const salt = randomBytes(16).toString('hex');
-  return { salt, hash: digest(pin, salt).toString('hex'), homeOnly };
+  return { salt, hash: digest(pin, salt).toString('hex'), homeOnly, ...(youtube === undefined ? {} : { youtube }) };
 }
 
 /** True when `pin` is the lock's PIN. */
