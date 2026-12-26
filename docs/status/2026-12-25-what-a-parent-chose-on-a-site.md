@@ -1,4 +1,4 @@
-# 2026-12-25: with the parental lock, a site opens where a parent's choice is (after 0.6.0)
+# 2026-12-25: with the parental lock, a site opens where a parent's choice is (0.6.1)
 
 - **New:** while only Home's sites open, a private tab needs the PIN, locking
   closes private tabs, and an app with its own sign-ins opens in its own session

@@ -1,4 +1,4 @@
-# 2026-12-25: what an audience on a TV ran into
+# 2026-12-25: what an audience on a TV ran into (0.6.1)
 
 Five findings on 0.6.0 from Crumpet OS's round of AIs in the place of people.
 Each was looked for in main first, and each was still there.

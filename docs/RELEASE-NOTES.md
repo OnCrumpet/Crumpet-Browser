@@ -3,6 +3,33 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.6.1:
+
+- **On a TV with Crumpet OS, a small picture goes on.** A website shown small in
+  a corner, over a film or a game, no longer pauses, and a controller's buttons
+  are for the app in front.
+
+- **A video goes on after closing.** Home offers the page you had open first,
+  and its video goes on where it was. A video under two minutes starts again.
+
+- **Pictures for "Sites to try".** A button on Home and a switch in Settings
+  fetch them from the sites. Until you ask, the tiles show letters.
+
+- **The parental lock holds better.** A damaged lock file leaves it on, private
+  tabs need its PIN, and an app with its own sign-ins opens in its own place
+  only. While only Home's sites open, YouTube is asked for its Restricted Mode;
+  that hides much, not everything.
+
+- **Another program can ask for a sign-in to Amazon.** Crumpet Browser shows
+  Amazon's own page, and asks you before it hands anything back.
+
+- **Pages:** one with no colours of its own is black on white, not black on
+  black. Down leads past a cookie question that covers half of the window, and
+  the highlight goes back to what opened a pop-up.
+
+- **No microphone:** a site that listens through the browser is told so, and so
+  are you.
+
 New in 0.6.0:
 
 - **Crumpet Browser's own screens are in twelve languages**, and the on-screen

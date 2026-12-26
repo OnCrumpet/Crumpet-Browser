@@ -1,4 +1,4 @@
-# 2026-12-26: a small picture over another app (not released)
+# 2026-12-26: a small picture over another app (0.6.1)
 
 - **New:** on the TV edition of Crumpet OS the home screen can show Crumpet
   Browser small in a corner, over a film or a game. What plays goes on there,

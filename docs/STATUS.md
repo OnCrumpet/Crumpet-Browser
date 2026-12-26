@@ -10,7 +10,7 @@ written: "not released" in an old heading may since have been released
 (the tags say: `git tag`). **Headings up to 0.3.27 run up to a day ahead of
 the calendar in places** (the agent's slip; the commit dates are right).
 
-- **Released:** 0.6.0 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
+- **Released:** 0.6.1 (as Crumpet Browser since 0.4.0; Longboard until 0.3.46), for Intel/AMD and ARM: on
   Linux as AppImage (updates itself, only to a file whose build record
   holds), a Flatpak file and tar.gz; on Windows, since 0.5.0, as an
   installer and a zip. With checksums, a build attestation and the build

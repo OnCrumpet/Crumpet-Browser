@@ -1,4 +1,4 @@
-# 2026-12-24: a hand-back may be a sign-in to Amazon
+# 2026-12-24: a hand-back may be a sign-in to Amazon (0.6.1)
 
 - Another program may ask for `--hand-back=amazon-sign-in`: Crumpet Browser opens
   Amazon's sign-in page, asks "Sign that program in?" and on a yes writes the one-time
