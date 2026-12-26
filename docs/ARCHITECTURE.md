@@ -108,6 +108,7 @@ its table of contents. `core.ts` puts the interfaces together as one type.
 | `pointer-mode.ts` | The on-screen pointer |
 | `keys.ts` | Which keys the shell answers itself |
 | `away.ts` | Losing the screen to another program and getting it back |
+| `small-page.ts` | A page shown small over the one in front, on a TV with Crumpet OS |
 | `permissions.ts` | Asking before a site gets a permission |
 | `privacy.ts` | Ad blocking, identity, privacy signals, extensions |
 | `downloads.ts` | Downloads |

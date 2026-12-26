@@ -15,7 +15,7 @@ const corner = { x: 1301, y: 713, width: 576, height: 324 };
 
 function browser() {
   const did: string[] = [];
-  const now = { bounds: large, focused: true, minimized: false };
+  const now = { bounds: large, focused: true, minimized: false, kept: null as object | null, seen: true };
   const win = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
     isVisible: () => true,
@@ -37,6 +37,10 @@ function browser() {
     tellFront: () => undefined,
     freezeSoon: () => did.push('frozen'),
     thaw: () => did.push('awake'),
+    // Nothing is small over another page in here, unless a test says so (small-page.ts).
+    smallPage: () => now.kept,
+    smallSeen: (seen: boolean) => void (now.seen = seen),
+    windowIsSmall: () => did.push('told that it is small'),
     page: {
       isDestroyed: () => false,
       send: () => did.push('paused'),
@@ -59,6 +63,10 @@ function browser() {
     wake: () => {
       now.minimized = false;
       win.emit('restore');
+    },
+    /** A page is shown small over the one in front. */
+    keeps: () => {
+      now.kept = {};
     },
     wait: (ms: number) => vi.advanceTimersByTime(ms),
   };
@@ -132,6 +140,23 @@ describe('losing the keys to another app on a TV with Crumpet OS', () => {
     b.size(large);
     b.wait(8000);
     expect(b.did()).toEqual(expect.arrayContaining(['paused', 'silent']));
+  });
+  it('waits to be made small when a page is small in it, and leaves the screen if nobody does', () => {
+    const b = browser();
+    b.keeps();
+    b.keys(false);
+    b.wait(3000);
+    expect(b.did()).not.toContain('minimised');
+    b.size(corner);
+    b.wait(9000);
+    const did = b.did();
+    expect(did).toContain('told that it is small');
+    expect(did).not.toContain('minimised');
+    const alone = browser();
+    alone.keeps();
+    alone.keys(false);
+    alone.wait(8000);
+    expect(alone.did()).toEqual(expect.arrayContaining(['paused', 'silent', 'minimised']));
   });
   it('stops on every other desktop, whatever its size', () => {
     vi.stubEnv('XDG_SESSION_DESKTOP', 'KDE');

@@ -301,6 +301,20 @@ export function createMenu(core: Core): MenuPart {
         core.notify(action === 'savePage' ? l('This page is kept on Home') : l('This page is no longer on Home'));
         break;
       }
+      case 'smallSwap':
+        core.panel = null;
+        core.swapSmall();
+        break;
+      case 'smallHear':
+        core.hearSmall();
+        break;
+      case 'smallMove':
+        core.moveSmall();
+        break;
+      case 'smallClose':
+        core.panel = null;
+        core.closeSmall();
+        break;
       case 'quit':
         app.quit();
         break;

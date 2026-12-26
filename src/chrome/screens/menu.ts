@@ -29,6 +29,16 @@ export function menuPanel(s: ChromeState): Node[] {
   const act = (action: MenuAction) => (): void => tell({ kind: 'menu', action });
   /** An entry is shown only where the shell can carry it out (ChromeState.shell). */
   const has = (action: MenuAction): boolean => offers(s, action);
+  const menuBack = (id: string): Node =>
+    row(
+      id,
+      l('Back to the menu'),
+      () => {
+        ui.menuPage = 'main';
+        render();
+      },
+      { icon: 'back', cls: 'quiet' },
+    );
   const page = s.page;
   const onPage = s.surface === 'page';
   // The things about the page in front that are wanted now and then have a page of their own, to keep the menu short.
@@ -110,19 +120,22 @@ export function menuPanel(s: ChromeState): Node[] {
           sub: l('The structure only, for making a profile'),
         }),
       );
-    items.push(
-      row(
-        'menu-site-back',
-        l('Back to the menu'),
-        () => {
-          ui.menuPage = 'main';
-          render();
-        },
-        { icon: 'back', cls: 'quiet' },
-      ),
-    );
+    items.push(menuBack('menu-site-back'));
     return items;
   }
+  // The page shown small over this one, on a TV with Crumpet OS (main/browser/small-page.ts).
+  if (ui.menuPage === 'small' && s.small)
+    return [
+      heading(l('Small picture')),
+      note(s.small.site),
+      row('menu-small-swap', page && !onPage ? l('Make it large') : l('Change places'), act('smallSwap'), {
+        icon: 'layers',
+      }),
+      row('menu-small-hear', l('Hear the small one too'), act('smallHear'), { icon: 'sound', on: s.small.heard }),
+      row('menu-small-move', l('Move it to another corner'), act('smallMove'), { icon: 'corner' }),
+      row('menu-small-close', l('Close {name}', { name: s.small.site }), act('smallClose'), { icon: 'close' }),
+      menuBack('menu-small-back'),
+    ];
   const items: Node[] = [heading(l('Menu'))];
   if (page && onPage) items.push(siteBlock(page));
   if (page && onPage && !page.secure) {
@@ -250,6 +263,18 @@ export function menuPanel(s: ChromeState): Node[] {
         ),
       );
   }
+  if (s.small)
+    items.push(
+      row(
+        'menu-small',
+        l('Small picture'),
+        () => {
+          ui.menuPage = 'small';
+          render();
+        },
+        { icon: 'corner', chevron: true, sub: s.small.site },
+      ),
+    );
   if (has('tabs') || has('history'))
     items.push(
       el('div', { cls: 'pair' }, [

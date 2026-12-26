@@ -694,6 +694,8 @@ async function main(): Promise<void> {
     if (ask) browser.handBack(ask);
     else if (wantedApp) browser.openApp(wantedApp);
     else if (address) browser.openAddress(address);
+    // The home screen of a TV with Crumpet OS, whose quick menu steers any other small picture itself.
+    else if (args.includes('--small-picture')) browser.openSmallMenu();
     else browser.showHome();
     // Then the window comes up, already showing what was asked for: a window
     // a TV's desktop took off the screen (away.ts) does not first show what

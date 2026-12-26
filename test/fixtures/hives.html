@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hive camera</title>
+    <style>
+      body {
+        margin: 0;
+        background: #7da562;
+        font: 40px sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Picture <output id="picture">0</output></p>
+    <a href="/article.html">Other cameras</a>
+    <script>
+      // A camera that sends a new picture again and again: one can see from it whether the page still runs.
+      let n = 0;
+      setInterval(() => (document.getElementById('picture').textContent = ++n), 100);
+    </script>
+  </body>
+</html>

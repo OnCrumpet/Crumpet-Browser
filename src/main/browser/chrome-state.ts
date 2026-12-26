@@ -290,6 +290,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             capturing: core.capturing,
             folders: core.pickAt === null ? null : foldersAt(core.pickAt),
           },
+    menuAtSmall: core.menuAtSmall,
+    small: ((wc) => (wc ? { site: siteName(wc.getURL()) || l('this page'), heard: core.smallHeard() } : null))(
+      core.smallPage(),
+    ),
     tabs: core.tabPlaces().map((place) => {
       const wc = core.views.get(place)?.webContents;
       // A tab kept from the last run shows what it will open; it has no page yet.
