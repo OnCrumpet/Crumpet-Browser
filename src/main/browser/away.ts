@@ -14,6 +14,8 @@ export interface AwayPart {
   awayFromFullScreen: () => boolean;
   /** True while the window is a small picture over another app, which has the keys. */
   besideAnother: () => boolean;
+  /** True while the window is as small as that picture, whoever has the keys. */
+  windowSmall: () => boolean;
 }
 
 export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
@@ -67,6 +69,7 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     clearTimeout(core.awayTimer);
     core.awayAt = 0;
     core.windowAway = true;
+    core.windowIsSmall();
     core.tellFront();
     if (core.page.isDestroyed() || core.surface !== 'page') return;
     core.thaw(core.page);
@@ -102,30 +105,40 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.windowAway = true;
     core.tellFront();
     clearTimeout(core.awayTimer);
-    core.awayTimer = setTimeout(() => {
-      if (
-        core.win.isDestroyed() ||
-        !core.win.isFullScreen() ||
-        core.win.isFocused() ||
-        !core.win.isVisible() ||
-        small()
-      )
-        return;
-      // On a TV's desktop the window is taken off the screen altogether, not
-      // minimised. Plasma Bigscreen, choosing an entry whose window is still
-      // there, only brings that window back as it was, and it counts this
-      // one as whichever entry names it: Crumpet Browser's own or a web
-      // app's. So Crumpet Browser came back showing the app last used, or an
-      // app's entry came back showing Home. A minimised window cannot bring
-      // itself back under Wayland either (tried on KDE, 2026-12-13: it
-      // stayed minimised). With no window there, every entry starts Crumpet
-      // Browser again, and what was asked for is what is shown.
-      fromFullScreen = true;
-      if (tvShell()) {
-        hidden = true;
-        core.win.hide();
-      } else if (!core.win.isMinimized()) core.win.minimize();
-    }, 700);
+    // With a page small over another one, the home screen makes this window small now, which may take a moment.
+    const kept = core.smallPage() !== null;
+    core.awayTimer = setTimeout(
+      () => {
+        if (
+          core.win.isDestroyed() ||
+          !core.win.isFullScreen() ||
+          core.win.isFocused() ||
+          !core.win.isVisible() ||
+          small()
+        )
+          return;
+        const left = core.smallPage();
+        if (left) {
+          core.freezeSoon(left);
+          core.smallSeen(false);
+        }
+        // On a TV's desktop the window is taken off the screen altogether, not
+        // minimised. Plasma Bigscreen, choosing an entry whose window is still
+        // there, only brings that window back as it was, and it counts this
+        // one as whichever entry names it: Crumpet Browser's own or a web
+        // app's. So Crumpet Browser came back showing the app last used, or an
+        // app's entry came back showing Home. A minimised window cannot bring
+        // itself back under Wayland either (tried on KDE, 2026-12-13: it
+        // stayed minimised). With no window there, every entry starts Crumpet
+        // Browser again, and what was asked for is what is shown.
+        fromFullScreen = true;
+        if (tvShell()) {
+          hidden = true;
+          core.win.hide();
+        } else if (!core.win.isMinimized()) core.win.minimize();
+      },
+      kept ? 7000 : 700,
+    );
   };
   // Shown again, the window does not come back full screen by itself (seen
   // on KDE under Wayland): it is put back as it was taken off.
@@ -147,6 +160,11 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.awayAt = 0;
     core.windowAway = false;
     core.tellFront();
+    const kept = core.smallPage();
+    if (kept) {
+      core.thaw(kept);
+      core.smallSeen(true);
+    }
     if (owed && core.win.isFocused()) {
       owed = false;
       const front = core.active();
@@ -163,5 +181,12 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   core.win.on('focus', returned);
   core.win.on('restore', returned);
   core.win.on('show', returned);
-  return { returned, awayFromFullScreen: () => fromFullScreen, besideAnother: () => beside && !core.win.isFocused() };
+  return {
+    returned,
+    awayFromFullScreen: () => fromFullScreen,
+    // Also in the moment when it has the size and nothing here has heard of it yet: what is put in front
+    // would take the keys.
+    besideAnother: () => !core.win.isFocused() && (beside || small()),
+    windowSmall: small,
+  };
 }

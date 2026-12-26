@@ -51,6 +51,8 @@ const ICONS = {
   update: [RING, 'M12 16V8', 'M8.5 11.5L12 8l3.5 3.5'],
   folder: ['M3 6h6l2 2h10v11H3z'],
   menu: ['M5 7h14', 'M5 12h14', 'M5 17h14'],
+  corner: ['M3 5h18v14H3z', 'M12.5 12.5h6v4h-6z'],
+  sound: ['M4 9.5h3.5L12 6v12l-4.5-3.5H4z', 'M15 9.5a3.5 3.5 0 0 1 0 5', 'M17.5 7a7 7 0 0 1 0 10'],
   mic: ['M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z', 'M6 11a6 6 0 0 0 12 0', 'M12 17v4'],
 } as const;
 export type IconName = keyof typeof ICONS;

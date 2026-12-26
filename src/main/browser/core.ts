@@ -22,6 +22,7 @@ import type { StandstillPart } from './standstill';
 import type { PointerModePart } from './pointer-mode';
 import type { KeysPart } from './keys';
 import type { AwayPart } from './away';
+import type { SmallPagePart } from './small-page';
 import type { PermissionsPart } from './permissions';
 import type { SiteAsksPart } from './site-asks';
 import type { PrivacyPart } from './privacy';
@@ -132,12 +133,14 @@ export interface Browser {
   /** True while the window is off the screen because it lost it in full screen (browser/away.ts). */
   awayFromFullScreen: () => boolean;
   win: BaseWindow;
-  /** Opens an app by its id; false when there is none. */
-  openApp: (id: string) => boolean;
+  /** Opens an app by its id. Nothing happens when there is none. */
+  openApp: (id: string) => void;
   /** Opens an address as if the person had asked for it: it is put on Home. */
   openAddress: (url: string) => void;
   /** Shows Home over a site in front, which stays loaded: what a start that asks for nothing does when Crumpet Browser is already running. */
   showHome: () => void;
+  /** Opens the menu where it steers the page that is small over another one, if there is one. */
+  openSmallMenu: () => void;
   /** Opens the sign-in page for something another program asked to be handed back (main/handback.ts). */
   handBack: (ask: HandBack) => void;
   /** Adds or removes a web app another program asked for on the command line (main/app-requests.ts). */
@@ -161,6 +164,7 @@ export type Core = { deps: BrowserDeps } & ShellPart &
   PointerModePart &
   KeysPart &
   AwayPart &
+  SmallPagePart &
   PermissionsPart &
   SiteAsksPart &
   PrivacyPart &

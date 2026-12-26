@@ -116,6 +116,10 @@ export interface ChromeState {
     /** What that list is called here: "the TV's app list", "the Start menu". */
     appListName: string;
   } | null;
+  /** The menu was opened for the small page: it starts there. */
+  menuAtSmall?: boolean;
+  /** The page shown small over the one in front, and whether it is heard too; null when there is none. */
+  small?: { site: string; heard: boolean } | null;
   /** The downloads agreed to in this run, newest first. `progress` says how far one under way has got. */
   downloads: Array<{
     id: number;
@@ -336,6 +340,10 @@ export type MenuAction =
   | 'unsavePage'
   | 'downloads'
   | 'about'
+  | 'smallSwap'
+  | 'smallHear'
+  | 'smallMove'
+  | 'smallClose'
   | 'quit'
   | 'close';
 
@@ -376,6 +384,10 @@ export const MENU_ACTIONS: readonly MenuAction[] = [
   'unsavePage',
   'downloads',
   'about',
+  'smallSwap',
+  'smallHear',
+  'smallMove',
+  'smallClose',
   'quit',
   'close',
 ];
