@@ -1,4 +1,4 @@
-# 2026-12-25: a damaged parental lock stays locked (after 0.6.0)
+# 2026-12-25: a damaged parental lock stays locked (0.6.1)
 
 - **New:** the parental lock is kept in two files, and a damaged one leaves
   the lock on. See the decision of the day.

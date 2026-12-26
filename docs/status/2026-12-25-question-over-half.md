@@ -1,4 +1,4 @@
-# 2026-12-25: past a question over half of the window (not released)
+# 2026-12-25: past a question over half of the window (0.6.1)
 
 - **Mended:** Down out of an unanswered cookie question leads to the page's
   beginning also where the question covers just over half of the window, as
