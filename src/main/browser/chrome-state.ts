@@ -6,6 +6,8 @@ import { readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { app, net, type WebContents } from 'electron';
 import { voiceModelSize } from '../../shared/voice';
+import { blockReason } from '../navigation';
+import { restrictsYoutube } from '../../shared/lock';
 import { offeredAt } from '../../shared/passwords';
 import { usesKeyring } from '../../shared/keyring';
 import { HAND_BACKS, wholeAccount } from '../handback';
@@ -21,7 +23,6 @@ import { storeExtensionId } from '../../shared/extensions';
 import { isVerified, startsOffEntries } from '../../shared/adblock';
 import { BUTTON_ACTIONS, searchName } from '../../shared/settings';
 import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared/suggest';
-import { startersFor } from '../../shared/starters';
 import { visitLine } from '../../shared/history';
 import { isFullPath, NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
@@ -29,7 +30,8 @@ import { filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
 import { askedBySite } from './site-asks';
 import { isNotice } from './core';
-import { l, ln, uiLanguage } from '../../shared/i18n';
+import { l, ln } from '../../shared/i18n';
+import { hasPin } from '../../shared/lock';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface ChromeStatePart {
@@ -107,15 +109,19 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
       })),
       saved: core.saved.map((p) => ({ ...p, icon: core.iconOf(core.siteIconId(p.url)) })),
       privateTab: core.isPrivate(core.partition),
+      left: ((left) =>
+        left && !core.pageLoaded() && !blockReason(left.tab.url, core.navRules())
+          ? {
+              site: siteName(left.tab.url),
+              title: left.tab.title,
+              icon: core.iconOf(core.siteIconId(left.tab.url)),
+            }
+          : null)(core.leftTab()),
       // With the lock on, only what is on Home opens: nothing is offered that would then be refused.
-      starters:
-        core.config.siteSuggestions === false || (core.lock?.homeOnly && !core.unlocked)
-          ? []
-          : startersFor({
-              language: uiLanguage(),
-              onHome: [...core.recents, ...core.saved, ...core.apps].map((x) => x.url),
-              removed: core.notOffered,
-            }).map(({ url, name, line }) => ({ url, name, line })),
+      starters: core
+        .startersNow()
+        .map(({ url, name, line }) => ({ url, name, line, icon: core.iconOf(core.siteIconId(url)) })),
+      offerPictures: core.config.siteIcons !== false && core.config.starterIcons === undefined,
       recents: core.recents.map((r) => {
         const source = core.profileFor(r.url)?.source;
         return {
@@ -135,7 +141,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           site: siteName(core.page.getURL()) || l('this page'),
           title: isNotice(core.page.getURL()) ? '' : core.page.getTitle().slice(0, 120),
           canGoBack: core.backIndex() >= 0,
-          canGoForward: core.page.navigationHistory.canGoForward(),
+          canGoForward: core.canGoForward(),
           loading: arriving.has(core.page),
           icon: core.iconOf(core.siteIconId(core.page.getURL())),
           zoomPercent: Math.round(core.siteZoom() * 100),
@@ -255,7 +261,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                   }
                 : null,
             update: core.deps.settings.update(),
-            lock: core.lock ? { homeOnly: core.lock.homeOnly } : null,
+            // (With the PIN lost, a new one is to be set there.)
+            lock: hasPin(core.lock)
+              ? { homeOnly: core.lock.homeOnly, youtube: restrictsYoutube(core.lock, false) }
+              : null,
             doNotTrack: core.config.doNotTrack === true,
             blockTrackers: core.config.blockTrackers === true,
             hideLocalAddress: core.config.hideLocalAddress === true,
@@ -267,6 +276,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             keepTabs: core.config.keepTabs !== false,
             harmfulSites: warnsOfHarm(core.config),
             siteIcons: core.config.siteIcons !== false,
+            starterIcons: core.config.starterIcons === true,
             harmfulLists: HARMFUL_LISTS.map((list) => list.credit),
             visits: core.visits.length,
             language: core.config.language ?? null,

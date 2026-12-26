@@ -171,6 +171,29 @@ export function parseIconLinks(raw: unknown): IconLink[] {
   return out;
 }
 
+/**
+ * The icon links in a page's text, for a site that is asked for its picture
+ * without being opened. The page is not run or built, only searched for its
+ * `link` elements, so this finds what most sites write and no more.
+ */
+export function iconLinksIn(html: string, pageUrl: string): IconLink[] {
+  const found: IconLink[] = [];
+  for (const [tag] of html.slice(0, MAX_ICON_BYTES).matchAll(/<link\s[^<>]{1,3000}>/gi)) {
+    const value = (name: string): string => {
+      const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag);
+      return (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').replace(/&amp;/gi, '&');
+    };
+    const rel = value('rel');
+    if (!/(^|\s)(icon|apple-touch-icon|apple-touch-icon-precomposed)(\s|$)/i.test(rel)) continue;
+    try {
+      found.push({ href: new URL(value('href'), pageUrl).href, rel, sizes: value('sizes') });
+    } catch {
+      // not an address
+    }
+  }
+  return parseIconLinks(found);
+}
+
 /** The largest size in a `sizes` value ("48x48 96x96"), in pixels; 0 when it names none. "any" is a drawing that fits every size. */
 export function declaredSize(sizes: string): number {
   if (/\bany\b/i.test(sizes)) return 512;

@@ -56,6 +56,8 @@ export interface BrowserDeps {
   voiceModel?: string | undefined;
   /** Milliseconds by which the shell's own key presses are made late, to test a slow shell (--late-own-keys=, test only). */
   lateOwnKeys?: number | undefined;
+  /** The --starter-pictures= option (test only): a made-up site that stands for every site to try when they are asked for pictures. */
+  picturesFrom?: string | undefined;
   fullscreen: boolean;
   /** The --size=WIDTHxHEIGHT option: the window's size when it is not full screen. */
   size: [number, number] | undefined;
@@ -107,6 +109,8 @@ export const FREEZE_DELAY_MS = 600;
 export const PROMPT_SETTLE_MS = 600;
 /** How long a Home tile's icon is used before it is fetched from the site again. */
 export const ICON_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
+/** How long before a site to try that gave no picture is asked again. */
+export const ICON_RETRY_MS = 24 * 60 * 60 * 1000;
 /** How long a site is given to send its icon. */
 export const ICON_WAIT_MS = 8000;
 /** True for one of Crumpet Browser's own notice pages (they are data: addresses) and for a view with no page yet. */

@@ -69,6 +69,11 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'resume':
         if (core.pageLoaded()) core.showPage();
+        else {
+          // Nothing opened yet in this run: the tab that was in front when Crumpet Browser was last closed.
+          const left = core.leftTab();
+          if (left) core.tabAction('switch', left.place);
+        }
         break;
       case 'back':
         core.panel = null;
@@ -78,10 +83,7 @@ export function createMenu(core: Core): MenuPart {
       case 'forward':
         core.panel = null;
         core.layout();
-        if (core.surface === 'page' && core.page.navigationHistory.canGoForward()) {
-          clearTimeout(core.retryTimer);
-          core.page.navigationHistory.goForward();
-        }
+        if (core.surface === 'page') core.goForward();
         break;
       case 'stop':
         if (core.surface === 'page') core.page.stop();
@@ -240,12 +242,16 @@ export function createMenu(core: Core): MenuPart {
         if (core.unlocked) {
           core.unlocked = false;
           core.lockViews();
+          core.matchYoutube();
           core.panel = null;
           core.layout();
           core.notify(l('Locked: only the sites on Home open now'));
         } else {
           core.withPin(l('Enter the PIN to unlock every site'), () => {
             core.unlocked = true;
+            core.matchYoutube();
+            // The sites to try are on Home again, with their pictures where those were asked for.
+            void core.refreshStarterIcons();
             core.layout();
             core.notify(l('Unlocked until you lock again or {app} closes'));
           });
@@ -343,6 +349,7 @@ export function createMenu(core: Core): MenuPart {
         forgetBroken(core.homeFile);
         core.forgetPastDownloads();
         core.closedTabs.length = 0;
+        core.forgetVideos();
         void Promise.all([clearStored(webSessions()), clearCopies(webSessions())]).then(() => {
           if (core.surface === 'page' && !core.page.isDestroyed()) {
             core.forgetVisitTo(core.page);
@@ -358,6 +365,7 @@ export function createMenu(core: Core): MenuPart {
         core.forgetPastDownloads();
         // Those closed lately could be opened again from Tabs.
         core.closedTabs.length = 0;
+        core.forgetVideos();
         core.layout();
         core.notify(l('Cleared the history'));
         break;

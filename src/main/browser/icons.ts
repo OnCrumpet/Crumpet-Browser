@@ -1,7 +1,7 @@
 // Icons for Home's tiles and for apps: fetched from the site at run time and
 // kept on this machine, never in the repository (Hard rule 6). What a site
 // sends is never decoded by the shell: see drawIcon.
-import { type WebContents } from 'electron';
+import { session, type WebContents } from 'electron';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { siteKey } from '../../shared/address';
@@ -10,13 +10,16 @@ import {
   ICON_SIZE,
   iconCandidates,
   iconDataUrl,
+  iconLinksIn,
   manifestIcons,
   manifestLink,
   MAX_ICON_BYTES,
   type IconLink,
 } from '../../shared/icons';
+import { l, uiLanguage } from '../../shared/i18n';
+import { startersFor, type Starter } from '../../shared/starters';
 import type { Core } from './core';
-import { ICON_KEPT_MS, ICON_WAIT_MS, isNotice } from './core';
+import { ICON_KEPT_MS, ICON_RETRY_MS, ICON_WAIT_MS, isNotice } from './core';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface IconsPart {
@@ -36,6 +39,17 @@ export interface IconsPart {
   refreshIcons: (wc: WebContents) => void;
   /** Icons handed to Crumpet Browser's own screen to be drawn, waiting to come back as a PNG. */
   drawing: Map<number, (png: Buffer | null) => void>;
+  /** The sites to try that Home shows now. */
+  startersNow: () => Starter[];
+  /**
+   * Asks the sites to try for their pictures, where the person has chosen
+   * that, one after another: those that have none yet, or an old one.
+   * Without cookies, from a session of its own that is kept in memory. False
+   * when there were some to ask and not one gave a picture.
+   */
+  refreshStarterIcons: () => Promise<boolean>;
+  /** The same, asked for by the person, who is told when none came. */
+  askForPictures: () => void;
   /** Saves the first of the candidates that can be read as a picture, under `id`. False when none can. */
   saveIcon: (id: string, candidates: readonly string[], from: Electron.Session) => Promise<boolean>;
 }
@@ -61,6 +75,15 @@ export function createIcons(core: Core): IconsPart {
     }
     return iconCandidates(links, listed, favicons.get(wc) ?? [], url);
   };
+  /** Fetched again after a week, in case the site has changed it. True for one that is not there yet. */
+  const isOld = (id: string): boolean => {
+    try {
+      return Date.now() - statSync(join(core.iconsDir, `${id}.png`)).mtimeMs >= ICON_KEPT_MS;
+    } catch {
+      return true;
+    }
+  };
+  const pictures = (): Electron.Session => session.fromPartition('longboard-pictures');
   const refreshIcons = (wc: WebContents): void => {
     if (core.config.siteIcons === false) return;
     if (wc !== core.page || wc.isDestroyed() || isNotice(wc.getURL())) return;
@@ -73,14 +96,7 @@ export function createIcons(core: Core): IconsPart {
     if (item) ids.push(item.id);
     if (onHome()) ids.push(core.siteIconId(url));
     for (const id of ids) {
-      // Fetched again after a week, in case the site has changed it.
-      let age = Infinity;
-      try {
-        age = Date.now() - statSync(join(core.iconsDir, `${id}.png`)).mtimeMs;
-      } catch {
-        // not fetched yet
-      }
-      if (age < ICON_KEPT_MS || fetchingIcons.has(id)) continue;
+      if (!isOld(id) || fetchingIcons.has(id)) continue;
       fetchingIcons.add(id);
       void iconsFor(wc)
         .then((candidates) => saveIcon(id, candidates, wc.session))
@@ -141,11 +157,15 @@ export function createIcons(core: Core): IconsPart {
   const fetchIcon = async (
     url: string,
     from: Electron.Session,
-  ): Promise<{ body: Buffer; type: string | null } | null> => {
+  ): Promise<{ body: Buffer; type: string | null; url: string } | null> => {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), ICON_WAIT_MS);
     try {
-      const response = await from.fetch(url, { cache: 'force-cache', signal: stop.signal });
+      const response = await from.fetch(url, {
+        cache: 'force-cache',
+        signal: stop.signal,
+        ...(from === pictures() ? { credentials: 'omit' as const } : {}),
+      });
       if (!response.ok || !response.body || Number(response.headers.get('content-length') ?? 0) > MAX_ICON_BYTES)
         return null;
       const parts: Buffer[] = [];
@@ -161,7 +181,7 @@ export function createIcons(core: Core): IconsPart {
         }
         parts.push(Buffer.from(value));
       }
-      return { body: Buffer.concat(parts), type: response.headers.get('content-type') };
+      return { body: Buffer.concat(parts), type: response.headers.get('content-type'), url: response.url || url };
     } catch {
       return null;
     } finally {
@@ -191,5 +211,67 @@ export function createIcons(core: Core): IconsPart {
     }
     return false;
   };
-  return { iconLinks, iconsFor, refreshIcons, drawing, saveIcon };
+  const startersNow = (): Starter[] =>
+    // With the lock on, only what is on Home opens: nothing is offered that would then be refused.
+    core.config.siteSuggestions === false || (core.lock?.homeOnly && !core.unlocked)
+      ? []
+      : startersFor({
+          language: uiLanguage(),
+          onHome: [...core.recents, ...core.saved, ...core.apps].map((x) => x.url),
+          removed: core.notOffered,
+        });
+  const wanted = (): boolean => core.config.starterIcons === true && core.config.siteIcons !== false;
+  /** When each was last asked, whatever came of it: one with no picture to give is not asked again and again. */
+  const askedAt = new Map<string, number>();
+  let asking = false;
+  /** Asked for again while a round was under way: another follows it, for what was thrown away meanwhile. */
+  let again = false;
+  /** Asked for by the person just now: every one that has none is asked, whenever that was last done. */
+  const askForPictures = (): void => {
+    askedAt.clear();
+    if (asking) {
+      again = true;
+      return;
+    }
+    void refreshStarterIcons().then((came) => {
+      if (!came && !core.win.isDestroyed())
+        core.notify(l('No picture came from any of them. They are asked again at the next start'));
+    });
+  };
+  const refreshStarterIcons = async (): Promise<boolean> => {
+    // A scripted run asks the made-up site it is pointed at, and none otherwise.
+    const from = core.deps.picturesFrom;
+    if (asking || !wanted() || (core.options.automation && !from)) return true;
+    asking = true;
+    let [asked, came] = [0, 0];
+    try {
+      for (const { url } of startersNow()) {
+        if (!wanted() || core.win.isDestroyed()) return true;
+        // Locked, switched off or taken away since the round began: no longer asked.
+        if (!startersNow().some((s) => s.url === url)) continue;
+        const id = core.siteIconId(url);
+        if (!isOld(id) || Date.now() - (askedAt.get(id) ?? -Infinity) < ICON_RETRY_MS) continue;
+        askedAt.set(id, Date.now());
+        asked += 1;
+        const at = from ? `${from}/${siteKey(url) ?? ''}/` : url;
+        const page = await fetchIcon(at, pictures());
+        const base = page?.url ?? at;
+        const links = page ? iconLinksIn(page.body.toString('utf8'), base) : [];
+        const done = await saveIcon(id, iconCandidates(links, [], [], base), pictures());
+        if (done) came += 1;
+        // Chosen otherwise, or taken off Home, while it was on the way.
+        if (!wanted() || core.config.siteSuggestions === false)
+          rmSync(join(core.iconsDir, `${id}.png`), { force: true });
+        if (done && core.surface === 'home' && !core.win.isDestroyed()) core.refreshChrome();
+      }
+      return asked === 0 || came > 0;
+    } finally {
+      asking = false;
+      if (again && !core.win.isDestroyed()) {
+        again = false;
+        askForPictures();
+      }
+    }
+  };
+  return { iconLinks, iconsFor, refreshIcons, startersNow, refreshStarterIcons, askForPictures, drawing, saveIcon };
 }

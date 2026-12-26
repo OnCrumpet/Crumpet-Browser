@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
-import { checkPin, makeLock } from '../src/main/lock';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LOST_PIN, hasPin, homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
+import { checkPin, makeLock, readLock, writeLock } from '../src/main/lock';
 import { blockReason, blockedMessage, noticePageUrl } from '../src/main/navigation';
 
 describe('the PIN', () => {
@@ -38,6 +41,54 @@ describe('the PIN', () => {
     expect(waitAfter(3)).toBe(30_000);
     expect(waitAfter(5)).toBeGreaterThan(waitAfter(4));
     expect(waitAfter(50)).toBe(30 * 60_000);
+  });
+});
+
+describe('the file of the lock', () => {
+  const folder = (): string => mkdtempSync(join(tmpdir(), 'longboard-lock-'));
+  const damages = ['', '{"salt": "ab', '{}', 'null', '\0\0\0\0'];
+  const lost: string[] = [];
+  const read = (at: string) => {
+    lost.length = 0;
+    return readLock(at, (why) => lost.push(why));
+  };
+  it('damaged in any way, gives way to its copy, which takes its place again', () => {
+    for (const damage of damages) {
+      const at = folder();
+      const lock = makeLock('0420', false);
+      writeLock(at, lock);
+      writeFileSync(join(at, 'lock.json'), damage);
+      expect(read(at)).toEqual(lock);
+      expect(lost).toEqual([]);
+      expect(parseLock(JSON.parse(readFileSync(join(at, 'lock.json'), 'utf8')))).toEqual(lock);
+    }
+  });
+  it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
+    for (const damage of damages) {
+      const at = folder();
+      writeFileSync(join(at, 'lock.json'), damage);
+      expect(read(at)).toEqual(LOST_PIN);
+      expect(lost).toHaveLength(1);
+      expect(LOST_PIN.homeOnly).toBe(true);
+      expect(hasPin(LOST_PIN)).toBe(false);
+      expect(checkPin(LOST_PIN, '0000')).toBe(false);
+      // It stays so at the next start, until a new PIN is chosen.
+      expect(read(at)).toEqual(LOST_PIN);
+      const next = makeLock('1234', true);
+      writeLock(at, next);
+      expect(read(at)).toEqual(next);
+    }
+  });
+  it('is gone when it is deleted by hand, or the PIN is removed: the copy does not bring it back', () => {
+    const at = folder();
+    writeLock(at, makeLock('0420', true));
+    rmSync(join(at, 'lock.json'));
+    expect(read(at)).toBeNull();
+    expect(existsSync(join(at, 'lock-copy.json'))).toBe(false);
+    writeLock(at, makeLock('0420', true));
+    writeLock(at, null);
+    expect(read(at)).toBeNull();
+    expect(lost).toEqual([]);
   });
 });
 

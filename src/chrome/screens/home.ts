@@ -3,7 +3,7 @@ import { siteName } from '../../shared/address';
 import { offers, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { type Suggestion } from '../../shared/suggest';
-import { badge, button, el, icon, logo, systemsWords, type IconName, titled } from '../parts';
+import { badge, button, el, icon, logo, note, systemsWords, type IconName, titled } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
 import { l, ln } from '../../shared/i18n';
@@ -208,7 +208,7 @@ export function home(s: ChromeState): HTMLElement {
   });
 
   const starters = s.home.starters.map((x, i) =>
-    tile(`starter-${i}`, null, x.name, l(x.line), '', () => tell({ kind: 'openStarter', url: x.url })),
+    tile(`starter-${i}`, x.icon, x.name, l(x.line), '', () => tell({ kind: 'openStarter', url: x.url })),
   );
 
   const [time, day] = clockWords();
@@ -250,18 +250,19 @@ export function home(s: ChromeState): HTMLElement {
         ),
       }),
     );
-  // The page left behind Home is one press away.
-  if (s.page && !ui.typing) {
+  // The page left behind Home is one press away; at a start, the one that was in front at the last closing.
+  const behind = s.page ?? (s.home.privateTab ? null : s.home.left);
+  if (behind && !ui.typing) {
     const back = button('resume', '', () => tell({ kind: 'menu', action: 'resume' }));
     back.append(
-      badge(s.page.icon, s.page.site),
+      badge(behind.icon, behind.site),
       el('span', { cls: 'text' }, [
-        el('span', { cls: 'label', text: s.page.title || s.page.site }),
-        el('span', { cls: 'sub', text: l('Carry on at {site}', { site: s.page.site }) }),
+        el('span', { cls: 'label', text: behind.title || behind.site }),
+        el('span', { cls: 'sub', text: l('Carry on at {site}', { site: behind.site }) }),
       ]),
       icon('chevron'),
     );
-    back.setAttribute('aria-label', l('Carry on at {site}', { site: s.page.site }));
+    back.setAttribute('aria-label', l('Carry on at {site}', { site: behind.site }));
     main.append(back);
   }
   if (savedTiles.length)
@@ -272,7 +273,16 @@ export function home(s: ChromeState): HTMLElement {
   const isNew = !tiles.length && !apps.length && !savedTiles.length && !s.home.privateTab;
   if (isNew) main.append(el('p', { id: 'welcome-title', text: l('Welcome to {app}') }));
   if (starters.length)
-    main.append(el('h2', { text: l('Sites to try') }), el('div', { id: 'starters', cls: 'tiles' }, starters));
+    main.append(
+      el('h2', { text: l('Sites to try') }),
+      el('div', { id: 'starters', cls: 'tiles' }, starters),
+      ...(s.home.offerPictures
+        ? [
+            button('starter-pictures', l("Show these sites' pictures"), () => tell({ kind: 'starterPictures' })),
+            note(l('Each of them is then asked for its picture, and sees that this device asked.')),
+          ]
+        : []),
+    );
   if (isNew) {
     const card = (pic: IconName, title: string, text: string): HTMLElement =>
       el('div', {}, [icon(pic), el('b', { text: title }), el('span', { text })]);

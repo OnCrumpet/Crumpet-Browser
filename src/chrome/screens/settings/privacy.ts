@@ -133,6 +133,19 @@ export function privacyPage(st: Settings): Node[] {
       set('siteIcons', st.siteIcons ? false : null),
       l('From each site itself, when you open it, and again after a week. Off: each tile shows its letter'),
     ),
+    ...(st.siteIcons && st.siteSuggestions
+      ? [
+          flip(
+            'set-starter-icons',
+            l('Pictures for the sites to try'),
+            st.starterIcons,
+            set('starterIcons', !st.starterIcons),
+            l(
+              'Asks each of those sites for its picture before you have been there, once a week. They then see that this device asked, nothing else',
+            ),
+          ),
+        ]
+      : []),
     el('h2', { text: l('What is kept') }),
     flip(
       'set-history',
@@ -152,7 +165,9 @@ export function privacyPage(st: Settings): Node[] {
       l('Keep the open tabs for next time'),
       st.keepTabs && !st.clearOnExit,
       set('keepTabs', st.keepTabs ? false : null),
-      st.clearOnExit ? l('Not while what sites stored is cleared when {app} closes') : l('Private tabs are never kept'),
+      st.clearOnExit
+        ? l('Not while what sites stored is cleared when {app} closes')
+        : l('With how far a video had got. Private tabs are never kept'),
     ),
     flip(
       'set-clear-exit',
@@ -264,6 +279,14 @@ export function lockPage(st: Settings): Node[] {
       note(
         l(
           'The sites on Home are your apps and saved pages. With this on, adding to Home or taking off it asks for the PIN too, and the menu has "Unlock every site". A site that sends you elsewhere to sign in needs unlocking for that.',
+        ),
+      ),
+      flip('lock-youtube', l('Ask YouTube for its Restricted Mode'), st.lock.youtube, () =>
+        tell({ kind: 'lock', op: 'youtube' }),
+      ),
+      note(
+        l(
+          'YouTube then leaves out what it takes for unsuitable for children, and comments. It decides what that is, and can miss some. Giving the PIN to unlock every site lifts it until you lock again.',
         ),
       ),
       row('lock-change', l('Change the PIN'), () => tell({ kind: 'lock', op: 'set' }), {

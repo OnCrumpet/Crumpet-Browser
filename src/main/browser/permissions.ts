@@ -13,6 +13,9 @@ import type { Core } from './core';
 import { goesWithPage } from './site-asks';
 import { l } from '../../shared/i18n';
 
+/** How long the system may take to say what it has to hear with, before the site's question is put as it is. */
+const DEVICES_WAIT_MS = 2000;
+
 /** What this part adds to the browser for the other parts to use. */
 export interface PermissionsPart {
   /** Carries out the answer to the question on screen. `remember` keeps the answer, for the kinds of question that can be remembered; `choice` is which of the things offered was chosen. */
@@ -22,6 +25,18 @@ export interface PermissionsPart {
 }
 
 export function createPermissions(core: Core): PermissionsPart {
+  /** Whether this machine has a microphone. Crumpet Browser's own screen looks, not the page. True when it cannot be told. */
+  const hasMicrophone = async (): Promise<boolean> => {
+    try {
+      const look = core.chrome.executeJavaScript(
+        "navigator.mediaDevices.enumerateDevices().then((all) => all.some((d) => d.kind === 'audioinput'))",
+      ) as Promise<unknown>;
+      const late = new Promise<null>((done) => setTimeout(() => done(null), DEVICES_WAIT_MS));
+      return (await Promise.race([look, late])) !== false;
+    } catch {
+      return true;
+    }
+  };
   core.eachSession((web) =>
     web.setPermissionRequestHandler((wc, permission, callback, details) => {
       const url = details.requestingUrl || wc.getURL();
@@ -34,26 +49,52 @@ export function createPermissions(core: Core): PermissionsPart {
         mediaTypes,
         core.config.neverAsk,
       );
-      if (decision.kind !== 'ask') {
-        callback(decision.kind === 'grant');
+      const answered = (): void => {
+        if (decision.kind !== 'ask') {
+          callback(decision.kind === 'grant');
+          return;
+        }
+        // Only the page in front is asked about, only when it was loaded securely,
+        // and one question at a time: anything else is refused for now, unremembered.
+        const same =
+          core.pending?.what === 'permission' &&
+          core.pending.site === key &&
+          core.pending.names.join() === decision.names.join();
+        if (wc !== core.page || core.surface !== 'page' || !key || !mayAsk(url) || (core.pending && !same)) {
+          callback(false);
+          return;
+        }
+        if (core.pending?.what === 'permission') core.pending.answer.push(callback);
+        else {
+          core.pending = { what: 'permission', site: key, names: decision.names, answer: [callback] };
+          core.panel = 'prompt';
+          core.layout();
+        }
+      };
+      // Sound alone, on a machine that has no microphone: many sites give up without a word then,
+      // and a question about something that is not there would only mislead.
+      const forSound = permission === 'media' && mediaTypes.includes('audio') && !mediaTypes.includes('video');
+      if (!forSound || decision.kind === 'deny' || wc !== core.page || core.surface !== 'page') {
+        answered();
         return;
       }
-      // Only the page in front is asked about, only when it was loaded securely,
-      // and one question at a time: anything else is refused for now, unremembered.
-      const same =
-        core.pending?.what === 'permission' &&
-        core.pending.site === key &&
-        core.pending.names.join() === decision.names.join();
-      if (wc !== core.page || core.surface !== 'page' || !key || !mayAsk(url) || (core.pending && !same)) {
-        callback(false);
-        return;
-      }
-      if (core.pending?.what === 'permission') core.pending.answer.push(callback);
-      else {
-        core.pending = { what: 'permission', site: key, names: decision.names, answer: [callback] };
-        core.panel = 'prompt';
-        core.layout();
-      }
+      // A question belongs to the page that asked it: one left meanwhile gets no answer but no.
+      let left = false;
+      const leaves = (_e: unknown, _url: string, isInPlace: boolean, isMainFrame: boolean): void => {
+        if (isMainFrame && !isInPlace) left = true;
+      };
+      wc.on('did-start-navigation', leaves);
+      void hasMicrophone().then((has) => {
+        if (core.win.isDestroyed()) return;
+        if (!wc.isDestroyed()) wc.off('did-start-navigation', leaves);
+        if (left || wc.isDestroyed()) callback(false);
+        else if (has) answered();
+        else {
+          callback(false);
+          if (wc === core.page && core.surface === 'page')
+            core.notify(l('No microphone could be used on this machine'));
+        }
+      });
     }),
   );
   core.eachSession((web) =>

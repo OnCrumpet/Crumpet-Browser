@@ -14,7 +14,7 @@ import { typableText } from '../../shared/osk';
 import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
-import { type Profile } from '../../shared/profile';
+import { wantsTv, type Profile } from '../../shared/profile';
 import { hoverPoint } from '../zoom';
 import { watchPads, type PadsHere } from '../../platform/pads';
 import { parseArticle } from '../../shared/reader';
@@ -88,6 +88,12 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     return [b.width, b.height];
   };
 
+  // Black again for the next page, until it says otherwise ('bare' below).
+  core.eachPage((wc) =>
+    wc.on('did-navigate', () => {
+      [...core.views.values()].find((v) => v.webContents === wc)?.setBackgroundColor('#000000');
+    }),
+  );
   /** The profile each website view's page is being driven by now. */
   const driving = new WeakMap<WebContents, Profile | null>();
   // A site that changes its address without loading a page (most web apps)
@@ -155,6 +161,8 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
             : null;
       boot.profile = use?.profile ?? null;
       driving.set(wc, use?.profile ?? null);
+      const video = core.takeVideo(wc, event.senderFrame?.url ?? '');
+      if (video) boot.video = video;
       if (choice.kind === 'ask' && wc === core.page && !core.profileOffAt(event.senderFrame?.url ?? '', place)) {
         const asked = choice.profile;
         setImmediate(() => core.askAboutProfile(asked));
@@ -348,6 +356,14 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
           powerSaveBlocker.stop(core.blocker);
           core.blocker = undefined;
         }
+        break;
+      case 'videoPlace':
+        if (wc === core.page) core.videoAt(wc, msg.at, msg.length);
+        break;
+      case 'bare':
+        // White behind it, as in any browser. An app made for TVs is made for a screen that is black behind it.
+        if (wc === core.page && !wantsTv(core.profileFor(wc.getURL())?.profile ?? null))
+          core.pageView.setBackgroundColor('#ffffff');
         break;
       case 'diagnostics': {
         if (wc !== core.page) break;
