@@ -141,7 +141,8 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     core.chromeView.setVisible(core.surface === 'home' || core.panel !== null || covered);
     if (!core.chrome.isDestroyed()) core.chrome.send('longboard:chrome-state', core.chromeState());
     const front = core.active();
-    if (!front.isDestroyed()) front.focus();
+    // Not while another app has the keys and this is a small picture beside it (away.ts): it would take them.
+    if (!front.isDestroyed() && !core.besideAnother()) front.focus();
     tellFront();
     core.showIdentity();
   };

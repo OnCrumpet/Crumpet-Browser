@@ -12,6 +12,8 @@ export interface AwayPart {
   returned: () => void;
   /** True while the window is off the screen or minimised because it lost the screen in full screen. */
   awayFromFullScreen: () => boolean;
+  /** True while the window is a small picture over another app, which has the keys. */
+  besideAnother: () => boolean;
 }
 
 export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
@@ -56,7 +58,9 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     return isSmallPicture(bounds, screen.getDisplayMatching(bounds).bounds);
   };
   /** Watched without the keys: awake and with its sound, but a controller's buttons are for the app in front. */
-  const besideAnother = (): void => {
+  let beside = false;
+  const goOnBeside = (): void => {
+    beside = true;
     clearTimeout(core.awayTimer);
     core.awayAt = 0;
     core.windowAway = true;
@@ -65,21 +69,27 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     core.thaw(core.page);
     core.page.setAudioMuted(false);
   };
-  let wasSmall = false;
   core.win.on('resize', () => {
-    const now = small();
-    if (now === wasSmall) return;
-    wasSmall = now;
     if (core.win.isFocused()) return;
-    if (now) besideAnother();
-    else away();
+    if (small()) {
+      if (!beside) goOnBeside();
+      return;
+    }
+    if (!beside) return;
+    // Large again. If the two change places, the keys come only once the other
+    // one is small, which may take it seconds; else this one is covered now.
+    clearTimeout(core.awayTimer);
+    core.awayTimer = setTimeout(() => {
+      if (beside && !core.win.isDestroyed() && !core.win.isFocused() && !small()) away();
+    }, 2000);
   });
   const away = (): void => {
     if (core.page.isDestroyed() || asking.size > 0) return;
     if (small()) {
-      besideAnother();
+      goOnBeside();
       return;
     }
+    beside = false;
     core.page.send('longboard:away');
     core.page.setAudioMuted(true);
     // Everything else on the page stops too, once the window has really lost
@@ -127,9 +137,10 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
     clearTimeout(core.awayTimer);
     // Back on the screen, but small and beside another app.
     if (small() && !core.win.isFocused()) {
-      besideAnother();
+      goOnBeside();
       return;
     }
+    beside = false;
     core.awayAt = 0;
     core.windowAway = false;
     core.tellFront();
@@ -144,5 +155,5 @@ export function createAway(core: Core): Omit<AwayPart, 'awayTimer'> {
   core.win.on('focus', returned);
   core.win.on('restore', returned);
   core.win.on('show', returned);
-  return { returned, awayFromFullScreen: () => fromFullScreen };
+  return { returned, awayFromFullScreen: () => fromFullScreen, besideAnother: () => beside && !core.win.isFocused() };
 }

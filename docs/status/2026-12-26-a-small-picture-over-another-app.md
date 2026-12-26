@@ -8,6 +8,7 @@
 - **Tried** in a virtual TV (KWin 6.8, no graphics card) with a made-up page and
   a film of its own: a video in full screen shrinks, stays the page's full screen
   and goes on, over a film in another app and over SuperTux; changing places with
-  the film and back; made small after it had left the screen. Unit tests for the size.
+  the film and back; made small after it had left the screen. Unit tests for the size,
+  and for each order in which size and keys come and go, seen to fail.
 - **Not verified:** real sites, protected playback, a real TV or controller, and
   the Android version, which has no such corner.
