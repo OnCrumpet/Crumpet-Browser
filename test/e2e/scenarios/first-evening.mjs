@@ -471,7 +471,7 @@ export default async function run() {
       const chrome = await app.chrome();
       const pictures = () =>
         chrome.evaluate('document.querySelectorAll("#starters img.icon[src^=\'data:image/png\']").length');
-      check('are found in its start page', [await until(pictures, (n) => n >= 8, 80), drawn], [9, 9]);
+      check('are found in its start page', [await until(pictures, (n) => n >= STARTERS.length, 80), drawn], [9, 9]);
     },
   );
   named.close();
