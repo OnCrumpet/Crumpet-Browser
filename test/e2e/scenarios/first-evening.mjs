@@ -581,6 +581,13 @@ export default async function run() {
         res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>slow</title>');
       }, 9000);
     },
+    // Asked for restricted, it sends its visitor to another site, as for a sign-in.
+    '/sent': (req, res) => {
+      const mode = req.headers['youtube-restrict'] ?? null;
+      said.push(mode);
+      if (mode) res.writeHead(302, { location: `${site.origin}/article.html` }).end();
+      else res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>made up</title>');
+    },
     '/slowfilm': (req, res) => {
       const mode = req.headers['youtube-restrict'] ?? 'Open';
       said.push(mode);
@@ -971,6 +978,44 @@ export default async function run() {
       );
     },
   );
+  // A site that is not on Home and takes its time.
+  let lateAsked = 0;
+  const late = await serveFixtures({
+    '/late': (_req, res) => {
+      lateAsked += 1;
+      setTimeout(
+        () => res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>late</title>'),
+        6000,
+      );
+    },
+  });
+  const BLOCKED = 'Crumpet Browser: page blocked';
+  for (const [what, first, then, wanted] of [
+    ['a YouTube that then sends its visitor elsewhere', `${url}sent`, null, () => said.length > 0],
+    ['another site on its way in a tab that shows YouTube', url, `${late.origin}/late`, () => lateAsked > 0],
+  ])
+    await scenario(`locked with ${what}`, { args, seed: twoPages }, async (app) => {
+      const chrome = await app.chrome();
+      await sleep(800);
+      said.length = 0;
+      await app.again([`--url=${away}`]);
+      await pin(chrome);
+      const view = await app.page(away);
+      await sleep(500);
+      const title = () => view.evaluate('document.title');
+      await go(view, first);
+      await until(title, (t) => t === 'made up');
+      await sleep(800);
+      if (then) await go(view, then);
+      await until(wanted, (w) => w);
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-lock');
+      check('it gives way to the notice', await until(title, (t) => t === BLOCKED, 100), BLOCKED);
+      const asked = said.length;
+      await sleep(2000);
+      check('for good, and nothing is asked over and over', [await title(), said.length - asked], [BLOCKED, 0]);
+    });
+  late.close();
   tube.close();
 
   await scenario(

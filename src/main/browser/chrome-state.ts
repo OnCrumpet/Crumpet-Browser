@@ -141,7 +141,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
           site: siteName(core.page.getURL()) || l('this page'),
           title: isNotice(core.page.getURL()) ? '' : core.page.getTitle().slice(0, 120),
           canGoBack: core.backIndex() >= 0,
-          canGoForward: core.page.navigationHistory.canGoForward(),
+          canGoForward: core.canGoForward(),
           loading: arriving.has(core.page),
           icon: core.iconOf(core.siteIconId(core.page.getURL())),
           zoomPercent: Math.round(core.siteZoom() * 100),

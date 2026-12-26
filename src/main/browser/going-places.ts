@@ -63,7 +63,8 @@ export interface GoingPlacesPart {
   lastTab: string;
   /** The places of the open tabs, in the order they were opened; those kept from the last run and not yet looked at come last. */
   tabPlaces: () => string[];
-  /** The page after this one, where there is one that may open. */
+  /** Whether there is a page after this one, and one that may open. */
+  canGoForward: () => boolean;
   goForward: () => void;
   /** Closes every private tab: part of locking. */
   closePrivate: () => void;
@@ -643,14 +644,15 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const openInSharedTab = (url: string): void =>
     open(url, false, core.isTab(core.lastTab) && !core.isPrivate(core.lastTab) ? core.lastTab : '');
 
-  /** Whether the parental lock keeps an address shut now, one opened before it was locked. */
-  const shut = (url: string): boolean => blockReason(url, core.navRules()) === 'locked';
-  const goForward = (): void => {
+  const canGoForward = (): boolean => {
     const history = core.page.navigationHistory;
     const next = history.getAllEntries()[history.getActiveIndex() + 1]?.url;
-    if (next === undefined || shut(next)) return;
+    return next !== undefined && !core.shut(next);
+  };
+  const goForward = (): void => {
+    if (!canGoForward()) return;
     clearTimeout(core.retryTimer);
-    history.goForward();
+    core.page.navigationHistory.goForward();
   };
   const backIndex = (): number => {
     const history = core.page.navigationHistory;
@@ -658,7 +660,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     const at = history.getActiveIndex();
     const here = entries[at]?.url ?? '';
     const notice = (url: string | undefined): boolean =>
-      url === undefined || isNotice(url) || url.startsWith('chrome-error:') || shut(url);
+      url === undefined || isNotice(url) || url.startsWith('chrome-error:') || core.shut(url);
     let i = at - 1;
     const skip = notice(here) ? entries[i]?.url : here;
     while (i >= 0 && (notice(entries[i]?.url) || entries[i]?.url === skip)) i -= 1;
@@ -984,6 +986,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     tabAction,
     showHome,
     tabPlaces,
+    canGoForward,
     goForward,
     closePrivate,
     keptTab,
