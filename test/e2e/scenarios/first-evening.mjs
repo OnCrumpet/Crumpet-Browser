@@ -884,7 +884,131 @@ export default async function run() {
       check('and goes on where it was', at >= 72 && at <= 90 ? 'there' : at, 'there');
     },
   );
+  // Another page of the same tab, and one that is not on Home.
+  const away = `${site.origin}/article.html`;
+  const twoPages = (data) => {
+    seed({ homeOnly: true })(data);
+    writeFileSync(
+      join(data, 'home.json'),
+      JSON.stringify({
+        saved: [
+          { url, title: 'YouTube', at: 2 },
+          { url: `${url}slow`, title: 'Slow', at: 1 },
+        ],
+        recents: [],
+      }),
+    );
+  };
+  const go = (view, to) => view.evaluate(`location.href = ${JSON.stringify(to)}; 0`);
+  await scenario('locked with a private tab in front and YouTube behind it', { args, seed: twoPages }, async (app) => {
+    const chrome = await app.chrome();
+    await sleep(800);
+    await app.again([`--url=${away}`]);
+    await pin(chrome);
+    const view = await app.page(away);
+    await sleep(500);
+    said.length = 0;
+    await go(view, url);
+    const title = () => view.evaluate('document.title');
+    await until(title, (t) => t === 'made up');
+    await sleep(800);
+    await view.press('ContextMenu', 500);
+    await chooseIn(chrome, 'menu-tabs');
+    await chooseIn(chrome, 'tab-private', 'ArrowRight');
+    await chrome.press('ContextMenu', 500);
+    await chooseIn(chrome, 'menu-lock');
+    check(
+      'YouTube comes to the front, loaded again',
+      await until(
+        () => [...said],
+        (all) => all.length === 2,
+      ),
+      [null, 'Strict'],
+    );
+    await sleep(1000);
+    await view.press('Escape', 1500);
+    check('and Back does not lead to a page that is locked now', await title(), 'made up');
+  });
+  said.length = 0;
+  await scenario(
+    'locked while YouTube is on its way in a tab that shows another page',
+    { args, seed: twoPages },
+    async (app) => {
+      const chrome = await app.chrome();
+      await sleep(800);
+      await app.again([`--url=${away}`]);
+      await pin(chrome);
+      const view = await app.page(away);
+      await sleep(500);
+      await go(view, url);
+      const title = () => view.evaluate('document.title');
+      await until(title, (t) => t === 'made up');
+      await sleep(800);
+      said.length = 0;
+      await go(view, `${url}slow`);
+      await until(
+        () => said.length,
+        (n) => n === 1,
+      );
+      await view.press('ContextMenu', 500);
+      await chooseIn(chrome, 'menu-lock');
+      check(
+        'it still comes, and is asked for again, restricted',
+        [await until(title, (t) => t === 'slow', 150), [...said]],
+        ['slow', [null, 'Strict']],
+      );
+      await until(
+        () => view.evaluate('document.readyState'),
+        (t) => t === 'complete',
+        150,
+      );
+      await sleep(10_000);
+      await view.press('Escape', 1500);
+      check(
+        'and Back does not lead to a page that is locked now',
+        (await view.evaluate('location.href')) === away,
+        false,
+      );
+    },
+  );
   tube.close();
+
+  await scenario(
+    'a film kept from the last time, of a site that is an app of its own',
+    {
+      seed: (data) => {
+        seed({ homeOnly: true }, `${site.origin}/seek.html`)(data);
+        watched(75).seed(data);
+        writeFileSync(
+          join(data, 'apps.json'),
+          JSON.stringify({
+            apps: [{ id: 'films', url: `${site.origin}/seek.html`, name: 'Films', launcher: true, ownSession: true }],
+          }),
+        );
+      },
+    },
+    async (app) => {
+      const { view } = await carryOn(app, `${site.origin}/seek.html`);
+      check(
+        'goes on in the app',
+        (await until(
+          () => seconds(view),
+          (t) => t >= 72,
+          100,
+        )) >= 72,
+        true,
+      );
+      app.child.kill();
+      await app.exited;
+      check(
+        'and its tab is still kept',
+        JSON.parse(readFileSync(join(app.userData, 'tabs.json'), 'utf8')).tabs.some(
+          (t) => t.url === `${site.origin}/seek.html` && t.video?.at === 75,
+        ),
+        true,
+      );
+    },
+  );
 
   // Every way in which the sites to try come back to Home brings their pictures.
   const inSettings = async (chrome, id) => {

@@ -83,10 +83,7 @@ export function createMenu(core: Core): MenuPart {
       case 'forward':
         core.panel = null;
         core.layout();
-        if (core.surface === 'page' && core.page.navigationHistory.canGoForward()) {
-          clearTimeout(core.retryTimer);
-          core.page.navigationHistory.goForward();
-        }
+        if (core.surface === 'page') core.goForward();
         break;
       case 'stop':
         if (core.surface === 'page') core.page.stop();

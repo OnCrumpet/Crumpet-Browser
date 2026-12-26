@@ -63,6 +63,8 @@ export interface GoingPlacesPart {
   lastTab: string;
   /** The places of the open tabs, in the order they were opened; those kept from the last run and not yet looked at come last. */
   tabPlaces: () => string[];
+  /** The page after this one, where there is one that may open. */
+  goForward: () => void;
   /** Closes every private tab: part of locking. */
   closePrivate: () => void;
   /** A tab kept from the last run that has not been opened yet: what it will show. Undefined for any other tab. */
@@ -216,7 +218,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       if (kept) {
         // Kept from the last run and not looked at until now: this is when it loads.
         // Behind the PIN it stays in the list until the PIN is given.
-        if (blockReason(kept.url, core.navRules()) !== 'locked') waiting.delete(id);
+        // One that opens in an app of its own stays too: what opens there is no tab.
+        if (blockReason(kept.url, core.navRules()) !== 'locked' && placeFor(kept.url, id) === id) waiting.delete(id);
         returning = kept;
         open(kept.url, false, id);
         returning = null;
@@ -640,13 +643,22 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const openInSharedTab = (url: string): void =>
     open(url, false, core.isTab(core.lastTab) && !core.isPrivate(core.lastTab) ? core.lastTab : '');
 
+  /** Whether the parental lock keeps an address shut now, one opened before it was locked. */
+  const shut = (url: string): boolean => blockReason(url, core.navRules()) === 'locked';
+  const goForward = (): void => {
+    const history = core.page.navigationHistory;
+    const next = history.getAllEntries()[history.getActiveIndex() + 1]?.url;
+    if (next === undefined || shut(next)) return;
+    clearTimeout(core.retryTimer);
+    history.goForward();
+  };
   const backIndex = (): number => {
     const history = core.page.navigationHistory;
     const entries = history.getAllEntries();
     const at = history.getActiveIndex();
     const here = entries[at]?.url ?? '';
     const notice = (url: string | undefined): boolean =>
-      url === undefined || isNotice(url) || url.startsWith('chrome-error:');
+      url === undefined || isNotice(url) || url.startsWith('chrome-error:') || shut(url);
     let i = at - 1;
     const skip = notice(here) ? entries[i]?.url : here;
     while (i >= 0 && (notice(entries[i]?.url) || entries[i]?.url === skip)) i -= 1;
@@ -972,6 +984,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     tabAction,
     showHome,
     tabPlaces,
+    goForward,
     closePrivate,
     keptTab,
     videoAt,

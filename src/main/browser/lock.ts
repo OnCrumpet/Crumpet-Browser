@@ -91,46 +91,67 @@ export function createLock(
       warnsOfHarm(core.config) && !openedAnyway.has(harmKey(url) ?? '') && core.deps.harmful.listsPage(url),
   });
   const openedAnyway = new Set<string>();
+  /** Views whose earlier pages are still to be taken off: the engine does not do it while a page is on its way. */
+  const uncleared = new WeakSet<Electron.WebContents>();
+  const clearEarlier = (wc: Electron.WebContents): void => {
+    wc.navigationHistory.clear();
+    if (wc.navigationHistory.getAllEntries().length > 1) uncleared.add(wc);
+    else uncleared.delete(wc);
+  };
   const lockViews = (): void => {
     const sites = onlySites();
     if (!sites) return;
-    core.closePrivate();
     for (const view of core.views.values()) {
       const wc = view.webContents;
       if (wc.isDestroyed()) continue;
       const url = wc.getURL();
       if (isNotice(url) || onHomeSite(url, sites)) {
-        wc.navigationHistory.clear();
+        clearEarlier(wc);
         continue;
       }
       void wc
         .loadURL(noticePageUrl('locked', url))
         .catch(() => undefined)
         .then(() => {
-          if (!wc.isDestroyed()) wc.navigationHistory.clear();
+          if (!wc.isDestroyed()) clearEarlier(wc);
         });
     }
+    // Last: the tab that comes to the front instead may be loaded again (matchYoutube).
+    core.closePrivate();
   };
   /** Whether the page in each view was asked for in Restricted Mode. */
   const askedRestricted = new WeakMap<Electron.WebContents, boolean>();
+  /** Views with another page on its way: loading again now would bring back the one before it. It is looked at when it has come. */
+  const coming = new WeakSet<Electron.WebContents>();
   core.eachPage((wc) => {
     // As it was when the page was asked for, which on a slow site is not how it is when the page comes.
     let was = false;
     const note = (d: { isMainFrame: boolean; isSameDocument: boolean }): void => {
-      if (d.isMainFrame && !d.isSameDocument) was = restrictsYoutube(core.lock, core.unlocked);
+      if (!d.isMainFrame || d.isSameDocument) return;
+      was = restrictsYoutube(core.lock, core.unlocked);
+      coming.add(wc);
+    };
+    const soon = (): void => {
+      setImmediate(() => {
+        if (!core.win.isDestroyed()) matchYoutube();
+      });
     };
     wc.on('did-start-navigation', note);
     wc.on('did-redirect-navigation', note);
     wc.on('did-navigate', () => {
       askedRestricted.set(wc, was);
-      setImmediate(() => {
-        if (!core.win.isDestroyed()) matchYoutube();
-      });
+      coming.delete(wc);
+      if (uncleared.has(wc)) clearEarlier(wc);
+      soon();
+    });
+    // It never came, and the page before it stays.
+    wc.on('did-stop-loading', () => {
+      if (coming.delete(wc)) soon();
     });
   });
   const matchYoutube = (): void => {
     const wc = core.page;
-    if (core.surface !== 'page' || wc.isDestroyed() || !isYoutube(wc.getURL())) return;
+    if (core.surface !== 'page' || wc.isDestroyed() || coming.has(wc) || !isYoutube(wc.getURL())) return;
     if (askedRestricted.get(wc) === restrictsYoutube(core.lock, core.unlocked)) return;
     // One that gives way to the notice (lockViews) is on its way out: loading it again would keep it.
     const sites = onlySites();

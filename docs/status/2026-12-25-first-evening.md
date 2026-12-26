@@ -30,6 +30,10 @@ for after the sites to try had been switched off or locked away; and pictures
 not asked for when those sites came back another way than by the menu. Each has a
 test now, seen to fail with the fault put back.
 
+Joined with main's changes to the parental lock the same day, and read once more.
+Mended: a page on its way when the lock went on or off gave way to the one before
+it, and a kept tab whose site is an app of its own was no longer kept once opened.
+
 **Tried on YouTube itself**, signed out, on Linux in a cloud container that can
 reach www.youtube.com but not the servers its videos come from:
 
