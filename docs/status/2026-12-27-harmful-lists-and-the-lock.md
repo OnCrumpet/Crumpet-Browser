@@ -1,4 +1,4 @@
-# 2026-12-27: the lists of harmful sites, and saving the parental lock (not released)
+# 2026-12-27: the lists of harmful sites, and saving the parental lock (0.6.2)
 
 - **Mended:** a new copy had no list of harmful sites, since one of the three had outgrown the limit
   ([the decision](../decisions/2026-12-27-the-list-of-malware-sites-by-site.md)).

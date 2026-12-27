@@ -605,13 +605,14 @@ async function main(): Promise<void> {
     // For a scripted run on a machine with no network: the phone page is served on this machine's own address.
     phoneAt: value('phone-at') === '127.0.0.1' ? '127.0.0.1' : undefined,
     // A scripted run cannot scan the code on the screen, so it brings its own key. Never outside one.
-    phoneKey: options.automation ? value('phone-key') : undefined,
+    phoneKey: value('phone-key'),
     // A folder that already has the speech model, so a scripted run fetches nothing.
     voiceModel: value('voice-model'),
     // The folder that stands for /dev/input, so that a test's made-up controller is there on every machine.
     controllers: value('controllers'),
+    // A made-up site that stands for every site to try.
+    picturesFrom: value('starter-pictures'),
     // A slow shell, for a test: its own key presses are made this late.
-    picturesFrom: options.automation ? value('starter-pictures') : undefined,
     lateOwnKeys: Math.min(Number(value('late-own-keys')) || 0, 10_000) || undefined,
     // Windowed while developing, so the desktop stays reachable.
     fullscreen: flag('fullscreen') || !options.dev,

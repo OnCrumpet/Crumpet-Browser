@@ -1,4 +1,4 @@
-# 2026-12-26: a website goes on small over another website
+# 2026-12-26: a website goes on small over another website (0.6.2)
 
 Built on "a small picture over another app". Tried with the made-up pages in a window sized by hand (`npm run
 e2e`, "small"). The reasons are in docs/decisions/2026-12-26-two-websites-at-once.md.

@@ -4,7 +4,7 @@
 // reach nothing but voice://longboard/ and is allowed the microphone and
 // nothing else. Nothing said leaves the machine.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { session, WebContentsView, type WebContents } from 'electron';
 import { Listening, VOICE_MODEL_FILES, VOICE_MODEL_URL } from '../shared/voice';
@@ -97,7 +97,14 @@ export class Voice {
 
   removeModel(): void {
     this.close();
-    rmSync(this.o.modelDir, { recursive: true, force: true });
+    // Its own files and no others: the folder may be one that somebody pointed at.
+    for (const { name } of VOICE_MODEL_FILES)
+      for (const file of [name, `${name}.part`]) rmSync(join(this.o.modelDir, file), { recursive: true, force: true });
+    try {
+      rmdirSync(this.o.modelDir);
+    } catch {
+      // not there, or something else is kept in it
+    }
   }
 
   private serve(path: string): Response {

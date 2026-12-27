@@ -3,6 +3,25 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.6.2:
+
+- **The warning before harmful sites works on a new install.** One of its three
+  public lists had grown too big, and then none was used. A list that cannot be
+  fetched keeps its last copy now, and Settings says so. The smaller list goes
+  by site: it no longer names single harmful files on sites like GitHub.
+
+- **The parental lock says when it could not be saved**, a power cut while
+  its file is repaired no longer takes it off, and taking it off leaves nothing
+  of the PIN behind.
+
+- **On a TV with Crumpet OS, a small website stays beside the next one.** A
+  camera's page goes on in its corner when another site opens, silent until you
+  want to hear it. The menu changes places, moves and closes it.
+
+- **A game controller works on YouTube's page for TVs** as the remote does.
+
+- **Removing the speech model** takes only its own files.
+
 New in 0.6.1:
 
 - **On a TV with Crumpet OS, a small picture goes on.** A website shown small in
