@@ -255,7 +255,8 @@ export function createSmallPage(core: Core): SmallPagePart {
     const beside =
       (core.panel !== null && core.panel !== 'reader') || (core.surface === 'page' && core.isPanel(core.partition));
     const strip = beside ? Math.round(width * panelWidth(sizeOf(core.config, core.deps.systemSize))) : 0;
-    const keyboard = core.keyboardUp.has(core.active());
+    // Beside a website a panel's keyboard is as narrow as the panel, and in nobody's way.
+    const keyboard = beside && core.surface === 'page' ? null : (core.keyboardUp.get(core.active()) ?? null);
     const mirrored = direction(pickLanguage([app.getLocale()])) === 'rtl';
     // Beside a website a panel is a view at the right, which the engine may mirror; over Home it is where the lines end (chrome.html).
     const side = (core.surface === 'home' ? direction(uiLanguage()) === 'rtl' : mirrored) ? 'left' : 'right';

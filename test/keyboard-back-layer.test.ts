@@ -135,7 +135,7 @@ describe('Back with the keyboard up', () => {
   it('for a field in a frame, only puts it away, and gives the frame its keys back', () => {
     const { layer, sent, since } = start('<iframe id="f"></iframe>');
     layer.frameField({ hint: '', top: 0, bottom: 20 });
-    expect(sent).toContainEqual({ kind: 'keyboard', up: true });
+    expect(sent).toContainEqual({ kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } });
     layer.dispatch({ type: 'back' });
     expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
   });
@@ -157,7 +157,7 @@ describe('Back with the keyboard up', () => {
     layer.dispatch({ type: 'back' });
     layer.dispatch({ type: 'back' });
     expect(sent.filter((m) => m.kind === 'keyboard')).toEqual([
-      { kind: 'keyboard', up: true },
+      { kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } },
       { kind: 'keyboard', up: false },
     ]);
   });

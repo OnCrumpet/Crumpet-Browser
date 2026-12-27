@@ -465,6 +465,47 @@ export default async function run() {
     },
   );
 
+  await scenario(
+    'a small page is beside the keyboard while an address is typed on Home',
+    { url: camera, width: 576, height: 324, env: tv },
+    async (app) => {
+      const hives = await app.page(camera);
+      const chrome = await app.chrome();
+      await sleep(1000);
+      await app.again([]);
+      if (!resize(app, 1920, 1080)) return check('skipped: nothing here can size a window', true, true);
+      const home = () => chrome.evaluate('innerWidth');
+      check('Home is large', await until(home, (w) => w === 1920), 1920);
+      check(
+        'and the page is small over it',
+        await until(
+          () => width(hives),
+          (w) => w === 576,
+        ),
+        576,
+      );
+      await chrome.evaluate('document.getElementById("go").click(); 0');
+      await until(() => chrome.keyboardShown(), Boolean);
+      const beside = await until(
+        () => width(hives),
+        (w) => w < 576,
+      );
+      const box = await chrome.keyboardBox();
+      const free = 1920 - box.right;
+      check('it is as narrow as the room beside the keyboard', beside > 1920 * 0.12 && beside < free, true);
+      check('and still to be seen', [await visible(hives), await runs(hives)], ['visible', true]);
+      await chrome.press('Escape', 300);
+      check(
+        'without the keyboard it is as before',
+        await until(
+          () => width(hives),
+          (w) => w === 576,
+        ),
+        576,
+      );
+    },
+  );
+
   // YouTube, made up, under the one of its names that needs no certificate (first-evening.mjs).
   const said = [];
   const tube = createServer((req, res) => {

@@ -509,6 +509,8 @@ export function isSecretField(type: string | null, autocomplete: string | null, 
 export const OSK_HEIGHT = 0.45;
 /** The same with a row to pick words from over the letters: one more key and gap. */
 export const OSK_HEIGHT_PICKS = 0.533;
+/** Its width in the same measure, ten keys and nine gaps with the padding: a share of the screen's shorter side. */
+export const OSK_WIDTH = 0.865;
 /** What is left free between the keyboard and the edge of the screen. */
 export const OSK_MARGIN = 0.04;
 /** What is left free between the keyboard and the field, for the ring round it. */
@@ -523,6 +525,13 @@ export const OSK_LARGEST = 1.35;
 export interface OskPlace {
   side: 'top' | 'bottom';
   scale: number;
+}
+
+/** The place a page's layer says its keyboard has; what is no such thing counts as the usual place. */
+export function placeOf(said: unknown): OskPlace {
+  const { side, scale } = (said ?? {}) as { side?: unknown; scale?: unknown };
+  const fair = typeof scale === 'number' && scale > 0 && scale <= OSK_LARGEST;
+  return { side: side === 'top' ? 'top' : 'bottom', scale: fair ? scale : 1 };
 }
 
 /**

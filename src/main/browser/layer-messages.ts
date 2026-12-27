@@ -10,7 +10,7 @@ import { type BootData, type BridgeMessage, type Direction, type LayerOptions } 
 import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
-import { typableText } from '../../shared/osk';
+import { placeOf, typableText } from '../../shared/osk';
 import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
@@ -440,7 +440,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
-        if (msg.up === true) core.keyboardUp.add(wc);
+        if (msg.up === true) core.keyboardUp.set(wc, placeOf(msg.place));
         else core.keyboardUp.delete(wc);
         core.layoutSmall();
         break;
