@@ -4,7 +4,7 @@
 // suggestions), then the action.
 import type { Action } from '../../shared/actions';
 import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
-import { playerKeyFor } from '../../shared/player-keys';
+import { playerKeyFor, playerKeyInfo } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
 import { buildOutline, sanitizeUrl } from '../diagnostics/outline';
 import { heardVideo, pageVideo } from '../player';
@@ -120,6 +120,24 @@ export function createDispatch(core: LayerCore): DispatchPart {
       if (a.type === 'move' || a.type === 'select' || a.type === 'back') return;
     }
     clearWaits();
+    // An app made for TVs moves a highlight of its own and presses what is under
+    // it. A remote's keys go to it untouched (parts/input.ts); a controller's
+    // buttons are no keys, so the keys they stand for are pressed for it. (Seen
+    // on a video site's TV app: a controller drew Crumpet Browser's ring round
+    // a button and could not press it, while the remote's OK did at once.)
+    if (core.rules.ownRemote && !core.oskOpen && (a.type === 'move' || a.type === 'select')) {
+      const key = a.type === 'select' ? 'enter' : a.dir;
+      const field = deepActiveElement(core.doc);
+      // (A text field of the page's own: whoever holds a controller has nothing to type with.)
+      if (key === 'enter' && field && isTextEntry(field) && !core.keyboardBarred(field)) core.openOsk(field);
+      else {
+        // (A ring left on a field that was typed in would stay there as the app moves on.)
+        if (core.nav.focused) core.nav.clear();
+        core.ownRemoteUp(playerKeyInfo(key)?.domKey ?? '');
+        core.pressKey(key);
+      }
+      return;
+    }
     if (core.oskOpen) {
       if (a.type === 'move') {
         // Up from the top row leaves the keyboard for the page.
@@ -128,7 +146,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
           // (A field inside a frame keeps the cursor: the keys go back to the frame.)
           const inFrame = core.frameTyping;
           core.closeOsk();
-          if (!inFrame) {
+          // (Nor from an app made for TVs its field: the highlight there is the app's.)
+          if (!inFrame && !core.rules.ownRemote) {
             (core.doc.activeElement as HTMLElement | null)?.blur();
             core.nav.move('up');
           }
