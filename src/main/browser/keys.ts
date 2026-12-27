@@ -8,6 +8,7 @@ import { keyToAction } from '../../layer/input/keys';
 import { strayKeyCode } from '../../shared/player-keys';
 import { BackHold, HOLD_TO_LEAVE_MS } from '../../shared/hold';
 import { HeldBack } from '../../shared/keyboard-back';
+import type { OskPlace } from '../../shared/osk';
 import { CANCEL_KEYS, mapButton } from '../../shared/settings';
 import type { Core } from './core';
 import { isNotice } from './core';
@@ -28,7 +29,7 @@ export interface KeysPart {
   /** Tells every layer the button mappings as they now are; pages opened later get them when they start. */
   sendKeys: () => void;
   /** The views whose on-screen keyboard is up, as their layers say. */
-  keyboardUp: WeakSet<WebContents>;
+  keyboardUp: WeakMap<WebContents, OskPlace>;
 }
 
 export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'pointerAfter' | 'awayAt'> {
@@ -53,7 +54,7 @@ export function createKeys(core: Core): Omit<KeysPart, 'frameField' | 'pointerAf
       }
     }),
   );
-  const keyboardUp = new WeakSet<WebContents>();
+  const keyboardUp = new WeakMap<WebContents, OskPlace>();
   // While the on-screen keyboard is up for a text field inside an embedded
   // frame, that frame has the keys. The shell takes the arrows, OK and Back
   // before the frame sees them and hands them to the page's layer, which

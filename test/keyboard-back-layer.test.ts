@@ -135,9 +135,17 @@ describe('Back with the keyboard up', () => {
   it('for a field in a frame, only puts it away, and gives the frame its keys back', () => {
     const { layer, sent, since } = start('<iframe id="f"></iframe>');
     layer.frameField({ hint: '', top: 0, bottom: 20 });
-    expect(sent).toContainEqual({ kind: 'keyboard', up: true });
+    expect(sent).toContainEqual({ kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } });
     layer.dispatch({ type: 'back' });
     expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
+  });
+
+  it('says so when the keyboard goes to the other edge, to keep off a field that has moved', () => {
+    const { layer, sent } = start('<iframe id="f"></iframe>');
+    layer.frameField({ hint: '', top: 0, bottom: 20 });
+    layer.frameFieldMoved({ top: 1, bottom: 21 });
+    layer.frameFieldMoved({ top: window.innerHeight - 60, bottom: window.innerHeight - 40 });
+    expect(sent.filter((m) => m.kind === 'keyboard').map((m) => m.place?.side)).toEqual(['bottom', 'top']);
   });
 
   it('is not needed once another view comes in front (the menu): the keyboard has gone with it', () => {
@@ -157,7 +165,7 @@ describe('Back with the keyboard up', () => {
     layer.dispatch({ type: 'back' });
     layer.dispatch({ type: 'back' });
     expect(sent.filter((m) => m.kind === 'keyboard')).toEqual([
-      { kind: 'keyboard', up: true },
+      { kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } },
       { kind: 'keyboard', up: false },
     ]);
   });

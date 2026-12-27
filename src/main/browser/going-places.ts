@@ -94,6 +94,8 @@ export interface GoingPlacesPart {
    * takes its place.
    */
   usePartition: (next: string) => void;
+  /** The place of a tab that is not there yet. */
+  newTabPlace: () => string;
   /** Opens an address the person asked for. `remember` puts it on Home. `inSession` is the place it opens in: a tab, or an app's own session. */
   open: (asked: string, remember: boolean, inSession?: string) => void;
   /** Opens a page in a tab of the session everything shares: where extensions live. Not put on Home. */
@@ -510,8 +512,11 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     }
     for (const tab of parseTabs(readJson(tabsFile))) waiting.set(`tab:${++tabCount}`, tab);
   };
+  const newTabPlace = (): string => `tab:${++tabCount}`;
   const usePartition = (next: string): void => {
     if (next === core.partition) return;
+    const wasSmall = next === core.smallPlace;
+    core.notSmall(next);
     // From an extension's panel to anywhere but the tab under it: by way of that tab, so that it is left as a tab is.
     if (core.isPanel(core.partition) && next !== core.lastTab) usePartition(core.lastTab);
     core.setPointer(false);
@@ -519,14 +524,16 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if (goesWithPage(core.pending)) core.answerPrompt(false, false);
     // An extension's panel opens over the tab in front, which goes on as it was beneath it.
     const over = core.isPanel(next) && core.isTab(core.partition);
-    if (!core.page.isDestroyed() && !over) {
+    // One that goes on small over the next one is not left either (small-page.ts).
+    const goesOn = core.partition === core.smallPlace;
+    if (!core.page.isDestroyed() && !over && !goesOn) {
       core.page.send('longboard:away');
       core.page.setAudioMuted(true);
       // A tab left behind stands still until it is in front again.
       if (core.isTab(core.partition)) core.freezeSoon(core.page);
     }
     if (!over) {
-      core.pageView.setVisible(false);
+      if (!goesOn) core.pageView.setVisible(false);
       releaseDisplay();
     }
     const leaving = core.partition;
@@ -535,7 +542,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.page = core.pageView.webContents;
     core.partition = next;
     // A tab stays open behind the one in front. An app's own view is closed when it is left.
-    if (!core.isTab(leaving)) {
+    if (!core.isTab(leaving) && !goesOn) {
       core.views.delete(leaving);
       core.win.contentView.removeChildView(left);
       left.webContents.close();
@@ -545,6 +552,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     titleFor = null;
     lastNoticeAt = 0;
     pageShown = core.pageLoaded();
+    if (wasSmall) core.applyZoom();
   };
 
   /** Where an address of a site is opened instead, when the site's profile says its interface for a TV is elsewhere and the person has not switched the profile off. */
@@ -602,7 +610,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       return;
     }
     if (core.edit) core.endEdit(false);
-    usePartition(inSession);
+    usePartition(core.besideSmall(inSession));
     // Opened in the place of a tab kept from the last run: this is what the tab shows now.
     waiting.delete(core.partition);
     if (remember && !core.isPrivate(core.partition)) {
@@ -892,6 +900,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   core.eachPage((wc) =>
     wc.on('will-navigate', (e, url) => {
+      if (core.smallMayGo(wc, url)) return;
       if (wc !== core.page || !allowed(url)) e.preventDefault();
       else if (isNotice(wc.getURL())) {
         // "Try again" and the like on one of Crumpet Browser's own notices: the
@@ -932,6 +941,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
         keepFrameFrom(e, url);
         return;
       }
+      if (core.smallMayGo(wc, url)) return;
       if (wc !== core.page || !allowed(url, core.extensions.sentByRule(wc, url))) e.preventDefault();
       else byEntry(wc, e, url);
     }),
@@ -998,6 +1008,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     restoreTabs,
     openAppInTab,
     usePartition,
+    newTabPlace,
     open,
     openInSharedTab,
     pressExtensionButton,

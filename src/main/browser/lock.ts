@@ -1,5 +1,6 @@
 // The parental lock: which sites are allowed and when a PIN is asked for (shared/lock.ts decides).
 import { join } from 'node:path';
+import type { WebContents } from 'electron';
 import { noticePageUrl } from '../navigation';
 import { readLock, writeLock } from '../lock';
 import { readJson } from '../store';
@@ -173,8 +174,13 @@ export function createLock(
     });
   });
   const matchYoutube = (): void => {
-    const wc = core.page;
-    if (core.surface !== 'page' || wc.isDestroyed() || coming.has(wc) || !isYoutube(wc.getURL())) return;
+    if (core.surface === 'page') matchIn(core.page);
+    // One that is small beside it goes on too.
+    const small = core.smallPage();
+    if (small) matchIn(small);
+  };
+  const matchIn = (wc: WebContents): void => {
+    if (wc.isDestroyed() || coming.has(wc) || !isYoutube(wc.getURL())) return;
     if (askedRestricted.get(wc) === restrictsYoutube(core.lock, core.unlocked)) return;
     // One that gives way to the notice (lockViews) is on its way out: loading it again would keep it.
     const sites = onlySites();
