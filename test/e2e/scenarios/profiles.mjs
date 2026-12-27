@@ -1,5 +1,6 @@
 // Profiles: using one, the interfaces sites make for TVs, the catalogue, and the editor.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, root, sleep, until } from '../harness.mjs';
 import {
@@ -69,11 +70,14 @@ export default async function run() {
   // Rule 3 as amended on 2026-11-21: a profile may say its site has an interface
   // for TVs. Crumpet Browser then adds, for that site only, that it is running as a
   // TV; and the site answers the remote itself.
+  // (Its made-up controller is in the page alone: this folder stands for a system that has one, reaching.mjs.)
+  const controllers = mkdtempSync(join(tmpdir(), 'longboard-pads-'));
+  writeFileSync(join(controllers, 'js0'), '');
   await scenario(
     'Back in an app made for TVs',
     {
       url: `http://profile.test:${port}/`,
-      args: [mapHost],
+      args: [mapHost, `--controllers=${controllers}`],
       seed: (data) => {
         // As a reviewed profile from the catalogue: only those may choose the identity (Hard rule 3).
         mkdirSync(join(data, 'catalogue/profiles/tvapp'), { recursive: true });
@@ -244,6 +248,7 @@ export default async function run() {
       );
     },
   );
+  rmSync(controllers, { recursive: true });
 
   await scenario(
     'a site with an interface for TVs',

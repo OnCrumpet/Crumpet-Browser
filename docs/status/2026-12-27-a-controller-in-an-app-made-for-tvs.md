@@ -3,8 +3,8 @@
 On a site shown as an app for TVs (today that is YouTube) a controller's arrows
 and A are pressed as the remote's are. Why is in the decision of the same day.
 
-**Verified:** `npm run check` (1325 unit tests) and the end-to-end suite from
-source, 1356 checks in three parts, none failed (skipped there: the desktop's
+**Verified:** `npm run check` (1329 unit tests) and the end-to-end suite from
+source, 1364 checks in three parts, none failed (skipped there: the desktop's
 media controls and the GNOME and KWallet keyrings). The new checks, with a
 made-up controller on an invented app, fail on the code before. On YouTube's own
 interface for TVs, signed out, with a made-up controller: Down moved YouTube's
