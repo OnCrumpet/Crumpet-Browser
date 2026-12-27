@@ -127,6 +127,31 @@ describe('the file of the lock', () => {
     expect(writeLock(at, null)).toBe(true);
     expect(readdirSync(at)).toEqual([]);
   });
+  it('leaves none of them either when lock.json is deleted by hand, nor one that was half written', () => {
+    for (const off of [(at: string) => rmSync(join(at, 'lock.json')), (at: string) => writeLock(at, null)]) {
+      const at = folder();
+      writeLock(at, makeLock('1111', true));
+      // One of them is a folder: it goes too, and does not keep the others.
+      mkdirSync(join(at, 'lock.json.broken', 'x'), { recursive: true });
+      for (const name of ['lock.json.broken-2', 'lock.json.tmp', 'lock-copy.json.broken', 'lock-copy.json.tmp'])
+        writeFileSync(join(at, name), '{"salt": "ab');
+      off(at);
+      expect(read(at)).toBeNull();
+      expect(readdirSync(at)).toEqual([]);
+    }
+  });
+  it('is not called saved when neither file could be written, and is when only the copy could not', () => {
+    const at = folder();
+    const old = makeLock('1111', true);
+    writeLock(at, old);
+    mkdirSync(join(at, 'lock-copy.json.tmp'));
+    const lock = makeLock('2468', true);
+    expect(writeLock(at, lock)).toBe(true);
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    expect(writeLock(at, makeLock('1357', true))).toBe(false);
+  });
   it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
     for (const damage of damages) {
       const at = folder();

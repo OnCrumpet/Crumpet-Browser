@@ -632,6 +632,7 @@ async function main(): Promise<void> {
       verified: () => startsOff,
       reviewed: () => reviewed,
       fetchedAt: () => filterStore.fetchedAt,
+      someMissing: () => filterStore.missing > 0,
       refresh: () => readyFilters(true),
     },
     settings: {

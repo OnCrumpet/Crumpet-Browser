@@ -68,9 +68,18 @@ function setAside(file: string): void {
   console.error(`[longboard] ${file} could not be read; it is kept as ${to}`);
 }
 
-/** Removes the unreadable files kept beside `file`: they may hold what the person has just asked to have cleared. */
+/**
+ * Removes the unreadable files kept beside `file`, and one a power cut left half way: they may hold what the person
+ * has just asked to have cleared. Never throws, and one that will not go does not keep the others.
+ */
 export function forgetBroken(file: string): void {
-  for (const name of brokenNames(file)) rmSync(name, { force: true });
+  for (const name of [`${file}.tmp`, ...brokenNames(file)])
+    try {
+      // What was set aside may be a folder.
+      rmSync(name, { force: true, recursive: !name.endsWith('.tmp') });
+    } catch (err) {
+      console.error(`[longboard] could not remove ${name}: ${String(err).slice(0, 200)}`);
+    }
 }
 
 /** Never throws: a failure is logged, the old file stays, and the answer is false. */

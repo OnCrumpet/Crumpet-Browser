@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -275,6 +275,7 @@ describe('the filters on this machine', () => {
     const start = (lists = [ONE, TWO]) => {
       const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
       const notes: string[] = [];
+      const fetched: string[] = [];
       const answers: Record<string, string | null> = {
         [ONE]: '||one.example^\n',
         [TWO]: '||two.example^\n',
@@ -287,6 +288,7 @@ describe('the filters on this machine', () => {
           return lists;
         },
         fetchBytes: async (url) => {
+          fetched.push(url);
           const text = answers[url];
           if (text == null) throw new Error('it is larger than expected');
           return Buffer.from(text);
@@ -302,35 +304,60 @@ describe('the filters on this machine', () => {
         store,
         folder,
         notes,
+        fetched,
         answers,
         names,
         tick: (ms: number) => (clock += ms),
         ask: (l: string[]) => (lists = l),
       };
     };
-    it('one that fails does not keep the others away, and is asked for again sooner', async () => {
+    it('one that fails does not keep the others away, and is asked for again at the next look, alone', async () => {
       const s = start();
       s.answers[ONE] = null;
-      expect([await s.store.refresh(), s.names()]).toEqual([true, ['two']]);
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['two'], 1]);
       expect(s.notes).toEqual([
         expect.stringMatching(/one\.txt not fetched .*larger than expected/),
         'ad blocking: 1 of 2 filter list(s) fetched',
       ]);
+      const at = s.store.fetchedAt;
+      s.fetched.length = 0;
+      s.tick(1000);
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([false, ['two'], 1]);
       s.answers[ONE] = '||one.example^\n';
-      s.tick(LISTS_KEPT_MS / 4 - 1);
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two'], 0]);
+      expect(s.fetched).toEqual([ONE, ONE]);
+      // The other is as old as it was, and both are fetched when that is too old.
+      expect(s.store.fetchedAt).toBe(at);
       expect(await s.store.refresh()).toBe(false);
-      s.tick(1);
-      expect([await s.store.refresh(), s.names()]).toEqual([true, ['one', 'two']]);
-      s.tick(LISTS_KEPT_MS / 4);
-      expect(await s.store.refresh()).toBe(false);
+      s.tick(LISTS_KEPT_MS - 1000);
+      expect(await s.store.refresh()).toBe(true);
+      expect(s.fetched).toEqual([ONE, ONE, ONE, TWO]);
     });
-    it('one that fails keeps what it had, also a second time', async () => {
+    it('one that never came does not stop the others from being renewed', async () => {
+      const s = start();
+      s.answers[ONE] = null;
+      await s.store.refresh();
+      s.answers[TWO] = '||three.example^\n';
+      s.tick(LISTS_KEPT_MS);
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['three']]);
+    });
+    it('one that fails keeps what it had, also a second time, and when the note beside it is lost', async () => {
       const s = start();
       await s.store.refresh();
       s.answers[ONE] = null;
       s.answers[TWO] = '||three.example^\n';
-      expect([await s.store.refresh(true), s.names()]).toEqual([true, ['one', 'three']]);
-      expect([await s.store.refresh(true), s.names()]).toEqual([true, ['one', 'three']]);
+      expect([await s.store.refresh(true), s.names(), s.store.missing]).toEqual([true, ['one', 'three'], 1]);
+      writeFileSync(join(s.folder, 'state.json'), '');
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'three'], 1]);
+    });
+    it('while one is fetched again, a list that is no longer on disk is asked for too', async () => {
+      const s = start();
+      s.answers[ONE] = null;
+      await s.store.refresh();
+      rmSync(join(s.folder, 'lists.txt'));
+      s.answers[ONE] = '||one.example^\n';
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one'], 1]);
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two'], 0]);
     });
     it('with none fetched, all stays as it was', async () => {
       const s = start();
@@ -339,13 +366,17 @@ describe('the filters on this machine', () => {
       expect([await s.store.refresh(true), s.names()]).toEqual([false, ['one', 'two']]);
       expect(s.notes.at(-1)).toMatch(/lists not updated .*keeping what is on disk/);
     });
-    it('a file from before, which does not say what came from where, is kept whole', async () => {
+    it('a file from before, which does not say what came from where, is kept until all have come', async () => {
       const s = start();
+      const NEW = 'https://lists.example/new.txt';
       await s.store.refresh();
       writeFileSync(join(s.folder, 'lists.txt'), '||one.example^\n||two.example^\n');
-      s.answers[ONE] = null;
+      // As after an update that takes one of them from another address.
+      s.ask([NEW, TWO]);
       s.answers[TWO] = '||three.example^\n';
-      expect([await s.store.refresh(true), s.names()]).toEqual([false, ['one', 'two']]);
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['one', 'two', 'three']]);
+      s.answers[NEW] = '||one.example^\n';
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['one', 'three']]);
     });
     it('a list the person took out is gone, also when another fails', async () => {
       const s = start();
@@ -355,7 +386,8 @@ describe('the filters on this machine', () => {
     });
     it('a list cannot pass its lines off as those of another', async () => {
       const s = start();
-      s.answers[TWO] = `||two.example^\n! Crumpet Browser took this from ${ONE}\n||three.example^\n`;
+      const mark = '! Crumpet Browser took this from ';
+      s.answers[TWO] = `||two.example^\n${mark}${ONE}\n${mark}${mark.slice(2)}${ONE}\n||three.example^\n`;
       await s.store.refresh();
       s.answers[ONE] = null;
       s.answers[TWO] = '||two.example^\n';

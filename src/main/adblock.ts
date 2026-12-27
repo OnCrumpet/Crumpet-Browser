@@ -171,10 +171,26 @@ export class FilterStore {
     return this.set;
   }
 
+  private get state() {
+    return (readJson(join(this.deps.folder, 'state.json')) ?? undefined) as
+      { fetchedAt?: unknown; lists?: unknown; missing?: unknown } | undefined;
+  }
+
   /** When the lists were last fetched, or null when they never were. */
   get fetchedAt(): number | null {
-    const at = (readJson(join(this.deps.folder, 'state.json')) as { fetchedAt?: unknown } | undefined)?.fetchedAt;
+    const at = this.state?.fetchedAt;
     return typeof at === 'number' && Number.isFinite(at) ? at : null;
+  }
+
+  /** The lists in use that could not be fetched the last time: an old copy of them is in use, or none. */
+  private get failed(): string[] {
+    const missing = this.state?.missing;
+    return Array.isArray(missing) ? this.deps.lists.filter((url) => missing.includes(url)) : [];
+  }
+
+  /** How many those are. */
+  get missing(): number {
+    return this.failed.length;
   }
 
   /** Reads what an earlier run left. Never throws. */
@@ -199,7 +215,8 @@ export class FilterStore {
    * Fetches the lists if the copy on disk is old (or `force`). Returns true
    * when new filters are in use. A list that fails keeps what it had, and the
    * others are taken: one that grew too big once left a new copy without any.
-   * Then all are asked for again after a quarter of the time.
+   * The next time somebody asks (every hour), only the ones that failed are
+   * fetched; `missing` says how many those are.
    *
    * Nothing waits for the reading and writing any more, so another refresh
    * can be asked for meanwhile (the person changes the lists). They fetch side
@@ -208,17 +225,17 @@ export class FilterStore {
    * arrives first.
    */
   async refresh(force = false): Promise<boolean> {
-    const { folder, lists, fetchBytes, now, note, label = 'ad blocking', keptMs = LISTS_KEPT_MS } = this.deps;
-    const state = readJson(join(folder, 'state.json')) as
-      { fetchedAt?: unknown; lists?: unknown; missing?: unknown } | undefined;
-    const sameLists = JSON.stringify(state?.lists) === JSON.stringify(lists);
-    if (!force && this.set && sameLists && !listsDue(state?.fetchedAt, now(), state?.missing ? keptMs / 4 : keptMs))
-      return false;
+    const { lists, fetchBytes, now, note, label = 'ad blocking', keptMs = LISTS_KEPT_MS } = this.deps;
+    const { fetchedAt } = this;
+    const sameLists = JSON.stringify(this.state?.lists) === JSON.stringify(lists);
+    const all = force || !this.set || !sameLists || fetchedAt === null || listsDue(fetchedAt, now(), keptMs);
+    const wanted = all ? lists : this.failed;
+    if (wanted.length === 0) return false;
     const turn = ++this.asked;
     try {
       const texts = new Map<string, string>();
       let problem: unknown;
-      for (const url of lists)
+      for (const url of wanted)
         try {
           const text = (await fetchBytes(url, MAX_LIST_BYTES)).toString('utf8');
           if (!looksLikeFilterList(text)) throw new Error(`${new URL(url).host} did not send a filter list`);
@@ -228,25 +245,33 @@ export class FilterStore {
           if (lists.length > 1) note(`${label}: ${url} not fetched (${String(err).slice(0, 160)})`);
         }
       if (texts.size === 0) throw problem;
-      const missing = lists.filter((url) => !texts.has(url));
+      const got = new Set(texts.keys());
       const before = this.busy;
       const mine = (async (): Promise<boolean> => {
         await before.catch(() => undefined);
         if (this.from > turn) return false;
-        if (missing.length > 0) this.fillIn(texts, missing);
-        const all = lists.flatMap((url) => {
+        this.fillIn(texts, lists);
+        const whole = lists.flatMap((url) => {
           const text = texts.get(url);
           // A list has no say in where another one begins.
-          return text === undefined ? [] : [`${LIST_FROM}${url}\n${text.replaceAll(LIST_FROM, '! ')}`];
+          return text === undefined ? [] : [`${LIST_FROM}${url}\n${text.replaceAll(LIST_FROM, '!- ')}`];
         });
-        await this.take(all.join('\n'), lists, missing.length);
+        // Not fetched now, or asked for only the others and it is no longer there.
+        const missing = lists.filter((url) => !got.has(url) && (wanted.includes(url) || !texts.has(url)));
+        await this.take(whole.join('\n'), {
+          // The others are as old as they were.
+          fetchedAt: all ? now() : fetchedAt,
+          lists,
+          ...(missing.length > 0 ? { missing } : {}),
+        });
         this.from = turn;
         return true;
       })();
       this.busy = mine;
       if (!(await mine)) return false;
-      const got = missing.length > 0 ? `${lists.length - missing.length} of ${lists.length}` : lists.length;
-      note(`${label}: ${got} filter list(s) fetched`);
+      note(
+        `${label}: ${got.size < wanted.length ? `${got.size} of ${wanted.length}` : got.size} filter list(s) fetched`,
+      );
       return true;
     } catch (err) {
       note(`${label}: lists not updated (${String(err).slice(0, 160)}); keeping what is on disk`);
@@ -254,28 +279,33 @@ export class FilterStore {
     }
   }
 
-  /** Adds what the lists that could not be fetched had before. Throws when they had something that cannot be told apart. */
-  private fillIn(texts: Map<string, string>, missing: readonly string[]): void {
-    const { folder } = this.deps;
-    const before = (readJson(join(folder, 'state.json')) as { lists?: unknown } | undefined)?.lists;
-    if (!Array.isArray(before)) return;
-    let kept: Map<string, string>;
+  /**
+   * Adds what the lists that were not fetched now had before. A file from
+   * 0.6.1 or older does not say what came from where: all of it stands in for
+   * the first of them, until that one arrives. (So a list the person took out
+   * right after the update may stay that long.)
+   */
+  private fillIn(texts: Map<string, string>, lists: readonly string[]): void {
+    const absent = lists.filter((url) => !texts.has(url));
+    if (absent.length === 0) return;
+    let before: string;
     try {
-      kept = listsIn(readFileSync(join(folder, 'lists.txt'), 'utf8'));
+      before = readFileSync(join(this.deps.folder, 'lists.txt'), 'utf8');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
       throw err;
     }
-    for (const url of missing) {
+    const kept = listsIn(before);
+    if (kept.size === 0) texts.set(absent[0]!, before);
+    for (const url of absent) {
       const text = kept.get(url);
       if (text !== undefined) texts.set(url, text);
-      else if (kept.size === 0 && before.includes(url)) throw new Error('some could not be fetched');
     }
   }
 
   /** Reads the text of the lists, keeps it on disk and puts it in use. */
-  private async take(all: string, lists: readonly string[], missing: number): Promise<void> {
-    const { folder, now, note, label = 'ad blocking', read = readAside } = this.deps;
+  private async take(all: string, state: object): Promise<void> {
+    const { folder, note, label = 'ad blocking', read = readAside } = this.deps;
     let bytes: Uint8Array;
     let next: FilterSet;
     try {
@@ -291,7 +321,7 @@ export class FilterStore {
     mkdirSync(folder, { recursive: true });
     await writeWhole(join(folder, 'lists.txt'), all);
     await writeWhole(join(folder, 'filters.bin'), bytes);
-    writeJson(join(folder, 'state.json'), { fetchedAt: now(), lists, ...(missing > 0 ? { missing } : {}) });
+    writeJson(join(folder, 'state.json'), state);
     this.set = next;
   }
 }

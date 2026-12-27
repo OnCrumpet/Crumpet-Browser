@@ -753,8 +753,6 @@ export default async function run() {
     { seed: (data) => mkdirSync(join(data, 'lock.json.tmp', 'x'), { recursive: true }) },
     async (app) => {
       const chrome = await app.chrome();
-      const said = [];
-      const listen = async () => said.push((await chrome.toastText()) ?? '');
       await sleep(800);
       await chrome.press('ContextMenu', 500);
       const reach = async (id) => {
@@ -767,9 +765,13 @@ export default async function run() {
       for (const digit of '12341234') {
         await chrome.evaluate(`document.getElementById("pin-${digit}").click(); 0`);
         await sleep(250);
-        await listen();
       }
-      const words = said.join(' ');
+      const words =
+        (await until(
+          () => chrome.toastText(),
+          (said) => /The PIN is set|could not be saved/.test(said ?? ''),
+          40,
+        )) ?? '';
       check('is not called set', words.includes('The PIN is set'), false);
       check('and is said to end with this run', words.includes('The parental lock could not be saved'), true);
     },

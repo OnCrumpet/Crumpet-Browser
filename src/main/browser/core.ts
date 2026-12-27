@@ -89,6 +89,8 @@ export interface BrowserDeps {
     reviewed: () => readonly string[];
     /** When the filters were last downloaded, or null when they never were. */
     fetchedAt: () => number | null;
+    /** True when not every list came the last time. */
+    someMissing: () => boolean;
     /** Downloads the list now. */
     refresh: () => Promise<boolean>;
   };

@@ -26,6 +26,12 @@ export function checkPin(lock: Lock, pin: unknown): boolean {
 const fileIn = (folder: string): string => join(folder, 'lock.json');
 const copyIn = (folder: string): string => join(folder, 'lock-copy.json');
 
+/** Once the lock is off: damaged files kept beside it may hold its PIN, which is quickly worked out from the hash. */
+const forgetDamaged = (folder: string): void => {
+  forgetBroken(fileIn(folder));
+  forgetBroken(copyIn(folder));
+};
+
 /**
  * The lock kept in `folder`, or null when none is set. Only a missing
  * lock.json says that: deleting it is the way out for whoever forgot the PIN
@@ -46,6 +52,7 @@ export function readLock(folder: string, onLost: (why: string) => void = () => u
     } catch {
       // it is not looked at while there is no lock.json, and written over with the next lock
     }
+    forgetDamaged(folder);
     return null;
   }
   const lock = parseLock(raw);
@@ -82,11 +89,9 @@ export function writeLock(folder: string, lock: Lock | null): boolean {
   try {
     rmSync(fileIn(folder), { force: true });
     rmSync(copyIn(folder), { force: true });
-    // Damaged ones may hold the PIN that has just been taken off.
-    forgetBroken(fileIn(folder));
-    forgetBroken(copyIn(folder));
   } catch (err) {
     console.error(`[longboard] could not remove the lock: ${String(err).slice(0, 200)}`);
   }
+  forgetDamaged(folder);
   return !existsSync(fileIn(folder));
 }

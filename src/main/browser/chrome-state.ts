@@ -219,6 +219,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                     : l('downloaded {date}', { date: new Date(at).toISOString().slice(0, 10) }))(
                   core.deps.adBlock.fetchedAt(),
                 ),
+                core.deps.adBlock.someMissing(),
               ),
               startsOff: startsOffEntries(
                 core.deps.adBlock.reviewed(),

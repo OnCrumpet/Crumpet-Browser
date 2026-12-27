@@ -1,4 +1,4 @@
-import { l, list } from './i18n'; // "Ask sites not to track": the two standard signals a browser can send with
+import { l, list, msg } from './i18n'; // "Ask sites not to track": the two standard signals a browser can send with
 // its requests. Pure, so what is sent is unit-tested.
 //
 // These are the only headers Crumpet Browser adds to what it sends a site
@@ -30,9 +30,28 @@ export const TRACKER_LIST = 'https://easylist.to/easylist/easyprivacy.txt';
  * The line Settings shows under Ad blocking about where the filter lists
  * come from. With `"filterLists"` in config.json the usual list is not
  * fetched at all, so the line must not say it is: it names the hosts that
- * are asked instead. `updated` is when they were last fetched, in words.
+ * are asked instead. `updated` is when they were last fetched, in words, and
+ * `someMissing` says that not all of them came.
  */
-export function filterListsNote(own: readonly string[] | undefined, trackers: boolean, updated: string): string {
+export function filterListsNote(
+  own: readonly string[] | undefined,
+  trackers: boolean,
+  updated: string,
+  someMissing = false,
+): string {
+  const note = whereFrom(own, trackers, updated);
+  return someMissing ? `${note} ${l(SOME_MISSING)}` : note;
+}
+
+const SOME_MISSING = msg('Some filter lists could not be downloaded');
+
+/** What is said after the button that downloads the lists: whether any came, and whether some did not. */
+export function filterListsAnswer(came: boolean, someMissing: boolean): string {
+  if (!came) return l('The filter list could not be downloaded');
+  return someMissing ? l(SOME_MISSING) : l('The filter list is up to date');
+}
+
+function whereFrom(own: readonly string[] | undefined, trackers: boolean, updated: string): string {
   if (!own) {
     return l('Filter list: {lists}, {updated}. Downloaded from easylist.to every four days.', {
       lists: list(trackers ? ['EasyList', 'EasyPrivacy'] : ['EasyList']),
