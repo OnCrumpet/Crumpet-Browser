@@ -69,8 +69,9 @@ export function readLock(folder: string, onLost: (why: string) => void = () => u
 /** Keeps the lock, or takes it off with null. */
 export function writeLock(folder: string, lock: Lock | null): void {
   if (hasPin(lock)) {
-    // The copy follows lock.json and is never ahead of it: readLock goes by lock.json.
-    if (writeJson(fileIn(folder), lock, { irreplaceable: true }))
+    // The copy is never ahead of a lock.json that can be read, since that one counts.
+    // Where it cannot be read, nor replaced, the copy counts and takes the change alone.
+    if (writeJson(fileIn(folder), lock, { irreplaceable: true }) || !parseLock(readJson(fileIn(folder))))
       writeJson(copyIn(folder), lock, { irreplaceable: true });
   } else if (!lock) {
     rmSync(fileIn(folder), { force: true });

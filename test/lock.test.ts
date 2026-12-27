@@ -93,6 +93,15 @@ describe('the file of the lock', () => {
     writeLock(at, makeLock('2468', true));
     expect(parseLock(JSON.parse(readFileSync(join(at, 'lock-copy.json'), 'utf8')))).toEqual(lock);
   });
+  it('that is damaged and cannot be replaced, is kept in the copy alone', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', false));
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    const lock = makeLock('2468', true);
+    writeLock(at, lock);
+    expect(read(at)).toEqual(lock);
+  });
   it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
     for (const damage of damages) {
       const at = folder();
