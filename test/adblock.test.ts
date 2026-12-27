@@ -270,6 +270,98 @@ describe('the filters on this machine', () => {
     expect(ad(failing)).toBe(true);
     expect(notes.at(-1)).toMatch(/lists not updated .*did not send a filter list/);
   });
+  describe('with several lists', () => {
+    const [ONE, TWO] = ['https://lists.example/one.txt', 'https://lists.example/two.txt'];
+    const start = (lists = [ONE, TWO]) => {
+      const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
+      const notes: string[] = [];
+      const answers: Record<string, string | null> = {
+        [ONE]: '||one.example^\n',
+        [TWO]: '||two.example^\n',
+      };
+      let clock = 1_000_000;
+      const store = new FilterStore({
+        read: asWritten,
+        folder,
+        get lists() {
+          return lists;
+        },
+        fetchBytes: async (url) => {
+          const text = answers[url];
+          if (text == null) throw new Error('it is larger than expected');
+          return Buffer.from(text);
+        },
+        now: () => clock,
+        note: (line) => notes.push(line),
+      });
+      const names = () =>
+        ['one', 'two', 'three'].filter((n) =>
+          store.filters?.refuses(`https://${n}.example/a.js`, 'https://news.example/', 'script'),
+        );
+      return {
+        store,
+        folder,
+        notes,
+        answers,
+        names,
+        tick: (ms: number) => (clock += ms),
+        ask: (l: string[]) => (lists = l),
+      };
+    };
+    it('one that fails does not keep the others away, and is asked for again sooner', async () => {
+      const s = start();
+      s.answers[ONE] = null;
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['two']]);
+      expect(s.notes).toEqual([
+        expect.stringMatching(/one\.txt not fetched .*larger than expected/),
+        'ad blocking: 1 of 2 filter list(s) fetched',
+      ]);
+      s.answers[ONE] = '||one.example^\n';
+      s.tick(LISTS_KEPT_MS / 4 - 1);
+      expect(await s.store.refresh()).toBe(false);
+      s.tick(1);
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['one', 'two']]);
+      s.tick(LISTS_KEPT_MS / 4);
+      expect(await s.store.refresh()).toBe(false);
+    });
+    it('one that fails keeps what it had, also a second time', async () => {
+      const s = start();
+      await s.store.refresh();
+      s.answers[ONE] = null;
+      s.answers[TWO] = '||three.example^\n';
+      expect([await s.store.refresh(true), s.names()]).toEqual([true, ['one', 'three']]);
+      expect([await s.store.refresh(true), s.names()]).toEqual([true, ['one', 'three']]);
+    });
+    it('with none fetched, all stays as it was', async () => {
+      const s = start();
+      await s.store.refresh();
+      s.answers[ONE] = s.answers[TWO] = null;
+      expect([await s.store.refresh(true), s.names()]).toEqual([false, ['one', 'two']]);
+      expect(s.notes.at(-1)).toMatch(/lists not updated .*keeping what is on disk/);
+    });
+    it('a file from before, which does not say what came from where, is kept whole', async () => {
+      const s = start();
+      await s.store.refresh();
+      writeFileSync(join(s.folder, 'lists.txt'), '||one.example^\n||two.example^\n');
+      s.answers[ONE] = null;
+      s.answers[TWO] = '||three.example^\n';
+      expect([await s.store.refresh(true), s.names()]).toEqual([false, ['one', 'two']]);
+    });
+    it('a list the person took out is gone, also when another fails', async () => {
+      const s = start();
+      await s.store.refresh();
+      s.ask([TWO, 'https://lists.example/new.txt']);
+      expect([await s.store.refresh(), s.names()]).toEqual([true, ['two']]);
+    });
+    it('a list cannot pass its lines off as those of another', async () => {
+      const s = start();
+      s.answers[TWO] = `||two.example^\n! Crumpet Browser took this from ${ONE}\n||three.example^\n`;
+      await s.store.refresh();
+      s.answers[ONE] = null;
+      s.answers[TWO] = '||two.example^\n';
+      expect([await s.store.refresh(true), s.names()]).toEqual([true, ['one', 'two']]);
+    });
+  });
   it('reads the lists itself, and says so, when the thread for it fails in any way', async () => {
     const failures: Record<string, ((text: string) => Promise<Uint8Array>) | undefined> = {
       // Its file is not beside the program, as here, where nothing has been built into this folder.

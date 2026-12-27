@@ -2364,7 +2364,7 @@ copy from the publisher, never part of the repository or a package (rule
 
 | List | Covers | Licence, as its publisher states it |
 |---|---|---|
-| Online Malicious URL Blocklist (malware-filter, from abuse.ch URLhaus) | addresses seen handing out malware | CC0 and MIT |
+| Online Malicious URL Blocklist (malware-filter, from abuse.ch URLhaus) | sites seen handing out malware (by site since 2026-12-27) | CC0 and MIT |
 | Badware risks (uBlock Origin) | scam and fake-download sites, picked by hand | GPL-3.0 |
 | Phishing Army blocklist | sites imitating others to take passwords | "no restriction" of its own; it grants no rights over the reports it is built from |
 
