@@ -59,6 +59,8 @@ export interface BrowserDeps {
   lateOwnKeys?: number | undefined;
   /** The --starter-pictures= option (test only): a made-up site that stands for every site to try when they are asked for pictures. */
   picturesFrom?: string | undefined;
+  /** The --controllers= option (test only): the folder looked into for game controllers, in place of /dev/input. */
+  controllers?: string | undefined;
   fullscreen: boolean;
   /** The --size=WIDTHxHEIGHT option: the window's size when it is not full screen. */
   size: [number, number] | undefined;

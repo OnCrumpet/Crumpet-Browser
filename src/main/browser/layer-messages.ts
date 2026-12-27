@@ -134,7 +134,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       if (!wc || wc.isDestroyed()) continue;
       for (const f of wc.mainFrame.framesInSubtree) if (!f.isDestroyed()) f.send('longboard:pads', here);
     }
-  });
+  }, core.deps.controllers);
   core.pads = watch.here;
   core.win.on('closed', watch.stop);
   const onBoot = (event: Electron.IpcMainEvent): void => {
