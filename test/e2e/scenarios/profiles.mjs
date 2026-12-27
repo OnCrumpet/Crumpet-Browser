@@ -1,5 +1,6 @@
 // Profiles: using one, the interfaces sites make for TVs, the catalogue, and the editor.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, root, sleep, until } from '../harness.mjs';
 import {
@@ -13,6 +14,14 @@ import {
   port,
   versionedAsks,
 } from './setup.mjs';
+
+/** A made-up controller, in the layer's own world only: the page and the engine know nothing of it. */
+const MADE_UP_PAD = `(() => {
+  globalThis.madePad = { index: 0, id: 'Made-up pad (STANDARD GAMEPAD)', connected: true, axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  navigator.getGamepads = () => [globalThis.madePad];
+  return 1;
+})()`;
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
@@ -61,11 +70,14 @@ export default async function run() {
   // Rule 3 as amended on 2026-11-21: a profile may say its site has an interface
   // for TVs. Crumpet Browser then adds, for that site only, that it is running as a
   // TV; and the site answers the remote itself.
+  // (Its made-up controller is in the page alone: this folder stands for a system that has one, reaching.mjs.)
+  const controllers = mkdtempSync(join(tmpdir(), 'longboard-pads-'));
+  writeFileSync(join(controllers, 'js0'), '');
   await scenario(
     'Back in an app made for TVs',
     {
       url: `http://profile.test:${port}/`,
-      args: [mapHost],
+      args: [mapHost, `--controllers=${controllers}`],
       seed: (data) => {
         // As a reviewed profile from the catalogue: only those may choose the identity (Hard rule 3).
         mkdirSync(join(data, 'catalogue/profiles/tvapp'), { recursive: true });
@@ -102,6 +114,113 @@ export default async function run() {
         'Escape',
         '#top',
       ]);
+      // A game controller: its arrows and OK are the app's, as a remote's are.
+      await page.inLayer(MADE_UP_PAD);
+      const button = async (number) => {
+        await page.inLayer(`madePad.buttons[${number}] = { pressed: true }; 1`);
+        await sleep(150);
+        await page.inLayer(`madePad.buttons[${number}] = { pressed: false }; 1`);
+        await sleep(350);
+      };
+      // (Long enough for the layer to notice that there is a controller.)
+      await sleep(1300);
+      await page.evaluate('seen.length = 0; 0');
+      await button(15);
+      await button(0);
+      await button(13);
+      check(
+        "a controller's Right, A and Down reach the app as the keys they stand for, once each",
+        await page.evaluate(
+          '[where(), seen.join(), document.activeElement.id, !!document.querySelector("[data-longboard-focus]")]',
+        ),
+        [1, 'ArrowRight,Enter,ArrowDown', 'join', false],
+      );
+      await button(0);
+      check('and in a scripted run A never presses a sign-up button', await page.evaluate('[pressed, seen.join()]'), [
+        0,
+        'ArrowRight,Enter,ArrowDown',
+      ]);
+      await button(1);
+      check("a controller's B is the app's own Back", await page.evaluate('[where(), seen.at(-1)]'), [0, 'Escape']);
+      // Where the app has nowhere further up, as from a remote.
+      await page.evaluate('document.activeElement.blur(); 0');
+      await button(12);
+      check(
+        "a controller's Up with nowhere to go says how to reach the menu",
+        await until(
+          () => page.toastText(),
+          (t) => !!t,
+          20,
+        ),
+        'Press Up again for the menu',
+      );
+      await button(12);
+      check(
+        'and Up again opens it',
+        await until(
+          () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null'),
+          (t) => !!t,
+          20,
+        ),
+        'Menu',
+      );
+      await chrome.press('Escape', 500);
+      // A text field of the app's own.
+      await page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<input id="words">'); words.focus(); 0`);
+      await button(0);
+      check("A on a text field of the app's brings up the keyboard", await page.keyboardShown(), true);
+      for (let i = 0; i < 8 && (await page.keyboardShown()); i++) await button(12);
+      check(
+        'Up past its top row puts it away, and the field keeps the cursor',
+        await page.evaluate('document.activeElement.id'),
+        'words',
+      );
+      await button(0);
+      check('so that A brings it up again', await page.keyboardShown(), true);
+      await button(1);
+      await button(14);
+      check(
+        'an arrow after it is the app’s, and no ring stays behind on the field',
+        await page.evaluate('[seen.at(-1), !!document.querySelector("[data-longboard-focus]")]'),
+        ['ArrowLeft', false],
+      );
+      await button(0);
+      await page.evaluate('words.remove(); seen.length = 0; 0');
+      await button(15);
+      check(
+        'and when the field goes the keyboard does too, and the arrows are the app’s again',
+        [
+          await page.keyboardShown(),
+          await page.evaluate('seen.join()'),
+          await page.evaluate('!!document.querySelector("[data-longboard-focus]")'),
+        ],
+        [false, 'ArrowRight', false],
+      );
+      // A video fills the app: its buttons are the app's too, and nothing is paused behind its back.
+      await page.evaluate(`(async () => {
+        const canvas = document.createElement('canvas');
+        const draw = canvas.getContext('2d');
+        setInterval(() => draw.fillRect(Math.random() * 99, 0, 9, 99), 40);
+        const video = document.createElement('video');
+        video.id = 'film';
+        video.muted = true;
+        video.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh';
+        video.srcObject = canvas.captureStream();
+        document.body.append(video);
+        await video.play();
+        // (With its sound off it would be taken for a decoration.)
+        video.muted = false;
+        seen.length = 0;
+      })()`);
+      await sleep(600);
+      await button(0);
+      await button(15);
+      check(
+        'while a video plays, A and Right are the keys they stand for as well',
+        await page.evaluate('[seen.join(), film.paused]'),
+        ['Enter,ArrowRight', false],
+      );
+      await page.evaluate('film.remove(); at = 0; 0');
       // Back at the app's top level: the app closes itself, which is how such an app is left.
       await backKey(300).catch(() => undefined);
       check(
@@ -129,6 +248,7 @@ export default async function run() {
       );
     },
   );
+  rmSync(controllers, { recursive: true });
 
   await scenario(
     'a site with an interface for TVs',
