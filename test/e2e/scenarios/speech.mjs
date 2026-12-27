@@ -365,10 +365,15 @@ export default async function run() {
           [existsSync(changedFile) ? readFileSync(changedFile, 'utf8') : null, asked.length],
           ['{"declined":true}', 0],
         );
+        // The file is written first, and the page hears of it a moment later.
+        const told = await until(
+          async () => (await page.toastText()) ?? '',
+          (t) => t.includes('nothing was shared'),
+        );
         check(
           'and the person is told why nothing was shared',
           /pages have changed and Crumpet Browser can no longer tell who is signed in, so nothing was shared/.test(
-            (await page.toastText()) ?? '',
+            told,
           ),
           true,
         );
