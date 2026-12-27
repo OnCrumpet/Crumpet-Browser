@@ -120,6 +120,15 @@ export function createDispatch(core: LayerCore): DispatchPart {
       if (a.type === 'move' || a.type === 'select' || a.type === 'back') return;
     }
     clearWaits();
+    // An app made for TVs moves a highlight of its own and presses what is under
+    // it. A remote's keys go to it untouched (parts/input.ts); a controller's
+    // buttons are no keys, so the keys they stand for are pressed for it. (Seen
+    // on a video site's TV app: a controller drew Crumpet Browser's ring round
+    // a button and could not press it, while the remote's OK did at once.)
+    if (core.rules.ownRemote && !core.oskOpen && (a.type === 'move' || a.type === 'select')) {
+      core.pressKey(a.type === 'select' ? 'enter' : a.dir);
+      return;
+    }
     if (core.oskOpen) {
       if (a.type === 'move') {
         // Up from the top row leaves the keyboard for the page.

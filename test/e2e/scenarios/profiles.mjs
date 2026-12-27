@@ -14,6 +14,14 @@ import {
   versionedAsks,
 } from './setup.mjs';
 
+/** A made-up controller, in the layer's own world only: the page and the engine know nothing of it. */
+const MADE_UP_PAD = `(() => {
+  globalThis.madePad = { index: 0, id: 'Made-up pad (STANDARD GAMEPAD)', connected: true, axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  navigator.getGamepads = () => [globalThis.madePad];
+  return 1;
+})()`;
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
   const profiled = `http://profile.test:${port}/profiled.html`;
@@ -102,6 +110,34 @@ export default async function run() {
         'Escape',
         '#top',
       ]);
+      // A game controller: its arrows and OK are the app's, as a remote's are.
+      await page.inLayer(MADE_UP_PAD);
+      const button = async (number) => {
+        await page.inLayer(`madePad.buttons[${number}] = { pressed: true }; 1`);
+        await sleep(150);
+        await page.inLayer(`madePad.buttons[${number}] = { pressed: false }; 1`);
+        await sleep(350);
+      };
+      // (Long enough for the layer to notice that there is a controller.)
+      await sleep(1300);
+      await page.evaluate('seen.length = 0; 0');
+      await button(15);
+      await button(0);
+      await button(13);
+      check(
+        "a controller's Right, A and Down reach the app as the keys they stand for, once each",
+        await page.evaluate(
+          '[where(), seen.join(), document.activeElement.id, !!document.querySelector("[data-longboard-focus]")]',
+        ),
+        [1, 'ArrowRight,Enter,ArrowDown', 'join', false],
+      );
+      await button(0);
+      check('and in a scripted run A never presses a sign-up button', await page.evaluate('[pressed, seen.join()]'), [
+        0,
+        'ArrowRight,Enter,ArrowDown',
+      ]);
+      await button(1);
+      check("a controller's B is the app's own Back", await page.evaluate('[where(), seen.at(-1)]'), [0, 'Escape']);
       // Back at the app's top level: the app closes itself, which is how such an app is left.
       await backKey(300).catch(() => undefined);
       check(

@@ -61,7 +61,9 @@ export function startLayer(deps: LayerDeps): Layer {
   let broughtForward = 0;
   const polling = startPolling(
     core.view,
-    core.mode,
+    // An app made for TVs has its own meaning for the arrows and OK in its player
+    // too, as from a remote: OK presses the button its highlight is on.
+    () => (core.rules.ownRemote ? 'browse' : core.mode()),
     (action) => {
       if (action.type === 'select') core.send({ kind: 'pressed' });
       core.dispatch(action);
