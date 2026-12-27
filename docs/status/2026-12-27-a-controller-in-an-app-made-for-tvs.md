@@ -1,4 +1,4 @@
-# 2026-12-27: a controller in an app made for TVs
+# 2026-12-27: a controller in an app made for TVs (0.6.2)
 
 On a site shown as an app for TVs (today that is YouTube) a controller's arrows
 and A are pressed as the remote's are. Why is in the decision of the same day.
