@@ -136,6 +136,10 @@ const packageName = `Crumpet-Browser-${process.arch === 'arm64' ? 'arm64' : 'x86
 export const newPackage = Buffer.from('#!/bin/sh\n# a made-up newer package\n'.repeat(200));
 /** What the made-up site was asked for, for the download checks. */
 export const asks = { suggest: [], file: 0, made: 0, slow: [], adverts: 0, bigIcon: 0, maskIcon: 0 };
+/** Lets the page at /late-page come. */
+export let letLateCome = () => undefined;
+const lateMayCome = new Promise((come) => (letLateCome = come));
+
 export const site = await serveFixtures({
   // A page that takes its time, as a far-away site does.
   '/slow-page': (_req, res) =>
@@ -144,14 +148,12 @@ export const site = await serveFixtures({
       .end(
         '<!doctype html><title>slow</title><a href="/home.html" id="there">the words</a><img src="/slow.png" alt="">',
       ),
-  // A page that takes five seconds to answer at all.
+  // A page that does not answer before the test lets it (`letLateCome`).
   '/late-page': (_req, res) =>
-    setTimeout(
-      () =>
-        res
-          .writeHead(200, { 'content-type': 'text/html' })
-          .end('<!doctype html><title>late</title><a href="#" id="came">here at last</a>'),
-      8000,
+    void lateMayCome.then(() =>
+      res
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end('<!doctype html><title>late</title><a href="#" id="came">here at last</a>'),
     ),
   '/slow.png': (_req, res) => setTimeout(() => res.writeHead(200, { 'content-type': 'image/png' }).end(siteIcon), 3500),
   // A made-up search site's suggestions, in the shape the real ones answer in.
