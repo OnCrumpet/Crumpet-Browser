@@ -165,12 +165,19 @@ export async function startKeyring(kind, { desktop } = {}) {
       ? send('org.kde.ksecretd', '/ksecretd', `org.kde.KWallet.${method}`, ...a)
       : send(owns, `/modules/kwalletd${version}`, `org.kde.KWallet.${method}`, ...a);
   const secrets = '/org/freedesktop/secrets';
-  /** The keyring the engine would use: its path on the bus, or null when there is none yet. */
+  /**
+   * The keyring the engine would use: its path on the bus, or null when there is none yet. GNOME Keyring now and
+   * then says that there is none when there is one (46.1, on a busy machine: 8 of some 26,000 answers, and the next
+   * answer was right each time that was looked at). So a "none" counts once it has been said three times.
+   */
   const gnomeDefault = () => {
-    const path = /object path "([^"]+)"/.exec(
-      send(owns, secrets, 'org.freedesktop.Secret.Service.ReadAlias', 'string:default'),
-    )?.[1];
-    return path && path !== '/' ? path : null;
+    for (let i = 0; i < 3; i++) {
+      const path = /object path "([^"]+)"/.exec(
+        send(owns, secrets, 'org.freedesktop.Secret.Service.ReadAlias', 'string:default'),
+      )?.[1];
+      if (path && path !== '/') return path;
+    }
+    return null;
   };
   let said = '';
   return {

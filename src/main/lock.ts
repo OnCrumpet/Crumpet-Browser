@@ -49,7 +49,13 @@ export function readLock(folder: string, onLost: (why: string) => void = () => u
     return null;
   }
   const lock = parseLock(raw);
-  if (lock) return lock;
+  if (lock) {
+    // lock.json is written first, so it is the newer one. A lock set by 0.6.0 or before has no copy,
+    // and one whose copy could not be saved has an old one, which must not bring an old PIN back.
+    if (JSON.stringify(parseLock(readJson(copyIn(folder)))) !== JSON.stringify(lock))
+      writeJson(copyIn(folder), lock, { irreplaceable: true });
+    return lock;
+  }
   const copy = parseLock(readJson(copyIn(folder)));
   if (!copy) {
     onLost(why);
@@ -63,8 +69,10 @@ export function readLock(folder: string, onLost: (why: string) => void = () => u
 /** Keeps the lock, or takes it off with null. */
 export function writeLock(folder: string, lock: Lock | null): void {
   if (hasPin(lock)) {
-    writeJson(fileIn(folder), lock, { irreplaceable: true });
-    writeJson(copyIn(folder), lock, { irreplaceable: true });
+    // The copy is never ahead of a lock.json that can be read, since that one counts.
+    // Where it cannot be read, nor replaced, the copy counts and takes the change alone.
+    if (writeJson(fileIn(folder), lock, { irreplaceable: true }) || !parseLock(readJson(fileIn(folder))))
+      writeJson(copyIn(folder), lock, { irreplaceable: true });
   } else if (!lock) {
     rmSync(fileIn(folder), { force: true });
     rmSync(copyIn(folder), { force: true });

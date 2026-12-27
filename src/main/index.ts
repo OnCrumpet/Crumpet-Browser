@@ -608,6 +608,8 @@ async function main(): Promise<void> {
     phoneKey: options.automation ? value('phone-key') : undefined,
     // A folder that already has the speech model, so a scripted run fetches nothing.
     voiceModel: value('voice-model'),
+    // The folder that stands for /dev/input, so that a test's made-up controller is there on every machine.
+    controllers: value('controllers'),
     // A slow shell, for a test: its own key presses are made this late.
     picturesFrom: options.automation ? value('starter-pictures') : undefined,
     lateOwnKeys: Math.min(Number(value('late-own-keys')) || 0, 10_000) || undefined,

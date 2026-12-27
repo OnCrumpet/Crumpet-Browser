@@ -1,7 +1,8 @@
 // Pages, lists and buttons that must stay within reach: scrolling lists both
 // ways, menus that shut, pages that redraw themselves, and a controller's
 // one press doing one thing.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, serveFixtures, sleep, until } from '../harness.mjs';
 import { scenario } from './setup.mjs';
@@ -168,7 +169,12 @@ export default async function run() {
     },
   );
 
-  await scenario('one press of a controller does one thing', { url: `${site.origin}/first` }, async (app) => {
+  // The made-up controller is made in the pages alone. Crumpet Browser reads none while the system says that there is
+  // none, which a machine with a /dev/input says and one without cannot: so this one is in a folder standing for it.
+  const controllers = mkdtempSync(join(tmpdir(), 'longboard-pads-'));
+  writeFileSync(join(controllers, 'js0'), '');
+  const withPad = { url: `${site.origin}/first`, args: [`--controllers=${controllers}`] };
+  await scenario('one press of a controller does one thing', withPad, async (app) => {
     const view = await app.page(site.origin);
     const chrome = await app.chrome();
     // A controller is only heard in the window that has the keys, and one that lost them leaves the screen after a
@@ -206,6 +212,7 @@ export default async function run() {
     await tap(1, 90);
     check('the next B is the page’s own', await view.evaluate('location.pathname'), '/first');
   });
+  rmSync(controllers, { recursive: true });
 
   await scenario('a site that lets nothing read a controller', { url: `${site.origin}/no-pads` }, async (app) => {
     const view = await app.page(site.origin);
