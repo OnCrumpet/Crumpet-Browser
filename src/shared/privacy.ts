@@ -43,7 +43,7 @@ export function filterListsNote(
   return someMissing ? `${note} ${l(SOME_MISSING)}` : note;
 }
 
-const SOME_MISSING = msg('Some filter lists could not be downloaded');
+export const SOME_MISSING = msg('Some lists could not be downloaded');
 
 /** What is said after the button that downloads the lists: whether any came, and whether some did not. */
 export function filterListsAnswer(came: boolean, someMissing: boolean): string {

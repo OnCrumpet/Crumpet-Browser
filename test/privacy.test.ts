@@ -104,10 +104,10 @@ describe('what Settings says about where the filter lists come from', () => {
 describe('filter lists that did not all come', () => {
   it('are not called up to date, nor passed over in Settings', () => {
     expect(filterListsAnswer(true, false)).toBe('The filter list is up to date');
-    expect(filterListsAnswer(true, true)).toBe('Some filter lists could not be downloaded');
+    expect(filterListsAnswer(true, true)).toBe('Some lists could not be downloaded');
     expect(filterListsAnswer(false, true)).toBe('The filter list could not be downloaded');
     expect(filterListsNote(undefined, true, 'downloaded 2026-12-01', true)).toMatch(
-      /every four days\. Some filter lists could not be downloaded$/,
+      /every four days\. Some lists could not be downloaded$/,
     );
   });
 });

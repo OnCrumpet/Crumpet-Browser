@@ -223,7 +223,7 @@ export interface ChromeState {
     visits: number;
     /** Whether the tabs open at closing are offered again at the next start. */
     keepTabs: boolean;
-    /** Whether a warning comes before a site on a list of harmful sites, and the lists it goes by. */
+    /** Whether a warning comes before a site on a list of harmful sites, and the lists it goes by (and that some did not come). */
     harmfulSites: boolean;
     siteIcons: boolean;
     /** Whether the sites to try are asked for their pictures. */

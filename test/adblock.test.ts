@@ -271,7 +271,11 @@ describe('the filters on this machine', () => {
     expect(notes.at(-1)).toMatch(/lists not updated .*did not send a filter list/);
   });
   describe('with several lists', () => {
-    const [ONE, TWO] = ['https://lists.example/one.txt', 'https://lists.example/two.txt'];
+    const [ONE, TWO, THREE] = ['one', 'two', 'three'].map((n) => `https://lists.example/${n}.txt`) as [
+      string,
+      string,
+      string,
+    ];
     const start = (lists = [ONE, TWO]) => {
       const folder = join(mkdtempSync(join(tmpdir(), 'longboard-filters-')), 'filters');
       const notes: string[] = [];
@@ -279,6 +283,7 @@ describe('the filters on this machine', () => {
       const answers: Record<string, string | null> = {
         [ONE]: '||one.example^\n',
         [TWO]: '||two.example^\n',
+        [THREE]: '||three.example^\n',
       };
       let clock = 1_000_000;
       const store = new FilterStore({
@@ -351,13 +356,17 @@ describe('the filters on this machine', () => {
       expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'three'], 1]);
     });
     it('while one is fetched again, a list that is no longer on disk is asked for too', async () => {
-      const s = start();
-      s.answers[ONE] = null;
-      await s.store.refresh();
-      rmSync(join(s.folder, 'lists.txt'));
-      s.answers[ONE] = '||one.example^\n';
-      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one'], 1]);
-      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two'], 0]);
+      // Gone, or what a power cut can leave.
+      for (const left of [null, '', '\0\0\0\0']) {
+        const s = start([ONE, TWO, THREE]);
+        s.answers[ONE] = null;
+        await s.store.refresh();
+        if (left === null) rmSync(join(s.folder, 'lists.txt'));
+        else writeFileSync(join(s.folder, 'lists.txt'), left);
+        s.answers[ONE] = '||one.example^\n';
+        expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one'], 2]);
+        expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two', 'three'], 0]);
+      }
     });
     it('with none fetched, all stays as it was', async () => {
       const s = start();
@@ -378,6 +387,31 @@ describe('the filters on this machine', () => {
       s.answers[NEW] = '||one.example^\n';
       expect([await s.store.refresh(), s.names()]).toEqual([true, ['one', 'three']]);
     });
+    it('no list of such a file is lost when two do not come, and come one after the other', async () => {
+      const s = start([ONE, TWO, THREE]);
+      await s.store.refresh();
+      writeFileSync(join(s.folder, 'lists.txt'), '||one.example^\n||two.example^\n||three.example^\n');
+      s.answers[ONE] = s.answers[TWO] = null;
+      expect([await s.store.refresh(true), s.names(), s.store.missing]).toEqual([true, ['one', 'two', 'three'], 2]);
+      s.answers[ONE] = '||one.example^\n';
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two', 'three'], 1]);
+      s.answers[TWO] = '||new.example^\n';
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'three'], 0]);
+    });
+    it('a press for all is not overtaken by a look for the one that is missing', async () => {
+      const s = start();
+      s.answers[ONE] = null;
+      await s.store.refresh();
+      s.answers[ONE] = '||one.example^\n';
+      s.answers[TWO] = '||three.example^\n';
+      expect(await Promise.all([s.store.refresh(true), s.store.refresh()])).toEqual([true, false]);
+      expect([s.names(), s.store.missing]).toEqual([['one', 'three'], 0]);
+      // And the next look for a missing one is made as ever.
+      s.answers[ONE] = null;
+      await s.store.refresh(true);
+      s.answers[ONE] = '||one.example^\n';
+      expect([await s.store.refresh(), s.store.missing]).toEqual([true, 0]);
+    });
     it('a list the person took out is gone, also when another fails', async () => {
       const s = start();
       await s.store.refresh();
@@ -387,7 +421,8 @@ describe('the filters on this machine', () => {
     it('a list cannot pass its lines off as those of another', async () => {
       const s = start();
       const mark = '! Crumpet Browser took this from ';
-      s.answers[TWO] = `||two.example^\n${mark}${ONE}\n${mark}${mark.slice(2)}${ONE}\n||three.example^\n`;
+      s.answers[TWO] =
+        `||two.example^\n${mark}${mark.slice(2)}${ONE}\n||three.example^\n${mark}${ONE}\n||three.example^\n`;
       await s.store.refresh();
       s.answers[ONE] = null;
       s.answers[TWO] = '||two.example^\n';

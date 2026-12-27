@@ -56,6 +56,9 @@ export type RequestKind =
 /** Written before each list in lists.txt, with its address: what a list had is found again when it cannot be fetched. */
 const LIST_FROM = '! Crumpet Browser took this from ';
 
+/** Stands for an address there, before the text of a lists.txt that did not say what came from where. */
+const OLDER = 'an older version';
+
 /** The lists of a lists.txt by their addresses. Empty for one written by 0.6.1 or before, which does not say. */
 function listsIn(all: string): Map<string, string> {
   const found = new Map<string, string>();
@@ -161,6 +164,9 @@ export class FilterStore {
   /** How many refreshes have been asked for, and which of them the filters in use are from. */
   private asked = 0;
   private from = 0;
+  /** The lists now being fetched whole, or null. */
+  private fetching: string | null = null;
+  private fullTurn = 0;
   /** The reading and writing of lists now going on. One at a time. */
   private busy: Promise<unknown> = Promise.resolve();
 
@@ -216,7 +222,8 @@ export class FilterStore {
    * when new filters are in use. A list that fails keeps what it had, and the
    * others are taken: one that grew too big once left a new copy without any.
    * The next time somebody asks (every hour), only the ones that failed are
-   * fetched; `missing` says how many those are.
+   * fetched; `missing` says how many those are. Not while all are on their
+   * way: it would be taken for the newer of the two.
    *
    * Nothing waits for the reading and writing any more, so another refresh
    * can be asked for meanwhile (the person changes the lists). They fetch side
@@ -227,11 +234,13 @@ export class FilterStore {
   async refresh(force = false): Promise<boolean> {
     const { lists, fetchBytes, now, note, label = 'ad blocking', keptMs = LISTS_KEPT_MS } = this.deps;
     const { fetchedAt } = this;
-    const sameLists = JSON.stringify(this.state?.lists) === JSON.stringify(lists);
+    const asking = JSON.stringify(lists);
+    const sameLists = asking === (this.fetching ?? JSON.stringify(this.state?.lists));
     const all = force || !this.set || !sameLists || fetchedAt === null || listsDue(fetchedAt, now(), keptMs);
-    const wanted = all ? lists : this.failed;
+    const wanted = all ? lists : this.fetching === null ? this.failed : [];
     if (wanted.length === 0) return false;
     const turn = ++this.asked;
+    if (all) [this.fetching, this.fullTurn] = [asking, turn];
     try {
       const texts = new Map<string, string>();
       let problem: unknown;
@@ -251,13 +260,14 @@ export class FilterStore {
         await before.catch(() => undefined);
         if (this.from > turn) return false;
         this.fillIn(texts, lists);
-        const whole = lists.flatMap((url) => {
+        // Not fetched now, or asked for only the others and it is no longer there.
+        const missing = lists.filter((url) => !got.has(url) && (wanted.includes(url) || !texts.has(url)));
+        if (missing.length === 0) texts.delete(OLDER);
+        const whole = [...lists, OLDER].flatMap((url) => {
           const text = texts.get(url);
           // A list has no say in where another one begins.
           return text === undefined ? [] : [`${LIST_FROM}${url}\n${text.replaceAll(LIST_FROM, '!- ')}`];
         });
-        // Not fetched now, or asked for only the others and it is no longer there.
-        const missing = lists.filter((url) => !got.has(url) && (wanted.includes(url) || !texts.has(url)));
         await this.take(whole.join('\n'), {
           // The others are as old as they were.
           fetchedAt: all ? now() : fetchedAt,
@@ -276,14 +286,16 @@ export class FilterStore {
     } catch (err) {
       note(`${label}: lists not updated (${String(err).slice(0, 160)}); keeping what is on disk`);
       return false;
+    } finally {
+      if (all && turn === this.fullTurn) this.fetching = null;
     }
   }
 
   /**
    * Adds what the lists that were not fetched now had before. A file from
-   * 0.6.1 or older does not say what came from where: all of it stands in for
-   * the first of them, until that one arrives. (So a list the person took out
-   * right after the update may stay that long.)
+   * 0.6.1 or older does not say what came from where: all of it is kept beside
+   * the others until none is missing. (So a list the person took out right
+   * after the update may stay that long.)
    */
   private fillIn(texts: Map<string, string>, lists: readonly string[]): void {
     const absent = lists.filter((url) => !texts.has(url));
@@ -296,8 +308,9 @@ export class FilterStore {
       throw err;
     }
     const kept = listsIn(before);
-    if (kept.size === 0) texts.set(absent[0]!, before);
-    for (const url of absent) {
+    // One that a power cut or a bad disk left without its lines is not an older one, and has nothing to keep.
+    if (kept.size === 0 && looksLikeFilterList(before)) texts.set(OLDER, before);
+    for (const url of [...absent, OLDER]) {
       const text = kept.get(url);
       if (text !== undefined) texts.set(url, text);
     }

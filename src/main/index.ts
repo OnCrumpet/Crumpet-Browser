@@ -625,7 +625,10 @@ async function main(): Promise<void> {
       : undefined,
     ready: componentsReady,
     profiles,
-    harmful: { listsPage: (url) => harmfulStore.filters?.listsPage(url) === true },
+    harmful: {
+      listsPage: (url) => harmfulStore.filters?.listsPage(url) === true,
+      someMissing: () => harmfulStore.missing > 0,
+    },
     adBlock: {
       mode: () => blockingMode(config.adBlocking),
       filters: () => filterStore.filters,

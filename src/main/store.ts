@@ -70,16 +70,20 @@ function setAside(file: string): void {
 
 /**
  * Removes the unreadable files kept beside `file`, and one a power cut left half way: they may hold what the person
- * has just asked to have cleared. Never throws, and one that will not go does not keep the others.
+ * has just asked to have cleared. Never throws, and one that will not go does not keep the others: then the answer
+ * is false.
  */
-export function forgetBroken(file: string): void {
+export function forgetBroken(file: string): boolean {
+  let gone = true;
   for (const name of [`${file}.tmp`, ...brokenNames(file)])
     try {
       // What was set aside may be a folder.
       rmSync(name, { force: true, recursive: !name.endsWith('.tmp') });
     } catch (err) {
+      gone = false;
       console.error(`[longboard] could not remove ${name}: ${String(err).slice(0, 200)}`);
     }
+  return gone;
 }
 
 /** Never throws: a failure is logged, the old file stays, and the answer is false. */
