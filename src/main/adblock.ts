@@ -167,6 +167,8 @@ export class FilterStore {
   /** The lists now being fetched whole, or null. */
   private fetching: string | null = null;
   private fullTurn = 0;
+  /** True when the last look brought nothing. */
+  private noneCame = false;
   /** The reading and writing of lists now going on. One at a time. */
   private busy: Promise<unknown> = Promise.resolve();
 
@@ -194,9 +196,9 @@ export class FilterStore {
     return Array.isArray(missing) ? this.deps.lists.filter((url) => missing.includes(url)) : [];
   }
 
-  /** How many those are. */
+  /** How many those are: all of them when none has ever come, and it was tried. */
   get missing(): number {
-    return this.failed.length;
+    return this.noneCame && this.fetchedAt === null ? this.deps.lists.length : this.failed.length;
   }
 
   /** Reads what an earlier run left. Never throws. */
@@ -275,6 +277,7 @@ export class FilterStore {
           ...(missing.length > 0 ? { missing } : {}),
         });
         this.from = turn;
+        this.noneCame = false;
         return true;
       })();
       this.busy = mine;
@@ -284,6 +287,7 @@ export class FilterStore {
       );
       return true;
     } catch (err) {
+      this.noneCame = true;
       note(`${label}: lists not updated (${String(err).slice(0, 160)}); keeping what is on disk`);
       return false;
     } finally {
@@ -312,7 +316,7 @@ export class FilterStore {
     if (kept.size === 0 && looksLikeFilterList(before)) texts.set(OLDER, before);
     for (const url of [...absent, OLDER]) {
       const text = kept.get(url);
-      if (text !== undefined) texts.set(url, text);
+      if (text !== undefined && looksLikeFilterList(text)) texts.set(url, text);
     }
   }
 

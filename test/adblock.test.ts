@@ -412,6 +412,33 @@ describe('the filters on this machine', () => {
       s.answers[ONE] = '||one.example^\n';
       expect([await s.store.refresh(), s.store.missing]).toEqual([true, 0]);
     });
+    it('with none ever fetched, all are missing once it was tried', async () => {
+      const s = start();
+      expect(s.store.missing).toBe(0);
+      s.answers[ONE] = s.answers[TWO] = null;
+      expect([await s.store.refresh(), s.store.missing]).toEqual([false, 2]);
+      s.answers[ONE] = s.answers[TWO] = '||one.example^\n';
+      expect([await s.store.refresh(), s.store.missing]).toEqual([true, 0]);
+    });
+    it('a list whose own part of the file is damaged is asked for again', async () => {
+      const s = start();
+      s.answers[ONE] = null;
+      await s.store.refresh();
+      const file = join(s.folder, 'lists.txt');
+      writeFileSync(file, readFileSync(file, 'utf8').replace('||two.example^', '\0\0\0'));
+      s.answers[ONE] = '||one.example^\n';
+      expect([await s.store.refresh(), s.store.missing]).toEqual([true, 1]);
+      expect([await s.store.refresh(), s.names(), s.store.missing]).toEqual([true, ['one', 'two'], 0]);
+    });
+    it('lists asked for and taken back before they came do not stay', async () => {
+      const s = start([ONE]);
+      await s.store.refresh();
+      s.ask([ONE, TWO]);
+      const first = s.store.refresh();
+      s.ask([ONE]);
+      await Promise.all([first, s.store.refresh()]);
+      expect(s.names()).toEqual(['one']);
+    });
     it('a list the person took out is gone, also when another fails', async () => {
       const s = start();
       await s.store.refresh();
