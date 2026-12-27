@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOST_PIN, hasPin, homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
@@ -62,6 +62,45 @@ describe('the file of the lock', () => {
       expect(lost).toEqual([]);
       expect(parseLock(JSON.parse(readFileSync(join(at, 'lock.json'), 'utf8')))).toEqual(lock);
     }
+  });
+  it('set by a version that kept no copy, gets one when it is first read', () => {
+    const at = folder();
+    const lock = makeLock('2468', true);
+    writeLock(at, lock);
+    rmSync(join(at, 'lock-copy.json'));
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '');
+    expect(read(at)).toEqual(lock);
+    expect(lost).toEqual([]);
+  });
+  it('changed without its copy, does not come back as it was before', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', false));
+    const old = readFileSync(join(at, 'lock-copy.json'));
+    const lock = makeLock('2468', true, false);
+    writeLock(at, lock);
+    writeFileSync(join(at, 'lock-copy.json'), old);
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '');
+    expect(read(at)).toEqual(lock);
+    expect(lost).toEqual([]);
+  });
+  it('that could not be saved leaves its copy as it was', () => {
+    const at = folder();
+    const lock = makeLock('1111', true);
+    writeLock(at, lock);
+    mkdirSync(join(at, 'lock.json.tmp')); // where it is written first
+    writeLock(at, makeLock('2468', true));
+    expect(parseLock(JSON.parse(readFileSync(join(at, 'lock-copy.json'), 'utf8')))).toEqual(lock);
+  });
+  it('that is damaged and cannot be replaced, is kept in the copy alone', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', false));
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    const lock = makeLock('2468', true);
+    writeLock(at, lock);
+    expect(read(at)).toEqual(lock);
   });
   it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
     for (const damage of damages) {

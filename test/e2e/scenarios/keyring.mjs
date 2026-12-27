@@ -195,8 +195,8 @@ async function oneKeyring(kind) {
 
         // 3. Open already: nothing is asked.
         // The engine writes its own key into the keyring in these same moments. GNOME Keyring was once
-        // (2026-12-25, on an arm64 machine) not "open" when asked right then; why is not known. So it is asked
-        // for a few seconds, and what it said the first time is written down.
+        // (2026-12-25, on an arm64 machine) not "open" when asked right then, perhaps for the reason at gnomeDefault
+        // (../keyring-services.mjs). So it is asked for a few seconds, and what it said the first time is written down.
         const stillOpen = async () => {
           if (services.isOpen()) return true;
           console.log(`     not open when first asked; it said: ${services.said().trim() || 'nothing'}`);
