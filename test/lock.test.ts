@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOST_PIN, hasPin, homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
@@ -90,7 +90,7 @@ describe('the file of the lock', () => {
     const lock = makeLock('1111', true);
     writeLock(at, lock);
     mkdirSync(join(at, 'lock.json.tmp')); // where it is written first
-    writeLock(at, makeLock('2468', true));
+    expect(writeLock(at, makeLock('2468', true))).toBe(false);
     expect(parseLock(JSON.parse(readFileSync(join(at, 'lock-copy.json'), 'utf8')))).toEqual(lock);
   });
   it('that is damaged and cannot be replaced, is kept in the copy alone', () => {
@@ -99,8 +99,58 @@ describe('the file of the lock', () => {
     writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
     mkdirSync(join(at, 'lock.json.tmp'));
     const lock = makeLock('2468', true);
-    writeLock(at, lock);
+    expect(writeLock(at, lock)).toBe(true);
     expect(read(at)).toEqual(lock);
+  });
+  it('that could not be saved is not called saved: what is said is what the next start finds', () => {
+    const at = folder();
+    mkdirSync(join(at, 'lock.json.tmp'));
+    // The first PIN there ever was.
+    expect(writeLock(at, makeLock('2468', true))).toBe(false);
+    expect(existsSync(join(at, 'lock-copy.json'))).toBe(false);
+    expect(read(at)).toBeNull();
+    rmSync(join(at, 'lock.json.tmp'), { recursive: true });
+    expect(writeLock(at, makeLock('2468', true))).toBe(true);
+    // The one that stands in for a lost PIN is not kept, whatever is changed on it.
+    expect(writeLock(at, { ...LOST_PIN, homeOnly: false })).toBe(false);
+    expect(writeLock(at, null)).toBe(true);
+    // Something in its place that will not go.
+    mkdirSync(join(at, 'lock.json'));
+    expect(writeLock(at, null)).toBe(false);
+  });
+  it('taken off, leaves nothing of the PIN in the damaged files kept beside it', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', true));
+    writeFileSync(join(at, 'lock.json'), `${readFileSync(join(at, 'lock.json'), 'utf8')}}`);
+    read(at);
+    expect(existsSync(join(at, 'lock.json.broken'))).toBe(true);
+    expect(writeLock(at, null)).toBe(true);
+    expect(readdirSync(at)).toEqual([]);
+  });
+  it('leaves none of them either when lock.json is deleted by hand, nor one that was half written', () => {
+    for (const off of [(at: string) => rmSync(join(at, 'lock.json')), (at: string) => writeLock(at, null)]) {
+      const at = folder();
+      writeLock(at, makeLock('1111', true));
+      // One of them is a folder: it goes too, and does not keep the others.
+      mkdirSync(join(at, 'lock.json.broken', 'x'), { recursive: true });
+      for (const name of ['lock.json.broken-2', 'lock.json.tmp', 'lock-copy.json.broken', 'lock-copy.json.tmp'])
+        writeFileSync(join(at, name), '{"salt": "ab');
+      off(at);
+      expect(read(at)).toBeNull();
+      expect(readdirSync(at)).toEqual([]);
+    }
+  });
+  it('is not called saved when neither file could be written, and is when only the copy could not', () => {
+    const at = folder();
+    const old = makeLock('1111', true);
+    writeLock(at, old);
+    mkdirSync(join(at, 'lock-copy.json.tmp'));
+    const lock = makeLock('2468', true);
+    expect(writeLock(at, lock)).toBe(true);
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    expect(writeLock(at, makeLock('1357', true))).toBe(false);
   });
   it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
     for (const damage of damages) {

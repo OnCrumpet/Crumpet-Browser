@@ -96,13 +96,13 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
             core.notify(l('Those two were not the same. Choose again'));
           } else {
             core.lock = makeLock(msg.digits, core.lock?.homeOnly ?? false, core.lock?.youtube);
-            core.saveLock();
+            const saved = core.saveLock();
             // Wrong tries at the PIN before this one say nothing about it: the right new one is taken at once. (A
             // PIN is set only where there is none, or after the one there is was given.)
             noWrongTries();
             core.panel = 'settings';
             core.layout();
-            core.notify(l('The PIN is set'));
+            if (saved) core.notify(l('The PIN is set'));
           }
           break;
         }

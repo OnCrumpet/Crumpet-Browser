@@ -1,7 +1,7 @@
 // The window as a whole: starting up, pages standing still, saved pages, icons, reader view, the parental lock.
 import { execFileSync } from 'node:child_process';
 import { scryptSync } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site, siteMenu, asks, port } from './setup.mjs';
@@ -744,6 +744,36 @@ export default async function run() {
       await reach('settings-lock');
       await chrome.press('Enter', 400);
       check('where a new one can be set', await reach('lock-set'), 'lock-set');
+    },
+  );
+
+  await scenario(
+    'a parental lock that cannot be saved',
+    // Something in the way of the file it is written to first stands for a full disk.
+    { seed: (data) => mkdirSync(join(data, 'lock.json.tmp', 'x'), { recursive: true }) },
+    async (app) => {
+      const chrome = await app.chrome();
+      await sleep(800);
+      await chrome.press('ContextMenu', 500);
+      const reach = async (id) => {
+        for (let i = 0; i < 40 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        await chrome.press('Enter', 500);
+      };
+      await reach('menu-settings');
+      await reach('settings-lock');
+      await reach('lock-set');
+      for (const digit of '12341234') {
+        await chrome.evaluate(`document.getElementById("pin-${digit}").click(); 0`);
+        await sleep(250);
+      }
+      const words =
+        (await until(
+          () => chrome.toastText(),
+          (said) => /The PIN is set|could not be saved/.test(said ?? ''),
+          40,
+        )) ?? '';
+      check('is not called set', words.includes('The PIN is set'), false);
+      check('and is said to end with this run', words.includes('The parental lock could not be saved'), true);
     },
   );
 

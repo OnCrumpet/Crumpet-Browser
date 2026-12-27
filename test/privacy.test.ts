@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { filterListsNote, listsInUse, SIGNAL_HEADERS, TRACKER_LIST, withSignals } from '../src/shared/privacy';
+import {
+  filterListsAnswer,
+  filterListsNote,
+  listsInUse,
+  SIGNAL_HEADERS,
+  TRACKER_LIST,
+  withSignals,
+} from '../src/shared/privacy';
 import { parseConfig } from '../src/shared/config';
 import { changeSetting } from '../src/shared/settings';
 import { desktopZoom, tvZoom } from '../src/main/zoom';
@@ -91,5 +98,16 @@ describe('what Settings says about where the filter lists come from', () => {
     const said = filterListsNote(['https://mine.example/a.txt'], true, 'downloaded 2026-12-01');
     expect(said).toContain('and EasyPrivacy');
     expect(said).toContain('Downloaded from mine.example, easylist.to every four days.');
+  });
+});
+
+describe('filter lists that did not all come', () => {
+  it('are not called up to date, nor passed over in Settings', () => {
+    expect(filterListsAnswer(true, false)).toBe('The filter list is up to date');
+    expect(filterListsAnswer(true, true)).toBe('Some lists could not be downloaded');
+    expect(filterListsAnswer(false, true)).toBe('The filter list could not be downloaded');
+    expect(filterListsNote(undefined, true, 'downloaded 2026-12-01', true)).toMatch(
+      /every four days\. Some lists could not be downloaded$/,
+    );
   });
 });

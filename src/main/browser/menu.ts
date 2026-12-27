@@ -9,6 +9,7 @@ import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
 import { forgetBroken } from '../store';
 import { clearCopies, clearStored, keptSessions } from '../clear-sites';
+import { filterListsAnswer } from '../../shared/privacy';
 import { PROFILE_FILE } from '../../shared/profile';
 import type { Core } from './core';
 import { isNotice } from './core';
@@ -403,7 +404,7 @@ export function createMenu(core: Core): MenuPart {
         core.notify(l('Downloading the filter list'));
         void core.deps.adBlock.refresh().then((ok) => {
           if (core.panel === 'settings') core.layout();
-          core.notify(ok ? l('The filter list is up to date') : l('The filter list could not be downloaded'));
+          core.notify(filterListsAnswer(ok, core.deps.adBlock.someMissing()));
         });
         break;
       case 'updateCatalogue':

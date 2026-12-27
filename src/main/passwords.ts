@@ -112,7 +112,6 @@ export class Passwords {
   removeAll(): boolean {
     if (!this.write(emptyVault())) return false;
     // One that could not be read, and was kept beside it, holds passwords too.
-    forgetBroken(this.file);
-    return true;
+    return forgetBroken(this.file);
   }
 }

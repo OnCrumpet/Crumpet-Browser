@@ -77,7 +77,11 @@ export interface BrowserDeps {
   /** The profiles on this machine. */
   profiles: ProfileStore;
   /** The lists of harmful sites: whether an address is on one. False until they have been fetched. */
-  harmful: { listsPage: (url: string) => boolean };
+  harmful: {
+    listsPage: (url: string) => boolean;
+    /** True when not every list came the last time. */
+    someMissing: () => boolean;
+  };
   /** Ad blocking: whether it is there at all, the filters (null until downloaded), and the verified sites. */
   adBlock: {
     /** The person's setting over all sites. */
@@ -90,6 +94,8 @@ export interface BrowserDeps {
     reviewed: () => readonly string[];
     /** When the filters were last downloaded, or null when they never were. */
     fetchedAt: () => number | null;
+    /** True when not every list came the last time. */
+    someMissing: () => boolean;
     /** Downloads the list now. */
     refresh: () => Promise<boolean>;
   };

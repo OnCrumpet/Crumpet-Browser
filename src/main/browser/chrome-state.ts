@@ -26,7 +26,7 @@ import { canSuggest, parseSearchSuggestions, suggestAddress } from '../../shared
 import { visitLine } from '../../shared/history';
 import { isFullPath, NEVER_ASKABLE, panelWidth, screenSize, sizeOf } from '../../shared/config';
 import { HARMFUL_LISTS, warnsOfHarm } from '../../shared/harmful';
-import { filterListsNote } from '../../shared/privacy';
+import { SOME_MISSING, filterListsNote } from '../../shared/privacy';
 import type { Core } from './core';
 import { askedBySite } from './site-asks';
 import { isNotice } from './core';
@@ -219,6 +219,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                     : l('downloaded {date}', { date: new Date(at).toISOString().slice(0, 10) }))(
                   core.deps.adBlock.fetchedAt(),
                 ),
+                core.deps.adBlock.someMissing(),
               ),
               startsOff: startsOffEntries(
                 core.deps.adBlock.reviewed(),
@@ -277,7 +278,10 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             harmfulSites: warnsOfHarm(core.config),
             siteIcons: core.config.siteIcons !== false,
             starterIcons: core.config.starterIcons === true,
-            harmfulLists: HARMFUL_LISTS.map((list) => list.credit),
+            harmfulLists: [
+              ...HARMFUL_LISTS.map((list) => list.credit),
+              ...(core.deps.harmful.someMissing() ? [l(SOME_MISSING)] : []),
+            ],
             visits: core.visits.length,
             language: core.config.language ?? null,
             buttons: BUTTON_ACTIONS.map((a) => ({
