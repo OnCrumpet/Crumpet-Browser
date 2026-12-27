@@ -2,10 +2,10 @@
 // down or logged; what is kept is a salted scrypt hash. And the lock's file,
 // which is kept twice: one damaged file must not leave a child's browser open.
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOST_PIN, hasPin, isPin, parseLock, type Lock } from '../shared/lock';
-import { readJson, writeJson } from './store';
+import { forgetBroken, readJson, writeJson } from './store';
 
 const digest = (pin: string, salt: string): Buffer => scryptSync(pin, Buffer.from(salt, 'hex'), 32);
 
@@ -66,15 +66,27 @@ export function readLock(folder: string, onLost: (why: string) => void = () => u
   return copy;
 }
 
-/** Keeps the lock, or takes it off with null. */
-export function writeLock(folder: string, lock: Lock | null): void {
+/** Keeps the lock, or takes it off with null. Never throws; false when the next start will not find it so. */
+export function writeLock(folder: string, lock: Lock | null): boolean {
   if (hasPin(lock)) {
     // The copy is never ahead of a lock.json that can be read, since that one counts.
     // Where it cannot be read, nor replaced, the copy counts and takes the change alone.
-    if (writeJson(fileIn(folder), lock, { irreplaceable: true }) || !parseLock(readJson(fileIn(folder))))
-      writeJson(copyIn(folder), lock, { irreplaceable: true });
-  } else if (!lock) {
+    // Where there is none, there is no lock, whatever the copy says.
+    const at = fileIn(folder);
+    const saved = writeJson(at, lock, { irreplaceable: true });
+    if (!saved && (!existsSync(at) || parseLock(readJson(at)))) return false;
+    return writeJson(copyIn(folder), lock, { irreplaceable: true }) || saved;
+  }
+  // The one that stands in for a lost PIN is nothing to keep.
+  if (lock) return false;
+  try {
     rmSync(fileIn(folder), { force: true });
     rmSync(copyIn(folder), { force: true });
+    // Damaged ones may hold the PIN that has just been taken off.
+    forgetBroken(fileIn(folder));
+    forgetBroken(copyIn(folder));
+  } catch (err) {
+    console.error(`[longboard] could not remove the lock: ${String(err).slice(0, 200)}`);
   }
+  return !existsSync(fileIn(folder));
 }

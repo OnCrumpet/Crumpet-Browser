@@ -10,6 +10,7 @@ import { restrictsYoutube } from '../../shared/lock';
 import type { Core } from './core';
 import { isNotice } from './core';
 import { l } from '../../shared/i18n';
+import { PRODUCT } from '../../shared/product';
 
 /** What this part adds to the browser for the other parts to use. */
 export interface LockPart {
@@ -24,7 +25,8 @@ export interface LockPart {
   /** What the PIN on screen is being asked for. `set` is the two entries of a new PIN. */
   pinFor:
     { title: string; note: string; then: () => void; back?: 'settings' } | { set: true; first: string | null } | null;
-  saveLock: () => void;
+  /** Keeps the lock as it now is. Says so on the screen when that fails, and answers false. */
+  saveLock: () => boolean;
   /** What blockReason (main/navigation.ts) needs to decide whether an address may open. */
   navRules: () => {
     automation: boolean;
@@ -74,7 +76,11 @@ export function createLock(
       : 0;
   /** What the PIN on screen is being asked for. `set` is the two entries of a new PIN. */
   core.pinFor = null;
-  const saveLock = (): void => writeLock(core.dataDir, core.lock);
+  const saveLock = (): boolean => {
+    if (writeLock(core.dataDir, core.lock)) return true;
+    core.notify(l('The parental lock could not be saved. This change ends when {app} closes', { app: PRODUCT.name }));
+    return false;
+  };
   /** The sites that open without the PIN, or null when every site does. */
   const onlySites = (): string[] | null =>
     core.lock?.homeOnly && !core.unlocked ? homeSites([...core.apps, ...core.saved]) : null;

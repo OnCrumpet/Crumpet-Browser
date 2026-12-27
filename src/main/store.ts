@@ -5,6 +5,7 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
+  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -28,7 +29,7 @@ export interface WriteOptions {
   /**
    * For a file that holds what the person made or chose, which nothing can
    * bring back. When the one there cannot be read (a comma too many, a
-   * damaged disk) it is moved to a name of its own first: it was taken for
+   * damaged disk) it is kept under a name of its own first: it was taken for
    * empty when it was read, so what is written now has nothing of it. And
    * the new one is on the disk before it takes the old one's name, where a
    * power cut could otherwise leave the name with nothing in it. (Not done
@@ -46,14 +47,24 @@ const MOST_BROKEN = 9;
 const brokenNames = (file: string): string[] =>
   Array.from({ length: MOST_BROKEN }, (_, i) => `${file}.broken${i ? `-${i + 1}` : ''}`);
 
-/** Moves the file aside when it is there and cannot be read. Throws when it cannot be moved: then it must not be written over. */
+/**
+ * Keeps the file under another name when it is there and cannot be read. Throws when that fails: then it must not be
+ * written over. It gets a second name and keeps its own until the new file takes that: with the file gone for a
+ * moment, a power cut right then would take a parental lock off (main/lock.ts). Where a file can have
+ * only one name (a folder, some disks) it is moved.
+ */
 function setAside(file: string): void {
   let problem = false;
   readJson(file, () => (problem = true));
   if (!problem) return;
   const names = brokenNames(file);
   const to = names.find((name) => !existsSync(name)) ?? names.at(-1)!;
-  renameSync(file, to);
+  try {
+    if (existsSync(to)) rmSync(to, { force: true });
+    linkSync(file, to);
+  } catch {
+    renameSync(file, to);
+  }
   console.error(`[longboard] ${file} could not be read; it is kept as ${to}`);
 }
 
