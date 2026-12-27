@@ -138,6 +138,85 @@ export default async function run() {
       ]);
       await button(1);
       check("a controller's B is the app's own Back", await page.evaluate('[where(), seen.at(-1)]'), [0, 'Escape']);
+      // Where the app has nowhere further up, as from a remote.
+      await page.evaluate('document.activeElement.blur(); 0');
+      await button(12);
+      check(
+        "a controller's Up with nowhere to go says how to reach the menu",
+        await until(
+          () => page.toastText(),
+          (t) => !!t,
+          20,
+        ),
+        'Press Up again for the menu',
+      );
+      await button(12);
+      check(
+        'and Up again opens it',
+        await until(
+          () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null'),
+          (t) => !!t,
+          20,
+        ),
+        'Menu',
+      );
+      await chrome.press('Escape', 500);
+      // A text field of the app's own.
+      await page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<input id="words">'); words.focus(); 0`);
+      await button(0);
+      check("A on a text field of the app's brings up the keyboard", await page.keyboardShown(), true);
+      for (let i = 0; i < 8 && (await page.keyboardShown()); i++) await button(12);
+      check(
+        'Up past its top row puts it away, and the field keeps the cursor',
+        await page.evaluate('document.activeElement.id'),
+        'words',
+      );
+      await button(0);
+      check('so that A brings it up again', await page.keyboardShown(), true);
+      await button(1);
+      await button(14);
+      check(
+        'an arrow after it is the app’s, and no ring stays behind on the field',
+        await page.evaluate('[seen.at(-1), !!document.querySelector("[data-longboard-focus]")]'),
+        ['ArrowLeft', false],
+      );
+      await button(0);
+      await page.evaluate('words.remove(); seen.length = 0; 0');
+      await button(15);
+      check(
+        'and when the field goes the keyboard does too, and the arrows are the app’s again',
+        [
+          await page.keyboardShown(),
+          await page.evaluate('seen.join()'),
+          await page.evaluate('!!document.querySelector("[data-longboard-focus]")'),
+        ],
+        [false, 'ArrowRight', false],
+      );
+      // A video fills the app: its buttons are the app's too, and nothing is paused behind its back.
+      await page.evaluate(`(async () => {
+        const canvas = document.createElement('canvas');
+        const draw = canvas.getContext('2d');
+        setInterval(() => draw.fillRect(Math.random() * 99, 0, 9, 99), 40);
+        const video = document.createElement('video');
+        video.id = 'film';
+        video.muted = true;
+        video.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh';
+        video.srcObject = canvas.captureStream();
+        document.body.append(video);
+        await video.play();
+        // (With its sound off it would be taken for a decoration.)
+        video.muted = false;
+        seen.length = 0;
+      })()`);
+      await sleep(600);
+      await button(0);
+      await button(15);
+      check(
+        'while a video plays, A and Right are the keys they stand for as well',
+        await page.evaluate('[seen.join(), film.paused]'),
+        ['Enter,ArrowRight', false],
+      );
+      await page.evaluate('film.remove(); at = 0; 0');
       // Back at the app's top level: the app closes itself, which is how such an app is left.
       await backKey(300).catch(() => undefined);
       check(

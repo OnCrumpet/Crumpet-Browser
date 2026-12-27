@@ -27,6 +27,8 @@ const KEYBOARD_MOUSE = [
 export interface InputPart {
   /** A key was pressed: turned into an action and carried out, or left to the site. */
   onKey: (e: KeyboardEvent) => void;
+  /** The remote's or a controller's key went to an app made for TVs: Up again where it goes no further opens the menu. */
+  ownRemoteUp: (key: string) => void;
   /** Takes the keys back from an embedded frame that has taken them for itself. */
   reclaim: () => void;
   /** The once-a-second look for a frame that took the keys without a blur being heard. */
@@ -264,5 +266,5 @@ export function createInput(core: LayerCore): InputPart {
     core.doc.documentElement.classList.remove('longboard-no-pointer');
   };
   core.view.addEventListener('mousemove', onPointer, { passive: true });
-  return { onKey, reclaim, reclaimTimer, onMouseDown, onFocusIn, onPointer };
+  return { onKey, ownRemoteUp, reclaim, reclaimTimer, onMouseDown, onFocusIn, onPointer };
 }

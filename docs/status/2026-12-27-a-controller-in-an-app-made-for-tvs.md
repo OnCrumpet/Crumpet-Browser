@@ -11,10 +11,12 @@ interface for TVs, signed out, with a made-up controller: Down moved YouTube's
 highlight, A opened "More options", "Watch as guest" was reached and pressed,
 and B went back; the same buttons of a remote did the same, step by step.
 
+Search and a video's page were opened with it too, and A stood on the
+player's own Play button.
+
 **Seen there and left:** a question YouTube opens itself ("Add your Google
 Account") gets Crumpet Browser's ring round its first button as well as
 YouTube's own mark, from a remote and a controller alike, as before.
 
 **Not verified:** a real controller; a TV; YouTube's player (no video could be
-played where this was tried), so what A does while one plays is from the
-code; Windows; Android, which shares this part.
+played where this was tried; a made-up video in the invented app was); Windows; Android, which shares this part.

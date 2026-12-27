@@ -16,7 +16,11 @@ and Down could not reach "Watch as guest". The remote's OK pressed it at once.
   themselves and A no longer plays and pauses by itself: each does what the
   remote's key does, which is what the app shows on the screen. X still plays and
   pauses, and LB and RB still skip.
-- The automation guard still refuses a purchase pressed this way (tested).
+- **A on a text field of the app's own still brings up the on-screen keyboard**, which
+  the remote's OK does not do there: it is the field's own key.
+- Up again where the app has nowhere further up opens the menu, as from a remote.
+- The automation guard still refuses a sign-up or purchase button that has the page's
+  focus, pressed this way (tested), as it does from a remote.
 
 Andrew asked for the controller to work there (2026-12-27). How it behaves in the
 player is an assumption of the agent's; to undo it, give `startPolling` in
