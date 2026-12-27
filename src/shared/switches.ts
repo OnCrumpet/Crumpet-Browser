@@ -1,7 +1,7 @@
 // Which command-line switches a copy of Crumpet Browser listens to. Pure, so the
 // rule is unit-tested; main/index.ts reads the command line.
 
-/** Switches that point Crumpet Browser at a made-up release feed, catalogue, list or folder of controllers, or make its own key presses late, for the tests. */
+/** Switches that point Crumpet Browser at a made-up release feed, catalogue, list, folder or key, or make its own key presses late, for the tests. */
 export const TEST_ONLY_SWITCHES: ReadonlySet<string> = new Set([
   'updates',
   'catalogue',
@@ -9,6 +9,9 @@ export const TEST_ONLY_SWITCHES: ReadonlySet<string> = new Set([
   'harmful',
   'late-own-keys',
   'controllers',
+  'phone-key',
+  'starter-pictures',
+  'voice-model',
 ]);
 
 /**
