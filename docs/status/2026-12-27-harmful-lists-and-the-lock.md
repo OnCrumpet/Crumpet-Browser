@@ -9,4 +9,8 @@
   when Crumpet Browser closes; the same for the lock's other settings.
 - **Mended:** taking the lock off, or deleting `lock.json` by hand, also removes the damaged and half-written files
   beside it, which may hold the PIN's hash.
-- **Not verified:** a real power cut, a full disk (a folder in the way stood for it), Windows and Android by hand.
+- **Verified** in a test Flatpak on a virtual TV (Kinoite, Plasma Bigscreen): a new copy fetched all three lists; with
+  one publisher out of reach its old list stayed and was asked for alone, and Settings said so; the warning came
+  before a made-up site; a PIN that could not be saved was said to end with this run.
+- **Left:** started with the address of a listed site, "Go back" shows "Starting" and not Home.
+- **Not verified:** a real power cut, Windows and Android by hand, a real TV.
