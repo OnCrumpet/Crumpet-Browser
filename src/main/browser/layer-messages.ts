@@ -190,6 +190,8 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     // Only the top frame of one of our two views may talk to the shell.
     if (!msg || typeof msg !== 'object' || event.senderFrame !== wc.mainFrame) return;
     if (msg.kind === 'playback') playing.set(wc, msg.playing);
+    // Said by a page that has just gone behind another one: its keyboard went with that.
+    if (msg.kind === 'keyboard' && msg.up !== true) core.keyboardUp.delete(wc);
     if (wc !== core.page && wc !== core.chrome) return;
     switch (msg.kind) {
       case 'exit':
@@ -441,7 +443,6 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         break;
       case 'keyboard':
         if (msg.up === true) core.keyboardUp.set(wc, placeOf(msg.place));
-        else core.keyboardUp.delete(wc);
         core.layoutSmall();
         break;
       case 'frameFieldDone': {

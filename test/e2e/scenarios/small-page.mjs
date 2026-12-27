@@ -506,6 +506,57 @@ export default async function run() {
     },
   );
 
+  await scenario(
+    'a page left with its keyboard up has none when it comes back beside a small one',
+    { url: `${site.origin}/form.html`, width: 1920, height: 1080, env: tv },
+    async (app) => {
+      const form = await app.page(`${site.origin}/form.html`);
+      const chrome = await app.chrome();
+      await sleep(1000);
+      const field = await form.evaluate(
+        '(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector("input").getBoundingClientRect())',
+      );
+      await form.click(field);
+      check('the keyboard is up', await until(() => form.keyboardShown(), Boolean), true);
+      if (!resize(app, 576, 324)) return;
+      await until(
+        () => width(form),
+        (w) => w === 576,
+      );
+      await sleep(500);
+      await app.again([`--url=${camera}`]);
+      const hives = await app.page(camera);
+      resize(app, 1920, 1080);
+      await until(
+        () => width(hives),
+        (w) => w === 1920,
+      );
+      await app.again(['--small-picture']);
+      await until(() => chrome.evaluate('!!document.getElementById("menu-small-swap")'), Boolean);
+      await chrome.evaluate('document.getElementById("menu-small-swap").click()');
+      await until(
+        () => width(form),
+        (w) => w === 1920,
+      );
+      check(
+        'it has gone',
+        await until(
+          () => form.keyboardShown(),
+          (up) => !up,
+        ),
+        false,
+      );
+      check(
+        'and the small page is as large as ever',
+        await until(
+          () => width(hives),
+          (w) => w === 576,
+        ),
+        576,
+      );
+    },
+  );
+
   // YouTube, made up, under the one of its names that needs no certificate (first-evening.mjs).
   const said = [];
   const tube = createServer((req, res) => {

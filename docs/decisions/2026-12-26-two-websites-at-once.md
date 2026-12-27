@@ -23,6 +23,10 @@ December 2026).
 - **A small page that does not load** is tried again, more slowly each time, with no notice: there is no room for one.
 - **In a language read from the right** the engine turns the places of views round, seen with Arabic, and the
   home screen does not turn its corners. `smallPageBounds` turns the place back.
+- **While somebody types** the small page is beside the on-screen keyboard, at the same edge and smaller: over it,
+  it covered the address on Home (seen in a try with the made-up viewers, 2026-12-27). Under 12% of the window's
+  width it would be too small to see and goes to the other edge instead. [That happens with large text on screens
+  that are not 16:9; the address is partly covered there.]
 - **The media controls** (a remote's Play and Pause) act on the large page, never on the small one.
 
 [The agent's choice, to undo: `openBesideSmall` in `src/main/browser.ts`.]
