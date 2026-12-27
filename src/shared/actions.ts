@@ -3,6 +3,7 @@
 // the shell hands a layer when a page starts. Types only.
 import type { ActionName } from './config';
 import type { Words } from './i18n';
+import type { OskPlace } from './osk';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
 import type { VideoPlace } from './tabs';
@@ -92,8 +93,8 @@ export type BridgeMessage =
   | { kind: 'pointerAway' }
   /** The on-screen keyboard that was up for a field inside an embedded frame has been put away. */
   | { kind: 'frameFieldDone' }
-  /** The on-screen keyboard has come up, or gone: a desk keyboard's Back, which the shell hears itself, then only puts it away. */
-  | { kind: 'keyboard'; up: boolean }
+  /** The on-screen keyboard has come up, or gone: a desk keyboard's Back, which the shell hears itself, then only puts it away. `place`: where it is, said again when that changes, for a page that is shown small beside it. */
+  | { kind: 'keyboard'; up: boolean; place?: OskPlace }
   /** The highlight is asked into the frame that now has the cursor. `stay`: it carries on where it was in there. `at`: the middle of the frame, in page pixels, for a player inside it whose controls come up when the pointer moves. */
   | { kind: 'frameEnter'; stay: boolean; at?: { x: number; y: number } }
   /** A player's play key did nothing, so the picture is clicked instead: an ordinary click at the middle of the picture (page pixels), or of the frame when it comes from a frame's own layer. */

@@ -10,7 +10,7 @@ import { type BootData, type BridgeMessage, type Direction, type LayerOptions } 
 import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
-import { typableText } from '../../shared/osk';
+import { placeOf, typableText } from '../../shared/osk';
 import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
@@ -39,11 +39,24 @@ export interface LayerMessagesPart {
   pads: PadsHere;
   /** Acts on what the layer in the page in front, or in Crumpet Browser's own screens, asks for. */
   onMessage: (event: Electron.IpcMainEvent, msg: BridgeMessage) => void;
+  /** Says once more whether the page in front plays: one that was small played before it came in front, and says nothing new. */
+  playsStill: () => void;
 }
 
 export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge' | 'pads'> {
   core.blocker = undefined;
   core.nudge = false;
+  /** What each page last said, also one that is not in front. */
+  const playing = new WeakMap<WebContents, boolean>();
+  const plays = (on: boolean): void => {
+    core.deps.playback?.(on, siteName(core.page.getURL()));
+    if (on && core.blocker === undefined) {
+      core.blocker = powerSaveBlocker.start('prevent-display-sleep');
+    } else if (!on && core.blocker !== undefined) {
+      powerSaveBlocker.stop(core.blocker);
+      core.blocker = undefined;
+    }
+  };
   // An ordinary pointer movement across a point of the picture, which is
   // what brings a player's controls up. One step is not enough on some
   // players, and steps sent together are merged into one, so it is a short
@@ -175,8 +188,11 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
   const onMessage = (event: Electron.IpcMainEvent, msg: BridgeMessage): void => {
     const wc = event.sender;
     // Only the top frame of one of our two views may talk to the shell.
-    if ((wc !== core.page && wc !== core.chrome) || event.senderFrame !== wc.mainFrame) return;
-    if (!msg || typeof msg !== 'object') return;
+    if (!msg || typeof msg !== 'object' || event.senderFrame !== wc.mainFrame) return;
+    if (msg.kind === 'playback') playing.set(wc, msg.playing);
+    // Said by a page that has just gone behind another one: its keyboard went with that.
+    if (msg.kind === 'keyboard' && msg.up !== true) core.keyboardUp.delete(wc);
+    if (wc !== core.page && wc !== core.chrome) return;
     switch (msg.kind) {
       case 'exit':
         app.quit();
@@ -349,13 +365,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       }
       case 'playback':
         if (wc !== core.page) break;
-        core.deps.playback?.(msg.playing, siteName(wc.getURL()));
-        if (msg.playing && core.blocker === undefined) {
-          core.blocker = powerSaveBlocker.start('prevent-display-sleep');
-        } else if (!msg.playing && core.blocker !== undefined) {
-          powerSaveBlocker.stop(core.blocker);
-          core.blocker = undefined;
-        }
+        plays(msg.playing);
         break;
       case 'videoPlace':
         if (wc === core.page) core.videoAt(wc, msg.at, msg.length);
@@ -432,8 +442,8 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
-        if (msg.up === true) core.keyboardUp.add(wc);
-        else core.keyboardUp.delete(wc);
+        if (msg.up === true) core.keyboardUp.set(wc, placeOf(msg.place));
+        core.layoutSmall();
         break;
       case 'frameFieldDone': {
         // The person put the keyboard away: back to the pointer, where it was, if that is how they got there.
@@ -496,5 +506,5 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     }
   };
   ipcMain.on('longboard:msg', onMessage);
-  return { viewSize, onBoot, onMessage };
+  return { viewSize, onBoot, onMessage, playsStill: () => plays(playing.get(core.page) === true) };
 }

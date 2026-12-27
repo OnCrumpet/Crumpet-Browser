@@ -5,9 +5,11 @@ import {
   OSK_PAGES,
   OSK_PAGES_PHONE,
   OSK_HEIGHT,
+  OSK_LARGEST,
   OSK_MARGIN,
   OSK_SMALLEST,
   oskPlace,
+  placeOf,
   oskSays,
   OskModel,
   typableText,
@@ -241,6 +243,19 @@ describe('isSecretField', () => {
     expect(isSecretField('search', 'off')).toBe(false);
     expect(isSecretField(null, null)).toBe(false);
     expect(isSecretField('email', 'username')).toBe(false);
+  });
+});
+
+describe('placeOf, what a page says of its keyboard', () => {
+  it('is taken as it was said', () => {
+    expect(placeOf({ side: 'top', scale: 0.85 })).toEqual({ side: 'top', scale: 0.85 });
+    expect(placeOf({ side: 'bottom', scale: OSK_LARGEST })).toEqual({ side: 'bottom', scale: OSK_LARGEST });
+  });
+  it('is the usual place where it is none', () => {
+    const usual = { side: 'bottom', scale: 1 };
+    for (const said of [undefined, null, 'top', 7, {}, { side: 'left', scale: '2' }, { scale: NaN }, { scale: -1 }])
+      expect(placeOf(said)).toEqual(usual);
+    expect(placeOf({ scale: 1e9 })).toEqual(usual);
   });
 });
 

@@ -49,7 +49,7 @@ export const ui: {
   /** What the person has chosen so far on the "add as an app" panel. */
   draft: { name: string; ownSession: boolean; launcher: boolean };
   /** The menu's own second page, about the site in front. */
-  menuPage: 'main' | 'site';
+  menuPage: 'main' | 'site' | 'small';
   /** A list to choose one thing from, opened from a Settings page. */
   choosing: 'search' | 'language' | 'ads' | 'theme' | null;
   /** The page of Settings that is showing. */

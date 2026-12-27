@@ -34,7 +34,7 @@ ipcRenderer.on('longboard:chrome-state', (_event, next: ChromeState) => {
   // A panel that opens or closes ends any typing in the Home field.
   if (ui.state && (ui.state.panel !== next.panel || ui.state.surface !== next.surface)) ui.typing = false;
   // The menu opens on its first page each time, and a chooser does not outlive its screen.
-  if (next.panel !== 'menu' || ui.state?.panel !== 'menu') ui.menuPage = 'main';
+  if (next.panel !== 'menu' || ui.state?.panel !== 'menu') ui.menuPage = next.menuAtSmall ? 'small' : 'main';
   if (next.panel !== 'settings') ui.choosing = null;
   if (next.panel !== 'find') ui.finding = '';
   if (next.panel !== 'history') ui.historyWords = '';
@@ -236,7 +236,7 @@ const start = (): void => {
         // Back on the editor's panel goes back to pointing; the panel's own buttons end the editing.
         else if (ui.state.panel === 'edit') tell({ kind: 'edit', action: 'pickAgain' });
         // Back inside the menu or Settings goes up a page before it closes.
-        else if (ui.state.panel === 'menu' && ui.menuPage === 'site') {
+        else if (ui.state.panel === 'menu' && ui.menuPage !== 'main') {
           ui.menuPage = 'main';
           render();
         } else if (ui.state.panel === 'settings' && ui.choosing) {

@@ -69,6 +69,8 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
   /** The word on the keyboard's Enter key. */
   let oskSubmit = 'enter';
   let place: OskPlace = { side: 'bottom', scale: 1 };
+  /** The place the shell was last told of; null while the keyboard is away. */
+  let placeSaid: OskPlace | null = null;
   /** Where the field being typed into was when the keyboard came up; the keyboard's height changes with its alphabet. */
   let fieldAt = { top: 0, bottom: 0 };
   /** The alphabet the person last chose here with its key; until then the field decides. */
@@ -83,6 +85,11 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     // highlight unless it is told (docs/decisions, 2026-12-24).
     core.overlay.say(core.oskOpen ? oskSays(osk.key, osk.page, faceSaid, submit) : '');
     faceSaid = core.oskOpen ? osk.page : null;
+  };
+  const sayPlace = (): void => {
+    if (placeSaid?.side === place.side && placeSaid.scale === place.scale) return;
+    placeSaid = place;
+    core.send({ kind: 'keyboard', up: true, place });
   };
   const isSearchField = (el: Element): boolean => {
     try {
@@ -153,13 +160,14 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     oskSubmit = SUBMIT_WORDS.includes(hint) ? hint : isSearchField(field) ? 'search' : 'enter';
     const box = field.getBoundingClientRect();
     place = placeFor(box);
-    if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
+    sayPlace();
     core.oskOpen = true;
     drawOsk();
   };
   const closeOsk = (): void => {
     if (!core.oskOpen) return;
     core.oskOpen = false;
+    placeSaid = null;
     osk.forget();
     core.send({ kind: 'keyboard', up: false });
     if (core.frameTyping) {
@@ -181,7 +189,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     place = placeFor(throughFrame(core.doc, field));
     core.frameTyping = true;
     core.frameHeld = null;
-    if (!core.oskOpen) core.send({ kind: 'keyboard', up: true });
+    sayPlace();
     core.oskOpen = true;
     drawOsk();
   };
@@ -190,6 +198,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
     const now = placeFor(throughFrame(core.doc, field));
     if (now.side === place.side && now.scale === place.scale) return;
     place = now;
+    sayPlace();
     drawOsk();
   };
   const pressOsk = (): void => {
@@ -221,6 +230,7 @@ export function createKeyboard(core: LayerCore): Omit<KeyboardPart, 'oskOpen' | 
       if (osk.key.kind === 'script') chosen = !osk.own;
       osk.switchPage();
       place = placeFor(fieldAt);
+      sayPlace();
       drawOsk();
       return;
     }

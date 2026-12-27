@@ -1,6 +1,6 @@
 // Kinds of page: players, long articles, results, forms.
 import { check, fail, sleep, takesKeys, until } from '../harness.mjs';
-import { scenario, site } from './setup.mjs';
+import { letLateCome, scenario, site } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
@@ -448,11 +448,10 @@ export default async function run() {
       // seconds on a slow machine (4.6 on a CI runner, 2026-11-30), and a
       // fixed wait then ran past the page's arrival.
       const covered = await until(cover, (name) => name === 'localhost', 60, 100);
-      check(
-        'while the other site is on its way the window is covered, with its name',
-        [covered, await page.evaluate('document.getElementById("came") !== null')],
-        ['localhost', false],
-      );
+      // It does not come before it is let. (The page itself cannot be asked: it answers only once the other one is
+      // there, and on a slow machine that was after its words had come: arm64, 2026-12-27.)
+      check('while the other site is on its way the window is covered, with its name', covered, 'localhost');
+      letLateCome();
       await until(
         () => page.evaluate('document.getElementById("came") !== null').catch(() => false),
         (there) => there === true,
