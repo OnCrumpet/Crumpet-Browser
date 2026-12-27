@@ -3267,7 +3267,8 @@ Built. **The shape is the agent's assumption.**
 - **Under `--automation`** the layer refuses password and one-time-code
   fields for phone text as it does for the on-screen keyboard (Hard rule
   10), and a scripted run may bring its own key (`--phone-key`), since it
-  cannot scan the screen. That flag is ignored without `--automation`.
+  cannot scan the screen. That flag is ignored without `--automation`, and
+  since 0.6.2 in a person's copy altogether.
 - **Dependencies** (CLAUDE.md asks for a line each): `tweetnacl` 1.0.3,
   Unlicense, for the sealing, in the shell and in the phone's page;
   `qrcode-generator` 2.0.4, MIT, to draw the code. Neither has dependencies

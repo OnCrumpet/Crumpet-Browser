@@ -99,7 +99,7 @@ export class Voice {
     this.close();
     // Its own files and no others: the folder may be one that somebody pointed at.
     for (const { name } of VOICE_MODEL_FILES)
-      for (const file of [name, `${name}.part`]) rmSync(join(this.o.modelDir, file), { force: true });
+      for (const file of [name, `${name}.part`]) rmSync(join(this.o.modelDir, file), { recursive: true, force: true });
     try {
       rmdirSync(this.o.modelDir);
     } catch {
