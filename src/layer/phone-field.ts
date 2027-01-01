@@ -7,7 +7,7 @@ import type { PhoneField } from '../shared/phone';
 import { loginPlace } from '../shared/passwords';
 import { fillLogin, findLogin, type LoginFields } from './logins';
 import { isTextEntry } from './parts/core';
-import { deepActiveElement } from './spatial/deep';
+import { composedParent, deepActiveElement } from './spatial/deep';
 import { FOCUS_ATTR } from './spatial/navigator';
 import { isOnScreen, isVisible } from './spatial/visibility';
 import { isSecretField } from '../shared/osk';
@@ -35,13 +35,60 @@ function labelOf(el: Element): string {
 }
 
 /**
- * Whether a person can see the field, by the rules the highlight goes by.
+ * Whether a person can see the field, or could by scrolling down to it. The
+ * highlight's rules (isVisible) come first. This asks for more, since a
+ * password put in a field nobody sees is worse than one not offered: a
+ * wrapper folded to a pixel or two counts as closed, and so does a step that
+ * has slid out sideways, off the window or out of the card that holds it.
  * Without a layout engine (the unit tests) nothing has a size, and all is seen.
  */
 function seen(el: Element): boolean {
   const view = el.ownerDocument.defaultView;
-  const root = el.ownerDocument.documentElement.getBoundingClientRect();
-  return !view || (root.width === 0 && root.height === 0) || isVisible(el, view);
+  const page = el.ownerDocument;
+  const root = page.documentElement.getBoundingClientRect();
+  if (!view || (root.width === 0 && root.height === 0)) return true;
+  // The map makes it look all the way up, not twelve levels.
+  if (!isVisible(el, view, new Map())) return false;
+  let { left, right, top, bottom } = el.getBoundingClientRect();
+  const own = view.getComputedStyle(el).position;
+  let pinned = own === 'fixed';
+  let loose = own === 'absolute';
+  // In a web component, what is really around a field is where the component puts it.
+  const around = (node: Element): Element | null => node.assignedSlot ?? composedParent(node);
+  // What is pinned to the window is not cut off by what is around it.
+  for (let node = around(el); node && !pinned; node = around(node)) {
+    // Clipping set on the page itself is the window's.
+    if (node === page.body || node === page.documentElement) break;
+    const style = view.getComputedStyle(node);
+    // Nor is a panel laid over the page by what it does not hang from: a bar that clips, with its sign-in dropped down below it.
+    const holds = style.position !== 'static' || style.transform !== 'none' || style.filter !== 'none';
+    if (loose && !holds && style.contain === 'none') continue;
+    loose = style.position === 'absolute';
+    pinned = style.position === 'fixed';
+    if (style.display === 'contents' || style.display === 'inline') continue;
+    const cutsX = style.overflowX !== 'visible';
+    const cutsY = style.overflowY !== 'visible';
+    const box = node.getBoundingClientRect();
+    if ((cutsX && box.width <= 2) || (cutsY && box.height <= 2)) return false;
+    if (cutsX) {
+      left = Math.max(left, box.left);
+      right = Math.min(right, box.right);
+    }
+    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+      // Further down in a list that scrolls is still to be seen; above its start is not.
+      if (bottom - box.top + node.scrollTop <= 0) return false;
+      top = box.top;
+      bottom = box.bottom;
+    } else if (cutsY) {
+      top = Math.max(top, box.top);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    if (right - left < 1 || bottom - top < 1) return false;
+  }
+  if (right <= 0 || left >= view.innerWidth) return false;
+  // Nothing scrolls to what is pinned. Of the rest, only what is above the page's start is out of reach.
+  if (pinned) return bottom > 0 && top < view.innerHeight;
+  return bottom + Math.max(view.scrollY, page.body?.scrollTop ?? 0) > 0;
 }
 
 const onScreen = (el: Element): boolean => {
@@ -65,7 +112,8 @@ function signIn(doc: Document): LoginFields | null {
     user &&
     user.type !== 'search' &&
     (pass.form !== null || /user|email|login/i.test(`${user.type} ${user.autocomplete} ${user.name} ${user.id}`));
-  return { pass, user: sure ? user : null };
+  // The step before may still be in the page with its name field, out of sight: that one is not asked for, or written over.
+  return { pass, user: sure && seen(user) ? user : null };
 }
 
 /**

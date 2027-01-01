@@ -164,6 +164,58 @@ export default async function run() {
           [still?.label, typed?.ok, await page.evaluate('document.getElementById("email").value')],
           ['Email', true, 'someone@example.test'],
         );
+        // Other ways a page puts a step out of sight. Each is shown whole first, so that the answer has to change.
+        const wrap = (css) =>
+          page.evaluate(`document.getElementById("next").style.cssText = ${JSON.stringify(css)}; 0`);
+        const whole = async () => {
+          await wrap('');
+          return (await told('login'))?.kind;
+        };
+        await page.evaluate('document.getElementById("email").focus(); 0');
+        for (const [how, css] of [
+          ['folded to a pixel', 'width:1px;height:1px;overflow:hidden'],
+          ['folded in a box that scrolls', 'height:0;overflow:auto'],
+          ['parked beside the window', 'position:absolute;left:-9999px'],
+        ]) {
+          const before = await whole();
+          await wrap(css);
+          check(`a password field ${how} is not asked for`, [before, (await told('user'))?.kind], ['login', 'user']);
+        }
+        await whole();
+        await page.evaluate(
+          '{ let d = document.getElementById("next"); const all = [...d.childNodes]; d.style.opacity = "0"; for (let i = 0; i < 14; i++) { const x = document.createElement("div"); d.append(x); d = x; } d.append(...all); } 0',
+        );
+        check('nor one deep inside something transparent', (await told('user'))?.kind, 'user');
+        // A sign-in dropped down from a bar that clips is in full view.
+        await whole();
+        await page.evaluate(
+          '{ const f = document.querySelector("form"); const bar = document.createElement("div"); bar.id = "bar"; bar.style.cssText = "height:40px;overflow:hidden"; f.before(bar); bar.append(f); f.style.cssText = "position:absolute;top:200px"; document.getElementById("email").focus(); } 0',
+        );
+        await sleep(500);
+        check('a sign-in that hangs below a bar that clips is asked for', (await told('login'))?.user, true);
+        await page.evaluate(
+          '{ const f = document.querySelector("form"); document.getElementById("bar").replaceWith(f); f.style.cssText = ""; document.getElementById("email").focus(); } 0',
+        );
+        // A card that cuts off the step that is not its turn.
+        await wrap('transform:translateX(420px)');
+        await page.evaluate(
+          'document.querySelector("form").style.cssText = "width:400px;margin-left:500px;overflow:hidden"; 0',
+        );
+        await sleep(500);
+        check('nor one on the next slide of a card', (await told('user'))?.kind, 'user');
+        await wrap('transform:none');
+        check('until the card has turned to it', (await told('login'))?.user, true);
+        const first = 'document.querySelector("form > label").style';
+        // The name slides out of the card, with the highlight left behind on it, and the cursor elsewhere.
+        await page.evaluate(
+          `document.getElementById("email").setAttribute("data-longboard-focus", ""); document.querySelector("body > div").focus(); ${first}.cssText = "display:block;transform:translateX(-420px)"; 0`,
+        );
+        check('a name that slid out of its card is not typed into', (await told('none'))?.kind, 'none');
+        await page.evaluate('document.getElementById("secret").focus(); 0');
+        check('nor asked for beside the password', (await told('login'))?.user, false);
+        await page.evaluate(
+          `${first}.cssText = ""; document.querySelector("form").style.cssText = ""; document.getElementById("email").focus(); 0`,
+        );
         // All of the page pinned to the window, in a body that clips and so has no height of its own.
         await page.evaluate(
           'document.body.style.cssText = "margin:0;overflow:hidden"; document.querySelector("form").style.cssText = "position:fixed;top:300px;left:60px"; for (const x of document.querySelectorAll("body > label")) x.remove(); document.getElementById("next").style.height = "auto"; 0',

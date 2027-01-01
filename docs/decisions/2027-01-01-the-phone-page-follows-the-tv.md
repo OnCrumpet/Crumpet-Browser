@@ -28,6 +28,9 @@ button say "Send to TV", and chose Browser first. The rest is the agent's.
 - **Nothing keeps it.** The TV drops it once filled in; the phone empties its fields
   when the TV took it, when a field of another site is selected, when the page is left,
   and a minute after that field stopped showing or the page was put away. "Keep the password" in the menu is as it was.
+- **A field nobody can see is not asked for or filled.** Folded to a pixel, transparent,
+  slid out of its card or parked beside the window all count as out of sight, for the
+  name as for the password. What can be reached by scrolling down counts as in sight.
 - **A scripted run fills in no sign-in** (Hard rule 10). So the filling is tested in
   unit tests, and has not been seen in the real app.
 - **The code goes away once a phone is there**, also when it was opened from the menu:
