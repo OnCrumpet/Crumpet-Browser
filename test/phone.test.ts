@@ -250,6 +250,7 @@ describe('what the phone is told is selected', () => {
     password: false,
     code: false,
     user: true,
+    digits: false,
     login: { id: 9, user: true },
   };
   it("is a sign-in only where one may go, and the site is never the page's own word", () => {
@@ -266,6 +267,7 @@ describe('what the phone is told is selected', () => {
       field: 7,
       label: 'Email',
       site: 'shop.example',
+      digits: false,
     });
     expect(phoneView(null, 'shop.example', 'https://shop.example')).toEqual({ kind: 'none' });
   });
@@ -296,7 +298,7 @@ describe('what the phone is told is selected', () => {
     const open = (m: object): unknown => openPhoneMessage(key, sealPhoneMessage(key, 1, m as PhoneMessage)!, () => 0);
     const login = { t: 'login', user: 'a', password: 'b', field: 1, place: 'https://shop.example' };
     expect(open(login)).toMatchObject({ message: login });
-    for (const bad of [{ field: 'x' }, { place: 3 }, { password: '' }, { password: 'a\nb' }])
+    for (const bad of [{ field: 'x' }, { place: 3 }, { user: '', password: '' }, { password: 'a\nb' }])
       expect(open({ ...login, ...bad })).toBeNull();
   });
 });

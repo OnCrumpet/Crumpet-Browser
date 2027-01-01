@@ -244,6 +244,10 @@ export function startLayer(deps: LayerDeps): Layer {
         (!!core.frame && core.mainVideo() !== null)
       );
     },
+    phoneFilled: () => {
+      core.typedInto = deepActiveElement(core.doc);
+      core.closeOsk();
+    },
     phoneText: (id) => {
       const into = deepActiveElement(core.doc);
       if (!into || !isTextEntry(into)) {

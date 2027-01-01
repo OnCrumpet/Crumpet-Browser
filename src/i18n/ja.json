@@ -558,6 +558,7 @@
   "The PIN is set": "PIN を設定しました",
   "The TV did not accept that. Scan the code on the TV again.": "テレビが受け付けませんでした。テレビのコードをもう一度読み取ってください。",
   "The TV did not answer.": "テレビから応答がありません。",
+  "The TV did not open it. Close what is open on the TV, then send again.": "テレビで開けませんでした。テレビで開いているものを閉じてから、もう一度送信してください。",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "テレビが受け付けませんでした。何も入力されておらず、内容はここに残っています。テレビで欄を選び直してから送信してください。",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "このアドレスには、サイト名の前にユーザー名またはパスワードが含まれています。{app} はそのようなアドレスを開きません。",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "矢印キーでリンクやボタンの間を移動します。マウスが必要なサイトでは、メニューの「ポインターモード」で、操作できる矢印を画面に表示できます。",

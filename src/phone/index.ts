@@ -118,6 +118,8 @@ function show(next: PhoneView): void {
   if (next.kind === 'login' || next.kind === 'password') forgetAt = 0;
   else if (before.kind === 'login' || before.kind === 'password') forgetAt = Date.now() + FORGET_MS;
 
+  // An empty box belongs to nothing any more: with nothing selected it is for searching.
+  if (!text.value) lostKind = null;
   const waiting = next.kind === 'none' && lost();
   at('typing').hidden = next.kind === 'login';
   at('login').hidden = next.kind !== 'login';
@@ -142,7 +144,7 @@ function show(next: PhoneView): void {
   at('text-label').textContent = said(was ? KINDS[was] : 'Search or open a website');
   const type = was === 'password' ? 'password' : 'text';
   if (text.type !== type) text.type = type;
-  text.inputMode = was === 'code' ? 'numeric' : was === 'user' ? 'email' : 'text';
+  text.inputMode = typing && next.digits ? 'numeric' : was === 'user' ? 'email' : 'text';
   text.autocomplete =
     was === 'user' ? 'username' : was === 'password' ? 'current-password' : was === 'code' ? 'one-time-code' : 'off';
   if (typing) lostKind = next.kind;
@@ -190,6 +192,8 @@ const arrived = (): void => {
 const REFUSED =
   'The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.';
 
+const NOT_OPENED = 'The TV did not open it. Close what is open on the TV, then send again.';
+
 /** One sending at a time: a second press while the first is on its way would type it twice. */
 let busy = false;
 const once = (job: () => Promise<void>): void => {
@@ -207,7 +211,7 @@ at('typing').addEventListener('submit', (e) => {
     const ok = await send(to.kind === 'none' ? { t: 'open', v } : { t: 'text', v, field: to.field });
     if (!ok) {
       // Without an answer the line at the top says why.
-      if (!state.className) complain(warn, said(REFUSED));
+      if (!state.className) complain(warn, said(to.kind === 'none' ? NOT_OPENED : REFUSED));
       return;
     }
     // Only what was sent goes: more may have been typed since.
@@ -227,7 +231,8 @@ at('login').addEventListener('submit', (e) => {
   e.preventDefault();
   const to = view;
   if (to.kind !== 'login') return;
-  if (!password.value) {
+  // The name may go alone: some sites send a link to it instead.
+  if (!password.value && !(to.user && user.value.trim())) {
     password.focus();
     return;
   }
@@ -291,6 +296,7 @@ document.addEventListener('visibilitychange', () => {
 // Left, the page may be kept whole by the phone for going back to it: not with a password in it.
 window.addEventListener('pagehide', () => {
   forget();
-  if (view.kind === 'password') text.value = '';
+  user.value = '';
+  if (view.kind === 'password' || lostKind === 'password') text.value = '';
 });
 void send({ t: 'hello' }).finally(() => lookIn(500));

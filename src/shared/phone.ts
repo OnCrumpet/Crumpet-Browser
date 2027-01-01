@@ -50,6 +50,8 @@ export interface PhoneField {
   code: boolean;
   /** An email address or a user name: what a password app on the phone may offer. */
   user: boolean;
+  /** The field itself asks for digits, so the phone may bring up its number keys. */
+  digits: boolean;
   /** The sign-in form the field belongs to, and whether it asks for a name as well as a password. */
   login: { id: number; user: boolean } | null;
 }
@@ -57,7 +59,7 @@ export interface PhoneField {
 /** What the phone is told is selected on the TV. `site` is the name of the site the field belongs to, empty for the browser's own. */
 export type PhoneView =
   | { kind: 'none' }
-  | { kind: 'text' | 'password' | 'code' | 'user'; field: number; label: string; site: string }
+  | { kind: 'text' | 'password' | 'code' | 'user'; field: number; label: string; site: string; digits: boolean }
   | { kind: 'login'; field: number; place: string; site: string; user: boolean };
 
 /** The TV's answer to one message: whether it was done, and what is selected now (null: not known this time). */
@@ -79,6 +81,7 @@ export function readPhoneField(raw: unknown): PhoneField | null {
     password: r['password'] === true,
     code: r['code'] === true,
     user: r['user'] === true,
+    digits: r['digits'] === true,
     login:
       login && typeof login === 'object' && Number.isSafeInteger(login['id'])
         ? { id: login['id'] as number, user: login['user'] === true }
@@ -96,7 +99,7 @@ export function phoneView(field: PhoneField | null, site: string, place: string 
   if (!field) return { kind: 'none' };
   if (field.login && place) return { kind: 'login', field: field.login.id, place, site, user: field.login.user };
   const kind = field.password ? 'password' : field.code ? 'code' : field.user ? 'user' : 'text';
-  return { kind, field: field.id, label: field.label, site };
+  return { kind, field: field.id, label: field.label, site, digits: field.digits };
 }
 
 export const MAX_PHONE_TEXT = 2000;
@@ -257,7 +260,10 @@ export function openPhoneMessage(
     return { n, phone, message: { t: 'key', v: r['v'] as PhoneKey } };
   const field = r['field'];
   if (r['t'] === 'login') {
-    const login = cleanCredentials(r);
+    // The name may come alone; the shape of what is there is checked all the same.
+    const alone = r['password'] === '' && r['user'] !== '';
+    const clean = cleanCredentials(alone ? { ...r, password: '-' } : r);
+    const login = clean && alone ? { ...clean, password: '' } : clean;
     if (!login || !Number.isSafeInteger(field) || typeof r['place'] !== 'string') return null;
     return { n, phone, message: { t: 'login', ...login, field: field as number, place: r['place'] } };
   }
@@ -335,6 +341,7 @@ export const PHONE_TEXTS = [
   msg('Sent to the TV'),
   msg('The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.'),
   msg('The box on the TV is no longer selected. Your text is still here. Select the box again, then send.'),
+  msg('The TV did not open it. Close what is open on the TV, then send again.'),
   msg('Show'),
   msg('Hide'),
 ] as const;
@@ -418,6 +425,7 @@ export const phonePage = (): string => `<!doctype html>
     <p id="login-warn" role="alert" hidden></p>
     <button id="login-send" class="send">${html(l('Send to TV'))}</button>
     <p class="hint">${html(l("Then press the site's own sign-in button on the TV."))}</p>
+    <div class="two"><button type="button" data-key="delete">${html(l('Erase on TV'))}</button><button type="button" data-key="enter">${html(l('Press Enter'))}</button></div>
   </form>
     <details><summary>${html(l('How private is this?'))}</summary>${html(l('What you send is sealed with a key from the code you scanned, so someone only listening on your network cannot read it. Someone able to change what travels on your network could: this page itself comes to your phone unsealed. The TV keeps nothing you send, unless you ask it to keep a password.'))}</details>
   </div>

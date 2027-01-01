@@ -567,6 +567,7 @@
   "The PIN is set": "PIN-код задан",
   "The TV did not accept that. Scan the code on the TV again.": "Телевизор это не принял. Отсканируйте код на телевизоре ещё раз.",
   "The TV did not answer.": "Телевизор не ответил.",
+  "The TV did not open it. Close what is open on the TV, then send again.": "Телевизор это не открыл. Закройте то, что открыто на ТВ, и отправьте снова.",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "Телевизор это не принял. Ничего не введено, текст остался здесь. Снова выберите поле на ТВ и отправьте.",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "В адресе перед названием сайта указано имя пользователя или пароль. {app} не открывает такие адреса.",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "Стрелки переходят между ссылками и кнопками. Если сайту нужна мышь, пункт «Режим указателя» в меню выведет на экран стрелку, которой вы управляете.",

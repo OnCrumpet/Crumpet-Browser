@@ -5,7 +5,7 @@
 // here reads what is in a field.
 import type { PhoneField } from '../shared/phone';
 import { loginPlace } from '../shared/passwords';
-import { fillLogin, findLogin } from './logins';
+import { fillLogin, findLogin, type LoginFields } from './logins';
 import { isTextEntry } from './parts/core';
 import { deepActiveElement } from './spatial/deep';
 import { isSecretField } from '../shared/osk';
@@ -32,6 +32,23 @@ function labelOf(el: Element): string {
   return tried.map((text) => (text ?? '').replace(/\s+/g, ' ').trim()).find(Boolean) ?? '';
 }
 
+/**
+ * The page's sign-in form, when it is surely one. findLogin takes the last
+ * text field before the password for the name's; with the two in no form
+ * together that may be the search box at the top of the page. And a password
+ * being made is not one to sign in with.
+ */
+function signIn(doc: Document): LoginFields | null {
+  const found = findLogin(doc);
+  if (!found || /new-password/i.test(found.pass.autocomplete)) return null;
+  const { user, pass } = found;
+  const sure =
+    user &&
+    user.type !== 'search' &&
+    (pass.form !== null || /user|email|login/i.test(`${user.type} ${user.autocomplete} ${user.name} ${user.id}`));
+  return { pass, user: sure ? user : null };
+}
+
 /** The field with the cursor as a phone is told of it, or null when no text field has it. */
 export function phoneField(doc: Document): PhoneField | null {
   const el = deepActiveElement(doc);
@@ -40,13 +57,17 @@ export function phoneField(doc: Document): PhoneField | null {
   const auto = (el.getAttribute('autocomplete') ?? '').toLowerCase();
   const name = `${el.getAttribute('name') ?? ''} ${el.id}`;
   const secret = isSecretField(type, auto, name);
-  const form = findLogin(doc);
+  // Also one whose words the page is showing for now.
+  const password = type === 'password' || /passw/i.test(`${auto} ${name}`);
+  const form = signIn(doc);
+  const wants = `${type} ${el.getAttribute('inputmode') ?? ''}`.toLowerCase();
   return {
     id: numberOf(el),
     label: labelOf(el).slice(0, 60),
-    password: type === 'password',
-    code: type !== 'password' && (auto.includes('one-time-code') || (secret && !/password|cc-/.test(auto))),
+    password,
+    code: !password && (auto.includes('one-time-code') || (secret && !auto.includes('cc-'))),
     user: type === 'email' || /(^|\s)(username|email)(\s|$)/.test(auto),
+    digits: /numeric|number|decimal|tel/.test(wants),
     // Only while the cursor is in the form: many pages have a small one at the top that nobody asked for.
     login:
       form && (el === form.pass || el === form.user) ? { id: numberOf(form.pass), user: form.user !== null } : null,
@@ -62,7 +83,8 @@ export function phoneFill(
   address: string,
   asked: { place: string; id: number; user: string; password: string },
 ): boolean {
-  const form = findLogin(doc);
-  if (!form || loginPlace(address) !== asked.place || numbers.get(form.pass) !== asked.id) return false;
+  const form = signIn(doc);
+  if (!form || (asked.user && !form.user) || loginPlace(address) !== asked.place || numbers.get(form.pass) !== asked.id)
+    return false;
   return fillLogin(doc, asked.user, asked.password);
 }

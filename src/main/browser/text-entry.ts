@@ -233,6 +233,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   const askFrame = (
     frame: Electron.WebFrameMain,
     channel: 'longboard:phone-look' | 'longboard:phone-fill',
+    wait: number,
     ...what: unknown[]
   ): Promise<Record<string, unknown> | null> =>
     new Promise((resolve) => {
@@ -243,7 +244,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
         resolve(said);
       };
       // A page that is busy or stuck is not one with nothing selected: the phone is told that it is not known.
-      const timer = setTimeout(() => answer(null), 1000);
+      const timer = setTimeout(() => answer(null), wait);
       asks.set(id, { frame, answer });
       frame.send(channel, id, ...what);
     });
@@ -255,12 +256,13 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       ask.answer(said);
   };
   ipcMain.on('longboard:phone', onPhone);
-  const look = async (): Promise<{ frame: Electron.WebFrameMain; view: PhoneView } | null> => {
+  /** `wait`: how long the page has to answer. Short where the phone's next press waits behind it. */
+  const look = async (wait = 1000): Promise<{ frame: Electron.WebFrameMain; view: PhoneView } | null> => {
     const front = core.active();
     if (front.isDestroyed()) return null;
     const frame = innerFrame(front) ?? front.mainFrame;
     const url = frame.url;
-    const said = await askFrame(frame, 'longboard:phone-look');
+    const said = await askFrame(frame, 'longboard:phone-look', wait);
     if (!said || frame.isDestroyed() || frame.url !== url) return null;
     const own = front === core.chrome;
     const view = phoneView(readPhoneField(said['field']), own ? '' : siteOf(frame), own ? null : loginPlace(url));
@@ -282,21 +284,29 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     }
     return new Promise((resolve) => {
       // A page that never answers, and a scripted run at a password, which says nothing.
-      setTimeout(() => resolve(false), 1500);
+      // What was told to have failed must not be typed after all: the person sends it again.
       typeHeld(text, 'phone', resolve);
+      const mine = core.phoneHeld;
+      setTimeout(() => {
+        if (mine && core.phoneHeld === mine) core.phoneHeld = null;
+        resolve(false);
+      }, 1500);
     });
   };
   const loginFromPhone = async (login: Extract<PhoneMessage, { t: 'login' }>): Promise<boolean> => {
     const now = await look();
     if (now?.view.kind !== 'login' || now.view.field !== login.field || now.view.place !== login.place) return false;
     // The page asks itself the same once more: it may be on its way to another.
-    const said = await askFrame(now.frame, 'longboard:phone-fill', {
+    const said = await askFrame(now.frame, 'longboard:phone-fill', 1000, {
       place: login.place,
       id: login.field,
       user: login.user,
       password: login.password,
     });
     if (said?.['done'] !== true) return false;
+    // The phone was the keyboard: the on-screen one goes, off the site's own button.
+    if (!now.frame.isDestroyed() && !now.frame.parent) now.frame.send('longboard:phone-filled');
+    else if (core.frameField && !core.page.isDestroyed()) core.page.send('longboard:frame-field', null);
     core.notify(l("Filled in. Press the site's own button to sign in"));
     return true;
   };
@@ -329,8 +339,11 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     if (message.t === 'text') ok = await textFromPhone(message.v, message.field);
     else if (message.t === 'login') ok = await loginFromPhone(message);
     else if (message.t === 'open') {
-      // Not past a question or a PIN that is waiting, as for speech.
-      ok = core.panel !== 'prompt' && core.panel !== 'pin' && (await look())?.view.kind === 'none';
+      // Not past a question or a PIN that is waiting, as for speech, nor over the profile editor's unsaved marks.
+      ok = core.panel !== 'prompt' && core.panel !== 'pin' && !core.edit;
+      // A page that does not answer is no reason to stay on it.
+      const view = ok ? (await look())?.view : null;
+      ok &&= !view || view.kind === 'none';
       if (ok) {
         if (core.panel) {
           core.panel = null;
@@ -340,7 +353,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       }
     }
     if (core.win.isDestroyed()) return { ok, view: null };
-    return { ok, view: (await look())?.view ?? null };
+    return { ok, view: (await look(120))?.view ?? null };
   };
   const phone = new PhoneTyping(join(__dirname, 'phone.js'), fromPhone, (first) => {
     if (core.win.isDestroyed()) return;

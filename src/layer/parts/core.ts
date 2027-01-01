@@ -109,6 +109,8 @@ export interface Layer {
   say: (text: string) => void;
   /** Text has come from a phone or from speech: says back (by the number given) whether there is a text field with the cursor for it. The shell holds the text and types it. */
   phoneText: (id: number) => void;
+  /** A sign-in from a phone has been filled in: the on-screen keyboard goes away, as for text from a phone. */
+  phoneFilled: () => void;
   /** Shows or hides the line that says a page is arriving. */
   loading: (on: boolean) => void;
   /** Draws how far downloads have got, or takes it away with `null`. Not drawn over a video that fills the screen. */

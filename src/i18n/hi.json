@@ -561,6 +561,7 @@
   "The PIN is set": "PIN तय हो गया",
   "The TV did not accept that. Scan the code on the TV again.": "TV ने यह स्वीकार नहीं किया। TV पर दिख रहा कोड फिर से स्कैन करें।",
   "The TV did not answer.": "TV ने जवाब नहीं दिया।",
+  "The TV did not open it. Close what is open on the TV, then send again.": "TV ने इसे नहीं खोला। TV पर जो खुला है उसे बंद करें, फिर दोबारा भेजें।",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "TV ने इसे नहीं लिया। कुछ भी टाइप नहीं हुआ, और यह अब भी यहाँ है। TV पर बॉक्स फिर से चुनें, फिर भेजें।",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "इस पते में साइट के नाम से पहले यूज़र नाम या पासवर्ड है। {app} ऐसे पते नहीं खोलता।",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "तीर लिंक और बटनों के बीच ले जाते हैं। जिस साइट को माउस चाहिए, उसके लिए मेन्यू में “पॉइंटर मोड” स्क्रीन पर एक तीर लाता है जिसे आप चलाते हैं।",

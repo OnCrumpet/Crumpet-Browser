@@ -355,6 +355,7 @@ const start = (): void => {
   ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
     if (typeof id === 'number') layer.phoneText(id);
   });
+  ipcRenderer.on('longboard:phone-filled', () => layer.phoneFilled());
   // A text field inside an embedded frame has the cursor (or no longer has): the keyboard comes up for it here.
   ipcRenderer.on('longboard:frame-field', (_event, field: unknown) => {
     const f = field as { hint?: unknown; top?: unknown; bottom?: unknown } | null;

@@ -564,6 +564,7 @@
   "The PIN is set": "El PIN está establecido",
   "The TV did not accept that. Scan the code on the TV again.": "La TV no lo ha aceptado. Escanea otra vez el código de la TV.",
   "The TV did not answer.": "La TV no ha respondido.",
+  "The TV did not open it. Close what is open on the TV, then send again.": "La TV no lo ha abierto. Cierra lo que esté abierto en la TV y vuelve a enviarlo.",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "La TV no lo ha aceptado. No se ha escrito nada, y sigue aquí. Vuelve a seleccionar el cuadro en la TV y envíalo.",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "La dirección lleva un nombre de usuario o una contraseña delante del nombre del sitio. {app} no abre direcciones así.",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "Las flechas se mueven entre enlaces y botones. Si un sitio necesita ratón, «Modo puntero», en el menú, pone en pantalla una flecha que tú diriges.",

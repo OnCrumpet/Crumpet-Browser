@@ -45,7 +45,7 @@ describe('the page a phone is given', () => {
 });
 
 describe("the phone's page", () => {
-  const SEARCH: PhoneView = { kind: 'text', field: 4, label: 'Search', site: 'films.example' };
+  const SEARCH: PhoneView = { kind: 'text', field: 4, label: 'Search', site: 'films.example', digits: false };
   const LOGIN: PhoneView = {
     kind: 'login',
     field: 8,
@@ -116,6 +116,37 @@ describe("the phone's page", () => {
     expect(at('state').textContent).toContain('Sent to the TV');
     expect(heard.at(-1)).toEqual({ t: 'text', v: 'harbour lights', field: 4 });
   });
+  it('is for searching again once the text was sent and nothing is selected', async () => {
+    await select({ ...SEARCH, kind: 'password' });
+    type('text', 'made up');
+    await submit('typing');
+    await select({ kind: 'none' });
+    type('text', 'films');
+    expect([showing(), at<HTMLInputElement>('text').type]).toEqual([['typing', 'send'], 'text']);
+    takes = false;
+    await submit('typing');
+    expect(at('warn').textContent).toMatch(/did not open it/);
+    expect(heard.at(-1)).toEqual({ t: 'open', v: 'films' });
+  });
+  it('leaves no password behind when the page is left', async () => {
+    await select({ ...SEARCH, kind: 'password' });
+    type('text', 'made up');
+    await select({ kind: 'none' });
+    type('user', 'me');
+    type('password', 'made up');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(['text', 'user', 'password'].map((id) => at<HTMLInputElement>(id).value)).toEqual(['', '', '']);
+  });
+  it('sends a name without a password, and brings number keys up only for a field that asks for them', async () => {
+    await select(LOGIN);
+    type('user', 'me');
+    await submit('login');
+    expect(heard.at(-1)).toMatchObject({ t: 'login', user: 'me', password: '' });
+    await select({ ...SEARCH, kind: 'code' });
+    expect(at<HTMLInputElement>('text').inputMode).toBe('text');
+    await select({ ...SEARCH, kind: 'code', digits: true });
+    expect(at<HTMLInputElement>('text').inputMode).toBe('numeric');
+  });
   it('keeps the text when the box is no longer selected, and does not open it as an address', async () => {
     await select(SEARCH);
     type('text', 'harbour');
@@ -151,14 +182,14 @@ describe("the phone's page", () => {
     expect(at<HTMLInputElement>('password').value).toBe('');
   });
   it('drops a password typed into the plain box as soon as another box is selected', async () => {
-    await select({ kind: 'password', field: 1, label: 'Password', site: 'shop.example' });
+    await select({ kind: 'password', field: 1, label: 'Password', site: 'shop.example', digits: false });
     expect(at<HTMLInputElement>('text').type).toBe('password');
     type('text', 'made up');
     await select(SEARCH);
     expect([at<HTMLInputElement>('text').value, at<HTMLInputElement>('text').type]).toEqual(['', 'text']);
   });
   it('does so too when nothing was selected in between', async () => {
-    await select({ kind: 'password', field: 1, label: 'Password', site: 'shop.example' });
+    await select({ kind: 'password', field: 1, label: 'Password', site: 'shop.example', digits: false });
     type('text', 'made up');
     await select({ kind: 'none' });
     await select(SEARCH);
@@ -194,6 +225,19 @@ describe('the field a page tells of', () => {
     };
     expect([code('a'), code('b'), code('c')]).toEqual([true, true, false]);
   });
+  it('does not take a shown password for a code, nor a search box for a name', () => {
+    page('<input id="a" name="password" type="text">');
+    at('a').focus();
+    expect(phoneField(document)).toMatchObject({ password: true, code: false, digits: false });
+    page('<input id="find"><input id="secret" type="password">');
+    at('find').focus();
+    expect(phoneField(document)?.login).toBeNull();
+    at('secret').focus();
+    expect(phoneField(document)?.login).toMatchObject({ user: false });
+    page('<form><input id="a" type="email"><input type="password" autocomplete="new-password"></form>');
+    at('a').focus();
+    expect(phoneField(document)?.login).toBeNull();
+  });
   it('fills the form that was told of, at the site that was told of, and no other', () => {
     page(FORM);
     at('email').focus();
@@ -205,5 +249,8 @@ describe('the field a page tells of', () => {
     expect(now()).toEqual(['', '']);
     expect(phoneFill(document, 'https://shop.example/login', ask)).toBe(true);
     expect(now()).toEqual(['me', 'made up']);
+    // The name alone leaves what is in the other field.
+    expect(phoneFill(document, 'https://shop.example/login', { ...ask, user: 'you', password: '' })).toBe(true);
+    expect(now()).toEqual(['you', 'made up']);
   });
 });

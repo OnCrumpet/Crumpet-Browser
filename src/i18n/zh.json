@@ -558,6 +558,7 @@
   "The PIN is set": "PIN 码已设置",
   "The TV did not accept that. Scan the code on the TV again.": "电视没有接受。请重新扫描电视上的二维码。",
   "The TV did not answer.": "电视没有回应。",
+  "The TV did not open it. Close what is open on the TV, then send again.": "电视没有打开它。请关闭电视上已打开的内容，然后再次发送。",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "电视没有接受。没有输入任何内容，文字仍在这里。请在电视上重新选中该框，然后再发送。",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "这个网址在网站名称前带有用户名或密码。{app} 不会打开这样的网址。",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "方向键在链接和按钮之间移动。如果网站需要鼠标，菜单里的“指针模式”会在屏幕上显示一个由你操纵的箭头。",

@@ -558,6 +558,7 @@
   "The PIN is set": "PIN을 설정했습니다",
   "The TV did not accept that. Scan the code on the TV again.": "TV가 받아들이지 않았습니다. TV의 코드를 다시 스캔하세요.",
   "The TV did not answer.": "TV가 응답하지 않았습니다.",
+  "The TV did not open it. Close what is open on the TV, then send again.": "TV에서 열지 못했습니다. TV에 열려 있는 것을 닫은 다음 다시 보내세요.",
   "The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.": "TV가 받지 않았습니다. 아무것도 입력되지 않았고 내용은 여기에 그대로 있습니다. TV에서 상자를 다시 선택한 다음 보내세요.",
   "The address carries a user name or password in front of the site name. {app} does not open such addresses.": "이 주소에는 사이트 이름 앞에 사용자 이름이나 비밀번호가 들어 있습니다. {app}은(는) 이런 주소를 열지 않습니다.",
   "The arrows move between links and buttons. For a site that needs a mouse, \"Pointer mode\" in the menu puts an arrow on the screen that you steer.": "화살표 버튼으로 링크와 버튼 사이를 이동합니다. 마우스가 필요한 사이트에서는 메뉴의 ‘포인터 모드’로 직접 움직이는 화살표를 화면에 띄울 수 있습니다.",
