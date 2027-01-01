@@ -20,6 +20,10 @@
   | Prime Video, a trailer | fills the window by itself, so it pauses | yes | yes | come |
   | Pluto TV (live) | fills the screen | its Pause is off during advertisements: said, and its own controls come | the same | come |
   | Internet Archive | a donation banner has pushed the video off the screen: the highlight goes there | not tried | not tried | not tried |
+- **Tried again after the review**, seven of those sites. Two more faults showed and are mended, each
+  with a test: a trailer lost the bar on Pause when the site played silent pictures behind it
+  (that did not come back in three more tries, but the pictures stood still in those), and a
+  talk that had not started was not found.
 - **Read by three reviewers**, and the mends read again. Mended, each with a scenario seen to
   fail without it: a player that answers nothing was not found out when it was pressed fast;
   two quick skips at one that only says it can skip went ten seconds; OK held on our controls
