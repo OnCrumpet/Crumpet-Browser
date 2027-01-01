@@ -4,7 +4,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check, serveFixtures, sleep, until } from '../harness.mjs';
+import { check, serveFixtures, sleep, takesKeys, until } from '../harness.mjs';
 import { scenario, site as fixtures } from './setup.mjs';
 
 const page = (body, headers = {}) => [
@@ -15,6 +15,12 @@ const page = (body, headers = {}) => [
 ];
 const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
 const longTitle = 'An invented page with a title that goes on for much longer than any button is wide, and then some';
+
+// The buttons have a width of their own: as wide as their words, the next one was cut off by a hair or not at all,
+// by the machine's font, and a row leaves alone what is cut off by 4 pixels or less.
+const ROW = `<style>body{margin:0}ul{display:flex;gap:20px;overflow-x:scroll;margin:0;padding:40px;list-style:none}
+  li{flex:0 0 45vw;height:200px;background:#ccc}button{width:120px}</style>
+  <ul id="row">${many(6, (i) => `<li><button id="p${i}">Plan ${i}</button></li>`)}</ul><div style="height:3000px">Words</div>`;
 
 const pages = {
   '/list': page(
@@ -28,6 +34,18 @@ const pages = {
      #pane a{height:180px;background:#bbb}</style>
      <header><a href="#" id="top">Top</a></header>
      <div id="pane">${many(32, (i) => `<a href="#" id="c${i}">Card ${i}</a>`)}</div>`,
+  ),
+  // A row that scrolls sideways at the top of the page, in a page that scrolls and in a pane that does, as Apple TV's.
+  '/row': page(ROW),
+  '/row-pane': page(
+    `<style>html,body{height:100%;overflow:hidden}#pane{height:100vh;overflow:hidden auto}
+     #row{scroll-snap-type:x mandatory;scroll-padding:40px;scroll-behavior:smooth}#row li{scroll-snap-align:start}</style><div id="pane">${ROW}</div>`,
+  ),
+  // A guide of programmes under a bar, in a pane that slides both ways.
+  '/guide': page(
+    `<style>html,body{margin:0;height:100%;overflow:hidden}#bar{height:20vh}#pane{height:60vh;overflow:auto;scroll-behavior:smooth;position:relative}
+     #pane a{position:absolute;height:25vh;background:#ccc}</style><div id="bar"></div><div id="pane">
+     ${many(6, (i) => `<a href="#" id="g${i}" style="top:${i * 30}vh;left:${i % 2 ? 80 : 20}vw;width:${i % 2 ? 60 : 40}vw">Programme ${i}</a>`)}</div>`,
   ),
   '/pad': page(
     `<a href="#" id="one">One</a><br><br><a href="#" id="two">Two</a>
@@ -150,6 +168,57 @@ export default async function run() {
     return (await chrome.focused()) === id;
   };
   const showing = (chrome) => chrome.evaluate('document.visibilityState === "visible"');
+
+  for (const path of ['/row', '/row-pane'])
+    await scenario(`a row at the top that scrolls sideways (${path})`, { url: site.origin + path }, async (app) => {
+      const view = await app.page(site.origin);
+      await takesKeys(view);
+      const shows = (id) =>
+        view.evaluate(
+          `(() => { const r = ${id}.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`,
+        );
+      await view.press('ArrowDown', 300);
+      check('the highlight starts on the first', await view.focused(), 'p0');
+      for (const [key, ids] of [
+        ['ArrowRight', ['p1', 'p2', 'p3', 'p4', 'p5']],
+        ['ArrowLeft', ['p4', 'p3', 'p2', 'p1', 'p0']],
+      ])
+        for (const id of ids) {
+          await view.press(key, 100);
+          check(`${key} goes to ${id}`, await view.focused(), id);
+          check(
+            `${id} comes to rest on the screen`,
+            await until(
+              () => shows(id),
+              (seen) => seen,
+            ),
+            true,
+          );
+          await sleep(700);
+          check(`${id} stays there`, await shows(id), true);
+        }
+      check('the page itself did not move', await view.evaluate('scrollX + scrollY'), 0);
+      // Back again while the row still slides to the one that was past the edge.
+      await view.press('ArrowRight', 700);
+      await view.press('ArrowRight', 0);
+      await view.press('ArrowLeft', 1500);
+      check('turned round half way, the highlight is on the one before', await view.focused(), 'p1');
+      check('and it can be seen', await shows('p1'), true);
+    });
+
+  await scenario('a guide that scrolls both ways', { url: `${site.origin}/guide` }, async (app) => {
+    const view = await app.page(site.origin);
+    await takesKeys(view);
+    const seen = (id) =>
+      view.evaluate(`(() => { const r = ${id}.getBoundingClientRect(), p = pane.getBoundingClientRect();
+        return r.top >= p.top - 1 && r.bottom <= p.bottom + 1 && r.left < innerWidth * 0.9 && r.right > innerWidth * 0.1; })()`);
+    await view.press('ArrowDown', 900);
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) {
+      await view.press(key, 1200);
+      const id = await view.focused();
+      check(`${key}: ${id} can be seen`, await seen(id), true);
+    }
+  });
 
   await scenario('a list that scrolls by itself, down and up', { url: `${site.origin}/list` }, async (app) => {
     const view = await app.page(site.origin);
