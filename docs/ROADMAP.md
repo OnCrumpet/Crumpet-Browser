@@ -67,6 +67,7 @@ Then, as they are asked for:
   ([issue 1](https://github.com/OnCrumpet/Crumpet-Browser/issues/1)). Nothing
   Crumpet Browser may do changes that (Hard rule 2).
 - Several services send a smaller picture to a browser on Linux than to a
-  TV app. Not Crumpet Browser's to work around.
+  TV app. Where a lock enforces that, it stays; where none does, it may be
+  worked around (Hard rule 2, 2027-01-01). Which it is has not been measured.
 - The Chrome Web Store's terms and what they mean for adding extensions
   from it (`RESEARCH-STORE-ARM.md`).
