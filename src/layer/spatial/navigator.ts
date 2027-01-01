@@ -20,7 +20,7 @@ import { uncovered, underBar } from './covered';
 import { composedParent, deepClosest, deepContains, deepQueryAll, HOSTS_KEPT_MS, pageChanges } from './deep';
 import { MENU_ENTRY, openMenuOf, pinnedNotices, questionBelow } from './dialogs';
 import { aligned, covers, insideOf, pickInitial, pickNext, type Rect } from './geometry';
-import { pageScrolls, paneWithMore, rowOf, scrollWithinList } from './scrolling';
+import { pageScrolls, paneWithMore, rowOf, scrollWithinList, scrollWithinRow } from './scrolling';
 import {
   acrossTheWindow,
   clippedAwayFrom,
@@ -1620,7 +1620,11 @@ export class SpatialNavigator {
     } else if (view && bottom <= view.innerHeight) {
       // Only this: a second scroll request would replace it and stop short of the top.
       view.scrollTo({ top: 0, behavior: slideOrJump(view, this.rapid) });
-      scrollWithinList(shown, view, underBar(shown, view));
+      const down = scrollWithinList(shown, view, underBar(shown, view));
+      const moved = scrollWithinRow(shown, view, slideOrJump(view, this.rapid), down);
+      // Remembered where it comes to rest, or a card drawn again meanwhile is looked for where its neighbour now lies.
+      if (this.lastBox)
+        this.lastBox = { ...this.lastBox, left: this.lastBox.left + moved, right: this.lastBox.right + moved };
     } else {
       // With a key held, a smooth scroll is restarted by every repeat and never arrives.
       const before = view ? { top: view.scrollY, left: view.scrollX } : null;
