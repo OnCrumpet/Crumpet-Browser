@@ -1,4 +1,4 @@
-# 2027-01-01: Crumpet Browser's own controls over videos (not released)
+# 2027-01-01: Crumpet Browser's own controls over videos (0.7.0)
 
 - **New:** Up or Down over a video shows Crumpet Browser's own controls, on every site but
   those that give their version for TVs; the site's own are one choice away on the bar, in

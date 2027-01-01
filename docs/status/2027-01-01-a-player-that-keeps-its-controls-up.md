@@ -1,4 +1,4 @@
-# 2027-01-01: a player's controls leave the picture (not released)
+# 2027-01-01: a player's controls leave the picture (0.7.0)
 
 - **Mended:** a streaming site's controls stayed on the picture in full screen for good,
   and OK could not start a paused live stream again. Reasons and figures in
