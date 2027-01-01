@@ -132,7 +132,9 @@ export function createBack(
       const off = pointerOffPanel();
       // First Back leaves the controls and returns to the picture.
       if (core.onPlayerControl()) {
+        const left = core.nav.focused;
         core.nav.clear();
+        core.leaveControl(left);
         return;
       }
       // Off the controls already, a Back that moved the pointer off a panel has done its work.
