@@ -23,7 +23,7 @@ button say "Send to TV", and chose Browser first. The rest is the agent's.
   link instead. A page too busy to fill it in time does not fill it later.
 - **Nothing keeps it.** The TV drops it once filled in; the phone empties its fields
   when the TV took it, when a field of another site is selected, when the page is left,
-  and a minute after that field stopped showing. "Keep the password" in the menu is as it was.
+  and a minute after that field stopped showing or the page was put away. "Keep the password" in the menu is as it was.
 - **A scripted run fills in no sign-in** (Hard rule 10). So the filling is tested in
   unit tests, and has not been seen in the real app.
 - **The code goes away once a phone is there**, also when it was opened from the menu:

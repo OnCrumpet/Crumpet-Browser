@@ -127,25 +127,26 @@ export default async function run() {
   // The phone's own page, laid out by the same engine at a phone's size.
   {
     const p = phone();
-    await scenario("the remote's place on the phone's page", { args: p.args }, async (app) => {
-      const chrome = await app.chrome();
-      await until(
-        () => chrome.focused(),
-        (id) => id === 'go',
-      );
-      await chrome.press('Enter', 500);
-      await chrome.click(await chrome.keyboardKey('phone'), 600);
-      await p.scan(chrome);
-      const at = p.address();
-      await p.send({ t: 'hello' });
-      await panelGone(chrome);
-      await p.send({ t: 'open', v: `${at}/` });
-      const page = await app.page(at);
-      await until(
-        () => page.evaluate('!!document.getElementById("remote")'),
-        (there) => there,
-      );
-      const tops = await page.evaluate(`(async () => {
+    await scenario(
+      "the remote's place on the phone's page",
+      { url: `${site.origin}/form.html`, args: p.args },
+      async (app) => {
+        const first = await app.page(site.origin);
+        const chrome = await app.chrome();
+        await sleep(800);
+        await first.press('ArrowDown', 300);
+        await first.press('Enter', 400);
+        await first.click(await first.keyboardKey('phone'), 600);
+        await p.scan(chrome);
+        const at = p.address();
+        await first.evaluate(`location.href = "${at}/"; 0`);
+        await app.view((u) => u.startsWith(at), 40);
+        const page = await app.page(at);
+        await until(
+          () => page.evaluate('!!document.getElementById("remote")'),
+          (there) => there,
+        );
+        const tops = await page.evaluate(`(async () => {
         const frame = document.createElement('div');
         frame.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:664px;overflow:hidden;transform:translate(0)';
         const main = document.querySelector('main');
@@ -164,12 +165,13 @@ export default async function run() {
         }
         return all;
       })()`);
-      check(
-        'is the same with a box, a sign-in and a warning above it',
-        [tops.length, new Set(tops).size, tops[0] > 300 && tops[0] < 500],
-        [4, 1, true],
-      );
-    });
+        check(
+          'is the same with a box, a sign-in and a warning above it',
+          [tops.length, new Set(tops).size, tops[0] > 300 && tops[0] < 500],
+          [4, 1, true],
+        );
+      },
+    );
   }
 
   {

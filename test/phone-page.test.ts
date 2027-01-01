@@ -170,6 +170,30 @@ describe("the phone's page", () => {
     expect(held()).toEqual(['', '', '']);
     hidden.mockRestore();
   });
+  it('lets go of it too when the page is put away with the sign-in still selected, and not when it is soon back', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const away = async (ms: number): Promise<void> => {
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(ms);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(61_000);
+    };
+    const PASSWORD: PhoneView = { kind: 'password', field: 1, label: 'Password', site: 'shop.example', digits: false };
+    for (const [next, id] of [
+      [LOGIN, 'password'],
+      [PASSWORD, 'text'],
+    ] as const) {
+      await select(next);
+      type(id, 'made up');
+      await away(20_000);
+      expect([id, at<HTMLInputElement>(id).value]).toEqual([id, 'made up']);
+      await away(61_000);
+      expect([id, at<HTMLInputElement>(id).value]).toEqual([id, '']);
+    }
+    hidden.mockRestore();
+  });
   it('looks at the clock when it is back in front: a phone stops the timers of a page that is away', async () => {
     await select(LOGIN);
     type('password', 'made up');

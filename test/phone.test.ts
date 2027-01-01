@@ -284,7 +284,9 @@ describe('what the phone is told is selected', () => {
     // "Content-Security-Policy: sandbox" makes the origin "null"; the page must not get to name itself by its label.
     expect(siteName('null', ['https://evil.example/login'])).toBe('evil.example');
     expect(siteName('null', ['about:srcdoc', 'https://evil.example/'])).toBe('evil.example');
-    expect(siteName('null', ['data:text/html,x'])).toBe('');
+    // One from elsewhere that sent itself to such an address is not the page around it.
+    for (const own of ['data:text/html,x', 'about:blank'])
+      expect(siteName('null', [own, 'https://good.example/'])).toBe('');
   });
   it('is not left for an address from the phone while a question, a PIN or unsaved marks wait', () => {
     expect([null, 'menu', 'phone', 'prompt', 'pin'].map((p) => phoneMayOpen(p, false))).toEqual([

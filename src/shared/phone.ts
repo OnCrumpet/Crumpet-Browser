@@ -105,17 +105,21 @@ export function phoneView(field: PhoneField | null, site: string, place: string 
 /**
  * The name of the site a frame is from, out of its origin and then the
  * addresses of the frame and of those it is in, nearest first. A page may be
- * served so that it has no origin to name ("null"), and a frame written by a
- * page has no address of its own. Empty when none of them names a site.
+ * served so that it has no origin to name ("null"), and a frame whose words
+ * the page around it wrote ("about:srcdoc") has no address of its own. Any
+ * other frame without a host may have gone there by itself, and must not pass
+ * for the page around it. Empty when no site can be named.
  */
 export function siteName(origin: string, addresses: readonly string[]): string {
-  for (const address of [origin, ...addresses])
+  for (const address of [origin, ...addresses]) {
     try {
       const { host } = new URL(address);
       if (host) return host;
     } catch {
-      // The next one may say.
+      // An origin of "null": the addresses may say.
     }
+    if (address !== origin && address !== 'about:srcdoc') return '';
+  }
   return '';
 }
 

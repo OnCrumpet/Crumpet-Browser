@@ -126,7 +126,7 @@ const loginFades = fading(() => {
   forget();
 });
 const textFades = fading(() => {
-  if (lostKind !== 'password') return;
+  if (view.kind !== 'password' && lostKind !== 'password') return;
   text.value = '';
   show(view);
 });
@@ -324,9 +324,16 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
   });
 }
 document.addEventListener('visibilitychange', () => {
+  // Put away with a password in it, the page lets go of that as well.
+  if (document.hidden) {
+    if (view.kind === 'login') loginFades.start();
+    if (view.kind === 'password') textFades.start();
+    return;
+  }
   loginFades.check();
   textFades.check();
-  if (!document.hidden) lookIn(0);
+  // Still selected: the next look at the TV stops them.
+  lookIn(0);
 });
 // Left, the page may be kept whole by the phone for going back to it: not with a password in it.
 window.addEventListener('pagehide', () => {
