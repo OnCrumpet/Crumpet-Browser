@@ -77,7 +77,7 @@ function hasFullScreenButton(v: HTMLVideoElement, holder: Element): boolean {
   const videos = deepQueryAll(v.ownerDocument, 'video');
   return buttons.some((button) => {
     for (let n = composedParent(button); n; n = composedParent(n))
-      if (videos.some((other) => deepContains(n!, other))) return deepContains(n, v);
+      if (videos.some((other) => deepContains(n, other))) return deepContains(n, v);
     return false;
   });
 }
