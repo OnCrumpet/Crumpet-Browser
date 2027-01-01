@@ -72,7 +72,9 @@ For sites with no profile. It works from what the page exposes:
 - **Scroll when there is nothing to move to:** the page scrolls and the
   highlight picks up the next target that comes into view.
 - **Recognise video:** when a video is playing full screen, keys become
-  play, pause and seek, sent to the page as ordinary key presses.
+  play, pause and seek, which the site's own player is asked for. Up and
+  down show Crumpet Browser's own controls. What holds on every site is in
+  [PLAYERS.md](PLAYERS.md) **[Decision, Andrew, 2026-12-31]**.
 - **Recognise text fields:** OK on a field opens the on-screen keyboard.
 - **Fit the page to the TV:** pages are drawn to a 960x540 logical canvas so
   text is readable from the couch. Android's TV guidance recommends designing

@@ -3,6 +3,8 @@
 // site's own player, which is what decides whether a seek is allowed (for
 // example during an advertisement). Instead the layer asks the shell to press
 // a real key, and the site's player handles it like any other key press.
+// (Where the site told the browser what its player can be asked, that is
+// asked first: media-handlers.ts.)
 import type { PlayerKeyName } from './profile';
 
 export type PlayerKey = 'playPause' | 'seekBack' | 'seekForward' | 'close';

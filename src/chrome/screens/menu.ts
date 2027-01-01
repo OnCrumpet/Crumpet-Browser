@@ -25,6 +25,14 @@ const named = (b: HTMLButtonElement, words: string): HTMLButtonElement => {
   return b;
 };
 
+/** The switch between Crumpet Browser's controls over this site's videos and the site's own: the way back that works whatever the bar does. */
+const controlsRow = (on: boolean): HTMLElement =>
+  row('menu-player-bar', l("{app}'s video controls"), () => tell({ kind: 'menu', action: 'playerBar' }), {
+    icon: 'remote',
+    on,
+    sub: on ? l('Off brings back the ones this site has') : l("Off: this site's own controls"),
+  });
+
 export function menuPanel(s: ChromeState): Node[] {
   const act = (action: MenuAction) => (): void => tell({ kind: 'menu', action });
   /** An entry is shown only where the shell can carry it out (ChromeState.shell). */
@@ -68,6 +76,7 @@ export function menuPanel(s: ChromeState): Node[] {
           sub: l('The full-width layout, with smaller words'),
         }),
       );
+    if (page.playerBar && !page.playerBar.video && has('playerBar')) items.push(controlsRow(page.playerBar.on));
     // What extensions add to the right-click menu of a page, which Crumpet Browser does not have.
     if (page.extensionEntries.length)
       items.push(
@@ -218,6 +227,8 @@ export function menuPanel(s: ChromeState): Node[] {
       );
     if (has('pointer'))
       items.push(row('menu-pointer', l('Pointer mode'), act('pointer'), { icon: 'pointer', on: page.pointer }));
+    // On the first page once a video has played: whoever cannot get on with the controls should not have to look for this.
+    if (page.playerBar?.video && has('playerBar')) items.push(controlsRow(page.playerBar.on));
     if (page.adBlocking)
       items.push(
         row('menu-adblock', l('Ad blocking'), act('adBlocking'), {

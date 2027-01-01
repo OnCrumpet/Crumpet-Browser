@@ -1,8 +1,8 @@
 // Finds the site's player and answers questions about it. Observation only:
 // nothing here controls the video element or touches the media pipeline or
-// DRM (Hard rule 2). Control is sent as ordinary key presses (see
-// shared/player-keys.ts).
-import { deepContains, deepQueryAll } from './spatial/deep';
+// DRM (Hard rule 2). The site's player is asked (parts/site-player.ts).
+import { isPlayName, nameOf } from './player-buttons';
+import { composedParent, deepContains, deepQueryAll } from './spatial/deep';
 
 /** The part of an element's box that lies inside the window, in square pixels. */
 function shownArea(el: Element): number {
@@ -65,7 +65,24 @@ export function samePlaceAsPicture(el: Element, video: Element): boolean {
   return both >= a.width * a.height * 0.9 && both >= b.width * b.height * 0.9;
 }
 
-/** Muted videos that were found to be a player: they stay one while its bar is hidden. */
+/**
+ * True when a button for the full screen is this video's: the nearest box round
+ * the button with a video in it holds this one. (A film service plays pictures
+ * without sound behind a trailer. The trailer's button, made only when its
+ * controls show, was taken for theirs, and the keys left the trailer, 2027-01-01.)
+ */
+function hasFullScreenButton(v: HTMLVideoElement, holder: Element): boolean {
+  const buttons = deepQueryAll(holder, 'button, [role="button"]').filter(isFullScreenButton);
+  if (buttons.length === 0) return false;
+  const videos = deepQueryAll(v.ownerDocument, 'video');
+  return buttons.some((button) => {
+    for (let n = composedParent(button); n; n = composedParent(n))
+      if (videos.some((other) => deepContains(n, other))) return deepContains(n, v);
+    return false;
+  });
+}
+
+/** Muted videos that were found to be a player: they stay one while its controls are away. */
 const mutedPlayers = new WeakSet<Element>();
 /** When a muted video was last looked at and found to be a background one: asked for on every move, so not looked at each time. */
 const lookedAt = new WeakMap<Element, number>();
@@ -76,14 +93,24 @@ const lookedAt = new WeakMap<Element, number>();
  * broadcaster's site starts the episode a person chose without sound (seen
  * 2026-12-24). What tells them apart is that a player shows how far it is:
  * a bar of its own that stands where the video stands, or the browser's own
- * controls. A video that starts over at its end is no player's.
+ * controls. A live channel and an advertisement before a talk show no such bar,
+ * but have a button for the full screen, which nothing that dresses a page has
+ * (seen 2027-01-01 on a broadcaster's live channels and a site of talks, where
+ * OK went to a link instead of the video). A video that starts over at its end
+ * is no player's.
  */
 export function isBackground(v: HTMLVideoElement): boolean {
   if (!v.muted || mutedPlayers.has(v)) return false;
   if (v.loop) return true;
   const now = performance.now();
   if (now - (lookedAt.get(v) ?? -Infinity) < 250) return true;
-  if (!v.controls && !barPoint(playerScope(v), v, v.currentTime)) {
+  const holder = playerScope(v);
+  if (
+    !v.controls &&
+    !barPoint(holder, v, v.currentTime) &&
+    // (One that has never played may be kept ready behind the player: a streaming site has such a one, in the same box.)
+    (v.paused || !hasFullScreenButton(v, holder))
+  ) {
     lookedAt.set(v, now);
     return true;
   }
@@ -259,7 +286,12 @@ export function playerScope(video: HTMLVideoElement, playerRoots: readonly strin
   const most = picture.width * picture.height * 2 || Infinity;
   let scope: Element = video.parentElement ?? video;
   if (view && isPageBox(scope, view)) return video;
-  for (let el = scope.parentElement; !page(el) && el; el = el.parentElement) {
+  // In full screen nothing outside the full-screen element is drawn, so
+  // nothing outside it is the player's. (Seen on a streaming site: a box with
+  // no size of its own holds the player and the chat, and Up in full screen
+  // went to a button of the chat, which nobody could see.)
+  const full = video.ownerDocument.fullscreenElement;
+  for (let el = scope.parentElement; scope !== full && !page(el) && el; el = el.parentElement) {
     const r = el.getBoundingClientRect();
     if (r.width > maxW || r.height > maxH || r.width * r.height > most) break;
     if (view && isPageBox(el, view)) break;
@@ -363,6 +395,8 @@ export function barPoint(
       if (r.height > 60) break;
       const drawn = r.left + (video.currentTime / length) * r.width;
       if (bar !== el && Math.abs(across - drawn) > r.width * 0.03) break;
+      // Put away with the other controls it keeps its box, and a click there would reach the picture.
+      if (el.ownerDocument.defaultView?.getComputedStyle(bar).visibility === 'hidden') break;
       return { x: r.left + share * r.width, y: (r.top + r.bottom) / 2, bar };
     }
   }
@@ -381,14 +415,11 @@ export function coversPicture(el: Element, view: Window): boolean {
   return r.width >= view.innerWidth * 0.8 && r.height >= view.innerHeight * 0.7;
 }
 
-const PLAY_WORD = /^\s*(play|pause)\b/i;
-const NOT_PLAY = /next|previous|speed|rate|list|episode|trailer|from|all/i;
-
 /**
  * The control to land on when the controls are brought up from the bare
  * picture (the whole window's, or `picture`, the box of a player in a
- * longer page): the play button. By its name where the player gives one in
- * English; otherwise by where players put it, first in the lowest row of
+ * longer page): the play button. By its name where the player gives one;
+ * otherwise by where players put it, first in the lowest row of
  * buttons. Null when the lower part of the screen has no buttons.
  */
 export function playControl(
@@ -403,10 +434,7 @@ export function playControl(
     return (r.top + r.bottom) / 2 >= lowerPart;
   });
   if (low.length === 0) return null;
-  const named = low.find((el) => {
-    const name = el.getAttribute('aria-label') ?? el.getAttribute('title') ?? '';
-    return PLAY_WORD.test(name) && !NOT_PLAY.test(name);
-  });
+  const named = low.find((el) => isPlayName(nameOf(el)));
   if (named) return named;
   const mid = (el: Element): number => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
   const lowest = Math.max(...low.map(mid));

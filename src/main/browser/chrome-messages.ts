@@ -305,6 +305,7 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
           break;
         }
         if (msg.name === 'pageSize') core.applyZoom();
+        if (msg.name === 'playerBar') core.tellBars();
         // Switched on again, the row has every site, the ones taken off before too.
         if (msg.name === 'siteSuggestions' && msg.value !== false) {
           core.notOffered = [];
@@ -339,6 +340,9 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
       }
       case 'settingsAction':
         if (core.panel === 'settings' && SETTINGS_ACTIONS.includes(msg.action)) core.settingsAction(msg.action);
+        break;
+      case 'forgetPlayerBar':
+        if (core.panel === 'settings' && typeof msg.site === 'string') core.forgetBar(msg.site);
         break;
       case 'forgetAnswers':
         if (core.panel === 'settings' && typeof msg.site === 'string') core.forgetAnswersOf(msg.site);

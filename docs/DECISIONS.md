@@ -810,6 +810,8 @@ private X server and session bus here):
   The page's Media Session handlers are not called: a page's own script
   cannot be reached from the layer's world, and the engine's way to them
   (MPRIS) does not seek (above).
+  *(Changed 2027-01-01: they are asked first, where a page sets them;
+  [decisions/2027-01-01-our-own-player-controls.md](decisions/2027-01-01-our-own-player-controls.md).)*
 - **`player.seek: "video"`, for a site whose player answers no key.** An
   archive's film player answered neither the arrows nor the media keys,
   with focus or without (measured 2026-12-19). A profile may say
@@ -2634,7 +2636,7 @@ the same kind of fault: the engine says yes to anything.
 | Which answer | `MediaSource.isTypeSupported` (and `ManagedMediaSource`), when the media type carries a width, height, frame rate, bit rate, channel count, transfer function, encryption block format or decode-to-texture value | These are the additions the TV engine understands; the engine in Longboard ignores them. Others are left to the engine |
 | The limits | 7680x4320, 120 pictures a second, 200 Mbit/s, 8 channels; a bright-range picture only on a bright-range screen | Taken from VacuumTube's module of the same purpose, as numbers, not code. **Not measured** against what this engine can in fact decode on a given box; a slow box may be offered more than it plays smoothly, which the site's player then steps down from, as on any device |
 | Where | Every site, every system | The answer is untrue everywhere; only sites that ask this way are affected |
-| Is this "getting past a resolution limit" (rules 2 and 3) | No, in the agent's reading; **Andrew should say if he reads it otherwise** | The site sets no limit for Longboard here. Its player falls back to 720p30 when a browser's answers cannot be trusted, and Longboard's could not. Nothing is claimed that is not so, protected playback is not touched, and a title the site restricts stays restricted |
+| Is this "getting past a resolution limit" (rules 2 and 3) | No, in the agent's reading. Settled since: no lock is involved, so rule 2 allows it either way (decisions/, 2027-01-01) | The site sets no limit for Longboard here. Its player falls back to 720p30 when a browser's answers cannot be trusted, and Longboard's could not. Nothing is claimed that is not so, protected playback is not touched, and a title the site restricts stays restricted |
 
 ## 2026-11-23: the TV statement also says the chip and the year
 

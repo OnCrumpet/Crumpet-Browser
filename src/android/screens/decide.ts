@@ -134,6 +134,7 @@ export function chromeStateFor(model: AndroidModel): ChromeState {
           keepPassword: null,
           saved: model.saved.some((s) => s.url === page.url),
           desktop: false,
+          playerBar: null,
           profileOff: false,
           app: null,
           canAddToAppList: false,

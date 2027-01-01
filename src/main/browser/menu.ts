@@ -191,6 +191,10 @@ export function createMenu(core: Core): MenuPart {
         core.layout();
         break;
       }
+      case 'playerBar':
+        core.switchBar();
+        core.layout();
+        break;
       case 'siteProfile': {
         // The site's profile, off or on again for this site. Off, the site is
         // what any browser gets: no interface for TVs, no other way in.
@@ -397,6 +401,7 @@ export function createMenu(core: Core): MenuPart {
         core.privateSites.clear();
         core.saveSites();
         core.applyZoom();
+        core.tellBars();
         core.layout();
         core.notify(l("Forgotten: every site's answers, size and ad-blocking switch"));
         break;
@@ -432,6 +437,7 @@ export function createMenu(core: Core): MenuPart {
         core.sendKeys();
         core.applyZoom();
         core.applyPrivacy();
+        core.tellBars();
         core.layout();
         core.notify(l('Settings are back to the usual'));
         break;
