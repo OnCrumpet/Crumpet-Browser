@@ -106,7 +106,9 @@ export function createSitePlayer(core: LayerCore): SitePlayerPart {
             // Another way did it: not asked the first way again, which would cost a moment each time.
             if (asks && way > 0) core.deafToAsking(action);
             core.playerAnswered();
-          } else if (!core.inPlayer()) done();
+          }
+          // (Another video has taken its place, an advertisement's film: the press was not for that.)
+          else if (!core.inPlayer() || core.mainVideo() !== v) done();
           else if (way + 1 < ways.length) go(way + 1);
           else {
             done();

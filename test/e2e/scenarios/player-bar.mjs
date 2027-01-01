@@ -370,6 +370,74 @@ export default async function run() {
     },
   );
 
+  for (const wait of [100, 250, 550])
+    await scenario(
+      `two skips ${wait} ms apart at a player that says it can be asked`,
+      { url: `${site.origin}/ownbar.html?media&stuck&keys` },
+      async (app) => {
+        const { press, asked } = await open(app);
+        await press('ArrowRight', wait);
+        await press('ArrowRight', 2500);
+        check(
+          'are both done, by its key',
+          (await asked()).filter((x) => x !== 'stuck'),
+          ['key:10', 'key:10'],
+        );
+      },
+    );
+
+  await scenario('two skips at a slow player', { url: `${site.origin}/ownbar.html?media&slow` }, async (app) => {
+    const { press, asked } = await open(app);
+    await press('ArrowRight', 250);
+    await press('ArrowRight', 2500);
+    check('are both done, one after the other', await asked(), ['media-forward:10', 'media-forward:10']);
+  });
+
+  await scenario(
+    'a player that skips only by its progress bar',
+    { url: `${site.origin}/ownbar.html?media&stuck&line` },
+    async (app) => {
+      const { press, asked, evaluate, toastText } = await open(app);
+      const from = await evaluate('video.currentTime');
+      await press('ArrowRight', 4500);
+      const by = (await evaluate('video.currentTime')) - from;
+      check(
+        'has it clicked for the first press',
+        [await asked(), by > 9 && by < 20, await toastText()],
+        [['stuck', 'stuck', 'line'], true, null],
+      );
+    },
+  );
+
+  await scenario(
+    'two skips at a player that skips only by its progress bar',
+    { url: `${site.origin}/ownbar.html?media&stuck&line` },
+    async (app) => {
+      const { press, evaluate } = await open(app);
+      const from = await evaluate('video.currentTime');
+      await press('ArrowRight', 550);
+      await press('ArrowRight', 4500);
+      const by = (await evaluate('video.currentTime')) - from;
+      check('go twenty seconds on', by > 18 && by < 29, true);
+    },
+  );
+
+  await scenario(
+    'an advertisement that answers nothing, and the film after it',
+    { url: `${site.origin}/ownbar.html?deaf` },
+    async (app) => {
+      const { tap, asked, evaluate } = await open(app);
+      await tap('Enter', 100);
+      await evaluate('swap()');
+      await sleep(2200);
+      check(
+        'does not have the press meant for the other',
+        [await asked(), await evaluate('document.getElementById("film").paused')],
+        [[], false],
+      );
+    },
+  );
+
   await scenario('a player slow to skip', { url: `${site.origin}/ownbar.html?media&slow&keys` }, async (app) => {
     const { tap, asked } = await open(app);
     await tap('ArrowRight', 2200);

@@ -62,6 +62,10 @@ open-source player), signed out, on a Lab machine, before the change:
 
 ## Left as it is
 
+**A player that takes longer than that to do what it was asked** may do it twice, once:
+asked again by its key, and then answering both (a skip after 750 ms, a pause after a
+second). After that it is asked by its key at once.
+
 **Escape in full screen ends full screen at once**, with the bar up too, on a keyboard and
 on a remote whose Back is Escape. The engine takes the key before Crumpet Browser hears it.
 The one way round is the Keyboard Lock, which asks for a permission sites would then have

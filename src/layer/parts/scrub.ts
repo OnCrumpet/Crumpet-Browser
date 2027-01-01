@@ -84,6 +84,8 @@ export function createScrub(core: LayerCore): ScrubPart {
    * (seen on a PeerTube site, 2026-12-19).
    */
   let moved: boolean | 'waiting' | null = null;
+  /** Where the newest seek goes, kept when its indicator has gone. */
+  let lastTarget: number | undefined;
   /** Where the video was last set for this seek (`player.seek: "video"`). */
   let setTo: number | undefined;
   /** The site's own preview is open (`player.seek: "preview"`): its play key has yet to be pressed. */
@@ -121,7 +123,8 @@ export function createScrub(core: LayerCore): ScrubPart {
       v.removeEventListener('seeking', heard);
       v.removeEventListener('seeking', core.playerAnswered);
       if (mine !== wait || moved !== 'waiting') return;
-      const to = scrub.view()?.target;
+      // (The indicator may have gone by now: a player asked in two ways has had twice the time.)
+      const to = scrub.view()?.target ?? lastTarget;
       if (!journey && to !== undefined && barFor(v, to)) {
         moved = true;
         void travel(v, to).then(() => {
@@ -162,6 +165,10 @@ export function createScrub(core: LayerCore): ScrubPart {
     core.ignorePointerUntil = Date.now() + 500;
     core.send({ kind: 'revealControls' });
   };
+  // How near `to` counts as there. Never more than half the way from here: for a
+  // skip of ten seconds, a video that only plays on would seem to have got there.
+  const closeTo = (v: HTMLVideoElement, to: number): number =>
+    Math.min(Math.max(siteStep * 0.75, 4), Math.abs(to - v.currentTime) / 2);
   // One ordinary click on the player's progress bar, where it stands for
   // `to` seconds. True when the video got there.
   const byBar = async (v: HTMLVideoElement, to: number, on: () => boolean): Promise<boolean> => {
@@ -182,7 +189,7 @@ export function createScrub(core: LayerCore): ScrubPart {
     core.send({ kind: 'pictureClick', x: spot.x, y: spot.y });
     // On a long film a pixel of the bar is several seconds.
     const pixel = v.duration / Math.max(1, spot.bar.getBoundingClientRect().width);
-    const near = Math.max(siteStep * 0.75, 4, pixel * 3);
+    const near = Math.max(closeTo(v, to), pixel * 3);
     const there = (): boolean => !v.seeking && Math.abs(v.currentTime - to) <= near;
     if (await until(() => !on() || there(), BAR_MS)) return true;
     // Still fetching that part: it is on its way.
@@ -191,7 +198,8 @@ export function createScrub(core: LayerCore): ScrubPart {
   // The site's player, asked to go to a place by what it told the browser it can do. True when it did.
   const byAsking = async (v: HTMLVideoElement, to: number, on: () => boolean): Promise<boolean> => {
     if (!Number.isFinite(v.duration) || !core.askPlayer('seekto', Math.min(to, v.duration))) return false;
-    const near = (): boolean => Math.abs(v.currentTime - to) <= Math.max(siteStep * 0.75, 4);
+    const close = closeTo(v, to);
+    const near = (): boolean => Math.abs(v.currentTime - to) <= close;
     const there = (): boolean => !v.seeking && near();
     if (await until(() => !on() || there(), BAR_MS)) return true;
     if (v.seeking && near()) return true;
@@ -262,26 +270,52 @@ export function createScrub(core: LayerCore): ScrubPart {
     }, 500);
   };
 
+  /**
+   * A skip the site's player was asked for and has not answered. `rest`: the
+   * presses since, each way counted against the other. They wait for it: asked
+   * for at once, they would take its answer for their own, or be lost with it.
+   */
+  let asked: { v: HTMLVideoElement; rest: number } | null = null;
+  const askOften = (presses: number): void => {
+    for (let i = 0; i < Math.abs(presses); i++) askOnce(presses < 0 ? 'seekBack' : 'seekForward');
+  };
   // One skip, by what the site told the browser its player can do; by its key
   // where it told of nothing, and after a moment where it did not do it.
   const askOnce = (key: 'seekBack' | 'seekForward'): void => {
     const v = core.mainVideo();
+    if (asked && asked.v === v) {
+      asked.rest += key === 'seekBack' ? -1 : 1;
+      return;
+    }
     const action = key === 'seekBack' ? 'seekbackward' : 'seekforward';
     if (!v || !core.askPlayer(action, 10)) {
       core.pressPlayerKey(key);
       return;
     }
-    let heard = false;
-    const hear = (): void => {
-      heard = true;
+    const mine = { v, rest: 0 };
+    asked = mine;
+    const still = (): boolean => asked === mine && !journey && core.inPlayer() && core.mainVideo() === v;
+    let late: number | undefined;
+    const end = (): void => {
+      const go = still();
+      core.view.clearTimeout(late);
+      v.removeEventListener('seeking', heard);
+      if (asked === mine) asked = null;
+      if (go) askOften(mine.rest);
     };
-    v.addEventListener('seeking', hear);
-    core.view.setTimeout(() => {
-      v.removeEventListener('seeking', hear);
-      if (heard || journey || !core.inPlayer() || core.mainVideo() !== v) return;
+    const heard = (): void => end();
+    v.addEventListener('seeking', heard);
+    late = core.view.setTimeout(() => {
+      if (!still()) return end();
       core.deafToAsking(action);
-      // The key has the whole time to be answered, from now.
+      // The key has the whole time to be answered, from now. Not answered either, the
+      // way to where all the presses go is the bar (watchAnswer).
       watchAnswer(v);
+      if (stepFor !== v) learn(v);
+      late = core.view.setTimeout(() => {
+        mine.rest = 0;
+        end();
+      }, ANSWER_MS);
       core.pressPlayerKey(key);
     }, ANSWER_MS - 50);
   };
@@ -300,6 +334,7 @@ export function createScrub(core: LayerCore): ScrubPart {
   };
 
   const draw = (): void => {
+    lastTarget = scrub.view()?.target ?? lastTarget;
     // A site's own preview says where it goes (`player.seek: "preview"`): one indicator is enough.
     const view = moved === false || core.rules.seekByPreview ? null : scrub.view();
     // Crumpet Browser's own controls have a line that says it.
@@ -376,7 +411,8 @@ export function createScrub(core: LayerCore): ScrubPart {
     // A key's own repeats arrive before the seek has begun only when the
     // key was already down: they start it as a press.
     lastSkipAt = Date.now();
-    const at = journey ? journey.to : v.currentTime;
+    // (Asked for and not answered yet, it goes on from where that goes.)
+    const at = journey ? journey.to : ((asked?.v === v ? lastTarget : undefined) ?? v.currentTime);
     const began = scrub.press(dir, Date.now(), at, v.duration, scrub.busy ? repeat : undefined);
     if (began) {
       goOn = journey !== null;

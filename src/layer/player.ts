@@ -378,6 +378,8 @@ export function barPoint(
       if (r.height > 60) break;
       const drawn = r.left + (video.currentTime / length) * r.width;
       if (bar !== el && Math.abs(across - drawn) > r.width * 0.03) break;
+      // Put away with the other controls it keeps its box, and a click there would reach the picture.
+      if (el.ownerDocument.defaultView?.getComputedStyle(bar).visibility === 'hidden') break;
       return { x: r.left + share * r.width, y: (r.top + r.bottom) / 2, bar };
     }
   }

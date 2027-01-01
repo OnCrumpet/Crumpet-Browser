@@ -18,8 +18,9 @@
      ?release skips as an arrow is let go, and notes it
      ?late   its controls take a second to show
      ?slow   takes half a second to skip
-     ?grabs  puts the page's cursor on its own button when it pauses
+     ?grabs  puts the page's cursor on its own button when it pauses, and keeps its controls up with it
      ?stuck  says it can be asked, and does nothing then
+     ?line   a progress bar that takes clicks
      ?low    the player is below what the window shows
      ?deaf   its Pause button does nothing
      With neither ?media nor ?keys it answers nothing but its own buttons. -->
@@ -35,6 +36,7 @@
   #player video { position: absolute; inset: 0; width: 100%; height: 100%; }
   #controls { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; visibility: hidden; }
   #controls.up { visibility: visible; }
+  #line { height: 14px; background: #888; }
   button { height: 40px; }
   #start { position: absolute; left: 45%; top: 45%; width: 10%; height: 10%; display: none; }
   .poster #start { display: block; }
@@ -54,6 +56,7 @@
   <button id="skip">Skip ad</button>
   <div id="list" role="menu"><button role="menuitemradio" id="off">Off</button><button role="menuitemradio" id="english">English</button></div>
   <div id="controls">
+    <div id="line" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="120" hidden></div>
     <button id="pp" aria-label="Pause">||</button><button id="next" aria-label="Next video">&gt;</button><button id="cc" aria-label="Subtitles" aria-haspopup="menu">cc</button><button id="full" aria-label="Full screen">[]</button>
   </div>
 </div>
@@ -98,8 +101,21 @@
   video.addEventListener('play', () => document.body.classList.remove('poster'));
   video.muted = has('muted');
   if (!has('waiting')) video.play();
-  setInterval(() => $('controls').classList.toggle('up', Date.now() < until || video.paused), 50);
+  setInterval(() => $('controls').classList.toggle('up', Date.now() < until || video.paused || (has('grabs') && $('controls').contains(document.activeElement))), 50);
   let until = 0;
+  if (has('line')) {
+    $('line').hidden = false;
+    video.addEventListener('timeupdate', () => $('line').setAttribute('aria-valuenow', video.currentTime));
+    $('line').onclick = (e) => { log.push('line'); video.currentTime = (e.offsetX / $('line').clientWidth) * video.duration; };
+  }
+  window.swap = () => {
+    const film = document.createElement('video');
+    film.id = 'film'; film.src = silence(); film.playsInline = true;
+    video.style.display = 'none';
+    video.before(film);
+    $('pp').onclick = () => { log.push('film'); film.paused ? film.play() : film.pause(); };
+    return film.play().then(() => 1);
+  };
   if (has('grabs')) video.addEventListener('pause', () => { show(); setTimeout(() => $('pp').focus(), 100); });
   const show = () => { until = Date.now() + 1500; };
   $('player').addEventListener('mousemove', () => (has('late') ? setTimeout(show, 1000) : show()));

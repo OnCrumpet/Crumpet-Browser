@@ -181,6 +181,7 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
     if (seekable() && left) {
       at = left;
       left = null;
+      if (asking === null) sayWhere();
     }
     const was = at;
     at = barPlace(at, row, seekable());
