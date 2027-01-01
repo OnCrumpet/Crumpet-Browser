@@ -16,8 +16,10 @@ const page = (body, headers = {}) => [
 const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
 const longTitle = 'An invented page with a title that goes on for much longer than any button is wide, and then some';
 
+// The buttons have a width of their own: as wide as their words, the next one was cut off by a hair or not at all,
+// by the machine's font, and a row leaves alone what is cut off by 4 pixels or less.
 const ROW = `<style>body{margin:0}ul{display:flex;gap:20px;overflow-x:scroll;margin:0;padding:40px;list-style:none}
-  li{flex:0 0 45vw;height:200px;background:#ccc}</style>
+  li{flex:0 0 45vw;height:200px;background:#ccc}button{width:120px}</style>
   <ul id="row">${many(6, (i) => `<li><button id="p${i}">Plan ${i}</button></li>`)}</ul><div style="height:3000px">Words</div>`;
 
 const pages = {
