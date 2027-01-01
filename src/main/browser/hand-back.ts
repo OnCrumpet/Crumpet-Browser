@@ -368,6 +368,8 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       core.wanted === ask &&
       core.surface === 'page' &&
       !core.panel &&
+      !core.keyboardUp.has(core.page) &&
+      !core.frameField &&
       partOfSite(core.page.getURL(), ask.at.signIn) &&
       !core.pending &&
       !core.lookingForAccount &&
