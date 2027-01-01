@@ -2,7 +2,7 @@
 // nothing here controls the video element or touches the media pipeline or
 // DRM (Hard rule 2). The site's player is asked (parts/site-player.ts).
 import { isPlayName, nameOf } from './player-buttons';
-import { deepContains, deepQueryAll } from './spatial/deep';
+import { composedParent, deepContains, deepQueryAll } from './spatial/deep';
 
 /** The part of an element's box that lies inside the window, in square pixels. */
 function shownArea(el: Element): number {
@@ -65,6 +65,23 @@ export function samePlaceAsPicture(el: Element, video: Element): boolean {
   return both >= a.width * a.height * 0.9 && both >= b.width * b.height * 0.9;
 }
 
+/**
+ * True when a button for the full screen is this video's: the nearest box round
+ * the button with a video in it holds this one. (A film service plays pictures
+ * without sound behind a trailer. The trailer's button, made only when its
+ * controls show, was taken for theirs, and the keys left the trailer, 2027-01-01.)
+ */
+function hasFullScreenButton(v: HTMLVideoElement, holder: Element): boolean {
+  const buttons = deepQueryAll(holder, 'button, [role="button"]').filter(isFullScreenButton);
+  if (buttons.length === 0) return false;
+  const videos = deepQueryAll(v.ownerDocument, 'video');
+  return buttons.some((button) => {
+    for (let n = composedParent(button); n; n = composedParent(n))
+      if (videos.some((other) => deepContains(n!, other))) return deepContains(n, v);
+    return false;
+  });
+}
+
 /** Muted videos that were found to be a player: they stay one while its controls are away. */
 const mutedPlayers = new WeakSet<Element>();
 /** When a muted video was last looked at and found to be a background one: asked for on every move, so not looked at each time. */
@@ -92,7 +109,7 @@ export function isBackground(v: HTMLVideoElement): boolean {
     !v.controls &&
     !barPoint(holder, v, v.currentTime) &&
     // (One that has never played may be kept ready behind the player: a streaming site has such a one, in the same box.)
-    (v.paused || !deepQueryAll(holder, 'button, [role="button"]').some(isFullScreenButton))
+    (v.paused || !hasFullScreenButton(v, holder))
   ) {
     lookedAt.set(v, now);
     return true;

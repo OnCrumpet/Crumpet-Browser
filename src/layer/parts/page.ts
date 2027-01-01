@@ -166,7 +166,8 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     if (!rules.generic || frame || doc.fullscreenElement) return false;
     // It fills the window already: OK is the player's Pause.
     if (inPlayer() && !playerInPage()) return false;
-    const v = pageVideo(doc) ?? unstarted();
+    const shown = pageVideo(doc);
+    const v = shown ?? unstarted();
     if (!v || v.ended || (within && !deepContains(within, v))) return false;
     const r = v.getBoundingClientRect();
     const [top, bottom] = [Math.max(r.top, 0), Math.min(r.bottom, view.innerHeight)];
@@ -177,7 +178,10 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
       (top + bottom) / 2,
     );
     return (
-      !!front && isVisible(v, view, undefined, false) && (deepContains(front, v) || deepContains(playerScope(v), front))
+      // (One under its Play button may be hidden until it plays, with a still picture shown for it.)
+      !!front &&
+      (!shown || isVisible(v, view, undefined, false)) &&
+      (deepContains(front, v) || deepContains(playerScope(v), front))
     );
   };
   // OK on the picture of a player in a longer page. The player's own button
