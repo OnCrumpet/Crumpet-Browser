@@ -5,6 +5,7 @@ import { pressBringsKeyboard } from '../../shared/osk';
 import { isNativePlayerKey } from '../../shared/player-keys';
 import { keyToAction, ownRemoteKey } from '../input/keys';
 import { deepActiveElement } from '../spatial/deep';
+import { humanCheckHas } from '../spatial/human-check';
 import { HOST_TAG } from '../ui/overlay';
 import type { LayerCore } from './core';
 import { isTextEntry } from './core';
@@ -150,6 +151,10 @@ export function createInput(core: LayerCore): InputPart {
   // An embedded frame that takes the keys for itself would leave the remote
   // dead: nothing pressed would reach here again. Outside pointer mode (where
   // a click into a frame is the point) the keys are taken back.
+  // (So would the box that asks whether a person is there, once it has been ticked.)
+  const takesKeys = (el: Element | null): el is HTMLElement =>
+    el instanceof HTMLIFrameElement ||
+    (el instanceof HTMLElement && el !== core.doc.body && !isTextEntry(el) && humanCheckHas(el));
   const reclaim = (): void => {
     core.view.setTimeout(() => {
       const active = core.doc.activeElement;
@@ -159,7 +164,7 @@ export function createInput(core: LayerCore): InputPart {
         core.frameInside ||
         core.frameAsked ||
         active === core.frameHeld ||
-        !(active instanceof HTMLIFrameElement)
+        !takesKeys(active)
       )
         return;
       active.blur();
@@ -178,7 +183,7 @@ export function createInput(core: LayerCore): InputPart {
       !core.frameInside &&
       !core.frameAsked &&
       core.doc.visibilityState === 'visible' &&
-      core.doc.activeElement instanceof HTMLIFrameElement
+      takesKeys(core.doc.activeElement)
     )
       reclaim();
   }, 1000);

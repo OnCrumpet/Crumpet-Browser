@@ -38,6 +38,14 @@ export interface TextEntryPart {
   heldAnswer: (wc: WebContents, frame: Electron.WebFrameMain, id: number, takes: boolean) => void;
   /** Turns typing from a phone on and shows the code to scan. `from`: the view whose on-screen keyboard asked, or null for the menu. `again`: bring that keyboard up again afterwards, for a field in a frame that a click went to. */
   showPhone: (from: WebContents | null, again?: boolean) => void;
+  /**
+   * The same by itself, for a sign-in that another program asked for: a password is easier
+   * typed on a phone. Only while `wanted` still says so once it is ready, and nothing is
+   * said where there is no home network.
+   */
+  offerPhone: (wanted: () => boolean) => void;
+  /** That sign-in is over: a phone is listened for no more, unless the person asked for it themselves. */
+  endPhoneOffer: () => void;
   /** Puts that panel away, and goes back to the field when the keyboard asked for it. */
   closePhone: () => void;
   /** Typing from a phone (main/phone.ts): off until the person turns it on from the menu. */
@@ -142,7 +150,34 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     panel: Core['panel'];
     field: { frame: Electron.WebFrameMain; pointer: boolean } | null;
   } | null = null;
+  /** Listening for a phone was begun for a sign-in and not asked for by the person: it ends with that. */
+  let listensForSignIn = false;
+  const offerPhone = (wanted: () => boolean): void => {
+    if (core.phone.on) return;
+    void phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
+      // (No home network: the page is there all the same, and nobody asked for a phone.)
+      if (!ok || core.win.isDestroyed()) return;
+      // Something else has come up meanwhile, or the person has gone elsewhere.
+      if (!wanted() || core.panel) {
+        phone.stop();
+        return;
+      }
+      listensForSignIn = true;
+      phoneFor = { wc: core.page, panel: null, field: null };
+      core.panel = 'phone';
+      core.layout();
+    });
+  };
+  const endPhoneOffer = (): void => {
+    if (!listensForSignIn || core.win.isDestroyed()) return;
+    listensForSignIn = false;
+    if (core.panel === 'phone') closePhone();
+    phone.stop();
+    core.refreshChrome();
+  };
   const showPhone = (from: WebContents | null, again = false): void => {
+    // Asked for by the person now: it goes on until they stop it.
+    listensForSignIn = false;
     const over = core.panel;
     // Looked at now: once the panel is in front the page's frames no longer have the cursor.
     const frame = from && again ? innerFrame(from) : null;
@@ -160,6 +195,11 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     });
   };
   const closePhone = (): void => {
+    // Put away with no phone there: nothing is listened for on the network any more.
+    if (listensForSignIn && !phone.connected) {
+      listensForSignIn = false;
+      phone.stop();
+    }
     const back = phoneFor;
     phoneFor = null;
     core.panel = back?.panel ?? null;
@@ -312,6 +352,8 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     phone,
     heldAnswer,
     showPhone,
+    offerPhone,
+    endPhoneOffer,
     closePhone,
     voice,
     openTyped,

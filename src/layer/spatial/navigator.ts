@@ -4,6 +4,7 @@
 // visibility.ts, scrolling.ts, dialogs.ts and controls.ts.
 import type { Direction } from '../../shared/actions';
 import type { ProfileGroup } from '../../shared/profile';
+import { humanChecks } from './human-check';
 import { scrollBy, slideOrJump } from '../generic/scroll';
 import { boxOf, readingOnce, rectOf } from './box';
 import {
@@ -79,8 +80,10 @@ const FOCUSABLE = [
 ].join(',');
 
 /** Elements that are often made clickable with a script and nothing in the markup to say so. */
+// (A link that leads nowhere by itself is one: seen on a game shop's sign-in page, whose
+// "sign in with" buttons are links with a script and no address.)
 const MAYBE_CLICKABLE =
-  'div, span, li, img, svg, td, article, section, figure, picture, p, h1, h2, h3, h4, h5, h6, i, b, em, strong';
+  'a, div, span, li, img, svg, td, article, section, figure, picture, p, h1, h2, h3, h4, h5, h6, i, b, em, strong';
 /** How many such elements are looked at in one pass: the look costs a style lookup each. */
 const MAX_STYLE_LOOKS = 2500;
 
@@ -356,6 +359,7 @@ export class SpatialNavigator {
     const faded = new Map<Element, boolean>();
     const around = new Map<Element, 'scrolls' | 'fixed' | 'page'>();
     const found = deepQueryAll(scope ?? this.doc, selector, HOSTS_KEPT_MS);
+    found.push(...humanChecks(scope ?? this.doc));
     if (this.opts.looksClickable)
       found.push(...this.handCursorTargets(scope ?? this.doc, near ? { above, below } : null));
     for (const el of found) {

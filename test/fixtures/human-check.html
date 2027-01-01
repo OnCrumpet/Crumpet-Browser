@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- An invented sign-in page: a box that asks whether a person is there, drawn in a frame in a
+     closed shadow root, a sign-in button switched off until it is ticked, and links that are
+     buttons with a script and no address. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbour Games: sign in</title>
+    <style>
+      body { margin: 40px; font: 20px sans-serif; }
+      form > * { display: block; margin: 16px 0; }
+      input, button { font: inherit; padding: 8px; width: 300px; }
+      #widget { width: 300px; height: 65px; }
+      .with { cursor: pointer; display: inline-block; padding: 10px 20px; background: #ddd; }
+    </style>
+  </head>
+  <body>
+    <form id="form" onsubmit="return false">
+      <input id="email" type="email" aria-label="Email" />
+      <input id="password" type="password" aria-label="Password" />
+      <div id="holder"><div id="widget"></div></div>
+      <button id="go" disabled>Sign in</button>
+    </form>
+    <a class="with" id="with-one">One</a>
+    <a class="with" id="with-two">Two</a>
+    <p><a id="reset" href="#reset">Password reset</a></p>
+    <script>
+      const widget = document.getElementById('widget');
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'border:0;width:300px;height:65px';
+      frame.srcdoc =
+        '<body style="margin:0"><button style="position:absolute;left:16px;top:20px;width:28px;height:28px" ' +
+        'onclick="parent.postMessage(\'ticked\', \'*\')"></button></body>';
+      widget.attachShadow({ mode: 'closed' }).append(frame);
+      const answer = document.createElement('input');
+      answer.type = 'hidden';
+      answer.name = 'cf-turnstile-response';
+      widget.append(answer);
+      addEventListener('message', (e) => {
+        if (e.data === 'ticked') document.getElementById('go').disabled = false;
+      });
+    </script>
+  </body>
+</html>

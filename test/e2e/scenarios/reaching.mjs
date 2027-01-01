@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, serveFixtures, sleep, until } from '../harness.mjs';
-import { scenario } from './setup.mjs';
+import { scenario, site as fixtures } from './setup.mjs';
 
 const page = (body, headers = {}) => [
   (_req, res) =>
@@ -94,6 +94,47 @@ const PAD = `(() => {
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  await scenario(
+    'a box that asks whether a person is there',
+    { url: `${fixtures.origin}/human-check.html` },
+    async (app) => {
+      const page = await app.page(`${fixtures.origin}/human-check.html`);
+      const { press, focused, evaluate } = page;
+      await until(
+        async () => (await press('ArrowDown', 250), await focused()),
+        (on) => on === 'password',
+        10,
+      );
+      await press('ArrowDown', 300);
+      check('Down from the password stops at it', await focused(), 'widget');
+      await press('Enter', 600);
+      const box = await evaluate(
+        '(() => { const r = document.getElementById("widget").getBoundingClientRect(); return { x: r.left, y: r.top }; })()',
+      );
+      const at = await page.pointerAt();
+      check(
+        'OK puts the pointer on its tick box',
+        [Math.round(at.x - box.x), Math.abs(at.y - box.y - 32.5) < 2],
+        [30, true],
+      );
+      check('and ticks nothing by itself', await evaluate('document.getElementById("go").disabled'), true);
+      await press('Enter', 600);
+      check("the person's own OK ticks it", await evaluate('document.getElementById("go").disabled'), false);
+      await press('F2', 400);
+      await sleep(400);
+      await until(
+        async () => (await press('ArrowDown', 250), await focused()),
+        (on) => on === 'go',
+        8,
+      );
+      check('then the button it switched on can be reached', await focused(), 'go');
+      await press('ArrowDown', 300);
+      const seen = [await focused()];
+      await press('ArrowRight', 300);
+      seen.push(await focused());
+      check('and the links that are buttons, with a script and no address', seen, ['with-one', 'with-two']);
+    },
+  );
   const site = await serveFixtures(Object.fromEntries(Object.entries(pages).map(([path, [answer]]) => [path, answer])));
   const go = (view, path) => view.evaluate(`location.href = ${JSON.stringify(site.origin + path)}; 0`);
   const walk = async (view, key, times, wait = 250) => {

@@ -2,6 +2,10 @@
 // and the on-screen keyboard's "phone" key. What the phone's page is given,
 // and what is refused, is in keys-suggestions.mjs.
 import nacl from 'tweetnacl';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
@@ -23,6 +27,7 @@ function phone() {
       at = /http:\/\/127\.0\.0\.1:\d+/.exec(words)?.[0] ?? null;
       return at !== null;
     },
+    at: () => at,
     send: async (message) => {
       const nonce = nacl.randomBytes(24);
       const box = nacl.secretbox(new TextEncoder().encode(JSON.stringify({ n: ++n, ...message })), nonce, key);
@@ -43,8 +48,128 @@ const panelGone = (chrome) =>
     (gone) => gone === true,
   );
 
+/** Is anybody answering at the address the code led to? */
+const listens = (at) =>
+  fetch(at).then(
+    () => true,
+    () => false,
+  );
+
+/** A store whose sign-in page asks for an email, and sends whoever has given one on with a code. */
+async function pretendStore() {
+  const server = createServer((req, res) => {
+    const path = (req.url ?? '').split('?')[0];
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(
+      path === '/codes/login/'
+        ? '<title>Harbour Games: sign in</title><input id="email" autofocus><a id="on" href="/codes/">On</a>'
+        : '<title>Harbour Games</title><a href="/">Front page</a>',
+    );
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+}
+
+/** Signing in for another program: the code for a phone comes up by itself. */
+async function signingInForAProgram() {
+  const store = await pretendStore();
+  const folder = mkdtempSync(join(tmpdir(), 'longboard-phone-sign-in-'));
+  const signIn = (file) => [
+    '--hand-back=gog-sign-in',
+    `--hand-back-to=${join(folder, file)}`,
+    `--hand-back-site=${store.origin}/codes`,
+  ];
+  try {
+    const p = phone();
+    await scenario(
+      'a sign-in for another program offers the phone',
+      { args: [...p.args, ...signIn('a.json')] },
+      async (app) => {
+        const page = await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('the code for a phone comes up over the sign-in page by itself', await p.scan(chrome), true);
+        check('a phone that scans it is let in', await p.send({ t: 'hello' }), 204);
+        check('and the code goes', await panelGone(chrome), true);
+        await page.evaluate('document.getElementById("email").focus()');
+        await p.send({ t: 'text', v: 'made-up@example.org' });
+        check(
+          'what the phone sends goes into the page',
+          await until(
+            () => page.evaluate('document.getElementById("email").value'),
+            (v) => v !== '',
+          ),
+          'made-up@example.org',
+        );
+      },
+    );
+    const q = phone();
+    await scenario(
+      'the phone offered at a sign-in is put away',
+      { args: [...q.args, ...signIn('b.json')] },
+      async (app) => {
+        await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('the code is there', await q.scan(chrome), true);
+        check('and is answered', await listens(q.at()), true);
+        await chrome.press('Escape', 500);
+        check('Back puts it away', await panelGone(chrome), true);
+        check(
+          'and with no phone there, nothing is listened for any more',
+          await until(
+            () => listens(q.at()),
+            (on) => !on,
+          ),
+          false,
+        );
+        await sleep(2000);
+        check('nor does it come back', await panelGone(chrome), true);
+        check('the sign-in is still waited for', existsSync(join(folder, 'b.json')), false);
+      },
+    );
+    const r = phone();
+    await scenario(
+      'the phone offered at a sign-in goes with it',
+      { args: [...r.args, ...signIn('c.json')] },
+      async (app) => {
+        const page = await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('a phone is let in', [await r.scan(chrome), await r.send({ t: 'hello' })], [true, 204]);
+        await panelGone(chrome);
+        check('it stays so while the person signs in', await listens(r.at()), true);
+        await page
+          .evaluate('location.href = "/codes/on_login_success?origin=client&code=Pretend_code-123"')
+          .catch(() => undefined);
+        await until(
+          () => chrome.evaluate('document.querySelector("#panel h1")?.textContent'),
+          (t) => t === 'Sign that program in?',
+          80,
+        );
+        await chrome.press('Enter', 300);
+        await until(
+          () => existsSync(join(folder, 'c.json')),
+          (there) => there,
+          60,
+        );
+        check('the person said not now', readFileSync(join(folder, 'c.json'), 'utf8'), '{"declined":true}');
+        check(
+          'and the phone is no longer listened for',
+          await until(
+            () => listens(r.at()),
+            (on) => !on,
+          ),
+          false,
+        );
+      },
+    );
+  } finally {
+    store.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  await signingInForAProgram();
   {
     const p = phone();
     await scenario(
