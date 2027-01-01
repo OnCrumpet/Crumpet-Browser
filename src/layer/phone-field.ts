@@ -7,8 +7,9 @@ import type { PhoneField } from '../shared/phone';
 import { loginPlace } from '../shared/passwords';
 import { fillLogin, findLogin, type LoginFields } from './logins';
 import { isTextEntry } from './parts/core';
-import { composedParent, deepActiveElement } from './spatial/deep';
+import { deepActiveElement } from './spatial/deep';
 import { FOCUS_ATTR } from './spatial/navigator';
+import { isOnScreen, isVisible } from './spatial/visibility';
 import { isSecretField } from '../shared/osk';
 
 /** A number for each field that was told of, so that what is sent for one never goes into another. Made up, so a page loaded anew shares none. */
@@ -34,34 +35,31 @@ function labelOf(el: Element): string {
 }
 
 /**
- * Whether a person sees the field. One step of a sign-in may hold the next
- * one's password field already, whole but inside a wrapper folded to no
- * height (Netflix, 2027-01-01): the phone asks only for what the TV shows.
+ * Whether a person can see the field, by the rules the highlight goes by.
+ * Without a layout engine (the unit tests) nothing has a size, and all is seen.
  */
-function unfolded(el: Element): boolean {
+function seen(el: Element): boolean {
   const view = el.ownerDocument.defaultView;
   const root = el.ownerDocument.documentElement.getBoundingClientRect();
-  // Without a layout engine (the unit tests) nothing has a size.
-  const sized = root.width > 0 || root.height > 0;
-  for (let x: Element | null = el; x && view; x = composedParent(x)) {
-    const style = view.getComputedStyle(x);
-    if (style.opacity === '0') return false;
-    const box = x.getBoundingClientRect();
-    if (sized && style.overflow !== 'visible' && style.display !== 'inline' && (box.width <= 2 || box.height <= 2))
-      return false;
-  }
-  return true;
+  return !view || (root.width === 0 && root.height === 0) || isVisible(el, view);
 }
+
+const onScreen = (el: Element): boolean => {
+  const view = el.ownerDocument.defaultView;
+  return !view || el.getBoundingClientRect().width === 0 || isOnScreen(el, view);
+};
 
 /**
  * The page's sign-in form, when it is surely one. findLogin takes the last
  * text field before the password for the name's; with the two in no form
  * together that may be the search box at the top of the page. And a password
- * being made is not one to sign in with.
+ * being made is not one to sign in with. Nor is one that is not showing: one
+ * step of a sign-in may hold the next one's password field already, whole but
+ * inside a wrapper folded to no height (Netflix, 2027-01-01).
  */
 function signIn(doc: Document): LoginFields | null {
   const found = findLogin(doc);
-  if (!found || /new-password/i.test(found.pass.autocomplete) || !unfolded(found.pass)) return null;
+  if (!found || /new-password/i.test(found.pass.autocomplete) || !seen(found.pass)) return null;
   const { user, pass } = found;
   const sure =
     user &&
@@ -74,7 +72,8 @@ function signIn(doc: Document): LoginFields | null {
  * The text field that is selected: the one with the cursor, or the one the
  * highlight is on when the page has given the cursor to something that is not
  * typed into. A cookie question that appears takes it so, and the person
- * still sees the box selected (Crunchyroll, 2027-01-01).
+ * still sees the box selected (Crunchyroll, 2027-01-01). Not one that the
+ * page has since moved off the screen, as the first step of a sign-in is.
  */
 export function selectedField(doc: Document): HTMLElement | null {
   const el = deepActiveElement(doc);
@@ -82,7 +81,7 @@ export function selectedField(doc: Document): HTMLElement | null {
   // In a frame inside this one: that frame answers for itself.
   if (el?.tagName === 'IFRAME') return null;
   const lit = doc.querySelector<HTMLElement>(`[${FOCUS_ATTR}]`);
-  return lit && isTextEntry(lit) ? lit : null;
+  return lit && isTextEntry(lit) && seen(lit) && onScreen(lit) ? lit : null;
 }
 
 /** The selected field as a phone is told of it, or null when none is. */

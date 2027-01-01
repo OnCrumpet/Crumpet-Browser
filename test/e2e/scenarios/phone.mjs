@@ -164,6 +164,22 @@ export default async function run() {
           [still?.label, typed?.ok, await page.evaluate('document.getElementById("email").value')],
           ['Email', true, 'someone@example.test'],
         );
+        // All of the page pinned to the window, in a body that clips and so has no height of its own.
+        await page.evaluate(
+          'document.body.style.cssText = "margin:0;overflow:hidden"; document.querySelector("form").style.cssText = "position:fixed;top:300px;left:60px"; for (const x of document.querySelectorAll("body > label")) x.remove(); document.getElementById("next").style.height = "auto"; 0',
+        );
+        check('a sign-in pinned to the window is seen too', (await told('login'))?.user, true);
+        // The first step slides away, and the page puts the cursor on something else.
+        await page.evaluate(
+          'document.querySelector("form").style.transform = "translateX(-3000px)"; document.querySelector("body > div").focus(); 0',
+        );
+        const gone = await told('none');
+        const stray = await p.send({ t: 'text', v: ' stray' });
+        check(
+          'a box that slid off the screen is not typed into',
+          [gone?.kind, stray?.ok, await page.evaluate('document.getElementById("email").value')],
+          ['none', false, 'someone@example.test'],
+        );
       },
     );
   }
