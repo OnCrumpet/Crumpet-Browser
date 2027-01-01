@@ -147,7 +147,9 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
       };
       if (event.sender !== core.page || core.active() !== core.page) return;
       if (said.controls === null || HAND_OVERS.includes(said.controls as HandOver)) {
-        core.siteControls(event.sender, said.controls as HandOver | null);
+        // A choice that is kept is taken only from the player the highlight is in.
+        const kept = said.controls === 'site' || said.controls === 'all';
+        if (!kept || (inFrame && core.playerInFrame)) core.siteControls(event.sender, said.controls as HandOver | null);
         return;
       }
       // Whether a text field in the frame takes the text held from a phone or from speech.

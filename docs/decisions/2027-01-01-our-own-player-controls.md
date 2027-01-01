@@ -31,8 +31,8 @@ open-source player), signed out, on a Lab machine, before the change:
 - **The bar, on from the start** on every site (Andrew), and never where a site gives its
   version for TVs (`ownRemote`): there every key is the site's.
 - **The site is asked, in this order:** its media session, its keys, its own button,
-  a click on its picture or bar; each only when the one before did nothing in 600 ms. This changes the
-  entry of 2026-12-19, which said the media session's handlers cannot be reached. They can:
+  a click on its picture or bar; each only when the one before did nothing in 600 ms (a second for the media
+  session, which some answer slowly). This changes the entry of 2026-12-19, which said the media session's handlers cannot be reached. They can:
   a go-between runs in the page's own world before the page's scripts, beside the
   corrections already there, and notes what the page sets
   (`src/shared/media-handlers.ts`). It is one event each way. A page that sends the event

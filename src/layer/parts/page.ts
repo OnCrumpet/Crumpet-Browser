@@ -153,7 +153,8 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
    */
   const unstarted = (): HTMLVideoElement | null =>
     (deepQueryAll(doc, 'video') as HTMLVideoElement[]).find((v) => {
-      if (!v.paused || v.currentTime > 0) return false;
+      // (Its place says nothing: a site may have put it where the person left off.)
+      if (!v.paused || v.played.length > 0) return false;
       const r = v.getBoundingClientRect();
       if (r.width * r.height < PAGE_PLAYER_SHARE * view.innerWidth * view.innerHeight) return false;
       const middle = doc.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);

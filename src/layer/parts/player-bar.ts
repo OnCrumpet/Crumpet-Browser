@@ -29,6 +29,8 @@ import type { LayerCore } from './core';
 
 /** What this part adds for the other parts to use. */
 export interface PlayerBarPart {
+  /** The bar is what the keys are for, on the screen or not: nothing of the site's is open or has the highlight. */
+  barsTurn: () => boolean;
   /** The bar is on the screen. */
   barOpen: () => boolean;
   /** An action while a video is watched: true when the bar has dealt with it. */
@@ -62,6 +64,8 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
   let misses = 0;
   let open = false;
   let at: BarPlace = 'play';
+  /** Where the highlight was when the video could no longer be skipped through, until a key is pressed. */
+  let left: BarPlace | null = null;
   /** The question's answer the highlight is on, while it is open. */
   let asking: number | null = null;
   let lastKeyAt = 0;
@@ -172,7 +176,15 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
     if (!v) return;
     look();
     const row = buttons();
+    // A page that puts a new video in place has none for a moment. The highlight is
+    // on Play meanwhile, and then back where it was.
+    if (seekable() && left) {
+      at = left;
+      left = null;
+    }
+    const was = at;
     at = barPlace(at, row, seekable());
+    if (!seekable() && (was === 'back' || was === 'forward' || was === 'progress')) left = was;
     // While skipping, where the video is being taken rather than where it still is.
     const now = core.seekingTo() ?? v.currentTime;
     const view: BarView = {
@@ -187,8 +199,12 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
   };
   /** The wait for a button of the site's to show (showSites). A new key ends it: what was asked for is no longer wanted. */
   let showing: number | undefined;
-  const closeBar = (): void => {
+  const stopShowing = (): void => {
     core.view.clearInterval(showing);
+    showing = undefined;
+  };
+  const closeBar = (): void => {
+    stopShowing();
     if (!open) return;
     open = false;
     asking = null;
@@ -205,6 +221,7 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
   const openBar = (): void => {
     open = true;
     at = 'play';
+    left = null;
     asking = null;
     lastKeyAt = Date.now();
     found.at = -Infinity;
@@ -237,7 +254,7 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
       const shown = !!el && core.nav.candidates().includes(el);
       if (shown) core.nav.focus(el);
       else if (core.inPlayer() && Date.now() < until) return;
-      core.view.clearInterval(showing);
+      stopShowing();
       if (shown) then?.();
       else if (el) press(el);
     }, 100);
@@ -278,7 +295,11 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
         break;
       case 'skip':
         // The site's own button, which it shows when it lets something be skipped (Hard rule 5).
-        if (found.skip?.isConnected) press(found.skip);
+        {
+          // Looked for again now: one the site has taken away since is not pressed.
+          const now = skipButton();
+          if (now && found.skip && nameOf(now) === nameOf(found.skip)) press(now);
+        }
         found.at = -Infinity;
         at = 'play';
         break;
@@ -320,7 +341,10 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
   };
 
   const barTakes = (a: Action): boolean => {
-    core.view.clearInterval(showing);
+    const waited = showing !== undefined;
+    stopShowing();
+    // Back while the site's button is waited for takes that back, and nothing more.
+    if (waited && a.type === 'back') return true;
     if (!applies()) {
       closeBar();
       return false;
@@ -333,6 +357,7 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
       return true;
     }
     lastKeyAt = Date.now();
+    left = null;
     const was = `${at} ${asking}`;
     switch (a.type) {
       case 'move':
@@ -388,6 +413,7 @@ export function createPlayerBar(core: LayerCore): PlayerBarPart {
     );
 
   return {
+    barsTurn: applies,
     barOpen: () => open,
     barTakes,
     barBack,

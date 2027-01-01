@@ -110,11 +110,15 @@ export function createPlayerControls(core: Core): PlayerControlsPart {
         const site = siteName(core.page.getURL());
         core.notify(l("{site} keeps its own video controls. The menu brings {app}'s back", { site }));
       } else if (how === 'all') {
-        if (!core.deps.settings.set('playerBar', false)) return;
-        // A choice for this site that says otherwise would stand in the way of "every site".
-        const key = core.pageSite();
-        if (key) core.changeSite(key, (s) => delete s.playerBar);
-        core.notify(l("Every site keeps its own video controls. Settings brings {app}'s back"));
+        // It is one of the Settings, which the lock keeps shut. This video has the site's own meanwhile.
+        core.withPin(l('Enter the PIN to change this on every site'), () => {
+          if (!core.deps.settings.set('playerBar', false)) return;
+          // A choice for this site that says otherwise would stand in the way of "every site".
+          const key = core.pageSite();
+          if (key) core.changeSite(key, (s) => delete s.playerBar);
+          core.notify(l("Every site keeps its own video controls. Settings brings {app}'s back"));
+          tellBars();
+        });
       }
       tellBars();
     },

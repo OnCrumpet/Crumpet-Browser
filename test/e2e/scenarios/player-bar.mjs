@@ -1,5 +1,8 @@
 // Crumpet Browser's own controls over a site's video (docs/PLAYERS.md), on a
 // made-up player that says how it was asked (test/fixtures/ownbar.html).
+import { scryptSync } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
@@ -142,8 +145,9 @@ export default async function run() {
       ],
       [null, 'open', true],
     );
+    const choice = await focused();
     await tap('Enter', 900);
-    check('and OK chooses there', (await asked()).length, 1);
+    check('and OK chooses there', await asked(), [choice]);
   });
 
   await scenario('a next video that does not come', { url: `${site.origin}/ownbar.html?media` }, async (app) => {
@@ -304,12 +308,269 @@ export default async function run() {
     const { tap, bar, toastText, focused, paused } = await open(app);
     await tap('ArrowUp');
     await tap('Enter', 2200);
-    check('one press it does not answer changes nothing', [(await bar())?.on, await paused()], ['Pause', false]);
+    check(
+      'one press it does not answer changes nothing, and that is said',
+      [(await bar())?.on, await paused(), await toastText()],
+      ['Pause', false, 'This player did not answer the remote'],
+    );
     await tap('Enter', 2600);
     check(
       "after the second the bar makes way for the site's own controls, and says so",
       [await bar(), /does not answer/.test(await toastText()), await focused()],
       [null, true, 'pp'],
     );
+  });
+
+  await scenario(
+    'a player that answers nothing, pressed in haste',
+    { url: `${site.origin}/ownbar.html?deaf` },
+    async (app) => {
+      const { tap, bar, toastText } = await open(app);
+      await tap('ArrowUp');
+      // Two rounds of asking take under four seconds; each press before the last was answered changes nothing in that.
+      for (let i = 0; i < 20 && (await bar()); i++) await tap('Enter', 200);
+      check(
+        'is found out all the same',
+        [await bar(), /does not answer/.test((await toastText()) ?? '')],
+        [null, true],
+      );
+    },
+  );
+
+  await scenario(
+    'a player that says it can be asked and then does nothing',
+    { url: `${site.origin}/ownbar.html?media&stuck&keys` },
+    async (app) => {
+      const { tap, asked, paused } = await open(app);
+      await tap('Enter', 1700);
+      check('is paused by its key', [await asked(), await paused()], [['stuck', 'key:pause'], true]);
+      await tap('Enter', 900);
+      check('and not asked that again for what it did not do', await asked(), ['stuck']);
+      await sleep(900);
+      check('but played by its key too', [await asked(), await paused()], [['key:play'], false]);
+      await tap('Enter', 400);
+      check('the next Pause is by the key at once', [await asked(), await paused()], [['key:pause'], true]);
+      await tap('ArrowRight', 1700);
+      check('a skip too', await asked(), ['stuck', 'key:10']);
+      await tap('ArrowRight', 400);
+      check('and the next at once', await asked(), ['key:10']);
+    },
+  );
+
+  await scenario('a player slow to skip', { url: `${site.origin}/ownbar.html?media&slow&keys` }, async (app) => {
+    const { tap, asked } = await open(app);
+    await tap('ArrowRight', 2200);
+    check('skips once for one press', await asked(), ['media-forward:10']);
+  });
+
+  await scenario('OK held on our controls', { url: `${site.origin}/ownbar.html?media` }, async (app) => {
+    const { tap, bar, asked, hold, focused, evaluate } = await open(app);
+    await tap('ArrowUp');
+    for (let i = 0; i < 3; i++) await tap('ArrowRight');
+    check('Subtitles has the highlight', (await bar())?.on, 'Subtitles');
+    await hold('Enter', 2000);
+    check(
+      "opens the site's list and chooses nothing in it",
+      [await asked(), await evaluate('document.getElementById("list").className')],
+      [[], 'open'],
+    );
+    await tap('BrowserBack', 700);
+    await evaluate('document.getElementById("list").classList.remove("open")');
+    await tap('BrowserBack', 2200);
+    await tap('ArrowUp');
+    for (let i = 0; i < 4; i++) await tap('ArrowRight');
+    await tap('Enter');
+    check('the question is there', (await bar())?.on, 'Just for this video');
+    await hold('Enter', 2000);
+    check("held on an answer it does not press the site's Pause", [await focused(), await asked()], ['pp', []]);
+    await tap('Enter', 700);
+    check('let go and pressed again, it does', await asked(), ['button:pause']);
+  });
+
+  await scenario('a Skip button that has gone', { url: `${site.origin}/ownbar.html?media&ad` }, async (app) => {
+    const { tap, bar, asked, evaluate } = await open(app);
+    await tap('ArrowUp');
+    for (let i = 0; i < 2; i++) await tap('ArrowRight');
+    check('has the highlight', (await bar())?.on, 'Skip ad');
+    // Taken away by the site, and OK before our controls are drawn again.
+    await evaluate(`document.body.classList.remove('ad')`);
+    await tap('Enter', 600);
+    check('is not pressed', (await asked()).includes('skip'), false);
+  });
+
+  await scenario(
+    "Back while the site's subtitles are on their way",
+    { url: `${site.origin}/ownbar.html?media&long&late` },
+    async (app) => {
+      const { tap, full, evaluate, bar } = await open(app);
+      await tap('Enter', 1500);
+      await tap('ArrowUp', 1300);
+      for (let i = 0; i < 3; i++) await tap('ArrowRight');
+      await sleep(1800);
+      check('Subtitles has the highlight', (await bar())?.on, 'Subtitles');
+      await tap('Enter', 200);
+      await tap('BrowserBack', 1800);
+      check(
+        'takes that back and nothing else',
+        [await full(), await evaluate('document.getElementById("list").className'), await bar()],
+        ['player', '', null],
+      );
+    },
+  );
+
+  await scenario('a new video under our controls', { url: `${site.origin}/ownbar.html?media` }, async (app) => {
+    const { tap, bar, evaluate } = await open(app);
+    await tap('ArrowUp');
+    await tap('ArrowRight');
+    check('the highlight is on Forward', (await bar())?.on, 'Forward 10 seconds');
+    await evaluate('video.src = silence(), video.play().then(() => 1)');
+    await sleep(700);
+    check('and is still there once it has come', (await bar())?.on, 'Forward 10 seconds');
+  });
+
+  await scenario("the site's controls, for this video", { url: `${site.origin}/ownbar.html?media` }, async (app) => {
+    const { tap, bar, evaluate } = await open(app);
+    await tap('ArrowUp');
+    for (let i = 0; i < 4; i++) await tap('ArrowRight');
+    await tap('Enter');
+    await tap('Enter', 1500);
+    await tap('BrowserBack', 2200);
+    // As a site does that goes on to another video without a new page.
+    await evaluate('history.pushState(null, "", "?media&another")');
+    await tap('ArrowUp');
+    check('are not for the next one', (await bar())?.on, 'Pause');
+  });
+
+  await scenario("the site's controls, always here", { url: `${site.origin}/ownbar.html?media` }, async (app) => {
+    const { tap, bar, evaluate } = await open(app);
+    await tap('ArrowUp');
+    for (let i = 0; i < 4; i++) await tap('ArrowRight');
+    await tap('Enter');
+    await tap('ArrowDown');
+    check('the second answer', (await bar())?.on, 'Always on this site');
+    await tap('Enter', 1000);
+    const sites = () => {
+      const file = join(app.userData, 'sites.json');
+      return existsSync(file) ? Object.values(JSON.parse(readFileSync(file, 'utf8'))).map((x) => x.playerBar) : [];
+    };
+    check('is kept for the site', await until(sites, (x) => x.length > 0), [false]);
+    await evaluate('location.search = "?media&again"');
+    await sleep(2500);
+    const again = await open(app);
+    await again.tap('ArrowUp', 1000);
+    check('and holds on its next page', await again.bar(), null);
+    await again.tap('BrowserBack', 600);
+    const chrome = await app.chrome();
+    await again.tap('ContextMenu', 700);
+    const go = async (id) => {
+      for (let i = 0; i < 80 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown', 60);
+      const on = await chrome.focused();
+      await chrome.press('Enter', 700);
+      return on;
+    };
+    await go('menu-settings');
+    await go('settings-display');
+    const row = await chrome.evaluate(
+      '[...document.querySelectorAll("#panel button")].map((b) => b.id).find((id) => /bar-site|forget-bar|player-bar-/.test(id)) ?? null',
+    );
+    check('Settings lists it, and OK there twice', await go(row), row);
+    await chrome.press('Enter', 700);
+    check('forgets it', await until(sites, (x) => x.every((y) => y === undefined)), []);
+    for (let i = 0; i < 4 && (await chrome.evaluate('!!document.querySelector("#panel")')); i++)
+      await chrome.press('Escape', 500);
+    await again.tap('ArrowUp');
+    check('so that ours are back', (await again.bar())?.on, 'Pause');
+  });
+
+  const salt = 'ab'.repeat(16);
+  await scenario(
+    "the site's controls everywhere, with a parental lock",
+    {
+      url: `${site.origin}/ownbar.html?media`,
+      seed: (data) =>
+        writeFileSync(
+          join(data, 'lock.json'),
+          JSON.stringify({ salt, hash: scryptSync('1234', Buffer.from(salt, 'hex'), 32).toString('hex') }),
+        ),
+    },
+    async (app) => {
+      const { tap, bar } = await open(app);
+      const kept = () => {
+        const file = join(app.userData, 'config.json');
+        return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).playerBar ?? null) : null;
+      };
+      await tap('ArrowUp');
+      for (let i = 0; i < 4; i++) await tap('ArrowRight');
+      await tap('Enter');
+      for (let i = 0; i < 2; i++) await tap('ArrowDown');
+      check('the third answer', /^On every site/.test((await bar())?.on), true);
+      await tap('Enter', 1000);
+      const chrome = await app.chrome();
+      const title = () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null');
+      check('ask for the PIN first', [await title(), kept()], ['PIN', null]);
+      for (const digit of '1234') {
+        // Along the row of the pad, and else down.
+        const id = `pin-${digit}`;
+        for (const key of ['ArrowRight', 'ArrowDown'])
+          for (let i = 0; i < 6 && (await chrome.focused()) !== id; i++) await chrome.press(key, 80);
+        await chrome.press('Enter', 200);
+      }
+      check('and are kept after it', await until(kept, (x) => x === false), false);
+      check('with the PIN put away', await title(), null);
+    },
+  );
+
+  await scenario("a site's own question over the video", { url: `${site.origin}/ownbar.html?media` }, async (app) => {
+    const { tap, bar, evaluate, focused, asked } = await open(app);
+    await tap('ArrowUp');
+    check('our controls are there', (await bar())?.on, 'Pause');
+    await evaluate(`document.body.insertAdjacentHTML('beforeend',
+      '<div role="dialog" aria-modal="true" style="position:fixed;inset:30%;background:#333"><button id="still" onclick="__log.push(this.id);this.parentNode.remove()">Still watching?</button></div>')`);
+    await tap('ArrowDown', 600);
+    check('make way for it', [await bar(), await focused()], [null, 'still']);
+    await tap('Enter', 600);
+    check('OK answers it, and pauses nothing', await asked(), ['still']);
+    await tap('ArrowUp');
+    check('and ours come back after it', (await bar())?.on, 'Pause');
+  });
+
+  for (const [name, query, cover] of [
+    ['more than half below the window', 'small&low', false],
+    ['under a notice of the site', 'small', true],
+  ])
+    await scenario(
+      `the first OK: a video ${name}`,
+      { url: `${site.origin}/ownbar.html?media&${query}` },
+      async (app) => {
+        const { tap, full, paused, evaluate } = await open(app);
+        if (cover)
+          await evaluate(
+            `document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;background:#333">A notice</div>')`,
+          );
+        await tap('Enter', 1500);
+        check('does not fill the screen, and is not paused', [await full(), await paused()], [null, false]);
+      },
+    );
+
+  await scenario("the site's controls in a frame", { url: `${site.origin}/embed.html` }, async (app) => {
+    const page = await app.page(`${site.origin}/embed.html`);
+    await sleep(1500);
+    for (const key of ['ArrowDown', 'ArrowDown', 'Enter', 'ArrowUp']) await page.press(key, 900);
+    const frame = await app.frame('http://localhost:');
+    check('ours are in it', (await frame.bar())?.buttons, ['Pause', "Site's controls"]);
+    for (const key of ['ArrowRight', 'Enter', 'ArrowDown']) await page.press(key, 500);
+    check('the second answer', (await frame.bar())?.on, 'Always on this site');
+    await page.press('Enter', 1000);
+    const file = join(app.userData, 'sites.json');
+    check(
+      'is kept for the site the frame is on',
+      await until(
+        () => (existsSync(file) ? Object.values(JSON.parse(readFileSync(file, 'utf8'))).map((x) => x.playerBar) : []),
+        (x) => x.length > 0,
+      ),
+      [false],
+    );
+    await page.press('ArrowUp', 1200);
+    check('and the frame has its own', await frame.bar(), null);
   });
 }

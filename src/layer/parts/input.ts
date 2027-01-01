@@ -101,6 +101,14 @@ export function createInput(core: LayerCore): InputPart {
     // An open list takes its keys itself and the page never sees them. A
     // key that arrives here therefore means the list has closed.
     core.nativeList = null;
+    // A key held since it did something on Crumpet Browser's own controls, which have gone with
+    // that: its repeats are not for what is there now. (They pressed the site's Pause again and again.)
+    if (!e.repeat) barKeys.delete(e.key);
+    else if (barKeys.has(e.key) && !core.barOpen()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     const action = keyToAction(e, core.mode(), core.options.keys);
     if (!action) return;
     // An app made for TVs answers the remote itself. With Crumpet Browser's own

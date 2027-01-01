@@ -4,6 +4,7 @@
 // live sites (docs/PLAYERS.md): what its player told the browser it can do,
 // its own keys, its own button, a click on its picture.
 import { askMedia, hearsMedia, type MediaAction } from '../../shared/media-handlers';
+import { l } from '../../shared/i18n';
 import { sameLength } from '../../shared/player-bar';
 import { playerScope } from '../player';
 import { playButton } from '../player-buttons';
@@ -22,6 +23,8 @@ export interface SitePlayerPart {
 
 /** How long each way of asking has to be answered before the next is tried. */
 const ANSWER_MS = 600;
+/** The same for what the site told the browser: some take a while, and a key after it would undo it. */
+const ASKED_MS = 1000;
 
 export function createSitePlayer(core: LayerCore): SitePlayerPart {
   let deaf: { video: HTMLVideoElement | null; length: number; to: Set<MediaAction> } | null = null;
@@ -39,22 +42,30 @@ export function createSitePlayer(core: LayerCore): SitePlayerPart {
     deaf.to.add(action);
   };
 
-  /** The newest press: an older one still waiting for its answer stops there. */
-  let newest = 0;
+  /**
+   * A press that has not been answered yet. Another one meanwhile is for the
+   * same thing, and starts nothing: whoever keeps pressing at a player that does
+   * not answer must still get to the end of the ways, and to the site's controls.
+   */
+  let waiting = false;
   const playPause = (): void => {
-    const mine = ++newest;
+    if (waiting) return;
     const v = core.mainVideo();
     if (!v) {
       core.pressPlayerKey('playPause');
       return;
     }
     const was = v.paused;
+    waiting = true;
     let heard = false;
     const hear = (): void => {
       heard = true;
+      // From here on a press is a new one.
+      waiting = false;
     };
     for (const type of ['play', 'pause'] as const) v.addEventListener(type, hear);
     const done = (): void => {
+      if (!heard) waiting = false;
       for (const type of ['play', 'pause'] as const) v.removeEventListener(type, hear);
     };
     const action = was ? 'play' : 'pause';
@@ -85,21 +96,24 @@ export function createSitePlayer(core: LayerCore): SitePlayerPart {
       });
     const go = (way: number): void => {
       ways[way]!();
-      core.view.setTimeout(() => {
-        if (mine !== newest) return done();
-        // Whether it changed is only looked at; the video is not touched.
-        if (heard || !v.isConnected || v.paused !== was) {
-          done();
-          // Another way did it: not asked the first way again, which would cost a moment each time.
-          if (asks && way > 0) core.deafToAsking(action);
-          core.playerAnswered();
-        } else if (!core.inPlayer()) done();
-        else if (way + 1 < ways.length) go(way + 1);
-        else {
-          done();
-          core.playerMissed();
-        }
-      }, ANSWER_MS);
+      core.view.setTimeout(
+        () => {
+          // Whether it changed is only looked at; the video is not touched.
+          if (heard || !v.isConnected || v.paused !== was) {
+            done();
+            // Another way did it: not asked the first way again, which would cost a moment each time.
+            if (asks && way > 0) core.deafToAsking(action);
+            core.playerAnswered();
+          } else if (!core.inPlayer()) done();
+          else if (way + 1 < ways.length) go(way + 1);
+          else {
+            done();
+            core.overlay.toast(l('This player did not answer the remote'));
+            core.playerMissed();
+          }
+        },
+        way === 0 && asks ? ASKED_MS : ANSWER_MS,
+      );
     };
     go(0);
   };

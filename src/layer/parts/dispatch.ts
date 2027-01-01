@@ -242,6 +242,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         }
         // (Before the press: many players open a menu at once, and what it holds would not be new any more.)
         const before = core.inPlayer() ? new Set(core.nav.candidates()) : null;
+        const question = before && openDialog(core.doc);
         if (!core.nav.activate()) {
           core.nav.move('down');
           break;
@@ -311,6 +312,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
             const opened = core.nav.candidates().filter((el) => !before.has(el) && el.matches(MENU_ENTRY));
             if (opened.length > 0) core.playerMenuSeen = true;
             if (opened.length > 0 && core.nav.focused === target) core.nav.focusNearest(point, opened);
+            // The site's question over the video has been answered and is gone: the keys are for our own controls again.
+            else if (question && !openDialog(core.doc) && core.barsTurn()) core.nav.clear();
             else if (!core.onPlayerControl()) core.nav.focusNearest(point);
           }, 500);
         }

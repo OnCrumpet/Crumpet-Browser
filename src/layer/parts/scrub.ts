@@ -278,10 +278,12 @@ export function createScrub(core: LayerCore): ScrubPart {
     v.addEventListener('seeking', hear);
     core.view.setTimeout(() => {
       v.removeEventListener('seeking', hear);
-      if (heard || !core.inPlayer() || core.mainVideo() !== v) return;
+      if (heard || journey || !core.inPlayer() || core.mainVideo() !== v) return;
       core.deafToAsking(action);
+      // The key has the whole time to be answered, from now.
+      watchAnswer(v);
       core.pressPlayerKey(key);
-    }, ANSWER_MS / 2);
+    }, ANSWER_MS - 50);
   };
 
   // The first press tells how far the site's key goes: what the video is

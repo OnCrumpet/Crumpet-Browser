@@ -4,9 +4,10 @@ What the remote does while a video is watched, so that it is the same from one
 site to the next. Andrew, 2026-12-31: "We also should think of our standards with
 handling media players, it seems to function differently site to site at times."
 
-A change to how players are handled is held against this page. Each rule has a
-test on a made-up player (`test/e2e/scenarios/player-bar.mjs`,
-`test/player-bar.test.ts`, `test/player-bar-look.test.ts`, `test/media-handlers.test.ts`). Where a rule is not
+A change to how players are handled is held against this page. The rules have
+tests on a made-up player (`test/e2e/scenarios/player-bar.mjs`,
+`test/player-bar.test.ts`, `test/player-bar-look.test.ts`, `test/media-handlers.test.ts`); that of
+rule 7 is in `frames.mjs` and `pages.mjs`, that of rule 9 in `profiles.mjs`. Where a rule is not
 kept yet, it says so here.
 
 ## The keys
@@ -76,6 +77,7 @@ Ways back to the site's own controls:
   whatever the bar does;
 - the same words in Settings, Size and video, for every site, with the sites that
   were chosen otherwise below it;
+- with a parental lock, "on every site" asks for the PIN first, as Settings does;
 - by itself, when the player answers nothing (rule 4), until something else plays.
 
 Not on Android yet: that app has nowhere to keep a choice against them, so sites keep
@@ -86,4 +88,4 @@ their own controls there.
 Try ten sites of different makers, signed out, with the arrows, OK and Back, and write
 down for each what the first OK, Up, Left, Back and "Site's controls" do. The sites and
 what they did on 2027-01-01 are in the
-[decision](decisions/2027-01-01-our-own-player-controls.md).
+[status of that day](status/2027-01-01-our-own-player-controls.md).

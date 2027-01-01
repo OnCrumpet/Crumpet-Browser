@@ -17,12 +17,16 @@
      ?poster a Play button lies over the middle of the picture until the video starts
      ?release skips as an arrow is let go, and notes it
      ?late   its controls take a second to show
+     ?slow   takes half a second to skip
+     ?stuck  says it can be asked, and does nothing then
+     ?low    the player is below what the window shows
      ?deaf   its Pause button does nothing
      With neither ?media nor ?keys it answers nothing but its own buttons. -->
 <style>
   html, body { margin: 0; background: #111; color: #eee; font: 16px system-ui, sans-serif; }
   #player { position: relative; width: 100vw; height: 100vh; background: #000; overflow: hidden; }
   .long #player, .small #player, .popup #player { width: 60vw; height: 60vh; }
+  .low #player { margin-top: 70vh; }
   #close { display: none; } .popup #close { display: block; }
   .long #rest { height: 200vh; }
   #rest { display: none; } .long #rest { display: block; }
@@ -61,6 +65,7 @@
   const video = $('v');
   document.body.classList.toggle('long', has('long'));
   document.body.classList.toggle('small', has('small'));
+  document.body.classList.toggle('low', has('low'));
   document.body.classList.toggle('popup', has('popup'));
   if (has('popup')) { $('popup').setAttribute('role', 'dialog'); $('popup').setAttribute('aria-modal', 'true'); }
   $('close').onclick = () => { log.push('close'); $('popup').remove(); };
@@ -110,11 +115,12 @@
   $('skip').onclick = () => { log.push('skip'); document.body.classList.remove('ad'); };
   $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $(has('popup') ? 'popup' : 'player').requestFullscreen());
   if (has('media')) {
-    const set = (action, handler) => navigator.mediaSession.setActionHandler(action, handler);
+    const set = (action, handler) =>
+      navigator.mediaSession.setActionHandler(action, has('stuck') ? () => log.push('stuck') : handler);
     set('play', () => toggle('media'));
     set('pause', () => toggle('media'));
     set('seekbackward', (d) => go('media-back', video.currentTime - (d.seekOffset ?? 10)));
-    set('seekforward', (d) => go('media-forward', video.currentTime + (d.seekOffset ?? 10)));
+    set('seekforward', (d) => setTimeout(() => go('media-forward', video.currentTime + (d.seekOffset ?? 10)), has('slow') ? 500 : 0));
     set('seekto', (d) => go('media-to', d.seekTime));
     navigator.mediaSession.metadata = new MediaMetadata({ title: 'A made-up film' });
   }
