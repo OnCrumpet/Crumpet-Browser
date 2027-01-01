@@ -66,6 +66,9 @@ open-source player), signed out, on a Lab machine, before the change:
 asked again by its key, and then answering both (a skip after 750 ms, a pause after a
 second). After that it is asked by its key at once.
 
+**A player that takes no key while it looks for a place** may lose the second of two quick
+skips, as it did before. Nothing waits for it, since no such site has been seen yet.
+
 **Escape in full screen ends full screen at once**, with the bar up too, on a keyboard and
 on a remote whose Back is Escape. The engine takes the key before Crumpet Browser hears it.
 The one way round is the Keyboard Lock, which asks for a permission sites would then have

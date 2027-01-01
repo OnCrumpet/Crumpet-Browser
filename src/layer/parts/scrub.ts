@@ -185,11 +185,12 @@ export function createScrub(core: LayerCore): ScrubPart {
     if (!top) return false;
     const strip = deepContains(top, spot.bar) && top.getBoundingClientRect().height <= 60;
     if (!deepContains(spot.bar, top) && !strip) return false;
+    const close = closeTo(v, to);
     core.ignorePointerUntil = Date.now() + 500;
     core.send({ kind: 'pictureClick', x: spot.x, y: spot.y });
     // On a long film a pixel of the bar is several seconds.
     const pixel = v.duration / Math.max(1, spot.bar.getBoundingClientRect().width);
-    const near = Math.max(closeTo(v, to), pixel * 3);
+    const near = Math.max(close, pixel * 3);
     const there = (): boolean => !v.seeking && Math.abs(v.currentTime - to) <= near;
     if (await until(() => !on() || there(), BAR_MS)) return true;
     // Still fetching that part: it is on its way.
@@ -197,8 +198,10 @@ export function createScrub(core: LayerCore): ScrubPart {
   };
   // The site's player, asked to go to a place by what it told the browser it can do. True when it did.
   const byAsking = async (v: HTMLVideoElement, to: number, on: () => boolean): Promise<boolean> => {
-    if (!Number.isFinite(v.duration) || !core.askPlayer('seekto', Math.min(to, v.duration))) return false;
+    if (!Number.isFinite(v.duration)) return false;
+    // (Measured before it is asked: most go there in the same moment.)
     const close = closeTo(v, to);
+    if (!core.askPlayer('seekto', Math.min(to, v.duration))) return false;
     const near = (): boolean => Math.abs(v.currentTime - to) <= close;
     const there = (): boolean => !v.seeking && near();
     if (await until(() => !on() || there(), BAR_MS)) return true;

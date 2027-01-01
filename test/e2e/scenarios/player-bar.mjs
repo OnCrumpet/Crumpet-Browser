@@ -394,6 +394,21 @@ export default async function run() {
   });
 
   await scenario(
+    'three quick skips at a player that goes where it is asked',
+    { url: `${site.origin}/ownbar.html?media&line` },
+    async (app) => {
+      const { press, asked } = await open(app);
+      for (const wait of [120, 120, 4000]) await press('ArrowRight', wait);
+      const log = await asked();
+      check(
+        'are not asked for again at its progress bar',
+        [log.length, log[0], /^media-to:/.test(log[1])],
+        [2, 'media-forward:10', true],
+      );
+    },
+  );
+
+  await scenario(
     'a player that skips only by its progress bar',
     { url: `${site.origin}/ownbar.html?media&stuck&line` },
     async (app) => {
