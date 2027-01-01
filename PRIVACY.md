@@ -39,7 +39,10 @@ or by you, a different fixed identity is sent; both still carry the name.
 `docs/LEGAL-GUARDRAILS.md`, rule 3, says exactly what and why.
 
 If you turn on "Ask sites not to track", two standard headers (`DNT` and
-`Sec-GPC`) are added to every request. Otherwise nothing is added.
+`Sec-GPC`) are added to every request. While the parental lock keeps to the sites on
+Home, or its own switch for this is on, YouTube is asked for its Restricted
+Mode with a header of its own (`YouTube-Restrict`), so it can tell that this
+is asked. Otherwise nothing is added.
 
 ## What it fetches by itself
 
@@ -60,6 +63,7 @@ neither publisher is one you sign in to through them.]
 | Before installing one: its build record, and the public list of signing keys when the copy kept here is out of date | GitHub (attestations), Sigstore (tuf-repo-cdn.sigstore.dev) | Only when installing | Settings, New versions |
 | Newer versions of extensions you added. This tells Google which extensions you have | Google (the Chrome Web Store) | Once a day, only if you added any | Settings, Extensions |
 | The icon of each site on Home | The site itself | When you open the site, and again after a week | Settings, Privacy |
+| The picture of each of the "Sites to try" on Home, before you have been there, without cookies | Each of those sites | Once a week, only if you ask for them (off as shipped) | Settings, Privacy |
 | Search suggestions: **what you type in the address field, as you type it** | Your search site | Only if you turn it on (off as shipped) | Settings, Search and starting |
 | The speech model | download.moonshine.ai | Once, and only after you agree, the first time you use "Speak" | Do not agree |
 | The component that plays protected video (Widevine). The browser engine fetches this itself and keeps it up to date | Google | When the engine decides | **Cannot be turned off** |
@@ -68,15 +72,43 @@ What you say to "Speak" is worked out on your machine and never sent
 anywhere. The dictionaries a browser would download for spell-checking are
 not fetched: spell-checking is off.
 
+## On Android
+
+The first Android version (built from source, not released yet) does none
+of what the table lists: it has no lists, profiles, suggestions, icons,
+speech or update check of its own, and no Settings. Its engine, Mozilla's
+GeckoView, asks for a few things by itself:
+
+| What | From whom | How often | Turn it off |
+|---|---|---|---|
+| Lists that keep the engine safe, each whole: website certificates that have been withdrawn, extensions that are blocked, and the like | Mozilla (its Remote Settings service) | Every 6 to 24 hours | **Cannot be turned off**: without the withdrawn certificates, a false website could pass for a real one |
+| What the device needs to play protected video | Android, and whom it asks | When Android decides | In Android, if at all |
+
+Mozilla sees your network address and that this engine asks, not the sites
+you visit. Two more things the engine would do are switched off: fetching
+lists of harmful sites and of trackers (Mozilla, Google), and testing the
+connection against addresses of others' (`firefox-portal-detection.com`,
+`example.org`, `cloudflare-dns.com`); at the very first start one such test
+may leave before that takes hold. [Read in the engine's source on
+2026-12-24. Nobody has watched the network to confirm it.]
+
+From Android 17, Android asks you before Crumpet Browser may reach devices
+on your home network, the first time a page there is opened.
+
 ## What it keeps
 
 - **History, open tabs, recent sites**: on your machine, until you clear
-  them (Settings, Privacy) or switch history off. Private tabs keep none.
+  them (Settings, Privacy). Switching history off stops pages being added;
+  what is there already stays until you clear it. Private tabs keep none.
+  An open tab is kept with how far its video had got, so that it can go on
+  after closing; clearing the history forgets that.
 - **Cookies and what sites store**: on your machine, as in any browser;
   "Clear what sites stored when Crumpet Browser closes" removes them each
-  time.
+  time, or at the next start if it was ended before it could.
 - **Passwords**: only when you ask for one to be kept, encrypted with your
-  system's keyring, on this machine only.
+  system's keyring, on this machine only. A name and password given to a
+  router or the like, on Crumpet Browser's own "Sign in" screen, are never
+  kept.
 - **Page outlines** (Ctrl+Shift+D): the structure of a page with its words
   and addresses taken out, written to a file on your machine. Nothing sends
   it; you may attach one to a report yourself.

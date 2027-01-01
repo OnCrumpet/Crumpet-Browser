@@ -3,6 +3,7 @@
 // holds what every part may need: what the layer is started with, and a few constants.
 import type { DownloadGlance } from '../../shared/downloads';
 import type { Action, BridgeMessage, EditView, LayerOptions, PointerSpot } from '../../shared/actions';
+import type { VideoPlace } from '../../shared/tabs';
 import type { SiteRules } from '../profile/rules';
 import type { PagePart } from './page';
 import type { MovingPart } from './moving';
@@ -112,6 +113,8 @@ export interface Layer {
   loading: (on: boolean) => void;
   /** Draws how far downloads have got, or takes it away with `null`. Not drawn over a video that fills the screen. */
   downloading: (glance: DownloadGlance | null) => void;
+  /** The page was opened again from a tab kept from the last run: its video goes on where it was. */
+  carryOn: (place: VideoPlace) => void;
   /** The app's window stopped being the one in front: pause what is playing. */
   away: () => void;
   /** What the layer's own drawings are sized in: Crumpet Browser's screens say, when their view is only part of the window. */

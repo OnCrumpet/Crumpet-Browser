@@ -10,11 +10,11 @@ import { type BootData, type BridgeMessage, type Direction, type LayerOptions } 
 import { siteName } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
-import { typableText } from '../../shared/osk';
+import { placeOf, typableText } from '../../shared/osk';
 import { screenSize, sizeOf } from '../../shared/config';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
-import { type Profile } from '../../shared/profile';
+import { wantsTv, type Profile } from '../../shared/profile';
 import { hoverPoint } from '../zoom';
 import { watchPads, type PadsHere } from '../../platform/pads';
 import { parseArticle } from '../../shared/reader';
@@ -39,11 +39,24 @@ export interface LayerMessagesPart {
   pads: PadsHere;
   /** Acts on what the layer in the page in front, or in Crumpet Browser's own screens, asks for. */
   onMessage: (event: Electron.IpcMainEvent, msg: BridgeMessage) => void;
+  /** Says once more whether the page in front plays: one that was small played before it came in front, and says nothing new. */
+  playsStill: () => void;
 }
 
 export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocker' | 'nudge' | 'pads'> {
   core.blocker = undefined;
   core.nudge = false;
+  /** What each page last said, also one that is not in front. */
+  const playing = new WeakMap<WebContents, boolean>();
+  const plays = (on: boolean): void => {
+    core.deps.playback?.(on, siteName(core.page.getURL()));
+    if (on && core.blocker === undefined) {
+      core.blocker = powerSaveBlocker.start('prevent-display-sleep');
+    } else if (!on && core.blocker !== undefined) {
+      powerSaveBlocker.stop(core.blocker);
+      core.blocker = undefined;
+    }
+  };
   // An ordinary pointer movement across a point of the picture, which is
   // what brings a player's controls up. One step is not enough on some
   // players, and steps sent together are merged into one, so it is a short
@@ -88,6 +101,12 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     return [b.width, b.height];
   };
 
+  // Black again for the next page, until it says otherwise ('bare' below).
+  core.eachPage((wc) =>
+    wc.on('did-navigate', () => {
+      [...core.views.values()].find((v) => v.webContents === wc)?.setBackgroundColor('#000000');
+    }),
+  );
   /** The profile each website view's page is being driven by now. */
   const driving = new WeakMap<WebContents, Profile | null>();
   // A site that changes its address without loading a page (most web apps)
@@ -96,7 +115,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
   core.eachPage((wc) =>
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame || core.edit) return;
-      const next = core.profileFor(url)?.profile ?? null;
+      const next = core.profileFor(url, core.placeOf(wc))?.profile ?? null;
       if (next === (driving.get(wc) ?? null)) return;
       driving.set(wc, next);
       wc.send('longboard:rules', next);
@@ -115,7 +134,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       if (!wc || wc.isDestroyed()) continue;
       for (const f of wc.mainFrame.framesInSubtree) if (!f.isDestroyed()) f.send('longboard:pads', here);
     }
-  });
+  }, core.deps.controllers);
   core.pads = watch.here;
   core.win.on('closed', watch.stop);
   const onBoot = (event: Electron.IpcMainEvent): void => {
@@ -127,7 +146,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       event.returnValue = null;
       return;
     }
-    const place = [...core.views].find(([, v]) => v.webContents === wc)?.[0] ?? '';
+    const place = core.placeOf(wc);
     const layerOptions: LayerOptions = {
       ...core.options,
       surface: wc === core.chrome ? 'chrome' : 'page',
@@ -146,7 +165,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     else {
       // Chosen by the shell from the frame's real address, never from anything the page says.
       const choice = core.deps.profiles.choose(event.senderFrame?.url ?? '');
-      const use = core.profileOffAt(event.senderFrame?.url ?? '')
+      const use = core.profileOffAt(event.senderFrame?.url ?? '', place)
         ? null
         : choice.kind === 'use'
           ? choice
@@ -155,7 +174,9 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
             : null;
       boot.profile = use?.profile ?? null;
       driving.set(wc, use?.profile ?? null);
-      if (choice.kind === 'ask' && wc === core.page && !core.profileOffAt(event.senderFrame?.url ?? '')) {
+      const video = core.takeVideo(wc, event.senderFrame?.url ?? '');
+      if (video) boot.video = video;
+      if (choice.kind === 'ask' && wc === core.page && !core.profileOffAt(event.senderFrame?.url ?? '', place)) {
         const asked = choice.profile;
         setImmediate(() => core.askAboutProfile(asked));
       }
@@ -167,8 +188,11 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
   const onMessage = (event: Electron.IpcMainEvent, msg: BridgeMessage): void => {
     const wc = event.sender;
     // Only the top frame of one of our two views may talk to the shell.
-    if ((wc !== core.page && wc !== core.chrome) || event.senderFrame !== wc.mainFrame) return;
-    if (!msg || typeof msg !== 'object') return;
+    if (!msg || typeof msg !== 'object' || event.senderFrame !== wc.mainFrame) return;
+    if (msg.kind === 'playback') playing.set(wc, msg.playing);
+    // Said by a page that has just gone behind another one: its keyboard went with that.
+    if (msg.kind === 'keyboard' && msg.up !== true) core.keyboardUp.delete(wc);
+    if (wc !== core.page && wc !== core.chrome) return;
     switch (msg.kind) {
       case 'exit':
         app.quit();
@@ -252,6 +276,9 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.mouse(at.x, at.y, { type: 'up' });
         break;
       }
+      case 'pressed':
+        if (wc === core.page) core.pressed(wc);
+        break;
       case 'voice':
         core.speak();
         break;
@@ -263,10 +290,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         core.heldAnswer(wc, wc.mainFrame, msg.id, msg.kind === 'phoneOk');
         break;
       case 'loginSeen': {
-        const at = event.senderFrame?.url ?? '';
-        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !loginPlace(at)) break;
-        core.loginForms.set(wc, at);
-        if (core.passwords.users(loginPlace(at)).length)
+        const place = loginPlace(event.senderFrame?.url ?? '');
+        if (wc !== core.page || !core.loginsOn() || core.isPrivate(core.partition) || !place) break;
+        core.loginForms.set(wc, place);
+        if (core.passwords.users(place).length)
           core.notify(l('A sign-in is saved for this site: open the menu to fill it in'));
         break;
       }
@@ -338,13 +365,15 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       }
       case 'playback':
         if (wc !== core.page) break;
-        core.deps.playback?.(msg.playing, siteName(wc.getURL()));
-        if (msg.playing && core.blocker === undefined) {
-          core.blocker = powerSaveBlocker.start('prevent-display-sleep');
-        } else if (!msg.playing && core.blocker !== undefined) {
-          powerSaveBlocker.stop(core.blocker);
-          core.blocker = undefined;
-        }
+        plays(msg.playing);
+        break;
+      case 'videoPlace':
+        if (wc === core.page) core.videoAt(wc, msg.at, msg.length);
+        break;
+      case 'bare':
+        // White behind it, as in any browser. An app made for TVs is made for a screen that is black behind it.
+        if (wc === core.page && !wantsTv(core.profileFor(wc.getURL())?.profile ?? null))
+          core.pageView.setBackgroundColor('#ffffff');
         break;
       case 'diagnostics': {
         if (wc !== core.page) break;
@@ -413,8 +442,8 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
         if (wc === core.page && isNotice(wc.getURL())) core.noticeLink = typeof msg.href === 'string' ? msg.href : null;
         break;
       case 'keyboard':
-        if (msg.up === true) core.keyboardUp.add(wc);
-        else core.keyboardUp.delete(wc);
+        if (msg.up === true) core.keyboardUp.set(wc, placeOf(msg.place));
+        core.layoutSmall();
         break;
       case 'frameFieldDone': {
         // The person put the keyboard away: back to the pointer, where it was, if that is how they got there.
@@ -477,5 +506,5 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     }
   };
   ipcMain.on('longboard:msg', onMessage);
-  return { viewSize, onBoot, onMessage };
+  return { viewSize, onBoot, onMessage, playsStill: () => plays(playing.get(core.page) === true) };
 }

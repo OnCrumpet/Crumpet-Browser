@@ -78,6 +78,8 @@ export function createBack(
     const closer = core.visibleMatch(core.rules.selectors.dismiss);
     if (closer) {
       press(closer);
+      // The page's own start comes next, not what lies nearest to where the notice was.
+      if (core.nav.focused === closer) core.nav.clear();
       return;
     }
     if (core.openToggle) {
@@ -130,7 +132,9 @@ export function createBack(
       const off = pointerOffPanel();
       // First Back leaves the controls and returns to the picture.
       if (core.onPlayerControl()) {
+        const left = core.nav.focused;
         core.nav.clear();
+        core.leaveControl(left);
         return;
       }
       // Off the controls already, a Back that moved the pointer off a panel has done its work.

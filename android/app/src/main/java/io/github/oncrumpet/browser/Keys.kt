@@ -11,6 +11,7 @@
 package io.github.oncrumpet.browser
 
 import android.view.KeyEvent
+import android.view.MotionEvent
 
 sealed interface KeyUse {
     /** To the view in front, unchanged. */
@@ -44,6 +45,10 @@ object Keys {
         KeyEvent.KEYCODE_CHANNEL_DOWN -> KeyUse.As(KeyEvent.KEYCODE_PAGE_DOWN)
         else -> KeyUse.AsItIs
     }
+
+    /** Whether a touch of this kind on a field brings up the system's keyboard: a finger's, and a pen's either end (shared/osk.ts, pressBringsKeyboard). */
+    fun bringsSystemKeyboard(toolType: Int): Boolean =
+        toolType == MotionEvent.TOOL_TYPE_FINGER || toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
 
     /**
      * The key the layer asks to be pressed on the page (shared/player-keys.ts:

@@ -127,7 +127,14 @@ describe('removing an app', () => {
   const page = chromeStateFor({
     surface: 'page',
     panel: null,
-    page: { url: 'https://films.example/', title: 'Films', canGoBack: false, canGoForward: false, loading: false },
+    page: {
+      url: 'https://films.example/',
+      title: 'Films',
+      canGoBack: false,
+      canGoForward: false,
+      loading: false,
+      failed: false,
+    },
     recents: [],
     saved: [],
     notOffered: [],

@@ -1,22 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AMAZON,
+  amazonSignIn,
   afterAnswer,
   askedMark,
   DECLINED,
+  EPIC,
   GOG,
+  HAND_BACKS,
   HAND_BACK_WAIT_MS,
   handBackExpired,
   handBackFrom,
+  type HandBackName,
   markAllowedIn,
   secondRequest,
   signInAnswer,
   signInCode,
+  signInCodeInAnswer,
+  atDone,
+  atSignIn,
+  hasCode,
   standInAt,
   STEAM,
   steamAccount,
   steamAnswer,
   steamStorePage,
   steamWho,
+  wholeAccount,
 } from '../src/main/handback';
 
 describe('what another program may ask Crumpet Browser to hand back', () => {
@@ -136,6 +146,75 @@ describe('a sign-in asked for by another program', () => {
     expect(signInCode('not an address', GOG)).toBeNull();
     // Steam's addresses have no such place: nothing there is ever taken for a code.
     expect(signInCode('https://store.steampowered.com/?code=Abc_123-xyz', STEAM)).toBeNull();
+  });
+
+  it("takes Epic's code from what its done address answers, never from an address", () => {
+    const ask = handBackFrom(['--hand-back=epic-sign-in', '--hand-back-to=/home/me/.cache/x/epic.json']);
+    expect(ask).toEqual({ what: 'epic-sign-in', to: '/home/me/.cache/x/epic.json', at: EPIC });
+    const done =
+      'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code&x=1';
+    expect(atDone(done, EPIC)).toBe(true);
+    // A code for some other program is not the one that was asked for.
+    expect(atDone('https://www.epicgames.com/id/api/redirect?clientId=1&responseType=code', EPIC)).toBe(false);
+    expect(atDone('https://www.epicgames.com/id/api/redirect', EPIC)).toBe(false);
+    expect(atDone('https://www.epicgames.com.example.org/id/api/redirect', EPIC)).toBe(false);
+    expect(
+      atDone('https://www.epicgames.com/id/login?redirectUrl=https://www.epicgames.com/id/api/redirect', EPIC),
+    ).toBe(false);
+    expect(signInCode(`${done}&code=0123456789abcdef0123456789abcdef`, EPIC)).toBeNull();
+    // Such a page has a code whatever its address says; GOG's only where the address does.
+    expect(hasCode(done, EPIC)).toBe(true);
+    expect(hasCode('https://embed.gog.com/on_login_success?origin=client&code=Abcdefgh-1', GOG)).toBe(true);
+    expect(hasCode('https://embed.gog.com/on_login_success?origin=client', GOG)).toBe(false);
+    expect(atSignIn('https://www.epicgames.com/id/login?lang=de', EPIC)).toBe(true);
+    expect(atSignIn('https://www.epicgames.com/id/logout', EPIC)).toBe(false);
+    expect(atSignIn('no address', EPIC)).toBe(false);
+    const code = '0123456789abcdef0123456789abcdef';
+    expect(signInCodeInAnswer(JSON.stringify({ redirectUrl: 'x', authorizationCode: code, sid: null }))).toEqual({
+      code,
+    });
+    expect(signInCodeInAnswer('{"redirectUrl":"x","authorizationCode":null,"sid":null}')).toBe('nobody');
+    for (const odd of ['<html>', 'null', '{}', '{"authorizationCode":"short"}', `{"authorizationCode":"${code}!"}`])
+      expect(signInCodeInAnswer(odd)).toBe('unreadable');
+  });
+
+  it('makes up for Amazon what proves later who asked, anew each time', () => {
+    const args = ['--hand-back=amazon-sign-in', '--hand-back-to=/home/me/.cache/x/amazon.json'];
+    const ask = handBackFrom(args);
+    const made = ask?.made ?? { serial: '', verifier: '' };
+    expect(made.serial).toMatch(/^[0-9A-F]{32}$/);
+    expect(made.verifier).toMatch(/^[0-9a-f]{64}$/);
+    expect(handBackFrom(args)?.made).not.toEqual(made);
+    expect(ask?.at.signIn).toBe(amazonSignIn(made));
+    expect(ask?.at.signIn).not.toContain(made.verifier);
+    // The secret and its proof are RFC 7636's own example.
+    const url = new URL(amazonSignIn({ serial: '0A', verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' }));
+    expect(url.searchParams.get('openid.oa2.code_challenge')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect(url.searchParams.get('openid.oa2.client_id')).toBe('device:3041234132554d56484f58375550345637');
+    expect(
+      signInCode('https://www.amazon.com/?openid.mode=id_res&openid.oa2.authorization_code=ANabcdefgh', AMAZON),
+    ).toBe('ANabcdefgh');
+    expect(signInCode('https://www.amazon.com/', AMAZON)).toBeNull();
+    expect(signInCode('https://www.amazon.com/?code=ANabcdefgh', AMAZON)).toBeNull();
+    expect(signInCode('https://www.amazon.de/?openid.oa2.authorization_code=ANabcdefgh', AMAZON)).toBeNull();
+    expect(signInCode(url.href, AMAZON)).toBeNull();
+    expect(JSON.parse(signInAnswer('ANabcdefgh', made) ?? '')).toEqual({ code: 'ANabcdefgh', ...made });
+  });
+
+  it('says of Epic and Amazon that the code is good for the whole account', () => {
+    expect((Object.keys(HAND_BACKS) as HandBackName[]).filter(wholeAccount)).toEqual([
+      'epic-sign-in',
+      'amazon-sign-in',
+    ]);
+  });
+
+  it('keeps where the code is on a stand-in in a scripted run', () => {
+    const ask = handBackFrom(
+      ['--hand-back=epic-sign-in', '--hand-back-to=/tmp/x/epic.json', '--hand-back-site=http://127.0.0.1:8080/answers'],
+      true,
+    );
+    expect(ask?.at.codeIn).toBe('answer');
+    expect(ask?.at.done).toBe('http://127.0.0.1:8080/answers/on_login_success');
   });
 
   it('writes the code and nothing else, and only a code that is one', () => {

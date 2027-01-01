@@ -10,15 +10,20 @@ import { installPurchaseGuard } from '../layer/guard/purchase-guard';
 import { startLayer, type Layer } from '../layer/index';
 import { isTextEntry } from '../layer/parts/core';
 import { fillLogin, watchLogins } from '../layer/logins';
+import { watchPaper } from '../layer/paper';
+import { loginPlace } from '../shared/passwords';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
 import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
+import { l } from '../shared/i18n';
 import { correctAudioAnswers } from '../shared/audio-truth';
 import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
 import { cutAtWord } from '../shared/notice';
 import { isSecretField } from '../shared/osk';
 import { correctVideoAnswers } from '../shared/video-truth';
+import type { GoThere } from '../shared/site-windows';
+import { goThere } from './go-there';
 
 /**
  * In an embedded frame, in a scripted run, the purchase guard goes up at
@@ -171,6 +176,7 @@ function frameLayer(sayField: (el: Element) => void): void {
         // Of all a layer may ask the shell, a frame's may ask for these only.
         send: (msg) => {
           if (msg.kind === 'frameEnter') tell({ enter: true, stay: msg.stay === true });
+          else if (msg.kind === 'pressed') tell({ pressed: true });
           else if (msg.kind === 'menu') tell({ menu: true });
           else if (msg.kind === 'pointer' && msg.x === undefined) tell({ pointer: true });
           // A player inside the frame: its keys are pressed by the shell, as on
@@ -297,6 +303,8 @@ const start = (): void => {
     send({ kind: 'icons', list });
   };
   if (/^https?:$/.test(location.protocol)) {
+    watchPaper(document, () => send({ kind: 'bare' }));
+    if (boot.video) layer.carryOn(boot.video);
     sayIcons();
     if (document.readyState !== 'complete') window.addEventListener('load', sayIcons, { once: true });
   }
@@ -364,9 +372,12 @@ const start = (): void => {
       seen: () => send({ kind: 'loginSeen' }),
       sent: (login) => send({ kind: 'credentials', ...login }),
     });
-    ipcRenderer.on('longboard:fill', (_event, login: { user?: unknown; password?: unknown }) => {
-      if (login && typeof login.user === 'string' && typeof login.password === 'string')
-        fillLogin(document, login.user, login.password);
+    ipcRenderer.on('longboard:fill', (_event, login: { user?: unknown; password?: unknown; place?: unknown }) => {
+      // The shell sends this to the site it is for; what is on screen is asked once more here.
+      if (!login || typeof login.place !== 'string' || login.place !== loginPlace(location.href)) return;
+      if (typeof login.user !== 'string' || typeof login.password !== 'string') return;
+      if (!fillLogin(document, login.user, login.password))
+        layer.notice(l('There is no sign-in form on this page now'));
     });
   }
   ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => layer.downloading(glance));
@@ -451,6 +462,9 @@ const start = (): void => {
     if (typeof name === 'string' && Object.hasOwn(actions, name)) layer.dispatch(actions[name]!);
   });
 };
+
+// What the page asked a window for, opened in its place. Heard from the page's first moment, before there is a layer.
+if (window.top === window) ipcRenderer.on('longboard:go', (_event, go: GoThere) => goThere(document, go));
 
 if (window.top !== window) {
   guardFrame();

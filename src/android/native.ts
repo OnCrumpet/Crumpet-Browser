@@ -16,6 +16,8 @@ export interface PageInfo {
   canGoBack: boolean;
   canGoForward: boolean;
   loading: boolean;
+  /** The address could not be opened: what is on the screen for it is the app's own page saying why. */
+  failed: boolean;
 }
 
 /** From the app to the layer on a website. */
@@ -57,6 +59,7 @@ export interface NativePort {
   postMessage: (msg: unknown) => void;
   onMessage: { addListener: (listener: (msg: unknown) => void) => void };
   onDisconnect: { addListener: (listener: () => void) => void };
+  disconnect: () => void;
 }
 
 /** The extension interface the engine gives the two scripts; only the part used. */
@@ -125,6 +128,7 @@ export function toScreens(raw: unknown): ToScreens | null {
           canGoBack: p.canGoBack === true,
           canGoForward: p.canGoForward === true,
           loading: p.loading === true,
+          failed: p.failed === true,
         },
       };
     }

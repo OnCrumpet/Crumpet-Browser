@@ -10,5 +10,11 @@
     "priority": 1,
     "action": { "type": "redirect", "redirect": { "extensionPath": "/stand-in.txt" } },
     "condition": { "urlFilter": "/sent-to-a-stand-in", "resourceTypes": ["xmlhttprequest"] }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "redirect", "redirect": { "extensionPath": "/instead.html" } },
+    "condition": { "urlFilter": "/page-kept-from-the-person", "resourceTypes": ["main_frame"] }
   }
 ]

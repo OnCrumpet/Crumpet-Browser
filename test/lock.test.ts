@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
-import { checkPin, makeLock } from '../src/main/lock';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LOST_PIN, hasPin, homeSites, isPin, onHomeSite, parseLock, waitAfter, waitIn } from '../src/shared/lock';
+import { checkPin, makeLock, readLock, writeLock } from '../src/main/lock';
 import { blockReason, blockedMessage, noticePageUrl } from '../src/main/navigation';
 
 describe('the PIN', () => {
@@ -38,6 +41,143 @@ describe('the PIN', () => {
     expect(waitAfter(3)).toBe(30_000);
     expect(waitAfter(5)).toBeGreaterThan(waitAfter(4));
     expect(waitAfter(50)).toBe(30 * 60_000);
+  });
+});
+
+describe('the file of the lock', () => {
+  const folder = (): string => mkdtempSync(join(tmpdir(), 'longboard-lock-'));
+  const damages = ['', '{"salt": "ab', '{}', 'null', '\0\0\0\0'];
+  const lost: string[] = [];
+  const read = (at: string) => {
+    lost.length = 0;
+    return readLock(at, (why) => lost.push(why));
+  };
+  it('damaged in any way, gives way to its copy, which takes its place again', () => {
+    for (const damage of damages) {
+      const at = folder();
+      const lock = makeLock('0420', false);
+      writeLock(at, lock);
+      writeFileSync(join(at, 'lock.json'), damage);
+      expect(read(at)).toEqual(lock);
+      expect(lost).toEqual([]);
+      expect(parseLock(JSON.parse(readFileSync(join(at, 'lock.json'), 'utf8')))).toEqual(lock);
+    }
+  });
+  it('set by a version that kept no copy, gets one when it is first read', () => {
+    const at = folder();
+    const lock = makeLock('2468', true);
+    writeLock(at, lock);
+    rmSync(join(at, 'lock-copy.json'));
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '');
+    expect(read(at)).toEqual(lock);
+    expect(lost).toEqual([]);
+  });
+  it('changed without its copy, does not come back as it was before', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', false));
+    const old = readFileSync(join(at, 'lock-copy.json'));
+    const lock = makeLock('2468', true, false);
+    writeLock(at, lock);
+    writeFileSync(join(at, 'lock-copy.json'), old);
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '');
+    expect(read(at)).toEqual(lock);
+    expect(lost).toEqual([]);
+  });
+  it('that could not be saved leaves its copy as it was', () => {
+    const at = folder();
+    const lock = makeLock('1111', true);
+    writeLock(at, lock);
+    mkdirSync(join(at, 'lock.json.tmp')); // where it is written first
+    expect(writeLock(at, makeLock('2468', true))).toBe(false);
+    expect(parseLock(JSON.parse(readFileSync(join(at, 'lock-copy.json'), 'utf8')))).toEqual(lock);
+  });
+  it('that is damaged and cannot be replaced, is kept in the copy alone', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', false));
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    const lock = makeLock('2468', true);
+    expect(writeLock(at, lock)).toBe(true);
+    expect(read(at)).toEqual(lock);
+  });
+  it('that could not be saved is not called saved: what is said is what the next start finds', () => {
+    const at = folder();
+    mkdirSync(join(at, 'lock.json.tmp'));
+    // The first PIN there ever was.
+    expect(writeLock(at, makeLock('2468', true))).toBe(false);
+    expect(existsSync(join(at, 'lock-copy.json'))).toBe(false);
+    expect(read(at)).toBeNull();
+    rmSync(join(at, 'lock.json.tmp'), { recursive: true });
+    expect(writeLock(at, makeLock('2468', true))).toBe(true);
+    // The one that stands in for a lost PIN is not kept, whatever is changed on it.
+    expect(writeLock(at, { ...LOST_PIN, homeOnly: false })).toBe(false);
+    expect(writeLock(at, null)).toBe(true);
+    // Something in its place that will not go.
+    mkdirSync(join(at, 'lock.json'));
+    expect(writeLock(at, null)).toBe(false);
+  });
+  it('taken off, leaves nothing of the PIN in the damaged files kept beside it', () => {
+    const at = folder();
+    writeLock(at, makeLock('1111', true));
+    writeFileSync(join(at, 'lock.json'), `${readFileSync(join(at, 'lock.json'), 'utf8')}}`);
+    read(at);
+    expect(existsSync(join(at, 'lock.json.broken'))).toBe(true);
+    expect(writeLock(at, null)).toBe(true);
+    expect(readdirSync(at)).toEqual([]);
+  });
+  it('leaves none of them either when lock.json is deleted by hand, nor one that was half written', () => {
+    for (const off of [(at: string) => rmSync(join(at, 'lock.json')), (at: string) => writeLock(at, null)]) {
+      const at = folder();
+      writeLock(at, makeLock('1111', true));
+      // One of them is a folder: it goes too, and does not keep the others.
+      mkdirSync(join(at, 'lock.json.broken', 'x'), { recursive: true });
+      for (const name of ['lock.json.broken-2', 'lock.json.tmp', 'lock-copy.json.broken', 'lock-copy.json.tmp'])
+        writeFileSync(join(at, name), '{"salt": "ab');
+      off(at);
+      expect(read(at)).toBeNull();
+      expect(readdirSync(at)).toEqual([]);
+    }
+  });
+  it('is not called saved when neither file could be written, and is when only the copy could not', () => {
+    const at = folder();
+    const old = makeLock('1111', true);
+    writeLock(at, old);
+    mkdirSync(join(at, 'lock-copy.json.tmp'));
+    const lock = makeLock('2468', true);
+    expect(writeLock(at, lock)).toBe(true);
+    expect(read(at)).toEqual(lock);
+    writeFileSync(join(at, 'lock.json'), '{"salt": "ab');
+    mkdirSync(join(at, 'lock.json.tmp'));
+    expect(writeLock(at, makeLock('1357', true))).toBe(false);
+  });
+  it('damaged with no copy to go by, still keeps to the sites on Home, and says so', () => {
+    for (const damage of damages) {
+      const at = folder();
+      writeFileSync(join(at, 'lock.json'), damage);
+      expect(read(at)).toEqual(LOST_PIN);
+      expect(lost).toHaveLength(1);
+      expect(LOST_PIN.homeOnly).toBe(true);
+      expect(hasPin(LOST_PIN)).toBe(false);
+      expect(checkPin(LOST_PIN, '0000')).toBe(false);
+      // It stays so at the next start, until a new PIN is chosen.
+      expect(read(at)).toEqual(LOST_PIN);
+      const next = makeLock('1234', true);
+      writeLock(at, next);
+      expect(read(at)).toEqual(next);
+    }
+  });
+  it('is gone when it is deleted by hand, or the PIN is removed: the copy does not bring it back', () => {
+    const at = folder();
+    writeLock(at, makeLock('0420', true));
+    rmSync(join(at, 'lock.json'));
+    expect(read(at)).toBeNull();
+    expect(existsSync(join(at, 'lock-copy.json'))).toBe(false);
+    writeLock(at, makeLock('0420', true));
+    writeLock(at, null);
+    expect(read(at)).toBeNull();
+    expect(lost).toEqual([]);
   });
 });
 

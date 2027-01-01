@@ -3,8 +3,10 @@
 // the shell hands a layer when a page starts. Types only.
 import type { ActionName } from './config';
 import type { Words } from './i18n';
+import type { OskPlace } from './osk';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
+import type { VideoPlace } from './tabs';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -36,6 +38,10 @@ export type ActionType = Action['type'];
 export type BridgeMessage =
   | { kind: 'exit' }
   | { kind: 'playback'; playing: boolean }
+  /** How far the video being watched has got, and its length, in seconds: kept with the tab (shared/tabs.ts). */
+  | { kind: 'videoPlace'; at: number; length: number }
+  /** The page has drawn something and has no background of its own: it counts on a browser's being white. */
+  | { kind: 'bare' }
   | { kind: 'playerKey'; key: PlayerKey | TextKey | PlayerKeyName }
   /**
    * On one of Crumpet Browser's own notices (a data: page the shell put up):
@@ -71,6 +77,8 @@ export type BridgeMessage =
   | { kind: 'voice' }
   /** Go back one page; the shell goes Home when there is no page to go back to. */
   | { kind: 'back' }
+  /** OK was pressed on a game controller, which the shell does not hear itself: what the page now opens was asked for. */
+  | { kind: 'pressed' }
   /** The menu button was pressed. */
   | { kind: 'menu' }
   /** The pointer button was pressed. With a point (CSS pixels), pointer mode starts there. */
@@ -85,8 +93,8 @@ export type BridgeMessage =
   | { kind: 'pointerAway' }
   /** The on-screen keyboard that was up for a field inside an embedded frame has been put away. */
   | { kind: 'frameFieldDone' }
-  /** The on-screen keyboard has come up, or gone: a desk keyboard's Back, which the shell hears itself, then only puts it away. */
-  | { kind: 'keyboard'; up: boolean }
+  /** The on-screen keyboard has come up, or gone: a desk keyboard's Back, which the shell hears itself, then only puts it away. `place`: where it is, said again when that changes, for a page that is shown small beside it. */
+  | { kind: 'keyboard'; up: boolean; place?: OskPlace }
   /** The highlight is asked into the frame that now has the cursor. `stay`: it carries on where it was in there. `at`: the middle of the frame, in page pixels, for a player inside it whose controls come up when the pointer moves. */
   | { kind: 'frameEnter'; stay: boolean; at?: { x: number; y: number } }
   /** A player's play key did nothing, so the picture is clicked instead: an ordinary click at the middle of the picture (page pixels), or of the frame when it comes from a frame's own layer. */
@@ -146,4 +154,6 @@ export interface BootData {
   options: LayerOptions;
   /** The profile for this address, already validated by the shell, or null for generic mode. */
   profile: unknown;
+  /** Where the video on this page was when the tab was kept: the site is asked to go there. */
+  video?: VideoPlace;
 }

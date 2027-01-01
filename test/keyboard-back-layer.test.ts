@@ -2,12 +2,23 @@
 // Back with the on-screen keyboard up, in the layer that drives websites and
 // Crumpet Browser's own screens: it puts the keyboard away and does nothing
 // else, whatever else is open and whoever asked for Back.
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeMessage, LayerOptions } from '../src/shared/actions';
 import { startLayer } from '../src/layer/index';
 import { genericRules } from '../src/layer/profile/rules';
 
+// A layer's timers run for as long as its page. Here they are stopped with the
+// tests: one that went off after jsdom had gone failed the run now and then.
+const timers: number[] = [];
+afterAll(() => timers.forEach((t) => window.clearInterval(t)));
+
 beforeAll(() => {
+  const every = window.setInterval.bind(window) as (...args: unknown[]) => number;
+  window.setInterval = ((...args: unknown[]) => {
+    const t = every(...args);
+    timers.push(t);
+    return t;
+  }) as typeof window.setInterval;
   // jsdom lays nothing out: every element is given a box on the screen, so the highlight can go to it.
   Element.prototype.getBoundingClientRect = function (): DOMRect {
     return { left: 10, top: 10, right: 210, bottom: 50, width: 200, height: 40, x: 10, y: 10, toJSON: () => ({}) };
@@ -16,6 +27,14 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
   // No game controller.
   Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
+});
+// The layer looks at the page every so often for as long as it is there. On the real
+// clock it went on looking after the last test, when the made-up page was already gone.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** A layer on a page made of `html`; `hooks` as one of Crumpet Browser's own screens has them. */
@@ -116,9 +135,17 @@ describe('Back with the keyboard up', () => {
   it('for a field in a frame, only puts it away, and gives the frame its keys back', () => {
     const { layer, sent, since } = start('<iframe id="f"></iframe>');
     layer.frameField({ hint: '', top: 0, bottom: 20 });
-    expect(sent).toContainEqual({ kind: 'keyboard', up: true });
+    expect(sent).toContainEqual({ kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } });
     layer.dispatch({ type: 'back' });
     expect(since()).toEqual([{ kind: 'keyboard', up: false }, { kind: 'frameFieldDone' }]);
+  });
+
+  it('says so when the keyboard goes to the other edge, to keep off a field that has moved', () => {
+    const { layer, sent } = start('<iframe id="f"></iframe>');
+    layer.frameField({ hint: '', top: 0, bottom: 20 });
+    layer.frameFieldMoved({ top: 1, bottom: 21 });
+    layer.frameFieldMoved({ top: window.innerHeight - 60, bottom: window.innerHeight - 40 });
+    expect(sent.filter((m) => m.kind === 'keyboard').map((m) => m.place?.side)).toEqual(['bottom', 'top']);
   });
 
   it('is not needed once another view comes in front (the menu): the keyboard has gone with it', () => {
@@ -138,7 +165,7 @@ describe('Back with the keyboard up', () => {
     layer.dispatch({ type: 'back' });
     layer.dispatch({ type: 'back' });
     expect(sent.filter((m) => m.kind === 'keyboard')).toEqual([
-      { kind: 'keyboard', up: true },
+      { kind: 'keyboard', up: true, place: { side: 'bottom', scale: 1 } },
       { kind: 'keyboard', up: false },
     ]);
   });

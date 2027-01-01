@@ -6,24 +6,29 @@
 // window opens with, and tidies up when it closes.
 import type { MediaAsk } from '../shared/mpris';
 import { rmSync } from 'node:fs';
-import { ipcMain } from 'electron';
+import { ipcMain, type WebContents } from 'electron';
 import { DECLINED } from './handback';
+import { appFor, appPartition } from '../shared/apps';
+import { unreadableWords } from '../shared/settings';
 import { startingPageUrl } from './navigation';
 import type { Browser, BrowserDeps, Core } from './browser/core';
-import { SCREENS_URL } from './browser/core';
+import { isNotice, SCREENS_URL } from './browser/core';
 import { createShell } from './browser/shell';
 import { createState } from './browser/state';
 import { createLock } from './browser/lock';
 import { createTextEntry } from './browser/text-entry';
 import { createChromeState } from './browser/chrome-state';
 import { createHandBack } from './browser/hand-back';
+import type { HandBack } from './handback';
 import { createLayout } from './browser/layout';
 import { createGoingPlaces } from './browser/going-places';
 import { createStandstill } from './browser/standstill';
 import { createPointerMode } from './browser/pointer-mode';
 import { createKeys } from './browser/keys';
 import { createAway } from './browser/away';
+import { createSmallPage } from './browser/small-page';
 import { createPermissions } from './browser/permissions';
+import { createSiteAsks } from './browser/site-asks';
 import { createPrivacy } from './browser/privacy';
 import { createDownloads } from './browser/downloads';
 import { createLayerMessages } from './browser/layer-messages';
@@ -54,7 +59,9 @@ export function createBrowser(deps: BrowserDeps): Browser {
   Object.assign(core, createPointerMode(core));
   Object.assign(core, createKeys(core));
   Object.assign(core, createAway(core));
+  Object.assign(core, createSmallPage(core));
   Object.assign(core, createPermissions(core));
+  Object.assign(core, createSiteAsks(core));
   Object.assign(core, createPrivacy(core));
   Object.assign(core, createDownloads(core));
   Object.assign(core, createLayerMessages(core));
@@ -89,7 +96,22 @@ export function createBrowser(deps: BrowserDeps): Browser {
     ipcMain.off('longboard:frame', core.onFrame);
   });
 
+  // Said once, on the first screen there is to say it on.
+  const unreadable = unreadableWords(core.unreadable);
+  if (unreadable) {
+    let said = false;
+    const say = (wc: WebContents): void => {
+      if (said || wc.isDestroyed() || wc !== core.active() || isNotice(wc.getURL())) return;
+      said = true;
+      core.notify(unreadable);
+    };
+    core.chrome.on('did-finish-load', () => say(core.chrome));
+    core.eachPage((wc) => wc.on('did-finish-load', () => say(wc)));
+  }
+
   core.restoreTabs();
+  // Once its own screens are up: they draw the pictures.
+  core.chrome.once('did-finish-load', () => void core.refreshStarterIcons());
   void core.chrome.loadURL(SCREENS_URL);
   const startApp = core.deps.startApp ? core.apps.find((a) => a.id === core.deps.startApp) : undefined;
   if (core.deps.startApp && !startApp)
@@ -122,12 +144,34 @@ export function createBrowser(deps: BrowserDeps): Browser {
   return {
     win: core.win,
     awayFromFullScreen: core.awayFromFullScreen,
-    openApp: core.openApp,
-    openAddress: (url: string) => core.open(url, true),
-    showHome: () => {
-      if (core.surface === 'page') core.showHome();
-    },
-    handBack: core.handBack,
+    openApp: (id: string) =>
+      core.openBesideSmall(
+        // One with a session of its own is only itself there, and any other only in an ordinary tab.
+        (url, place) => {
+          const item = appFor(core.apps, url);
+          if (item?.id !== id) return false;
+          return item.ownSession ? place === appPartition(item) : core.isTab(place) && !core.isPrivate(place);
+        },
+        () => void core.openApp(id),
+      ),
+    openAddress: (address: string) =>
+      core.openBesideSmall(
+        (url) => url === address,
+        () => core.open(address, true),
+      ),
+    showHome: () =>
+      core.openBesideSmall(
+        () => false,
+        () => {
+          if (core.surface === 'page') core.showHome();
+        },
+      ),
+    openSmallMenu: core.openSmallMenu,
+    handBack: (ask: HandBack) =>
+      core.openBesideSmall(
+        () => false,
+        () => core.handBack(ask),
+      ),
     appRequest: core.appRequest,
     clearSiteData: core.clearSiteData,
     // From the desktop's media controls: the key it stands for, pressed in the page.

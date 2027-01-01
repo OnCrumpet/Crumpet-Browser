@@ -49,7 +49,7 @@ export const ui: {
   /** What the person has chosen so far on the "add as an app" panel. */
   draft: { name: string; ownSession: boolean; launcher: boolean };
   /** The menu's own second page, about the site in front. */
-  menuPage: 'main' | 'site';
+  menuPage: 'main' | 'site' | 'small';
   /** A list to choose one thing from, opened from a Settings page. */
   choosing: 'search' | 'language' | 'ads' | 'theme' | null;
   /** The page of Settings that is showing. */
@@ -75,6 +75,8 @@ export const ui: {
   pinDigits: string;
   /** What was typed into history's search field. */
   historyWords: string;
+  /** What has been typed so far for a site that asks for a name and password. Emptied as soon as the question goes. */
+  login: { user: string; password: string };
 } = {
   state: boot.state,
   layer: undefined,
@@ -92,4 +94,5 @@ export const ui: {
   finding: '',
   pinDigits: '',
   historyWords: '',
+  login: { user: '', password: '' },
 };

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const electronPath = createRequire(import.meta.url)('electron');
 // LONGBOARD_APP=<path to a packaged longboard binary> runs the same checks
-// against a package (after `npx electron-builder --linux dir`) instead of
+// against a package (after `npx electron-builder --config scripts/packaging.cjs --linux dir`) instead of
 // the source tree, which is how the package's own settings get tested.
 const packaged = process.env.LONGBOARD_APP ? resolve(process.env.LONGBOARD_APP) : null;
 const appBinary = packaged ?? electronPath;
@@ -140,7 +140,19 @@ async function attach(target) {
     windowsVirtualKeyCode: VK[name],
     nativeVirtualKeyCode: VK[name],
   });
+  // The engine throws away what is pressed before a page is drawn for the first time, which on a slow machine can
+  // take longer than any pause a scenario makes.
+  let drawn = false;
+  const onceDrawn = async () => {
+    if (drawn) return;
+    drawn = true;
+    // (Hidden is no answer: a page is hidden until it has come.)
+    const there = `performance.getEntriesByType('paint').length > 0`;
+    for (let i = 0; i < 100 && !(await evaluate(there)); i++) await sleep(100);
+  };
   const press = async (name, wait = 150) => {
+    // (Arrows only: Home or the menu are also pressed on purpose while a page has yet to come.)
+    if (name.startsWith('Arrow')) await onceDrawn();
     await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key(name) });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key(name) });
     await sleep(wait);

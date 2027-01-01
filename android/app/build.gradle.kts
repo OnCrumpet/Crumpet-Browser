@@ -39,25 +39,13 @@ android {
         }
     }
 
-    // A release is signed only where the key has been given, as CI's secrets
-    // (.github/workflows/release.yml). Whose key it is is Andrew's to decide
-    // (docs/ANDROID.md); without one the release package is left unsigned.
-    val keystore = System.getenv("CRUMPET_ANDROID_KEYSTORE")
-    signingConfigs {
-        if (!keystore.isNullOrEmpty()) {
-            create("release") {
-                storeFile = file(keystore)
-                storePassword = System.getenv("CRUMPET_ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("CRUMPET_ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("CRUMPET_ANDROID_KEY_PASSWORD")
-            }
-        }
-    }
-
+    // A release leaves here unsigned, always: Gradle runs its plugins and
+    // every library they bring, and none of them is to see the release key.
+    // It is signed afterwards, on another machine, by Android's own tool
+    // (`sign-android` in .github/workflows/release.yml, docs/ANDROID.md).
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (!keystore.isNullOrEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }
 

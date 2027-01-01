@@ -3,9 +3,9 @@
 // lock, and passwords. The wording here is how Hard rules 5, 10 and 12 are
 // told to the person: change it with them in mind.
 import { background } from '../../../shared/about';
-import { el, heading, note, row } from '../../parts';
+import { el, heading, keptField, note, row } from '../../parts';
 import { tell } from '../ui';
-import { back, backTo, flip, go, once, pick, set, sure, twice, type Settings } from './rows';
+import { back, backTo, flip, go, onToNext, once, pick, set, sure, twice, type Settings } from './rows';
 import { l, ln } from '../../../shared/i18n';
 
 /** Ad blocking: how it is set for every site, the way to the list, and the filter list's age. */
@@ -36,8 +36,8 @@ export function adsPage(st: Settings): Node[] {
   ];
 }
 
-/** The sites where ad blocking starts off: the reviewed list, with what the person added or took off. */
-export function adsListPage(st: Settings): Node[] {
+/** The field a site is added to that list with. */
+function startsOffField(): HTMLInputElement {
   const add = el('input', { id: 'starts-off-add' });
   add.type = 'text';
   add.placeholder = l('Add a site: example.com');
@@ -54,6 +54,11 @@ export function adsListPage(st: Settings): Node[] {
     add.blur();
     tell({ kind: 'startsOff', op: 'add', domain: text });
   });
+  return add;
+}
+
+/** The sites where ad blocking starts off: the reviewed list, with what the person added or took off. */
+export function adsListPage(st: Settings): Node[] {
   const items: Node[] = [
     heading(l('Sites where ad blocking starts off')),
     note(
@@ -61,7 +66,7 @@ export function adsListPage(st: Settings): Node[] {
         'Sites whose advertising is left alone unless you switch blocking on for them. The reviewed list comes with {app}; you can add to it and take sites off it. Press a site to change it.',
       ),
     ),
-    add,
+    keptField('starts-off-add', startsOffField),
   ];
   st.adBlocking.startsOff.forEach((entry, i) => {
     const what =
@@ -128,14 +133,41 @@ export function privacyPage(st: Settings): Node[] {
       set('siteIcons', st.siteIcons ? false : null),
       l('From each site itself, when you open it, and again after a week. Off: each tile shows its letter'),
     ),
+    ...(st.siteIcons && st.siteSuggestions
+      ? [
+          flip(
+            'set-starter-icons',
+            l('Pictures for the sites to try'),
+            st.starterIcons,
+            set('starterIcons', !st.starterIcons),
+            l(
+              'Asks each of those sites for its picture before you have been there, once a week. They then see that this device asked, nothing else',
+            ),
+          ),
+        ]
+      : []),
     el('h2', { text: l('What is kept') }),
-    flip('set-history', l('Keep a history of pages opened'), st.history, set('history', st.history ? false : null)),
+    flip(
+      'set-history',
+      l('Keep a history of pages opened'),
+      st.history,
+      set('history', st.history ? false : null),
+      st.history || !st.visits
+        ? undefined
+        : ln(
+            st.visits,
+            'Off: nothing is added. One page from before can be cleared below',
+            'Off: nothing is added. {n} pages from before can be cleared below',
+          ),
+    ),
     flip(
       'set-keep-tabs',
       l('Keep the open tabs for next time'),
       st.keepTabs && !st.clearOnExit,
       set('keepTabs', st.keepTabs ? false : null),
-      st.clearOnExit ? l('Not while what sites stored is cleared when {app} closes') : l('Private tabs are never kept'),
+      st.clearOnExit
+        ? l('Not while what sites stored is cleared when {app} closes')
+        : l('With how far a video had got. Private tabs are never kept'),
     ),
     flip(
       'set-clear-exit',
@@ -200,6 +232,28 @@ export function accessPage(st: Settings): Node[] {
       ),
     );
   }
+  if (st.sitesAnswered.length)
+    items.push(
+      el('h2', { text: l('What you answered') }),
+      note(l('A site shown inside another one is here under its own name.')),
+    );
+  for (const { site, words } of st.sitesAnswered) {
+    const id = `answered-${site}`;
+    const again = l('Press again to forget what {site} may do', { site });
+    items.push(
+      sure(
+        id,
+        site,
+        again,
+        () => {
+          onToNext('answered-', id);
+          tell({ kind: 'forgetAnswers', site });
+        },
+        'globe',
+        words,
+      ),
+    );
+  }
   items.push(back());
   return items;
 }
@@ -225,6 +279,14 @@ export function lockPage(st: Settings): Node[] {
       note(
         l(
           'The sites on Home are your apps and saved pages. With this on, adding to Home or taking off it asks for the PIN too, and the menu has "Unlock every site". A site that sends you elsewhere to sign in needs unlocking for that.',
+        ),
+      ),
+      flip('lock-youtube', l('Ask YouTube for its Restricted Mode'), st.lock.youtube, () =>
+        tell({ kind: 'lock', op: 'youtube' }),
+      ),
+      note(
+        l(
+          'YouTube then leaves out what it takes for unsuitable for children, and comments. It decides what that is, and can miss some. Giving the PIN to unlock every site lifts it until you lock again.',
         ),
       ),
       row('lock-change', l('Change the PIN'), () => tell({ kind: 'lock', op: 'set' }), {

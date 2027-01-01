@@ -57,29 +57,92 @@ const keyBytes = (key: string): Uint8Array | null => {
   return bytes && bytes.length === nacl.secretbox.keyLength ? bytes : null;
 };
 
-/** Seals a message. `n` is a number that only ever goes up, so a message heard on the network cannot be sent again. */
-export function sealPhoneMessage(key: string, n: number, message: PhoneMessage): string | null {
+/** A name for one opening of the phone's page, so that two phones are told apart. It says nothing about the phone. */
+export const newPhoneId = (): string => b64.to(nacl.randomBytes(12));
+
+/**
+ * Seals a message. `n` is a number that only ever goes up, so a message
+ * heard on the network cannot be sent again; `phone` says whose number it is.
+ */
+export function sealPhoneMessage(key: string, n: number, message: PhoneMessage, phone = ''): string | null {
   const k = keyBytes(key);
   if (!k) return null;
   const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-  const box = nacl.secretbox(new TextEncoder().encode(JSON.stringify({ n, ...message })), nonce, k);
+  const box = nacl.secretbox(
+    new TextEncoder().encode(JSON.stringify({ n, ...(phone ? { p: phone } : {}), ...message })),
+    nonce,
+    k,
+  );
   const all = new Uint8Array(nonce.length + box.length);
   all.set(nonce);
   all.set(box, nonce.length);
   return b64.to(all);
 }
 
+/** The most phones whose numbers are remembered in one run. A page loaded again counts as another. */
+export const MAX_PHONES = 32;
+
+/**
+ * The last number taken from each phone. Each counts for itself, so two can
+ * be used in turn. A phone is only remembered once a message of its has been
+ * opened with the key. When there are too many, the one with the lowest
+ * number is forgotten, and from then on nothing at or below its number is
+ * taken from a phone not known: its old messages stay used up.
+ */
+export class PhoneNumbers {
+  private readonly last = new Map<string, number>();
+  private least = 0;
+
+  /** The number the next message from this phone has to be above. */
+  after(phone: string): number {
+    return this.last.get(phone) ?? this.least;
+  }
+
+  take(phone: string, n: number): void {
+    this.last.set(phone, n);
+    if (this.last.size <= MAX_PHONES) return;
+    const [oldest] = [...this.last].sort((a, b) => a[1] - b[1]);
+    if (!oldest) return;
+    this.last.delete(oldest[0]);
+    this.least = Math.max(this.least, oldest[1]);
+  }
+}
+
+/**
+ * Runs jobs one after another, in the order they were asked for: two quick
+ * presses sent at once may arrive the wrong way round, and the later number
+ * would make the earlier press an old one. A job answers false when it
+ * failed; those already waiting behind it are then dropped, so a phone that
+ * lost the TV does not press everything at once when it is back.
+ */
+export class InTurn {
+  private last: Promise<unknown> = Promise.resolve();
+  private failures = 0;
+
+  run(job: () => Promise<boolean>): Promise<boolean> {
+    const failuresBefore = this.failures;
+    const mine = this.last.then(async () => {
+      if (this.failures !== failuresBefore) return false;
+      const ok = await job().catch(() => false);
+      if (!ok) this.failures += 1;
+      return ok;
+    });
+    this.last = mine;
+    return mine;
+  }
+}
+
 /**
  * Opens what a phone sent. Null unless it was sealed with this run's key,
- * its number is higher than the last one taken, and it is one of the few
- * things a phone may say.
+ * its number is higher than the last one taken from that phone (`after`),
+ * and it is one of the few things a phone may say.
  */
 export function openPhoneMessage(
   key: string,
   sealed: string,
-  lastN: number,
+  after: (phone: string) => number,
   mostN = Number.MAX_SAFE_INTEGER,
-): { n: number; message: PhoneMessage } | null {
+): { n: number; phone: string; message: PhoneMessage } | null {
   const k = keyBytes(key);
   if (!k || typeof sealed !== 'string' || sealed.length > MAX_SEALED) return null;
   const all = b64.from(sealed);
@@ -99,12 +162,14 @@ export function openPhoneMessage(
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const n = r['n'];
-  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n <= lastN || n > mostN) return null;
-  if (r['t'] === 'hello') return { n, message: { t: 'hello' } };
+  const phone = r['p'] ?? '';
+  if (typeof phone !== 'string' || phone.length > 32) return null;
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n <= after(phone) || n > mostN) return null;
+  if (r['t'] === 'hello') return { n, phone, message: { t: 'hello' } };
   if (r['t'] === 'key' && (PHONE_KEYS as readonly unknown[]).includes(r['v']))
-    return { n, message: { t: 'key', v: r['v'] as PhoneKey } };
+    return { n, phone, message: { t: 'key', v: r['v'] as PhoneKey } };
   if (r['t'] === 'text' && typeof r['v'] === 'string' && r['v'].length >= 1 && r['v'].length <= MAX_PHONE_TEXT)
-    return { n, message: { t: 'text', v: r['v'] } };
+    return { n, phone, message: { t: 'text', v: r['v'] } };
   return null;
 }
 
@@ -114,17 +179,39 @@ export interface NetAddress {
   internal: boolean;
 }
 
+export type NetInterfaces = Readonly<Record<string, readonly NetAddress[] | undefined>>;
+
+/** Names of adapters that lead into a tunnel (a VPN), whose other end is not the home network. */
+const TUNNEL = /^(tun|tap|wg|ppp|utun|zt|tailscale|nordlynx|proton|mullvad)|vpn|wireguard|openconnect/i;
+/** Names of adapters that lead only to virtual machines and containers on this machine. */
+const VIRTUAL = /^(docker|br-|veth|virbr|lxc|lxd|incus|podman|cni|vmnet|vboxnet|vEthernet)|virtual|vmware|hyper-v|wsl/i;
+
+/** True when one of this machine's adapters has this address now. */
+export const hasAddress = (interfaces: NetInterfaces, address: string): boolean =>
+  Object.values(interfaces).some((list) => list?.some((a) => a.address === address));
+
 /**
- * This machine's address on the home network, for the phone to reach: the
- * first IPv4 address that is not the machine talking to itself, preferring
- * the ranges home networks use. Null when there is no network.
+ * This machine's address on the home network, for the phone to reach: an
+ * IPv4 address in the ranges home networks use, where there is one, and
+ * among those the one this machine reaches the internet from (`outward`,
+ * main/phone.ts), then any other of an adapter that is not known by its name
+ * to lead only to virtual machines. A VPN's own address is the last resort:
+ * with a VPN on, the internet is reached from there and no phone is. Null
+ * when there is no network.
  */
-export function homeAddress(interfaces: Readonly<Record<string, readonly NetAddress[] | undefined>>): string | null {
-  const all = Object.values(interfaces)
-    .flatMap((list) => list ?? [])
-    .filter((a) => !a.internal && (a.family === 'IPv4' || a.family === 4) && !a.address.startsWith('169.254.'));
-  const home = all.find((a) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address));
-  return (home ?? all[0])?.address ?? null;
+export function homeAddress(interfaces: NetInterfaces, outward: string | null = null): string | null {
+  const rank = (name: string, a: NetAddress): number => {
+    const home = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address) ? 0 : 10;
+    if (TUNNEL.test(name)) return home + 3;
+    if (a.address === outward) return home;
+    return home + (VIRTUAL.test(name) ? 2 : 1);
+  };
+  const all = Object.entries(interfaces)
+    .flatMap(([name, list]) => (list ?? []).map((a) => ({ a, rank: rank(name, a) })))
+    .filter(({ a }) => !a.internal && (a.family === 'IPv4' || a.family === 4) && !a.address.startsWith('169.254.'))
+    // As the system lists them among equals.
+    .sort((x, y) => x.rank - y.rank);
+  return all[0]?.a.address ?? null;
 }
 
 /** The address the phone opens, with the key after the "#". */

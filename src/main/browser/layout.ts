@@ -8,7 +8,9 @@ import { zoomStep } from '../../shared/sites';
 import { writeJson } from '../store';
 import { appsFileContent } from '../../shared/apps';
 import { iconPathIn } from '../app-requests';
+import { STARTERS } from '../../shared/starters';
 import type { Core } from './core';
+import { framesIn } from './core';
 import { panelWidth, sizeOf } from '../../shared/config';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -88,14 +90,13 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
   // window has heard it is focused: that is not always heard.
   const tellFront = (): void => {
     const front = core.active();
-    for (const wc of [core.chrome, core.page]) {
+    const small = core.smallPage();
+    for (const wc of [core.chrome, core.page, ...(small ? [small] : [])]) {
       if (wc.isDestroyed()) continue;
       // With the app's window itself not in front, null: the view goes by what its own window hears.
       const on = wc !== front ? false : core.windowAway ? null : true;
       wc.send('longboard:front', on);
-      if (wc === core.page)
-        for (const f of wc.mainFrame.framesInSubtree)
-          if (f !== wc.mainFrame && !f.isDestroyed()) f.send('longboard:front', on);
+      if (wc !== core.chrome) for (const f of framesIn(wc)) f.send('longboard:front', on);
     }
   };
   // A page that has just come takes whatever lies under the idle pointer
@@ -126,7 +127,9 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     const under = core.isPanel(core.partition) ? (core.views.get(core.lastTab) ?? null) : null;
     core.extensions.selectTab(under?.webContents ?? core.page);
     const [width = 0, height = 0] = core.win.getContentSize();
+    const small = core.smallPlace === null ? undefined : core.views.get(core.smallPlace);
     for (const view of core.views.values()) {
+      if (view === small) continue;
       view.setBounds(view === core.pageView ? core.pageArea() : { x: 0, y: 0, width, height });
       if (view !== core.pageView) view.setVisible(view === under && core.surface === 'page');
     }
@@ -140,9 +143,11 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     }
     core.pageView.setVisible(core.surface === 'page');
     core.chromeView.setVisible(core.surface === 'home' || core.panel !== null || covered);
+    core.layoutSmall();
     if (!core.chrome.isDestroyed()) core.chrome.send('longboard:chrome-state', core.chromeState());
     const front = core.active();
-    if (!front.isDestroyed()) front.focus();
+    // Not while another app has the keys and this is a small picture beside it (away.ts): it would take them.
+    if (!front.isDestroyed() && !core.besideAnother()) front.focus();
     tellFront();
     core.showIdentity();
   };
@@ -153,9 +158,16 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
   };
 
   const saveRecents = (): void => {
-    writeJson(core.homeFile, { recents: core.recents, saved: core.saved, notOffered: core.notOffered });
+    writeJson(
+      core.homeFile,
+      { recents: core.recents, saved: core.saved, notOffered: core.notOffered },
+      { irreplaceable: true },
+    );
     // A site that is no longer on Home does not keep its icon here.
-    const kept = new Set([...core.recents, ...core.saved].map((r) => `${core.siteIconId(r.url)}.png`));
+    // (The sites to try are on Home too, where their pictures were asked for.)
+    const { starterIcons, siteIcons, siteSuggestions } = core.config;
+    const tries = starterIcons === true && siteIcons !== false && siteSuggestions !== false ? STARTERS : [];
+    const kept = new Set([...core.recents, ...core.saved, ...tries].map((r) => `${core.siteIconId(r.url)}.png`));
     try {
       for (const file of readdirSync(core.iconsDir)) {
         if (!file.startsWith('site-') || kept.has(file)) continue;
@@ -166,9 +178,13 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
       // no icons have been saved yet
     }
   };
-  const saveSites = (): void => writeJson(core.sitesFile, core.sites);
+  const saveSites = (): void => {
+    writeJson(core.sitesFile, core.sites, { irreplaceable: true });
+  };
   // Read by Crumpet Market too (shared/apps.ts): it says where each app's picture and entry are.
-  const saveApps = (): void => writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)));
+  const saveApps = (): void => {
+    writeJson(core.appsFile, appsFileContent(core.apps, iconPathIn(core.iconsDir)), { irreplaceable: true });
+  };
 
   const applyZoom = (): void => {
     if (core.win.isDestroyed() || core.page.isDestroyed()) return;
@@ -179,12 +195,10 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     const key = core.pageSite();
     if (!key) return;
     const next = direction === 0 ? 1 : zoomStep(core.siteZoom(), direction);
-    const site = { ...core.sites[key] };
-    if (next === 1) delete site.zoom;
-    else site.zoom = next;
-    if (Object.keys(site).length) core.sites[key] = site;
-    else delete core.sites[key];
-    saveSites();
+    core.changeSite(key, (site) => {
+      if (next === 1) delete site.zoom;
+      else site.zoom = next;
+    });
     applyZoom();
   };
   return {

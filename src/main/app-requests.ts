@@ -132,10 +132,10 @@ export async function appRequestAlone(req: AppRequest): Promise<void> {
     // Asked again for an app that is there: its picture and entry are put right all the same.
     if (req.icon) takeIcon(iconsDir, result.app.id, req.icon);
     writeAppLauncherIn(iconsDir, result.app);
-    writeJson(appsFile, appsFileContent(result.list, iconPathIn(iconsDir)));
+    writeJson(appsFile, appsFileContent(result.list, iconPathIn(iconsDir)), { irreplaceable: true });
   } else if (result.app) {
     await clearAfter(iconsDir, result.app);
-    writeJson(appsFile, appsFileContent(result.list, iconPathIn(iconsDir)));
+    writeJson(appsFile, appsFileContent(result.list, iconPathIn(iconsDir)), { irreplaceable: true });
   }
   answer(req, result);
   console.log(`[longboard] app ${req.op}: ${result.problem ?? (result.app ? result.app.id : 'none')}`);

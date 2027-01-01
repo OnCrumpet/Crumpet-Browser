@@ -169,6 +169,15 @@ export default async function run() {
     after = await state(page);
     const by = after.t - before.t;
     check('six quick presses land a minute on, none of them lost', by > 55 && by < 72 ? 'a minute' : by, 'a minute');
+    // Presses just far enough apart that one is still being answered when the next comes.
+    await sleep(3000);
+    const said = new Set();
+    for (let i = 0; i < 4; i++) {
+      await page.press('ArrowRight', 0);
+      for (const end = Date.now() + 700; Date.now() < end; await sleep(30)) said.add(await page.toastText());
+    }
+    said.delete(null);
+    check('steady presses that all land are never said to have failed', [...said], []);
   });
 
   await scenario('a player with a bar to click', { url: `${site.origin}/slowseek.html?bar` }, async (app) => {

@@ -19,6 +19,7 @@
 // which that program swaps for a key to the account: a way to act as the
 // account there, and the question says so in those words.
 
+import { createHash, randomBytes } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { msg } from '../shared/i18n';
 
@@ -26,8 +27,15 @@ import { msg } from '../shared/i18n';
 export const HAND_BACKS = {
   'steam-library': { kind: 'list', site: 'Steam', wants: msg('the list of games and tools you own on Steam') },
   'gog-sign-in': { kind: 'signIn', site: 'GOG', wants: msg('to be signed in to your GOG account') },
+  'epic-sign-in': { kind: 'signIn', site: 'Epic Games', wants: msg('to be signed in to your Epic Games account') },
+  'amazon-sign-in': { kind: 'signIn', site: 'Amazon', wants: msg('to be signed in to your Amazon account') },
 } as const;
 export type HandBackName = keyof typeof HAND_BACKS;
+
+/** Whether the code is good for the whole account there, and not only for its games: the question says so. */
+export function wholeAccount(what: HandBackName): boolean {
+  return what === 'epic-sign-in' || what === 'amazon-sign-in';
+}
 
 /** The three addresses a hand-back uses: where signing in starts, the page that says who is signed in, and the list. */
 export interface Addresses {
@@ -36,6 +44,21 @@ export interface Addresses {
   owned: string;
   /** For a sign-in: where the site sends the browser once the person has signed in, with the one-time code. */
   done?: string;
+  /** Where at that address the code is: in the address itself, or in the answer the address gives. */
+  codeIn?: 'address' | 'answer';
+  /** What the code is called in the address, where that is not `code`. */
+  codeName?: string;
+}
+
+/**
+ * What is made up here for one sign-in at a site that wants proof afterwards that
+ * the program with the code is the one that asked (Amazon): the number this
+ * device goes by there, and a secret of which the sign-in page is told only the
+ * SHA-256. The code is worth nothing without them, so they go with it.
+ */
+export interface MadeUp {
+  serial: string;
+  verifier: string;
 }
 
 export interface HandBack {
@@ -44,6 +67,8 @@ export interface HandBack {
   to: string;
   /** The site's addresses: Steam's own, except in a scripted run pointed at a stand-in on this machine. */
   at: Addresses;
+  /** What was made up for this one sign-in, where the site wants that. */
+  made?: MadeUp;
   /** True when this copy of Crumpet Browser was started for this request and nothing else. */
   alone?: boolean;
   /** When the request was taken up, on this machine's clock. */
@@ -144,6 +169,72 @@ export const GOG: Addresses = {
 };
 
 /**
+ * Epic's own addresses for signing a launcher in: its sign-in page, told to go
+ * on to the address that gives Epic's own launcher (the id is its) a one-time
+ * code. That address answers with one line of JSON, and the code is in it, not
+ * in the address. [The same two Crumpet Market uses in its own sign-in window.
+ * Epic's sign-in page was opened there on 2026-12-24. Nobody has signed in to a
+ * real account, here or there.]
+ */
+export const EPIC: Addresses = {
+  signIn:
+    'https://www.epicgames.com/id/login?redirectUrl=https%3A//www.epicgames.com/id/api/redirect%3FclientId%3D34a02cf8f4414e29b15921876da36f9a%26responseType%3Dcode',
+  home: 'https://store.epicgames.com/',
+  owned: '',
+  done: 'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code',
+  codeIn: 'answer',
+};
+
+/**
+ * Amazon's own addresses for signing its Amazon Games app in, as Nile and Heroic
+ * open them: the sign-in page (`amazonSignIn` below), which afterwards goes on to
+ * Amazon's front page with a one-time code in the address. The number after `#`
+ * is the kind of device that app is. [From Nile 1.2.0's source; the same as
+ * Crumpet Market's own sign-in window. Not tried with a real account, here or there.]
+ */
+export const AMAZON: Addresses = {
+  signIn: 'https://www.amazon.com/ap/signin',
+  home: 'https://www.amazon.com/',
+  owned: '',
+  done: 'https://www.amazon.com/',
+  codeName: 'openid.oa2.authorization_code',
+};
+
+/** The address of Amazon's sign-in page for one sign-in: it is told the secret's SHA-256, never the secret. */
+export function amazonSignIn(made: MadeUp): string {
+  const openid = 'http://specs.openid.net/auth/2.0';
+  const url = new URL(AMAZON.signIn);
+  for (const [name, value] of Object.entries({
+    'openid.ns': openid,
+    'openid.claimed_id': `${openid}/identifier_select`,
+    'openid.identity': `${openid}/identifier_select`,
+    'openid.mode': 'checkid_setup',
+    'openid.oa2.scope': 'device_auth_access',
+    'openid.ns.oa2': 'http://www.amazon.com/ap/ext/oauth/2',
+    'openid.oa2.response_type': 'code',
+    'openid.oa2.code_challenge_method': 'S256',
+    'openid.oa2.client_id': `device:${Buffer.from(`${made.serial}#A2UMVHOX7UP4V7`).toString('hex')}`,
+    language: 'en_US',
+    marketPlaceId: 'ATVPDKIKX0DER',
+    'openid.return_to': 'https://www.amazon.com',
+    'openid.pape.max_auth_age': '0',
+    'openid.assoc_handle': 'amzn_sonic_games_launcher',
+    pageId: 'amzn_sonic_games_launcher',
+    'openid.oa2.code_challenge': createHash('sha256').update(made.verifier).digest('base64url'),
+  }))
+    url.searchParams.set(name, value);
+  return url.href;
+}
+
+/** Each request's own addresses. */
+const ADDRESSES: Record<HandBackName, Addresses> = {
+  'steam-library': STEAM,
+  'gog-sign-in': GOG,
+  'epic-sign-in': EPIC,
+  'amazon-sign-in': AMAZON,
+};
+
+/**
  * The same three addresses on a stand-in for the site, for a scripted run:
  * only ever on this machine's own address, so the option cannot point the
  * question at another website. Null for anything else.
@@ -172,7 +263,13 @@ export function handBackFrom(args: readonly string[], automation = false): HandB
   const standIn = automation
     ? standInAt(args.find((a) => a.startsWith('--hand-back-site='))?.slice('--hand-back-site='.length))
     : null;
-  return { what: what as HandBackName, to, at: standIn ?? (what === 'gog-sign-in' ? GOG : STEAM) };
+  const own = ADDRESSES[what as HandBackName];
+  const at = standIn
+    ? { ...standIn, ...(own.codeIn && { codeIn: own.codeIn }), ...(own.codeName && { codeName: own.codeName }) }
+    : own;
+  if (what !== 'amazon-sign-in') return { what: what as HandBackName, to, at };
+  const made = { serial: randomBytes(16).toString('hex').toUpperCase(), verifier: randomBytes(32).toString('hex') };
+  return { what, to, at: standIn ? at : { ...at, signIn: amazonSignIn(made) }, made };
 }
 
 /** Whether this address is one of Steam's store pages past its sign-in page: the moment to look at who is signed in. */
@@ -250,21 +347,63 @@ export function steamAnswer(steamid: string, userdata: unknown): string | null {
  * that one, or sits on a host that begins like it, yields nothing.
  */
 export function signInCode(url: string, at: Addresses): string | null {
-  if (!at.done) return null;
+  if (at.codeIn === 'answer' || !atDone(url, at)) return null;
+  const code = new URL(url).searchParams.get(at.codeName ?? 'code') ?? '';
+  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
+}
+
+/**
+ * Whether this is the address a sign-in ends at: the same origin, the same path, and
+ * asked for what was wanted (a code for another program is not the one to hand over).
+ */
+export function atDone(url: string, at: Addresses): boolean {
+  if (!at.done) return false;
   try {
     const u = new URL(url);
     const done = new URL(at.done);
-    if (u.origin !== done.origin || u.pathname !== done.pathname) return null;
-    const code = u.searchParams.get('code') ?? '';
-    return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? code : null;
+    const asked = [...done.searchParams].every(([name, value]) => u.searchParams.get(name) === value);
+    return u.origin === done.origin && u.pathname === done.pathname && asked;
   } catch {
-    return null;
+    return false;
   }
 }
 
-/** The line written for a yes to a sign-in: the code, and nothing else. */
-export function signInAnswer(code: string): string | null {
-  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? JSON.stringify({ code }) : null;
+/** Whether a page at this address has a sign-in's code: in the address itself, or in what it shows. */
+export function hasCode(url: string, at: Addresses): boolean {
+  return at.codeIn === 'answer' ? atDone(url, at) : signInCode(url, at) !== null;
+}
+
+/** Whether this is the page signing in starts at, whatever it was told to go on to. */
+export function atSignIn(url: string, at: Addresses): boolean {
+  try {
+    const u = new URL(url);
+    const start = new URL(at.signIn);
+    return u.origin === start.origin && u.pathname === start.pathname;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The one-time code in what Epic's "done" address answers; "nobody" when it
+ * says that nobody is signed in; "unreadable" for anything else. [The form is
+ * the one Legendary reads: `authorizationCode`, 32 hexadecimal digits, null
+ * when nobody is signed in. Seen by it, not here.]
+ */
+export function signInCodeInAnswer(body: string): { code: string } | 'nobody' | 'unreadable' {
+  try {
+    const said = JSON.parse(body) as { authorizationCode?: unknown } | null;
+    if (said?.authorizationCode === null) return 'nobody';
+    const code = said?.authorizationCode;
+    return typeof code === 'string' && /^[0-9a-f]{32}$/i.test(code) ? { code } : 'unreadable';
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/** The line written for a yes to a sign-in: the code, with what was made up for it if anything was, and nothing else. */
+export function signInAnswer(code: string, made?: MadeUp): string | null {
+  return /^[A-Za-z0-9_-]{8,400}$/.test(code) ? JSON.stringify({ code, ...made }) : null;
 }
 
 /** The line written for a no. */

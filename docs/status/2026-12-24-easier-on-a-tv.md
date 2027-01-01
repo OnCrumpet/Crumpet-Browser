@@ -1,4 +1,4 @@
-# 2026-12-24: easier on a TV: languages, typing, sites to try, text size (a trial, not released)
+# 2026-12-24: easier on a TV: languages, typing, sites to try, text size (0.6.0)
 
 - **New:** Crumpet Browser's own screens in twelve languages; the on-screen
   keyboard in Chinese (pinyin), Korean, Japanese kana, Russian, Arabic and

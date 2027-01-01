@@ -6,8 +6,9 @@
 // moved about in with a remote's keys: `seen` says when and where that is
 // written down. Being here says nothing else about a site, and nobody pays
 // for it. Names are plain text (Hard rule 6): a tile shows the first letter
-// until the person has opened the site, since fetching its icon before that
-// would tell the site about somebody who never went there (Hard rule 12).
+// until the person has opened the site or asked for the pictures of all of
+// them, since fetching an icon before that would tell the site about somebody
+// who never went there (Hard rule 12).
 import { siteKey } from './address';
 import { msg } from './i18n';
 

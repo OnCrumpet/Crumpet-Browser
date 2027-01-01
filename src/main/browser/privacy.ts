@@ -8,6 +8,8 @@ import { identityDevice } from '../../shared/profile';
 import { buildYear, chipName, identityFor, systemName, tvBrowserUserAgent, tvUserAgent } from '../useragent';
 import { filterSession } from '../adblock';
 import { privacySignals } from '../signals';
+import { allowControllers } from '../controllers';
+import { restrictsYoutube } from '../../shared/lock';
 import { PRODUCT } from '../../shared/product';
 import type { Core } from './core';
 
@@ -42,10 +44,14 @@ export function createPrivacy(core: Core): PrivacyPart {
       if (!wc || wc.isDestroyed() || !core.isPageView(wc)) return false;
       // What an installed extension's own rules say to block or to send elsewhere (shared/dnr.ts): the extension's doing,
       // not the switch for the site, and not counted with what Crumpet Browser's own blocking refused.
-      const byRules = core.extensions.refuses(url, kind, wc, from.method, from.document ?? from.referrer, from.id);
+      const byRules = core.extensions.refuses(url, kind, wc, from.method, {
+        address: from.document ?? from.referrer,
+        origin: from.origin ?? (from.referrer || null),
+        id: from.id,
+      });
       if (byRules) return byRules;
       const pageUrl = pageOfRequest(wc.getURL(), onItsWay.get(wc) ?? null, from);
-      if (!core.blockingAt(pageUrl)) return false;
+      if (!core.blockingAt(pageUrl, core.placeOf(wc))) return false;
       if (!core.deps.adBlock.filters()?.refuses(url, pageUrl, kind)) return false;
       core.refused.set(wc, (core.refused.get(wc) ?? 0) + 1);
       return true;
@@ -71,7 +77,7 @@ export function createPrivacy(core: Core): PrivacyPart {
       process.versions.v8.replace(/-.*$/, ''),
     ),
     tvBrowserUserAgent(honestAgent),
-    (url) => identityDevice(core.profileFor(url)),
+    (url, wc) => identityDevice(core.profileFor(url, wc && core.placeOf(wc))),
   );
   core.eachPage((wc) =>
     wc.on('did-start-navigation', (details) => {
@@ -82,12 +88,15 @@ export function createPrivacy(core: Core): PrivacyPart {
   // track" signals (main/signals.ts), and keeping the device's address on the
   // home network from sites that set up calls.
   const signalSession = (web: Electron.Session): void =>
-    privacySignals(web, core.config.doNotTrack === true, identity.header);
+    privacySignals(web, core.config.doNotTrack === true, identity.header, () =>
+      restrictsYoutube(core.lock, core.unlocked),
+    );
   const guardAddress = (wc: WebContents): void => {
     if (!wc.isDestroyed())
       wc.setWebRTCIPHandlingPolicy(core.config.hideLocalAddress === true ? 'default_public_interface_only' : 'default');
   };
   core.eachSession(signalSession);
+  core.eachSession(allowControllers);
   // Every website view is a tab to the extensions, except an extension's own panel: with the panel
   // open, the tab it was opened over is still the one in front for them.
   core.eachPage((wc) => {

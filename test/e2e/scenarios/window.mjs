@@ -1,6 +1,7 @@
 // The window as a whole: starting up, pages standing still, saved pages, icons, reader view, the parental lock.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { scryptSync } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site, siteMenu, asks, port } from './setup.mjs';
@@ -12,6 +13,10 @@ export default async function run() {
       await app.chrome();
       const { pid } = app.child;
       const left = new Promise((done) => app.child.on('exit', (code, signal) => done(signal ?? code)));
+      // Held for a moment, so that the others are always gone before it hears of anything, and
+      // none is started in place of one that ended. On a slow machine that happened by itself,
+      // and it crashed.
+      process.kill(pid, 'SIGSTOP');
       const pids = [pid];
       for (let i = 0; i < pids.length; i++) {
         try {
@@ -26,11 +31,25 @@ export default async function run() {
         }
       }
       check('there are more processes than the first', pids.length > 2, true);
-      // Held for a moment, so that the others are always gone before it hears of anything. On a
-      // slow machine that happened by itself, and it crashed.
-      process.kill(pid, 'SIGSTOP');
-      for (const each of pids) process.kill(each, 'SIGTERM');
-      await sleep(500);
+      for (const each of pids) {
+        try {
+          process.kill(each, 'SIGTERM');
+        } catch (e) {
+          // One that has ended since it was listed. Gone is what is wanted here.
+          if (e.code !== 'ESRCH') throw e;
+        }
+      }
+      /** Whether a process has ended; one whose end the held browser has yet to be told of (Z) has. */
+      const ended = (each) => {
+        try {
+          return /^State:\s+[ZX]/m.test(readFileSync(`/proc/${each}/status`, 'utf8'));
+        } catch {
+          return true;
+        }
+      };
+      const others = () => pids.slice(1).every(ended);
+      for (let i = 0; i < 100 && !others(); i++) await sleep(100);
+      check('the others have all ended while it was held', others(), true);
       process.kill(pid, 'SIGCONT');
       check('it closes as it should, and does not crash', await Promise.race([left, sleep(8000)]), 0);
     });
@@ -696,6 +715,196 @@ export default async function run() {
     await four();
     check('the right PIN opens Settings', await title(), 'Settings');
   });
+
+  // Its file damaged, by a power cut for one, with no copy beside it.
+  await scenario(
+    'a damaged parental lock',
+    { seed: (data) => writeFileSync(join(data, 'lock.json'), '') },
+    async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id) => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        return chrome.focused();
+      };
+      const said = (words) =>
+        until(
+          async () => ((await chrome.toastText()) ?? '').startsWith(words),
+          (yes) => yes,
+          40,
+        );
+      check('is said to be so', await said('The parental lock is damaged and its PIN is lost'), true);
+      await app.again([`--url=${site.origin}/home.html`]);
+      check('does not open every site', await said('Locked: only the sites on Home can be opened'), true);
+      check('which stays unopened', Boolean(await app.page(site.origin, 5).catch(() => null)), false);
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-settings');
+      await chrome.press('Enter', 500);
+      const title = () => chrome.evaluate('document.querySelector("#panel h1")?.textContent ?? null');
+      check('and shuts nobody out: Settings opens without a PIN', await title(), 'Settings');
+      await reach('settings-lock');
+      await chrome.press('Enter', 400);
+      check('where a new one can be set', await reach('lock-set'), 'lock-set');
+    },
+  );
+
+  await scenario(
+    'a parental lock that cannot be saved',
+    // Something in the way of the file it is written to first stands for a full disk.
+    { seed: (data) => mkdirSync(join(data, 'lock.json.tmp', 'x'), { recursive: true }) },
+    async (app) => {
+      const chrome = await app.chrome();
+      await sleep(800);
+      await chrome.press('ContextMenu', 500);
+      const reach = async (id) => {
+        for (let i = 0; i < 40 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+        await chrome.press('Enter', 500);
+      };
+      await reach('menu-settings');
+      await reach('settings-lock');
+      await reach('lock-set');
+      for (const digit of '12341234') {
+        await chrome.evaluate(`document.getElementById("pin-${digit}").click(); 0`);
+        await sleep(250);
+      }
+      const words =
+        (await until(
+          () => chrome.toastText(),
+          (said) => /The PIN is set|could not be saved/.test(said ?? ''),
+          40,
+        )) ?? '';
+      check('is not called set', words.includes('The PIN is set'), false);
+      check('and is said to end with this run', words.includes('The parental lock could not be saved'), true);
+    },
+  );
+
+  // What a parent chose on a site (an age, say) is stored by the site: while only Home's sites open, each opens where
+  // that is and not beside it.
+  {
+    const chosenPage = `${site.origin}/article.html`;
+    const salt = 'ab'.repeat(16);
+    const locked = (app) => ({
+      args: ['--app=kids'],
+      seed: (data) => {
+        const hash = scryptSync('1234', Buffer.from(salt, 'hex'), 32).toString('hex');
+        writeFileSync(join(data, 'lock.json'), JSON.stringify({ salt, hash, homeOnly: true }));
+        writeFileSync(
+          join(data, 'apps.json'),
+          JSON.stringify({ apps: [{ id: 'kids', url: chosenPage, name: 'Kids', launcher: true, ...app }] }),
+        );
+        writeFileSync(
+          join(data, 'home.json'),
+          JSON.stringify({ recents: [], saved: [{ url: chosenPage, title: 'A saved page', at: 1 }] }),
+        );
+      },
+    });
+    const helpers = async (app) => {
+      const chrome = await app.chrome();
+      const reach = async (id, key = 'ArrowDown') => {
+        for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press(key);
+        return chrome.focused();
+      };
+      return {
+        chrome,
+        reach,
+        asked: () => chrome.evaluate('document.querySelector("#panel h1 + p")?.textContent ?? null'),
+        badge: () => chrome.evaluate('document.getElementById("private-badge")?.textContent ?? null'),
+        pin: async () => {
+          for (const digit of '1234') {
+            await chrome.evaluate(`document.getElementById("pin-${digit}").click(); 0`);
+            await sleep(250);
+          }
+          await sleep(600);
+        },
+        /** What the site in front has stored: the choice, or null. */
+        choice: async () => (await app.frontPage(chosenPage))?.evaluate('localStorage.getItem("age")'),
+        privateTab: async (from) => {
+          await from.press('ContextMenu', 500);
+          await reach('menu-tabs');
+          await chrome.press('Enter', 500);
+          await reach('tab-private', 'ArrowRight');
+          await chrome.press('Enter', 700);
+        },
+      };
+    };
+    const choose = async (app) => {
+      const page = await app.page(chosenPage);
+      await sleep(900);
+      await page.evaluate('localStorage.setItem("age", "small"); 0');
+      return page;
+    };
+
+    await scenario('a private tab with the parental lock', locked({ ownSession: false }), async (app) => {
+      const page = await choose(app);
+      const { chrome, reach, asked, badge, pin, choice, privateTab } = await helpers(app);
+      await privateTab(page);
+      check('a new private tab asks for the PIN', await asked(), 'Enter the PIN to unlock every site');
+      await chrome.press('Escape', 600);
+      check('and without it none is opened', [await badge(), await choice()], [null, 'small']);
+      await privateTab(page);
+      await pin();
+      check('with it, one is', await badge(), 'Private tab');
+      await reach('saved-0');
+      await chrome.press('Enter', 1000);
+      const secret = await app.frontPage(chosenPage);
+      check('where the site knows nothing', await secret?.evaluate('localStorage.getItem("age")'), null);
+      await secret.press('ContextMenu', 500);
+      await reach('menu-lock');
+      await chrome.press('Enter', 900);
+      check('"Lock again" closes it, and what was chosen counts again', await choice(), 'small');
+      // The private tab as the only one there is.
+      await privateTab(page);
+      await pin();
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-tabs');
+      await chrome.press('Enter', 500);
+      await chrome.evaluate('document.getElementById("tab-close-0").click(); 0');
+      await sleep(700);
+      check(
+        'with the other tab closed it is the only one',
+        await chrome.evaluate(
+          '[...document.querySelectorAll("#panel button")].map((b) => b.id).filter((id) => /^tab-(close-)?[0-9]/.test(id))',
+        ),
+        ['tab-0'],
+      );
+      await chrome.press('Escape', 400);
+      await chrome.press('Escape', 400);
+      await chrome.press('ContextMenu', 500);
+      await reach('menu-lock');
+      await chrome.press('Enter', 900);
+      check(
+        'locking then leaves an ordinary empty tab, on Home',
+        [await badge(), await chrome.evaluate('Boolean(document.getElementById("home"))')],
+        [null, true],
+      );
+      await reach('saved-0');
+      await chrome.press('Enter', 1000);
+      check('where the site has what was chosen', await choice(), 'small');
+    });
+
+    await scenario(
+      'an app with sign-ins of its own, with the parental lock',
+      locked({ ownSession: true }),
+      async (app) => {
+        const page = await choose(app);
+        const { chrome, reach, choice } = await helpers(app);
+        await page.press('ContextMenu', 500);
+        await reach('menu-home');
+        await chrome.press('Enter', 600);
+        await reach('go', 'ArrowUp');
+        await chrome.press('Enter', 400);
+        await chrome.press('Escape', 200);
+        await chrome.type(chosenPage.replace('http://', ''));
+        await chrome.press('Enter', 1000);
+        check('its address, typed, opens in the app', await choice(), 'small');
+        await (await app.frontPage(chosenPage)).press('ContextMenu', 500);
+        await reach('menu-home');
+        await chrome.press('Enter', 600);
+        await reach('saved-0');
+        await chrome.press('Enter', 1000);
+        check('and so does a saved page of it', await choice(), 'small');
+      },
+    );
+  }
 
   // Sites on a public list of harmful sites. The made-up list names
   // harmful.test, which is this machine under another name.

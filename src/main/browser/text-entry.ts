@@ -18,7 +18,7 @@ export interface TextEntryPart {
   passwords: Passwords;
   /** True when saved sign-ins are offered: the setting is on, a keyring is there, and this is not a scripted run. */
   loginsOn: () => boolean;
-  /** The address of the page whose sign-in form was seen, for each view that has one showing. */
+  /** The place (shared/passwords.ts) of the page whose sign-in form was seen, for each view with such a page. */
   loginForms: WeakMap<Electron.WebContents, string>;
   /** A sign-in just typed that the person may ask to keep; held in memory for a few minutes and then dropped. */
   typed: WeakMap<Electron.WebContents, { place: string; user: string; password: string; at: number }>;
@@ -55,24 +55,34 @@ export interface TextEntryPart {
 export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   // Kept only when the person says so, encrypted by the system's keyring;
   // without a keyring nothing is kept. Never in a scripted run.
-  const passwords = new Passwords(join(core.dataDir, 'passwords.json'), {
-    // "basic_text" is Chromium's fallback when the system has no keyring: a fixed key, which keeps nothing safe.
-    available: async () =>
-      (process.platform !== 'linux' || !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend())) &&
-      (await safeStorage.isAsyncEncryptionAvailable()),
-    encrypt: async (text) => {
-      const secret = await safeStorage.encryptStringAsync(text);
-      // On Linux what the keyring protected starts "v11"; "v10" is the fixed key again, used when the keyring could not be reached after all.
-      if (process.platform === 'linux' && secret.subarray(0, 3).toString('latin1') === 'v10')
-        throw new Error('the keyring did not protect it');
-      return secret;
+  const passwords = new Passwords(
+    join(core.dataDir, 'passwords.json'),
+    {
+      // "basic_text" is Chromium's fallback when the system has no keyring: a fixed key, which keeps nothing safe.
+      available: async () =>
+        (process.platform !== 'linux' ||
+          !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend())) &&
+        (await safeStorage.isAsyncEncryptionAvailable()),
+      encrypt: async (text) => {
+        const secret = await safeStorage.encryptStringAsync(text);
+        // On Linux what the keyring protected starts "v11"; "v10" is the fixed key again, used when the keyring could not be reached after all.
+        if (process.platform === 'linux' && secret.subarray(0, 3).toString('latin1') === 'v10')
+          throw new Error('the keyring did not protect it');
+        return secret;
+      },
+      decrypt: async (secret) => (await safeStorage.decryptStringAsync(secret)).result,
     },
-    decrypt: async (secret) => (await safeStorage.decryptStringAsync(secret)).result,
-  });
+    (why) => {
+      core.complain('passwords.json')(why);
+      core.unreadable.push('passwords.json');
+    },
+  );
   // The screens are drawn again once the keyring has answered.
   void passwords.ready.then(() => setImmediate(() => !core.win.isDestroyed() && core.refreshChrome()));
   const loginsOn = (): boolean => core.config.passwords !== false && !core.options.automation && passwords.available();
   const loginForms = new WeakMap<WebContents, string>();
+  // A form belongs to its page: another page, at the same site too, has to show one of its own.
+  core.eachPage((wc) => wc.on('did-navigate', () => loginForms.delete(wc)));
   const typed = new WeakMap<WebContents, { place: string; user: string; password: string; at: number }>();
   const TYPED_KEPT_MS = 5 * 60_000;
   const typedNow = (wc: WebContents): { place: string; user: string; password: string } | null => {
@@ -246,6 +256,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       if (core.win.isDestroyed()) return;
       if (e.kind === 'listening') core.notify(l('Listening. Speak now'));
       else if (e.kind === 'working') core.notify(l('Working out what you said'));
+      else if (e.kind === 'stopped') core.notify(l('Stopped listening'));
       else if (e.kind === 'heard') {
         if (e.text) typeHeld(e.text, 'voice');
         else core.notify(l('Nothing could be made out'));

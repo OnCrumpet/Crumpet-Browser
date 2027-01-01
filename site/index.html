@@ -32,7 +32,7 @@
   <h1>A web browser for the TV</h1>
   <p class="lede">Drive any website from the couch with a remote, a game controller or a keyboard. Crumpet Browser moves a highlight from one thing to the next, so six buttons are enough.</p>
   <p class="actions">
-    <a class="button primary" href="#install">Download for Linux</a>
+    <a class="button primary" href="#install">Download for Linux or Windows</a>
     <a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser">See the source</a>
   </p>
   <p class="small">Free and open source (GPL-3.0-only). No telemetry. Early: expect rough edges.</p>
@@ -84,7 +84,7 @@
     <li><strong>A pointer when you need one.</strong> One button gives you an on-screen cursor for the rare page the highlight cannot handle.</li>
     <li><strong>Profiles for the finishing touches.</strong> Small settings files for single sites, such as "this site has an interface made for TVs: open that". They are data, not programs, and <a href="https://github.com/OnCrumpet/Crumpet-Browser-Profiles">anyone can write one</a>.</li>
     <li><strong>Ad blocking you control</strong>, site by site, from public filter lists.</li>
-    <li><strong>Private.</strong> No analytics and no crash upload. What it fetches by itself is listed in Settings and can be switched off.</li>
+    <li><strong>Private.</strong> No analytics and no crash upload. What it fetches by itself is listed in Settings, and all but one of those can be switched off there: the engine gets the component for protected video on its own.</li>
     <li><strong>A parental lock</strong> with a PIN, and a list of what each site may ask for.</li>
   </ul>
 </section>
@@ -114,7 +114,7 @@
 
 <section id="install">
   <h2>Install</h2>
-  <p>Linux with a desktop session, on a 64-bit Intel/AMD or ARM machine. These links always fetch the newest release.</p>
+  <p>Linux with a desktop session, or Windows 10 or 11, on a 64-bit Intel/AMD or ARM machine. These links always fetch the newest release.</p>
   <div class="downloads">
     <div>
       <h3>AppImage <span>updates itself</span></h3>
@@ -140,8 +140,20 @@ flatpak install ./Crumpet-Browser-x86_64.flatpak</code></pre>
 ./Crumpet-Browser-x64/crumpet-browser</code></pre>
       <p class="small">On Ubuntu 24.04 and later its sandbox helper has to be made the system's first (<code>sudo chown root:root</code> and <code>sudo chmod 4755</code> on <code>chrome-sandbox</code>), or use the Flatpak. The README says more.</p>
     </div>
+    <div>
+      <h3>Windows installer <span>updates itself</span></h3>
+      <p><a class="button primary" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Setup-x64.exe">Intel / AMD</a>
+         <a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Setup-arm64.exe">ARM</a></p>
+      <p class="small">Installs for you alone, with no administrator needed. It is not signed with a certificate yet, so Windows warns before it runs.</p>
+    </div>
+    <div>
+      <h3>Windows zip</h3>
+      <p><a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Windows-x64.zip">Intel / AMD</a>
+         <a class="button" href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest/download/Crumpet-Browser-Windows-arm64.zip">ARM</a></p>
+      <p class="small">Unpack it anywhere and run <code>Crumpet Browser.exe</code>. It does not update itself: Settings says when there is a new release.</p>
+    </div>
   </div>
-  <p class="small">Releases are not signed with a key of the project's own. From 0.3.28 each carries a build attestation saying it was built by this repository's release workflow (<code>gh attestation verify &lt;file&gt; -R OnCrumpet/Crumpet-Browser</code>), and GitHub shows a SHA-256 digest beside each file on the <a href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest">release page</a>, where the <a href="https://github.com/OnCrumpet/Crumpet-Browser/blob/main/docs/RELEASE-NOTES.md">release notes</a> are too. The ARM packages are built and tested by script and have not yet been tried on an ARM TV box.</p>
+  <p class="small">Releases are not signed with a key of the project's own. From 0.3.28 each carries a build attestation saying it was built by this repository's release workflow (<code>gh attestation verify &lt;file&gt; -R OnCrumpet/Crumpet-Browser</code>), and GitHub shows a SHA-256 digest beside each file on the <a href="https://github.com/OnCrumpet/Crumpet-Browser/releases/latest">release page</a>, where the <a href="https://github.com/OnCrumpet/Crumpet-Browser/blob/main/docs/RELEASE-NOTES.md">release notes</a> are too. The ARM packages are built and tested by script and have not yet been tried on an ARM machine.</p>
 
   <h3>Buttons</h3>
   <div class="scroll">
@@ -184,7 +196,7 @@ flatpak install ./Crumpet-Browser-x86_64.flatpak</code></pre>
   </details>
   <details>
     <summary>Windows, Mac, TVs that run Android?</summary>
-    <p>Linux only today. A version for TVs that run Android has been researched, not built.</p>
+    <p>Linux and Windows today. On Windows, services that ask for a vouched-for player (Netflix and others) may refuse to play until the Windows build carries a signature it does not have yet. A first version for Android, on TVs, boxes, handhelds, tablets and phones, can be built from the source; there is nothing to download for it yet. There is no version for Mac.</p>
   </details>
   <details>
     <summary>Who makes it?</summary>

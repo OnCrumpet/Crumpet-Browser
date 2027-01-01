@@ -1,6 +1,6 @@
 // Kinds of page: players, long articles, results, forms.
-import { check, fail, sleep, until } from '../harness.mjs';
-import { scenario, site } from './setup.mjs';
+import { check, fail, sleep, takesKeys, until } from '../harness.mjs';
+import { letLateCome, scenario, site } from './setup.mjs';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
@@ -448,11 +448,10 @@ export default async function run() {
       // seconds on a slow machine (4.6 on a CI runner, 2026-11-30), and a
       // fixed wait then ran past the page's arrival.
       const covered = await until(cover, (name) => name === 'localhost', 60, 100);
-      check(
-        'while the other site is on its way the window is covered, with its name',
-        [covered, await page.evaluate('document.getElementById("came") !== null')],
-        ['localhost', false],
-      );
+      // It does not come before it is let. (The page itself cannot be asked: it answers only once the other one is
+      // there, and on a slow machine that was after its words had come: arm64, 2026-12-27.)
+      check('while the other site is on its way the window is covered, with its name', covered, 'localhost');
+      letLateCome();
       await until(
         () => page.evaluate('document.getElementById("came") !== null').catch(() => false),
         (there) => there === true,
@@ -559,6 +558,79 @@ export default async function run() {
     },
   );
 
+  // Seen on a broadcaster's site (2026-12-24): the episode a person chose
+  // starts without sound, and OK on its picture did nothing.
+  await scenario('a player the site starts without sound', { url: `${site.origin}/mutedplayer.html` }, async (app) => {
+    const page = await app.page(site.origin);
+    const { evaluate, press, focused } = page;
+    const video = () => evaluate('[!!document.fullscreenElement, document.getElementById("v").muted]');
+    await until(
+      () => evaluate('document.getElementById("v").currentTime'),
+      (t) => t > 0.5,
+      50,
+    );
+    await press('Enter', 1500);
+    check('OK on the page just opened fills the screen with it and turns the sound on', await video(), [true, false]);
+    await page.evaluate('location.reload(); 0');
+    await until(
+      () => evaluate('document.getElementById("v").currentTime'),
+      (t) => t > 0.5 && t < 2,
+      50,
+    );
+    await press('ArrowDown', 900);
+    if ((await focused()) === 'start') await press('ArrowDown', 900);
+    check('down stops at the picture, which is still silent', [await focused(), await video()], [null, [false, true]]);
+    await press('Enter', 1500);
+    check('OK fills the screen and turns the sound on', await video(), [true, false]);
+    await press('Enter', 1200);
+    check("there OK is the player's: it pauses", await evaluate('document.getElementById("v").paused'), true);
+    await press('Escape', 1200);
+    await evaluate('document.getElementById("v").muted = true; 0');
+    await press('Enter', 1500);
+    check('silenced afterwards, it stays silent when it fills the screen again', await video(), [true, true]);
+  });
+  await scenario(
+    'a muted video that only dresses the page',
+    { url: `${site.origin}/mutedplayer.html?trailer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      await until(
+        () => evaluate('document.getElementById("v").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      for (let i = 0; i < 3 && (await focused()) !== 'more'; i++) await press('ArrowDown', 700);
+      check('is passed over by the arrows', await focused(), 'more');
+      check(
+        'and is left without sound',
+        await evaluate('[!!document.fullscreenElement, document.getElementById("v").muted]'),
+        [false, true],
+      );
+    },
+  );
+
+  await scenario(
+    'a clip in a feed that plays with its sound',
+    { url: `${site.origin}/mutedplayer.html?clip` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused, evaluate } = page;
+      const paused = () => evaluate('[document.getElementById("v").paused, location.hash]');
+      await until(
+        () => evaluate('document.getElementById("v").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      for (let i = 0; i < 3 && (await focused()) !== 'more'; i++) await press('ArrowDown', 700);
+      check('the arrows go on through the page', await focused(), 'more');
+      await press('MediaPlayPause', 700);
+      check('the pause key pauses it, and presses nothing on the page', await paused(), [true, '']);
+      await press('MediaPlayPause', 700);
+      check('and the next press plays it again', await paused(), [false, '']);
+    },
+  );
+
   // A made-up page shaped like a streaming site's channel page: the page
   // scrolls in a box, the player is a third of the window beside a chat, an
   // empty frame lies over the picture, and the player's controls, which fade
@@ -641,6 +713,223 @@ export default async function run() {
         'the frame over the picture was never landed on',
         await evaluate('document.getElementById("addons").hasAttribute("data-longboard-focus")'),
         false,
+      );
+    },
+  );
+
+  // Seen on a streaming site (2027-01-01): its player keeps its controls up
+  // for as long as one of them has the page's cursor, so they never left the
+  // picture in full screen.
+  await scenario(
+    'a player that holds its controls up while one has the cursor',
+    { url: `${site.origin}/heldcontrols.html` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 900) => page.press(key, wait);
+      const up = () => evaluate('document.getElementById("controls").classList.contains("up")');
+      const full = () => evaluate('document.fullscreenElement?.id ?? null');
+      const paused = () => evaluate('document.getElementById("v").paused');
+      await sleep(1500);
+      await press('ArrowDown');
+      await press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'full'; i++) await press('ArrowRight', 500);
+      check('the full-screen button is reached', await focused(), 'full');
+      await press('Enter', 1200);
+      check('OK on it fills the screen', await full(), 'player');
+      await sleep(3000);
+      check(
+        'the controls then leave the picture, and the highlight with them',
+        [await up(), await focused()],
+        [false, null],
+      );
+      await press('Enter');
+      check('OK on the picture pauses, still in full screen', [await paused(), await full()], [true, 'player']);
+      await press('Enter');
+      await sleep(3500);
+      check(
+        'OK again plays, and the controls leave again',
+        [await paused(), await full(), await up()],
+        [false, 'player', false],
+      );
+      await press('ArrowUp', 1300);
+      check('up goes to the play button, not to the chat behind the full screen', await focused(), 'pp');
+      await press('BrowserBack', 3000);
+      check(
+        'Back takes the controls away and stays in full screen',
+        [await up(), await focused(), await full()],
+        [false, null, 'player'],
+      );
+      await press('ArrowUp', 1300);
+      await sleep(5000);
+      check('a control the highlight is on stays up', [await up(), await focused()], [true, 'pp']);
+      await sleep(18_500);
+      check('until no key has come for a while', [await up(), await focused(), await paused()], [false, null, false]);
+    },
+  );
+
+  await scenario(
+    'what may keep the cursor in a player that holds its controls up',
+    { url: `${site.origin}/heldcontrols.html?short` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 900) => page.press(key, wait);
+      const active = () => evaluate('document.activeElement.id');
+      const full = () => evaluate('document.fullscreenElement?.id ?? null');
+      const goTo = async (id) => {
+        await press('ArrowUp', 1300);
+        for (let i = 0; i < 5 && (await focused()) !== id; i++) await press('ArrowRight', 500);
+        return focused();
+      };
+      await sleep(1500);
+      check('the full-screen button is reached', await goTo('full'), 'full');
+      await press('Enter', 2500);
+      check(
+        'a player that swaps the button for another does not get the highlight back on it',
+        [await full(), await focused()],
+        ['player', null],
+      );
+      await press('BrowserBack', 1500);
+      check('Back leaves full screen', await full(), null);
+      // The cursor of a person with a keyboard, which the highlight knows nothing of.
+      await evaluate('document.getElementById("player").dispatchEvent(new Event("mousemove"))');
+      await sleep(200);
+      await evaluate('document.getElementById("mute").focus()');
+      check('a cursor can be put on a control by other means', await active(), 'mute');
+      await sleep(3000);
+      check('and stays there', await active(), 'mute');
+      await evaluate('document.activeElement.blur()');
+      check('the button that opens the menu is reached', await goTo('more'), 'more');
+      await press('Enter', 1500);
+      check('OK opens the menu and goes into it', await focused(), 'm2');
+      await sleep(21_000);
+      check('the highlight stays in an open menu, however long', await focused(), 'm2');
+      await press('BrowserBack', 1500);
+      await press('BrowserBack', 1500);
+      check('two presses of Back shut it', await evaluate('document.getElementById("menu").hidden'), true);
+    },
+  );
+  await scenario(
+    'a player whose controls are in the lower half of the picture, on a page no longer than the window',
+    { url: `${site.origin}/heldcontrols.html?keep` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      await sleep(1500);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'full'; i++) await page.press('ArrowRight', 500);
+      await page.press('Enter', 4000);
+      check(
+        'its controls leave the picture in full screen too',
+        await evaluate('[document.fullscreenElement?.id, document.getElementById("controls").className]'),
+        ['player', ''],
+      );
+      await page.press('BrowserBack', 1500);
+      check(
+        'Back from full screen, the highlight is on the control that filled the screen',
+        [await evaluate('document.fullscreenElement'), await focused()],
+        [null, 'full'],
+      );
+    },
+  );
+  await scenario(
+    'a list of episodes across the picture of a player that holds its controls up',
+    { url: `${site.origin}/heldcontrols.html?drawer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { focused } = page;
+      await sleep(1500);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'more'; i++) await page.press('ArrowRight', 500);
+      await page.press('Enter', 1500);
+      for (let i = 0; i < 4 && !/^e/.test((await focused()) ?? ''); i++) await page.press('ArrowUp', 600);
+      const on = await focused();
+      check('the list is reached', /^e[1-4]$/.test(on ?? ''), true);
+      await sleep(21_500);
+      check('the highlight stays in it, however long', await focused(), on);
+    },
+  );
+  await scenario(
+    'full screen from a player in a frame whose controls always show',
+    { url: `${site.origin}/heldcontrols.html?outer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const inFrame = (what) =>
+        evaluate(`(() => { const d = document.getElementById('frame').contentDocument; return ${what}; })()`);
+      const ringed = () => inFrame('d.querySelector("[data-longboard-focus]")?.id ?? null');
+      await sleep(1500);
+      for (let i = 0; i < 4 && (await focused()) !== 'frame'; i++) await page.press('ArrowDown', 600);
+      await page.press('Enter', 2000);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await ringed()) !== 'full'; i++) await page.press('ArrowRight', 600);
+      await page.press('Enter', 2000);
+      check('OK in the frame fills the screen', await inFrame('d.fullscreenElement?.id ?? null'), 'player');
+      await page.press('Escape', 2500);
+      check(
+        'Escape leaves it, with one highlight, on the page round the frame',
+        [await evaluate('document.fullscreenElement'), await focused(), await ringed()],
+        [null, 'frame', null],
+      );
+    },
+  );
+  await scenario(
+    'a player that holds its controls up and takes part of the window',
+    { url: `${site.origin}/heldcontrols.html?beside` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const up = () => page.evaluate('document.getElementById("controls").classList.contains("up")');
+      await sleep(1500);
+      await page.press('ArrowDown', 4000);
+      const on = await page.focused();
+      check(
+        'a control is reached from the page, and the highlight stays there',
+        [['pp', 'mute', 'more', 'full'].includes(on), await up()],
+        [true, true],
+      );
+      await page.press('BrowserBack', 3000);
+      check('Back takes the controls away', [await up(), await page.focused()], [false, null]);
+    },
+  );
+  await scenario(
+    'the chat beside a player, in a box round both',
+    { url: `${site.origin}/heldcontrols.html` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      await sleep(1500);
+      for (let i = 0; i < 5 && (await page.focused()) !== 'who'; i++) await page.press('ArrowDown', 900);
+      check('the chat is reached', await page.focused(), 'who');
+      await sleep(22_000);
+      check('the highlight stays there, however long the video plays', await page.focused(), 'who');
+    },
+  );
+  await scenario(
+    'a page in full screen with a small video on it',
+    { url: `${site.origin}/heldcontrols.html?page` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      await sleep(1000);
+      for (let i = 0; i < 4 && (await focused()) !== 'go'; i++) await page.press(i ? 'ArrowLeft' : 'ArrowDown', 500);
+      await page.press('Enter', 1500);
+      check('the page fills the screen', await evaluate('document.fullscreenElement?.tagName ?? null'), 'HTML');
+      await page.press('ArrowRight', 700);
+      const first = await focused();
+      await page.press('ArrowRight', 700);
+      check('the arrows go about the page while its video has not started', [first, await focused()], ['a', 'b']);
+      await page.press('ArrowLeft', 700);
+      await page.press('Enter', 500);
+      check('a clip on it plays', await evaluate('!document.getElementById("small").paused'), true);
+      await sleep(2500);
+      check('and is over and emptied', await evaluate('document.getElementById("small").readyState'), 0);
+      await page.press('ArrowRight', 700);
+      const then = await focused();
+      await page.press('ArrowLeft', 700);
+      check(
+        'the arrows still go about the page',
+        [then, await focused()].every((id) => ['go', 'a', 'b'].includes(id)),
+        true,
       );
     },
   );
@@ -1184,4 +1473,64 @@ export default async function run() {
       2,
     );
   });
+
+  await scenario('a question across the bottom of the window', { url: `${site.origin}/question.html` }, async (app) => {
+    const page = await app.page(site.origin);
+    const { press, focused, evaluate } = page;
+    await takesKeys(page);
+    const walk = async (...keys) => {
+      const seen = [];
+      for (const key of keys) {
+        await press(key, 700);
+        seen.push(await focused());
+      }
+      return seen;
+    };
+    check('is what the first arrow goes to, and Down goes through its answers', await walk('ArrowDown', 'ArrowDown'), [
+      'agree',
+      'decline',
+    ]);
+    check('nothing in it was pressed on the way', await evaluate('!!document.getElementById("question")'), true);
+    check('Up leads back through it and out of it', (await walk('ArrowUp', 'ArrowUp'))[0], 'agree');
+    check('out of it', await evaluate('!document.querySelector("#question [data-longboard-focus]")'), true);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    await press('Enter', 700);
+    check('OK gives the answer', await evaluate('[document.title, !!document.getElementById("question")]'), [
+      'decline',
+      false,
+    ]);
+    check('and the page then starts at its beginning', await walk('ArrowDown'), ['c0']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    check('Down out of it, and Up back to the same answer, which is not lost', await walk('ArrowDown', 'ArrowUp'), [
+      'c0',
+      'decline',
+    ]);
+    check('also from the answer above', await walk('ArrowUp', 'ArrowDown'), ['agree', 'decline']);
+    await evaluate('location.reload(); 0');
+    await sleep(1500);
+    await walk('ArrowDown', 'ArrowDown');
+    // Unanswered: Down goes on to the page from its beginning, and is not led into it again.
+    check('left unanswered, the page is walked down', await walk('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'), [
+      'c0',
+      'c3',
+      'c6',
+      'c9',
+    ]);
+  });
+
+  await scenario(
+    'a low bar at the bottom that is no question',
+    { url: `${site.origin}/question.html?player` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { press, focused } = page;
+      await takesKeys(page);
+      await press('ArrowDown', 700);
+      check('does not take the first arrow', await focused(), 'c0');
+    },
+  );
 }

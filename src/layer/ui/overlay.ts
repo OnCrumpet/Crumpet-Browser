@@ -232,6 +232,7 @@ export class Overlay {
     doc.documentElement.append(host);
     this.host = host;
     this.root = root;
+    this.stayInPage();
     // Anything that scrolls may be carrying the target (a row, a list); the
     // page's own scrolling needs nothing, since the ring scrolls with it.
     doc.addEventListener(
@@ -267,9 +268,42 @@ export class Overlay {
         new MutationObserver((records) => {
           if (records.some((r) => r.target instanceof HTMLDialogElement && r.target.open && r.target.matches(':modal')))
             lift();
-        }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
+        }).observe(doc, { subtree: true, attributes: true, attributeFilter: ['open'] });
       }
     }
+  }
+
+  /**
+   * A page may throw its whole tree away and draw it again, and what the
+   * layer draws goes with it, unseen: the arrows still moved a highlight
+   * nobody could see. (React 18, given the whole document, does so when it
+   * finds an element it did not make: this one. 2026-12-24.) So when the
+   * layer's element has left the page it is put back, on the root there is now.
+   */
+  private stayInPage(): void {
+    if (typeof MutationObserver !== 'function') return;
+    const view = this.doc.defaultView;
+    let waiting = false;
+    let last = -Infinity;
+    const back = (): void => {
+      waiting = false;
+      const root = this.doc.documentElement;
+      if (!root || this.host.isConnected) return;
+      last = view?.performance.now() ?? 0;
+      root.append(this.host);
+      if (this.host.hasAttribute('popover')) this.raise();
+      this.wake();
+    };
+    const look = (): void => {
+      if (this.doc.documentElement) watcher.observe(this.doc.documentElement, { childList: true });
+      if (this.host.isConnected || waiting || !view) return;
+      waiting = true;
+      // Once a second at most: a page that means to have nothing there would otherwise be fought without end.
+      view.setTimeout(back, Math.max(0, last + 1000 - view.performance.now()));
+    };
+    const watcher = new MutationObserver(look);
+    watcher.observe(this.doc, { childList: true });
+    look();
   }
 
   /** What sizes are given in, in the stylesheet's words: for a view that is only part of the window (sizeUnit in shared/chrome.ts). */

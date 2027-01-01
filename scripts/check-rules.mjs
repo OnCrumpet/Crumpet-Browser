@@ -127,6 +127,8 @@ for (const file of files) {
   if (/adblocker-electron|adblocker-webextension|adblocker-puppeteer|adblocker-playwright/.test(text))
     fail(5, file, 'uses a filtering wrapper that changes pages, not only the request matcher');
   if (file === 'package-lock.json') continue;
+  if (file !== 'src/main/controllers.ts' && /webRequest\.onHeadersReceived/.test(text))
+    fail(5, file, 'changes what a site answers outside src/main/controllers.ts (docs/ARCHITECTURE.md, 6.2)');
   if (file !== FILTER_MODULE && /onBeforeRequest|@ghostery\/adblocker/.test(text) && file !== 'package.json')
     fail(5, file, 'filters requests outside the ad-blocking module');
   if (file === FILTER_MODULE) {

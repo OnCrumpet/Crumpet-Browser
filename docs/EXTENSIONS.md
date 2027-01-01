@@ -51,7 +51,9 @@ extensions ask for only as a fallback.
 
 - An extension's rules that rewrite a request's headers are not acted on.
   Rules that block, allow, redirect or upgrade to https are (redirects
-  only for an extension that asked for access to sites, as in Chrome).
+  only on the sites an extension asked for: DECISIONS.md, 2026-12-24).
+- An extension is told about pages and cookies, and changes them, only on
+  the sites it asked for, or in the tab its button was pressed for.
 - `userScripts`, `sidePanel`, `identity`, `devtools`, `fontSettings` and
   `browsingData` are not there. An extension that cannot do without one of
   them does not work.
@@ -65,7 +67,8 @@ extensions ask for only as a fallback.
   them.
 - Extensions do not run in private tabs or in apps that keep their own
   sign-ins.
-- An extension cannot open a page by itself in the first 20 seconds after
-  Crumpet Browser starts.
+- An extension cannot open a page by itself, its settings and its panel
+  included, in the first 20 seconds after Crumpet Browser starts.
+- An extension cannot open a window. Closing "its window" shuts its panel.
 - Without the engine's sandbox (some systems make Crumpet Browser run so), an
   extension's worker gets none of the added interfaces.

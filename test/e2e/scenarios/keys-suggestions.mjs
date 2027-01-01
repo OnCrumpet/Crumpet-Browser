@@ -193,7 +193,7 @@ export default async function run() {
       );
       await chrome.press('ArrowDown');
       await chrome.press('ArrowRight');
-      check('each page has a cross beside it', /^visit-forget-\d+$/.test((await chrome.focused()) ?? ''), true);
+      check('each page has a cross beside it', /^forget-visit-./.test((await chrome.focused()) ?? ''), true);
       await chrome.press('Enter', 500);
       const kept = JSON.parse(readFileSync(join(app.userData, 'history.json'), 'utf8')).visits.map(
         (v) => new URL(v.url).pathname,

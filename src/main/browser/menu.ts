@@ -1,12 +1,15 @@
 // What the menu's entries and the Settings screen's buttons do. Also
 // clearSiteData, which the shell calls for "clear when Crumpet Browser closes".
-import { app, session, type WebContents } from 'electron';
+import { app, type WebContents } from 'electron';
 import { join } from 'node:path';
 import { type MenuAction, type SettingsAction } from '../../shared/chrome';
 import { addSaved, removeSaved } from '../../shared/home';
 import { removableFolders } from '../../platform';
-import { appFor, appPartition } from '../../shared/apps';
+import { appFor } from '../../shared/apps';
 import { storeExtensionId } from '../../shared/extensions';
+import { forgetBroken } from '../store';
+import { clearCopies, clearStored, keptSessions } from '../clear-sites';
+import { filterListsAnswer } from '../../shared/privacy';
 import { PROFILE_FILE } from '../../shared/profile';
 import type { Core } from './core';
 import { isNotice } from './core';
@@ -16,8 +19,10 @@ import { l } from '../../shared/i18n';
 export interface MenuPart {
   /** Does a menu entry. One that changes what is on Home asks for the PIN first while Home decides which sites open. */
   menu: (action: MenuAction) => void;
-  /** Clears what every site has stored (cookies and the rest) and the saved copies of pages, in every session. */
-  clearSiteData: () => Promise<void>;
+  /** Clears what every site has stored (cookies and the rest) and the saved copies of pages, in every session kept on this machine. False when some of it would not go. */
+  clearSiteData: () => Promise<boolean>;
+  /** Forgets what one site was allowed and refused. False when nothing was kept for it. */
+  forgetAnswersOf: (site: string) => boolean;
   /** The buttons on the Settings screen that do something once, as against changing a setting. */
   settingsAction: (action: SettingsAction) => void;
 }
@@ -65,6 +70,11 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'resume':
         if (core.pageLoaded()) core.showPage();
+        else {
+          // Nothing opened yet in this run: the tab that was in front when Crumpet Browser was last closed.
+          const left = core.leftTab();
+          if (left) core.tabAction('switch', left.place);
+        }
         break;
       case 'back':
         core.panel = null;
@@ -74,10 +84,7 @@ export function createMenu(core: Core): MenuPart {
       case 'forward':
         core.panel = null;
         core.layout();
-        if (core.surface === 'page' && core.page.navigationHistory.canGoForward()) {
-          clearTimeout(core.retryTimer);
-          core.page.navigationHistory.goForward();
-        }
+        if (core.surface === 'page') core.goForward();
         break;
       case 'stop':
         if (core.surface === 'page') core.page.stop();
@@ -166,8 +173,8 @@ export function createMenu(core: Core): MenuPart {
         // The switch is the person's: this is the only place it is ever changed.
         const key = core.surface === 'page' ? core.pageSite() : null;
         if (!key || core.deps.adBlock.mode() === 'off') break;
-        core.sites[key] = { ...core.sites[key], adBlocking: !core.blockingAt(core.page.getURL()) };
-        core.saveSites();
+        const on = !core.blockingAt(core.page.getURL());
+        core.changeSite(key, (site) => (site.adBlocking = on));
         // The page is loaded again so what it shows matches the switch.
         core.page.reload();
         core.layout();
@@ -176,12 +183,10 @@ export function createMenu(core: Core): MenuPart {
       case 'desktop': {
         const key = core.surface === 'page' ? core.pageSite() : null;
         if (!key) break;
-        const site = { ...core.sites[key] };
-        if (site.desktop) delete site.desktop;
-        else site.desktop = true;
-        if (Object.keys(site).length) core.sites[key] = site;
-        else delete core.sites[key];
-        core.saveSites();
+        core.changeSite(key, (site) => {
+          if (site.desktop) delete site.desktop;
+          else site.desktop = true;
+        });
         core.applyZoom();
         core.layout();
         break;
@@ -193,16 +198,15 @@ export function createMenu(core: Core): MenuPart {
         if (!key) break;
         const at = core.page.getURL();
         const was = core.profileFor(at)?.profile ?? null;
-        const site = { ...core.sites[key] };
-        if (site.profile === false) delete site.profile;
-        else site.profile = false;
-        if (Object.keys(site).length) core.sites[key] = site;
-        else delete core.sites[key];
-        core.saveSites();
+        const off = !core.profileOffAt(at);
+        core.changeSite(key, (site) => {
+          if (off) site.profile = false;
+          else delete site.profile;
+        });
         core.panel = null;
         core.layout();
         // Leaving a profile's own way in: that address is nothing without the profile, so the site's front page instead.
-        const inside = site.profile === false && was?.view?.entry !== undefined;
+        const inside = off && was?.view?.entry !== undefined;
         core.open(inside ? new URL('/', at).href : at, false);
         break;
       }
@@ -214,14 +218,7 @@ export function createMenu(core: Core): MenuPart {
       case 'forgetAnswers': {
         core.panel = null;
         const key = core.surface === 'page' ? core.pageSite() : null;
-        if (key && core.sites[key]?.answers) {
-          const { answers: _gone, ...rest } = core.sites[key];
-          if (Object.keys(rest).length) core.sites[key] = rest;
-          else delete core.sites[key];
-          core.saveSites();
-          core.layout();
-          core.notify(l('Forgotten. This site will ask again; load the page again for it to take effect'));
-        } else core.layout();
+        if (!key || !forgetAnswersOf(key)) core.layout();
         break;
       }
       case 'downloads':
@@ -246,12 +243,16 @@ export function createMenu(core: Core): MenuPart {
         if (core.unlocked) {
           core.unlocked = false;
           core.lockViews();
+          core.matchYoutube();
           core.panel = null;
           core.layout();
           core.notify(l('Locked: only the sites on Home open now'));
         } else {
           core.withPin(l('Enter the PIN to unlock every site'), () => {
             core.unlocked = true;
+            core.matchYoutube();
+            // The sites to try are on Home again, with their pictures where those were asked for.
+            void core.refreshStarterIcons();
             core.layout();
             core.notify(l('Unlocked until you lock again or {app} closes'));
           });
@@ -301,42 +302,57 @@ export function createMenu(core: Core): MenuPart {
         core.notify(action === 'savePage' ? l('This page is kept on Home') : l('This page is no longer on Home'));
         break;
       }
+      case 'smallSwap':
+        core.panel = null;
+        core.swapSmall();
+        break;
+      case 'smallHear':
+        core.hearSmall();
+        break;
+      case 'smallMove':
+        core.moveSmall();
+        break;
+      case 'smallClose':
+        core.panel = null;
+        core.closeSmall();
+        break;
       case 'quit':
         app.quit();
         break;
     }
   };
-  const clearSiteData = async (): Promise<void> => {
+  const forgetAnswersOf = (key: string): boolean => {
+    if (!Object.hasOwn(core.sites, key) || !core.sites[key]?.answers) return false;
+    const { answers: _gone, ...rest } = core.sites[key];
+    if (Object.keys(rest).length) core.sites[key] = rest;
+    else delete core.sites[key];
+    core.saveSites();
+    core.layout();
+    core.notify(l('Forgotten. This site will ask again; load the page again for it to take effect'));
+    return true;
+  };
+  const clearSiteData = async (): Promise<boolean> => {
     // By name, not through the views: this also runs as the program closes, when the views are gone.
-    const all = [
-      session.defaultSession,
-      ...core.apps.filter((a) => a.ownSession).map((a) => session.fromPartition(appPartition(a))),
-    ];
-    await Promise.all(
-      all.flatMap((s) => [s.clearStorageData().catch(() => undefined), s.clearCache().catch(() => undefined)]),
-    );
+    const all = keptSessions(core.apps);
+    const [stored, copies] = await Promise.all([clearStored(all), clearCopies(all)]);
+    return stored && copies;
   };
   const settingsAction = (action: SettingsAction): void => {
     // Every session a site can have stored something in: the tabs' (a private tab has its own), and each app's.
     const webSessions = (): Electron.Session[] => [
-      ...new Set([
-        (core.views.get(core.lastTab) ?? core.pageView).webContents.session,
-        ...[...core.views.values()].map((view) => view.webContents.session),
-        ...core.apps.filter((a) => a.ownSession).map((a) => session.fromPartition(appPartition(a))),
-      ]),
+      ...keptSessions(core.apps),
+      ...[...core.views.values()].map((view) => view.webContents.session),
     ];
     switch (action) {
       case 'clearSiteData':
         // Cookies and everything sites have stored: signs out of every site, apps with their own sign-ins included.
-        void Promise.all(webSessions().map((s) => s.clearStorageData().catch(() => undefined))).then(() => {
+        void clearStored(webSessions()).then(() => {
           if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
           core.notify(l('Cleared. You are signed out of every site'));
         });
         break;
       case 'clearCache':
-        void Promise.all(webSessions().map((s) => s.clearCache().catch(() => undefined))).then(() =>
-          core.notify(l('Cleared the saved copies of pages and pictures')),
-        );
+        void clearCopies(webSessions()).then(() => core.notify(l('Cleared the saved copies of pages and pictures')));
         break;
       case 'clearAll':
         // Everything Crumpet Browser and sites have kept about what was opened. Saved pages, apps and settings stay.
@@ -344,9 +360,16 @@ export function createMenu(core: Core): MenuPart {
         core.saveHistory();
         core.recents = [];
         core.saveRecents();
+        // One that could not be read, and was kept beside it, names such sites too.
+        forgetBroken(core.homeFile);
         core.forgetPastDownloads();
-        void clearSiteData().then(() => {
-          if (core.surface === 'page' && !core.page.isDestroyed()) core.page.reload();
+        core.closedTabs.length = 0;
+        core.forgetVideos();
+        void Promise.all([clearStored(webSessions()), clearCopies(webSessions())]).then(() => {
+          if (core.surface === 'page' && !core.page.isDestroyed()) {
+            core.forgetVisitTo(core.page);
+            core.page.reload();
+          }
           core.layout();
           core.notify(l('Cleared: history, recent sites, and what sites had stored'));
         });
@@ -355,17 +378,23 @@ export function createMenu(core: Core): MenuPart {
         core.visits = [];
         core.saveHistory();
         core.forgetPastDownloads();
+        // Those closed lately could be opened again from Tabs.
+        core.closedTabs.length = 0;
+        core.forgetVideos();
         core.layout();
         core.notify(l('Cleared the history'));
         break;
       case 'clearHome':
         core.recents = [];
         core.saveRecents();
+        // One that could not be read, and was kept beside it, names such sites too.
+        forgetBroken(core.homeFile);
         core.layout();
         core.notify(l('Cleared the recently opened sites'));
         break;
       case 'forgetSites':
         for (const key of Object.keys(core.sites)) delete core.sites[key];
+        core.privateSites.clear();
         core.saveSites();
         core.applyZoom();
         core.layout();
@@ -375,7 +404,7 @@ export function createMenu(core: Core): MenuPart {
         core.notify(l('Downloading the filter list'));
         void core.deps.adBlock.refresh().then((ok) => {
           if (core.panel === 'settings') core.layout();
-          core.notify(ok ? l('The filter list is up to date') : l('The filter list could not be downloaded'));
+          core.notify(filterListsAnswer(ok, core.deps.adBlock.someMissing()));
         });
         break;
       case 'updateCatalogue':
@@ -399,6 +428,8 @@ export function createMenu(core: Core): MenuPart {
         break;
       case 'reset':
         core.deps.settings.reset();
+        // The jobs given to buttons are gone too, and every view has to hear of it.
+        core.sendKeys();
         core.applyZoom();
         core.applyPrivacy();
         core.layout();
@@ -432,5 +463,5 @@ export function createMenu(core: Core): MenuPart {
     );
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && sayHowToAdd(wc, url));
   });
-  return { menu, clearSiteData, settingsAction };
+  return { menu, forgetAnswersOf, clearSiteData, settingsAction };
 }

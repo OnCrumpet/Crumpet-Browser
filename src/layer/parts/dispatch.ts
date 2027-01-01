@@ -4,10 +4,10 @@
 // suggestions), then the action.
 import type { Action } from '../../shared/actions';
 import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
-import { playerKeyFor } from '../../shared/player-keys';
+import { playerKeyFor, playerKeyInfo } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
 import { buildOutline, sanitizeUrl } from '../diagnostics/outline';
-import { pageVideo } from '../player';
+import { heardVideo, pageVideo } from '../player';
 import { rulesReport } from '../profile/rules';
 import { isEmptyField } from '../search-field';
 import { deepActiveElement } from '../spatial/deep';
@@ -69,6 +69,9 @@ export function createDispatch(core: LayerCore): DispatchPart {
     if (to === 'keyboard' || to === 'keyboardAndEscape') keyboardAway(to);
     else core.back();
   };
+  /** What Play/Pause last stopped although it was no player of the page's: the next press goes on with it. */
+  let stopped: HTMLVideoElement | null = null;
+
   const dispatch = (a: Action): void => {
     core.stopArriving();
     if (!core.inPlayer()) {
@@ -117,6 +120,24 @@ export function createDispatch(core: LayerCore): DispatchPart {
       if (a.type === 'move' || a.type === 'select' || a.type === 'back') return;
     }
     clearWaits();
+    // An app made for TVs moves a highlight of its own and presses what is under
+    // it. A remote's keys go to it untouched (parts/input.ts); a controller's
+    // buttons are no keys, so the keys they stand for are pressed for it. (Seen
+    // on a video site's TV app: a controller drew Crumpet Browser's ring round
+    // a button and could not press it, while the remote's OK did at once.)
+    if (core.rules.ownRemote && !core.oskOpen && (a.type === 'move' || a.type === 'select')) {
+      const key = a.type === 'select' ? 'enter' : a.dir;
+      const field = deepActiveElement(core.doc);
+      // (A text field of the page's own: whoever holds a controller has nothing to type with.)
+      if (key === 'enter' && field && isTextEntry(field) && !core.keyboardBarred(field)) core.openOsk(field);
+      else {
+        // (A ring left on a field that was typed in would stay there as the app moves on.)
+        if (core.nav.focused) core.nav.clear();
+        core.ownRemoteUp(playerKeyInfo(key)?.domKey ?? '');
+        core.pressKey(key);
+      }
+      return;
+    }
     if (core.oskOpen) {
       if (a.type === 'move') {
         // Up from the top row leaves the keyboard for the page.
@@ -125,7 +146,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
           // (A field inside a frame keeps the cursor: the keys go back to the frame.)
           const inFrame = core.frameTyping;
           core.closeOsk();
-          if (!inFrame) {
+          // (Nor from an app made for TVs its field: the highlight there is the app's.)
+          if (!inFrame && !core.rules.ownRemote) {
             (core.doc.activeElement as HTMLElement | null)?.blur();
             core.nav.move('up');
           }
@@ -181,8 +203,11 @@ export function createDispatch(core: LayerCore): DispatchPart {
         core.lastPressAt = Date.now();
         const target = core.nav.focused;
         const box = target?.getBoundingClientRect();
-        // The picture of a player in a longer page: OK fills the screen with it.
-        if (core.pictureStop()) {
+        // The picture of a player in a longer page: OK fills the screen with
+        // it. The same with nothing highlighted yet, while the page's video
+        // plays in plain sight: it is what the person opened the page for.
+        // (Seen on a broadcaster's site: OK there went to a link below.)
+        if (core.pictureStop() || (!target && core.playsInSight())) {
           core.overlay.feedback('press');
           core.fillWithPicture();
           break;
@@ -224,6 +249,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         }
         if (target && !core.inPlayer()) {
           core.hoverIfStillCollapsed(target);
+          core.leaveMenuIfShut(target);
           // What was selected may open something over the whole screen (the
           // player, while its video is still loading). The ring goes as soon
           // as that is in front, not when the video finally starts.
@@ -268,6 +294,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         // changes). Pick focus up again next to where it was.
         if (box && core.inPlayer()) {
           core.pressedControl = target ?? null;
+          core.pressedControlAt = core.lastControlKeyAt;
           const before = new Set(core.nav.candidates());
           core.view.clearTimeout(core.refocusTimer);
           core.refocusTimer = core.view.setTimeout(() => {
@@ -294,6 +321,22 @@ export function createDispatch(core: LayerCore): DispatchPart {
         if (core.inPlayer()) core.scrubPress(a.seconds < 0 ? -1 : 1, core.keyRepeat);
         break;
       case 'playPause': {
+        // A video that is no player of the page's but can be heard: an
+        // upright clip in a feed, or a player the highlight has left. No key
+        // is sent, since the page would give it to whatever is highlighted;
+        // the video is stopped the way the engine's own media keys stop one
+        // (docs/decisions/2026-12-24-muted-player.md).
+        if (!core.inPlayer()) {
+          const clip = heardVideo(core.doc);
+          if (clip) {
+            clip.pause();
+            stopped = clip;
+          } else if (stopped?.isConnected && stopped.paused) {
+            void stopped.play().catch(() => {});
+            stopped = null;
+          }
+          break;
+        }
         const key = playerKeyFor(a);
         if (key) core.pressPlayerKey(key);
         // A player may not answer its keys until it has been clicked (seen

@@ -21,7 +21,15 @@ import { parseRemoved } from '../../shared/starters';
 import { suggest } from '../../shared/suggest';
 import { typeInto } from '../typing';
 import { connectNative, toScreens, type FromScreens, type Showing } from '../native';
-import { androidOffers, backOnScreens, chromeStateFor, showingFor, type AndroidModel } from './decide';
+import {
+  androidOffers,
+  arrivedAt,
+  backOnScreens,
+  chromeStateFor,
+  showingFor,
+  startSurface,
+  type AndroidModel,
+} from './decide';
 import { takeSends, tellScreens } from './electron';
 import { l } from '../../shared/i18n';
 
@@ -54,7 +62,7 @@ function isUpright(): boolean {
 }
 
 const model: AndroidModel = {
-  surface: 'home',
+  surface: startSurface(location.hash),
   panel: null,
   page: null,
   ...load(),
@@ -143,7 +151,7 @@ function menu(action: MenuAction): void {
       toApp({ do: action });
       break;
     case 'savePage':
-      if (model.page) model.saved = addSaved(model.saved, model.page.url, model.page.title);
+      if (model.page) model.saved = addSaved(model.saved, model.page.url, model.page.failed ? '' : model.page.title);
       keep();
       break;
     case 'unsavePage':
@@ -229,10 +237,11 @@ port?.onMessage.addListener((raw) => {
   const m = toScreens(raw);
   if (!m) return;
   if (m.do === 'page') {
-    const before = model.page?.url;
+    const before = model.page;
     model.page = m.page;
-    if (m.page && /^https?:\/\//i.test(m.page.url)) {
-      if (m.page.url !== before) model.recents = addRecent(model.recents, m.page.url, Date.now());
+    // (A failed address has the title of the page that says so, which is not its own.)
+    if (m.page && !m.page.failed && /^https?:\/\//i.test(m.page.url)) {
+      if (arrivedAt(before, m.page)) model.recents = addRecent(model.recents, m.page.url, Date.now());
       if (m.page.title) model.recents = titleRecent(model.recents, m.page.url, m.page.title);
       keep();
     }

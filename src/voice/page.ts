@@ -36,9 +36,19 @@ const ready = (): Promise<Engine> =>
     throw err;
   }));
 
-/** Listens until the person stops speaking or the shell says stop, then says what was heard. One at a time. */
-async function listen(): Promise<void> {
+/**
+ * Listens until the person stops speaking or the shell says stop, then says
+ * what was heard, all under the number the shell gave (`Listening`). One at a
+ * time. It can be stopped from the first moment: opening the microphone may
+ * take a while, and it is then closed as soon as it is open.
+ */
+async function listen(n: unknown): Promise<void> {
   if (stop) return;
+  let stopped = false;
+  stop = () => {
+    stopped = true;
+    stop = null;
+  };
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -46,7 +56,12 @@ async function listen(): Promise<void> {
       video: false,
     });
   } catch {
-    say({ kind: 'failed', why: 'microphone' });
+    if (!stopped) stop = null;
+    say({ kind: 'failed', why: 'microphone', n });
+    return;
+  }
+  if (stopped) {
+    for (const track of stream.getTracks()) track.stop();
     return;
   }
   const loading = ready();
@@ -68,10 +83,10 @@ async function listen(): Promise<void> {
     for (const track of stream.getTracks()) track.stop();
     void audio.close();
     if (!heard) {
-      say({ kind: 'failed', why: 'nothing' });
+      say({ kind: 'failed', why: 'nothing', n });
       return;
     }
-    say({ kind: 'working' });
+    say({ kind: 'working', n });
     const all = new Float32Array(kept.reduce((n, k) => n + k.length, 0));
     let at = 0;
     for (const k of kept) {
@@ -79,9 +94,10 @@ async function listen(): Promise<void> {
       at += k.length;
     }
     loading.then(
-      (e) => say({ kind: 'heard', text: heardText(e.transcribe(all, { sampleRate: 16000 }).lines.map((l) => l.text)) }),
+      (e) =>
+        say({ kind: 'heard', text: heardText(e.transcribe(all, { sampleRate: 16000 }).lines.map((l) => l.text)), n }),
       // What went wrong is for the log, to mend it by; it holds nothing that was said.
-      (err) => say({ kind: 'failed', why: 'engine', detail: String(err).slice(0, 300) }),
+      (err) => say({ kind: 'failed', why: 'engine', detail: String(err).slice(0, 300), n }),
     );
   };
   stop = () => finish(false);
@@ -105,13 +121,13 @@ async function listen(): Promise<void> {
   mute.gain.value = 0;
   tap.connect(mute);
   mute.connect(audio.destination);
-  say({ kind: 'listening' });
+  say({ kind: 'listening', n });
 }
 
 window.addEventListener('message', (e) => {
-  const data = e.data as { from?: unknown; what?: unknown } | null;
+  const data = e.data as { from?: unknown; what?: unknown; n?: unknown } | null;
   if (e.source !== window || data?.from !== 'voice-shell') return;
-  if (data.what === 'listen') void listen();
+  if (data.what === 'listen') void listen(data.n);
   else if (data.what === 'stop') stop?.();
 });
 say({ kind: 'ready' });

@@ -60,8 +60,12 @@ export interface ChromeState {
     recents: Array<RecentSite & { profile: 'reviewed' | 'own' | null; icon: string | null }>;
     /** Pages the person asked to keep on Home. */
     saved: Array<{ url: string; title: string; icon: string | null }>;
+    /** The page that was in front when Crumpet Browser was last closed, while nothing has been opened since. */
+    left: { site: string; title: string; icon: string | null } | null;
     /** Sites offered to somebody who has not been to them (shared/starters.ts). */
-    starters: Array<{ url: string; name: string; line: string }>;
+    starters: Array<{ url: string; name: string; line: string; icon: string | null }>;
+    /** Whether Home offers to fetch pictures for them: not once that was chosen, nor with icons off. */
+    offerPictures: boolean;
     /** True when the tab in front is a private one: nothing opened in it is kept. */
     privateTab: boolean;
   };
@@ -112,6 +116,10 @@ export interface ChromeState {
     /** What that list is called here: "the TV's app list", "the Start menu". */
     appListName: string;
   } | null;
+  /** The menu was opened for the small page: it starts there. */
+  menuAtSmall?: boolean;
+  /** The page shown small over the one in front, and whether it is heard too; null when there is none. */
+  small?: { site: string; heard: boolean } | null;
   /** The downloads agreed to in this run, newest first. `progress` says how far one under way has got. */
   downloads: Array<{
     id: number;
@@ -165,6 +173,8 @@ export interface ChromeState {
     /** Kinds of access no site may ask for, and all the kinds there are with their words. */
     neverAsk: string[];
     askable: Array<{ name: string; words: string }>;
+    /** The sites that were given or refused something, and what, in words. */
+    sitesAnswered: Array<{ site: string; words: string }>;
     /** How many sites have settings of their own (answers, size, ad blocking). */
     sitesWithChoices: number;
     downloads: string;
@@ -203,7 +213,7 @@ export interface ChromeState {
       howTo: string;
     };
     /** The parental lock, when a PIN is set. */
-    lock: { homeOnly: boolean } | null;
+    lock: { homeOnly: boolean; youtube: boolean } | null;
     doNotTrack: boolean;
     blockTrackers: boolean;
     hideLocalAddress: boolean;
@@ -217,9 +227,11 @@ export interface ChromeState {
     visits: number;
     /** Whether the tabs open at closing are offered again at the next start. */
     keepTabs: boolean;
-    /** Whether a warning comes before a site on a list of harmful sites, and the lists it goes by. */
+    /** Whether a warning comes before a site on a list of harmful sites, and the lists it goes by (and that some did not come). */
     harmfulSites: boolean;
     siteIcons: boolean;
+    /** Whether the sites to try are asked for their pictures. */
+    starterIcons: boolean;
     harmfulLists: string[];
     /** The language sites are asked for, as a code; null for the system's. */
     language: string | null;
@@ -230,7 +242,8 @@ export interface ChromeState {
     folders: {
       path: string;
       up: string | null;
-      inside: string[];
+      /** The folders in it, each with its full path: only the shell knows how this system writes one. */
+      inside: Array<{ name: string; path: string }>;
       places: Array<{ name: string; path: string }>;
     } | null;
   } | null;
@@ -260,7 +273,7 @@ export interface ChromeState {
     /** A file is about to be downloaded. */
     | { what: 'download'; site: string; name: string; size: string; folder: string }
     /** A profile someone gave the person, which nobody has reviewed: use it? */
-    | { what: 'profile'; name: string; version: string; hosts: string[] }
+    | { what: 'profile'; name: string; version: string; hosts: string[]; /** Sites beyond those named. */ more: number }
     /** An extension fetched from the store: switch it on? `can` is what it will be able to do. */
     | { what: 'extension'; name: string; version: string; can: string[]; cannot: string[] }
     /** Keep the password just typed for this site? */
@@ -271,6 +284,8 @@ export interface ChromeState {
         /** A list read from the site, or a sign-in: a way to act as the account there. */
         kind: 'list' | 'signIn';
         site: string;
+        /** A sign-in that is good for all of the account, not only for what is owned there. */
+        whole: boolean;
         wants: string;
         /** The file the answer goes to: the one thing known about who is asking. */ to: string;
       }
@@ -278,6 +293,12 @@ export interface ChromeState {
     | { what: 'voiceModel'; size: string }
     /** The address being opened is on a list of harmful sites: open it anyway? */
     | { what: 'harmful'; site: string }
+    /** The page in front (`from`) wants to open another site by itself: open it? */
+    | { what: 'window'; site: string; from: string }
+    /** A site wants a certificate that says who the person is: which, if any? */
+    | { what: 'certificate'; site: string; choices: Array<{ name: string; issuer: string }> }
+    /** A site asks for a name and password and has no page for it. `secure`: they are sent privately. `again`: it did not take the last ones. */
+    | { what: 'login'; site: string; secure: boolean; again: boolean }
     | null;
 }
 
@@ -319,6 +340,10 @@ export type MenuAction =
   | 'unsavePage'
   | 'downloads'
   | 'about'
+  | 'smallSwap'
+  | 'smallHear'
+  | 'smallMove'
+  | 'smallClose'
   | 'quit'
   | 'close';
 
@@ -359,6 +384,10 @@ export const MENU_ACTIONS: readonly MenuAction[] = [
   'unsavePage',
   'downloads',
   'about',
+  'smallSwap',
+  'smallHear',
+  'smallMove',
+  'smallClose',
   'quit',
   'close',
 ];
@@ -380,10 +409,14 @@ export type ChromeMessage =
   /** The list of sites where ad blocking starts off: add a typed site, or press an entry. */
   | { kind: 'startsOff'; op: 'add' | 'toggle'; domain: string }
   | { kind: 'settingsAction'; action: SettingsAction }
+  /** Forget what one site was given or refused, from the list in Settings. */
+  | { kind: 'forgetAnswers'; site: string }
   /** Tabs: open a new one, bring one in front, or close one. */
   | { kind: 'tab'; op: 'new' | 'private' | 'switch' | 'close' | 'reopen'; id?: string }
   /** A page kept on Home: open it, or take it off. */
   | { kind: 'openSaved'; url: string }
+  /** Home's button: ask the sites to try for their pictures, from now on. */
+  | { kind: 'starterPictures' }
   | { kind: 'removeSaved'; url: string }
   /** What has been typed in an address field so far, to get suggestions for; and opening one. */
   | { kind: 'suggest'; text: string }
@@ -404,7 +437,7 @@ export type ChromeMessage =
   /** Four digits entered on the PIN screen. */
   | { kind: 'pin'; digits: string }
   /** The parental lock's own settings: set or change the PIN, remove it, or switch "only sites on Home". */
-  | { kind: 'lock'; op: 'set' | 'remove' | 'homeOnly' }
+  | { kind: 'lock'; op: 'set' | 'remove' | 'homeOnly' | 'youtube' }
   /** An installed extension: open its own page, or remove it. */
   | { kind: 'extension'; op: 'open' | 'remove'; id: string }
   /** An extension's toolbar button, chosen in the menu; `id` null shuts the panel that is open. */
@@ -423,8 +456,11 @@ export type ChromeMessage =
   /**
    * The answer to the question on screen. `remember` false is "not now": the question comes again another time.
    * `never` with a no to keeping a password: do not offer for this site again.
+   * `choice` is which of the things offered was chosen, where there are several.
    */
-  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean }
+  | { kind: 'answer'; allow: boolean; remember?: boolean; never?: boolean; choice?: number }
+  /** What was entered for a site that asks for a name and password without a page of its own. */
+  | { kind: 'login'; user: string; password: string }
   /** Fill the page's sign-in form with a saved sign-in. */
   | { kind: 'fillLogin'; user: string }
   /** From Settings: forget one saved sign-in, offer again at a site, or forget them all. */

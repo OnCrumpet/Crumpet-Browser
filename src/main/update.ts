@@ -17,6 +17,7 @@ import {
   constants,
   copyFileSync,
   createReadStream,
+  existsSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -170,7 +171,17 @@ function syncFolder(folder: string): void {
 /** Looks for new versions and installs them. One check runs at a time. */
 export class Updater {
   private busy = false;
-  constructor(private readonly deps: UpdaterDeps) {}
+  /**
+   * An AppImage: a newer version that was in place already when this copy was
+   * started, and yet this is the older one that runs. The person went back to
+   * the copy kept as .old, or opened another file. That version is not
+   * fetched again, and closing and opening again would not bring it either.
+   */
+  readonly passedOver: string | null;
+  constructor(private readonly deps: UpdaterDeps) {
+    const { installed } = this.state;
+    this.passedOver = deps.kind !== 'installer' && installed && isNewer(installed, deps.current) ? installed : null;
+  }
 
   private get file(): string {
     return join(this.deps.folder, 'update.json');
@@ -220,10 +231,11 @@ export class Updater {
     const waiting = state.staged;
     const drop = (why: string | null): null => {
       rmSync(deps.target as string, { force: true });
-      if (state.staged || (state.installed && !isNewer(state.installed, deps.current))) {
+      // "Installed" goes with it: here that only ever meant this installer, and as long as it stood the version was never fetched again.
+      if (state.staged || state.installed) {
         const next = { ...state };
         delete next.staged;
-        if (next.installed && !isNewer(next.installed, deps.current)) delete next.installed;
+        delete next.installed;
         writeJson(this.file, next);
       }
       if (why) deps.note(`update: the installer kept for the next version is not run (${why})`);
@@ -244,6 +256,14 @@ export class Updater {
     writeJson(this.file, { ...this.state, ranAtStart: version });
   }
 
+  /** Windows: the checked installer could not be started (a program that guards the computer may stop it). It is fetched again another day. */
+  couldNotRun(version: string): void {
+    const next: UpdateState = { ...this.state, available: version, why: 'failed' };
+    delete next.staged;
+    delete next.installed;
+    writeJson(this.file, next);
+  }
+
   /**
    * Looks for a newer release if it is time (or `force`), and installs it
    * when `install` and this copy can. Never throws; a failure of any kind
@@ -254,24 +274,28 @@ export class Updater {
     const before = this.state;
     if (this.busy || (!force && !updateDue(before.checkedAt, deps.now()))) return before;
     this.busy = true;
-    const next: UpdateState = { ...before, checkedAt: deps.now() };
+    const next: UpdateState = { ...before };
     // Left by a download that was cut off, when Crumpet Browser was closed or the power went: never part of anything.
     if (deps.target) rmSync(partOf(deps.target), { force: true });
     try {
       const release = parseRelease(await deps.fetchJson(deps.feed), deps.hosts);
-      if (!release || !isNewer(release.version, deps.current)) {
-        delete next.available;
-        return next;
-      }
-      if (before.installed === release.version) return next;
-      next.available = release.version;
+      next.checkedAt = deps.now();
+      delete next.failedAt;
+      delete next.available;
+      delete next.why;
+      if (!release || !isNewer(release.version, deps.current)) return next;
       const installer = deps.kind === 'installer';
+      // An installer that waits has to be there still.
+      if (before.installed === release.version && !(installer && !existsSync(deps.target as string))) return next;
+      next.available = release.version;
       const asset = packageFor(release, deps.arch, deps.kind);
       if (!install || !this.canInstall() || !asset) {
+        next.why = this.canInstall() && asset ? 'told' : 'cannot';
         deps.note(`update: version ${release.version} is out; not installed here`);
         return next;
       }
       if (!asset.sha256) {
+        next.why = 'unproven';
         deps.note(
           `update: version ${release.version} is out, but the release does not state the package's checksum; not installed`,
         );
@@ -279,6 +303,8 @@ export class Updater {
       }
       const target = deps.target as string;
       const part = partOf(target);
+      // Until it is in place. While what came is checked it is "unproven", also when the proof itself could not be fetched.
+      next.why = 'failed';
       try {
         mkdirSync(deps.folder, { recursive: true });
         mkdirSync(dirname(target), { recursive: true });
@@ -288,16 +314,19 @@ export class Updater {
         const got = await deps.download(asset.url, part, asset.size);
         // What counts is the file, not what went past on its way to it: it is read back from the disk.
         const kept = await fileDigest(part);
+        next.why = 'unproven';
         for (const seen of [got, kept])
           if (seen.size !== asset.size || seen.sha256 !== asset.sha256)
             throw new Error('the package that arrived is not the one the release describes');
         await deps.prove({ name: asset.name, sha256: kept.sha256 }, release.version);
+        next.why = 'failed';
         if (installer) {
           // Kept, checked, until Crumpet Browser closes; then run (runStaged).
           renameSync(part, target);
           next.staged = { version: release.version, sha256: kept.sha256 };
           next.installed = release.version;
           delete next.available;
+          delete next.why;
           delete next.ranAtStart;
           deps.note(`update: version ${release.version} is ready; it is installed when Crumpet Browser closes`);
           return next;
@@ -308,6 +337,7 @@ export class Updater {
         syncFolder(dirname(target));
         next.installed = release.version;
         delete next.available;
+        delete next.why;
         deps.note(`update: version ${release.version} is in place for the next start`);
       } catch (err) {
         rmSync(part, { force: true });
@@ -315,6 +345,7 @@ export class Updater {
       }
       return next;
     } catch (err) {
+      next.failedAt = deps.now();
       deps.note(`update: could not look for a new version (${String(err).slice(0, 160)})`);
       return next;
     } finally {

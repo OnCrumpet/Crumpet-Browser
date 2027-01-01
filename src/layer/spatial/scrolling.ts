@@ -59,10 +59,16 @@ export function edgeControl(
  * without a profile: a button no wider than a quarter of the row, level
  * with it, lying at the end of it that `dir` points to. Asked only when a
  * card of the row is known to lie hidden that way.
+ *
+ * Something about as tall as the window is the page, not a row. (Seen on a
+ * music site: its body hides what overflows, and a list further up had cards
+ * past the window's edge. Right from the "Sign up" bar at the bottom took
+ * whatever button lay near that edge for the page's arrow and pressed it: the
+ * cookie notice's X, then a song's card, which opened its album.)
  */
 export function rowArrow(row: Element, dir: 'left' | 'right', view: Window): Element | null {
   const box = row.getBoundingClientRect();
-  if (box.width < 1 || box.height > view.innerHeight) return null;
+  if (box.width < 1 || box.height > view.innerHeight * 0.9) return null;
   const margin = box.width * 0.15;
   let best: Element | null = null;
   let bestGap = Infinity;

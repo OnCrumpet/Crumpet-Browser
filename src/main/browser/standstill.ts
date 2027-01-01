@@ -37,7 +37,7 @@ export function createStandstill(core: Core): StandstillPart {
     }
   };
   const freeze = (wc: WebContents): void => {
-    if (wc.isDestroyed() || frozen.has(wc) || isNotice(wc.getURL())) return;
+    if (wc.isDestroyed() || wc.isCrashed() || frozen.has(wc) || isNotice(wc.getURL())) return;
     frozen.add(wc);
     lifecycle(wc, 'frozen');
   };

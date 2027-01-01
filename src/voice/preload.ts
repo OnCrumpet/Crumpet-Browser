@@ -9,4 +9,6 @@ window.addEventListener('message', (e) => {
   if (e.source !== window || !data || typeof data !== 'object' || data.from !== 'voice-page') return;
   ipcRenderer.send('longboard:voice', data);
 });
-ipcRenderer.on('longboard:voice-do', (_event, what: unknown) => window.postMessage({ from: 'voice-shell', what }, '*'));
+ipcRenderer.on('longboard:voice-do', (_event, what: unknown, n: unknown) =>
+  window.postMessage({ from: 'voice-shell', what, n }, '*'),
+);

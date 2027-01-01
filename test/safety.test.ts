@@ -216,6 +216,44 @@ describe('the guard, after an independent review', () => {
     return document.body.querySelector(pick)!;
   };
 
+  it('reads the words a web component hands to its button, and the name the component has', () => {
+    const made = (outside: string, inside: string): ShadowRoot => {
+      document.body.innerHTML = outside;
+      const root = document.querySelector('x-button')!.attachShadow({ mode: 'open' });
+      root.innerHTML = inside;
+      return root;
+    };
+    const button = (outside: string, inside = '<button><slot></slot></button>'): boolean =>
+      isSpendControl(made(outside, inside).querySelector('button')!);
+    expect(button('<x-button>Buy now</x-button>')).toBe(true);
+    expect(button('<x-button>Rent <b>$4.99</b></x-button>')).toBe(true);
+    expect(
+      button('<x-button><span slot="text">Subscribe</span></x-button>', '<button><slot name="text"></slot></button>'),
+    ).toBe(true);
+    expect(button('<x-button aria-label="Pre-order"></x-button>', '<button><svg></svg></button>')).toBe(true);
+    expect(
+      button(
+        '<b id="l">Place your order</b><x-button></x-button>',
+        '<button aria-labelledby="t"></button><i id="t">Pay</i>',
+      ),
+    ).toBe(true);
+    expect(button('<x-button>Play</x-button>')).toBe(false);
+    expect(button('<x-button aria-label="Watch the trailer"></x-button>')).toBe(false);
+    // A component that is a whole piece of the page: its other words are not this button's.
+    const page = '<h1>Buy or rent this film</h1>' + '<p>Many words about it.</p>'.repeat(10) + '<button>Play</button>';
+    expect(button('<x-button></x-button>', page)).toBe(false);
+  });
+
+  it('does not take a page with a purchase on it for a button', () => {
+    const quiet = `<script type="text/plain">${'not drawn '.repeat(12)}</script>`;
+    document.body.innerHTML = `<div id="box"><button>Play</button><button>Buy now</button>${quiet}</div>`;
+    // The keys go to the body while nothing on the page has the cursor.
+    expect(isSpendControl(document.body)).toBe(false);
+    expect(isSpendControl(document.getElementById('box')!)).toBe(false);
+    document.body.innerHTML = `<button>Buy now</button>${quiet}`;
+    expect(isSpendControl(document.body)).toBe(false);
+  });
+
   it('sees a button inside a web component as the button it is', () => {
     document.body.innerHTML = '<div id="host"></div>';
     const root = document.getElementById('host')!.attachShadow({ mode: 'open' });

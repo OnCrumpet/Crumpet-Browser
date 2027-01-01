@@ -6,7 +6,8 @@
 //                                    longer in the code
 //   node scripts/i18n.mjs --check    says what is missing or wrong, and fails
 //
-// A text is whatever stands in `l('…')`, `ln(n, '…', '…')` or `msg('…')`. It
+// A text is whatever stands in `l('…')`, `ln(n, '…', '…')` or `msg('…')`, and
+// in `l("…")` in the Android app's Kotlin. It
 // has to be written there in full: one put together from parts cannot be
 // found here, nor translated.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,13 +21,13 @@ export const LANGUAGES = readdirSync(TABLES)
   .map((f) => f.slice(0, -5))
   .sort();
 
-const sources = (dir) =>
+const sources = (dir, kind = '.ts') =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+    e.isDirectory() ? sources(join(dir, e.name), kind) : e.name.endsWith(kind) ? [join(dir, e.name)] : [],
   );
 
 /** What the layer says on websites; only these go there. */
-const inLayer = (file) => /^src\/(layer\/|shared\/osk\.ts|shared\/pinyin)/.test(file);
+const inLayer = (file) => /^src\/(layer\/|preload\/|shared\/osk\.ts|shared\/pinyin)/.test(file);
 
 /** Every text in the code: its English for one of a thing when it is counted, and whether the layer uses it. */
 export async function gather() {
@@ -41,7 +42,7 @@ export async function gather() {
       const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : null);
       const text = literal(node);
       if (text === null) return false;
-      const had = texts.get(text) ?? { one: null, layer: false, files: new Set() };
+      const had = texts.get(text) ?? { one: null, layer: false, app: false, files: new Set() };
       had.one ??= literal(one);
       had.layer ||= inLayer(file);
       had.files.add(file);
@@ -62,18 +63,34 @@ export async function gather() {
     };
     walk(src);
   }
+  // The Android app's own (android/.../Words.kt), written the same way: `l("...")`, the whole text in one.
+  for (const path of sources(join(root, 'android', 'app', 'src', 'main'), '.kt')) {
+    const file = relative(root, path).replace(/\\/g, '/');
+    if (file.endsWith('/Words.kt')) continue;
+    for (const [, quoted, next] of readFileSync(path, 'utf8').matchAll(/\bl\(\s*("(?:[^"\\]|\\.)*")\s*(.)/g)) {
+      const text = JSON.parse(quoted);
+      if (next === '+' || /(^|[^\\])\$/.test(quoted)) {
+        wrong.push(`${file}: a text put together from parts cannot be translated: ${text}`);
+        continue;
+      }
+      const had = texts.get(text) ?? { one: null, layer: false, app: false, files: new Set() };
+      had.app = true;
+      had.files.add(file);
+      texts.set(text, had);
+    }
+  }
   return { texts, wrong };
 }
 
 export const readTable = (language) => JSON.parse(readFileSync(join(TABLES, `${language}.json`), 'utf8'));
 
-/** A table as the program takes it, without what is still empty; `layer`: only what websites are given. */
-export function tableFor(language, texts, layer) {
+/** A table as the program takes it, without what is still empty; `only`: just what websites are given ('layer') or the Android app says ('app'). */
+export function tableFor(language, texts, only) {
   const table = readTable(language);
   return Object.fromEntries(
     Object.entries(table).filter(
       ([text, said]) =>
-        (typeof said === 'string' ? said : said.other) && texts.has(text) && (!layer || texts.get(text).layer),
+        (typeof said === 'string' ? said : said.other) && texts.has(text) && (!only || texts.get(text)[only]),
     ),
   );
 }

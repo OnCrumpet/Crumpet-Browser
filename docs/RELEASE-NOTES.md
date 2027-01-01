@@ -3,6 +3,96 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.6.2:
+
+- **The warning before harmful sites works on a new install.** One of its three
+  public lists had grown too big, and then none was used. A list that cannot be
+  fetched keeps its last copy now, and Settings says so. The smaller list goes
+  by site: it no longer names single harmful files on sites like GitHub.
+
+- **The parental lock says when it could not be saved**, a power cut while
+  its file is repaired no longer takes it off, and taking it off leaves nothing
+  of the PIN behind.
+
+- **On a TV with Crumpet OS, a small website stays beside the next one.** A
+  camera's page goes on in its corner when another site opens, silent until you
+  want to hear it. The menu changes places, moves and closes it.
+
+- **A game controller works on YouTube's page for TVs** as the remote does.
+
+- **Removing the speech model** takes only its own files.
+
+New in 0.6.1:
+
+- **On a TV with Crumpet OS, a small picture goes on.** A website shown small in
+  a corner, over a film or a game, no longer pauses, and a controller's buttons
+  are for the app in front.
+
+- **A video goes on after closing.** Home offers the page you had open first,
+  and its video goes on where it was. A video under two minutes starts again.
+
+- **Pictures for "Sites to try".** A button on Home and a switch in Settings
+  fetch them from the sites. Until you ask, the tiles show letters.
+
+- **The parental lock holds better.** A damaged lock file leaves it on, private
+  tabs need its PIN, and an app with its own sign-ins opens in its own place
+  only. While only Home's sites open, YouTube is asked for its Restricted Mode;
+  that hides much, not everything.
+
+- **Another program can ask for a sign-in to Amazon.** Crumpet Browser shows
+  Amazon's own page, and asks you before it hands anything back.
+
+- **Pages:** one with no colours of its own is black on white, not black on
+  black. Down leads past a cookie question that covers half of the window, and
+  the highlight goes back to what opened a pop-up.
+
+- **No microphone:** a site that listens through the browser is told so, and so
+  are you.
+
+New in 0.6.0:
+
+- **Crumpet Browser's own screens are in twelve languages**, and the on-screen
+  keyboard writes Chinese (pinyin), Korean, Japanese kana, Russian, Arabic
+  and Hindi. It follows the system's language. The translations have not
+  been read by native speakers yet: corrections are welcome.
+
+- **Sites to try on Home**, for a first start, and the TV's own text size is
+  followed where the system gives one.
+
+- **An extension keeps to the sites it asked for**, and nothing of one is
+  installed before you agree. An extension that closes its window or gives a
+  very long answer no longer takes the browser with it.
+
+- **Pages that crash, stay or ask.** A page that crashes gives way to a
+  notice, a page can no longer keep itself open, and a new page that no press
+  asked for is asked about. A certificate is sent only after your yes, and
+  a router's plain sign-in has a screen of its own.
+
+- **Clearing leaves nothing behind**, and Settings lists what each site was
+  allowed.
+
+- **The remote and a controller reach more.** Every row of a list that scrolls
+  by itself, every site with a controller, and the menu as large over a site
+  as over Home.
+
+- **An episode that starts silent** fills the screen with its sound on after one
+  OK, and Play/Pause works on short clips.
+
+- **A cookie question across the bottom of a page** is reached with the first
+  arrow.
+
+- **Another program can ask for a sign-in to Epic Games.** Crumpet Browser shows
+  Epic's own page, and asks you before it hands anything back.
+
+- **For everyone:** a screen reader is told what the keyboard's keys, questions
+  and settings are, pale words are darker, and messages stay long enough to
+  be read.
+
+- **Less work at rest**, on long pages and when filter lists are read.
+
+The Flatpak does not update itself: take the new file from this page and
+install it over the old one. What you have saved and signed in to stays.
+
 New in 0.5.3:
 
 - **Fast forward and rewind move the video, not only the counter.** On

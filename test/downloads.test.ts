@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { glanceOf, shareOf, timeLeftText, underWayText, whyNotSaved, type UnderWay } from '../src/shared/downloads';
+import {
+  glanceOf,
+  safeFileName,
+  shareOf,
+  timeLeftText,
+  underWayText,
+  uniqueName,
+  whyNotSaved,
+  type UnderWay,
+} from '../src/shared/downloads';
 
 const MB = 1024 * 1024;
 const file = (more: Partial<UnderWay> = {}): UnderWay => ({
@@ -9,6 +18,25 @@ const file = (more: Partial<UnderWay> = {}): UnderWay => ({
   bytesPerSecond: 0,
   saving: false,
   ...more,
+});
+
+describe('the name a file is saved under', () => {
+  it('fits what Linux allows for a name in every script, keeping the ending and whole letters', () => {
+    const bytes = (t: string): number => Buffer.byteLength(t);
+    for (const letter of ['あ', 'ก', 'क', 'я', '👩‍🚀', 'a']) {
+      const name = safeFileName(`${letter.repeat(100)}.mp4`);
+      expect(name.endsWith('.mp4')).toBe(true);
+      expect(bytes(name)).toBeLessThanOrEqual(200);
+      expect(name).not.toMatch(/\p{Surrogate}/u);
+      // Asked for again later, it is the same name.
+      expect(safeFileName(name)).toBe(name);
+      const second = uniqueName(name, (n) => n === name);
+      expect(second).toContain(' (2).mp4');
+      expect(bytes(second)).toBeLessThanOrEqual(255);
+    }
+    // One that fitted is left as it is.
+    expect(safeFileName(`${'あ'.repeat(60)}.mp4`)).toBe(`${'あ'.repeat(60)}.mp4`);
+  });
 });
 
 describe('how far downloads have got', () => {

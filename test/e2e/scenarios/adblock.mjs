@@ -47,6 +47,8 @@ export default async function run() {
         /could not be read on a thread of their own/.test(app.log),
         false,
       );
+      // The page in front is let finish first: what it still asks for once the reload has set off is counted with the new page's.
+      await loaded('site');
       asks.adverts = 0;
       await evaluate('location.reload(); 0');
       await sleep(500);

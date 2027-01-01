@@ -1,4 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+  readdirSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -21,7 +31,7 @@ import {
   packagingOf,
   installerArgs,
 } from '../src/shared/update';
-import { fileDigest, keepOld, oldOf, partOf, saveStream, Updater } from '../src/main/update';
+import { fileDigest, keepOld, oldOf, partOf, saveStream, Updater, type UpdaterDeps } from '../src/main/update';
 import { parseConfig } from '../src/shared/config';
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
@@ -117,8 +127,40 @@ describe('the setting', () => {
     expect(updateWords('1.0.0', { installed: '1.1.0' }, 'install')).toMatch(/1\.1\.0 is in place/);
     expect(updateWords('1.1.0', { installed: '1.1.0', checkedAt: 0 }, 'install')).toMatch(/^Up to date/);
     expect(updateWords('1.0.0', { available: '1.1.0' }, 'tell')).toMatch(/1\.1\.0 is out/);
+    expect(updateWords('1.0.0', { failedAt: 5 }, 'install')).toMatch(/did not work/);
+    expect(updateWords('1.0.0', { failedAt: 5, checkedAt: 0 }, 'install')).toMatch(/did not work.*1970-01-01/);
+    expect(updateWords('1.0.0', { failedAt: 5 }, 'off')).toBe('New versions are not looked for.');
     expect(updateWords('1.0.0', {}, 'off')).toBe('New versions are not looked for.');
     expect(parseUpdateState({ installed: 'x', available: '2.0.0', checkedAt: 'now' })).toEqual({ available: '2.0.0' });
+  });
+});
+
+describe('why a newer version is not installed, said in Settings', () => {
+  const words = (why: 'told' | 'cannot' | 'failed' | 'unproven' | undefined, mode: 'install' | 'tell', can = true) =>
+    updateWords('1.0.0', { available: '1.1.0', ...(why ? { why } : {}) }, mode, { canInstall: can });
+  it('is the copy only where it is the copy', () => {
+    expect(words('cannot', 'install', false)).toMatch(/cannot replace itself/);
+    // A release with no package for this machine.
+    expect(words('cannot', 'install')).toMatch(/cannot replace itself/);
+    for (const why of ['told', 'failed', 'unproven', undefined] as const)
+      for (const mode of ['install', 'tell'] as const) expect(words(why, mode)).not.toMatch(/cannot replace itself/);
+  });
+  it('is that the person asked only to be told, a failure, or a package not shown to be the real one', () => {
+    expect(words('told', 'tell')).toMatch(/You asked only to be told/);
+    expect(words('failed', 'install')).toMatch(/could not be installed\. It is tried again/);
+    expect(words('unproven', 'install')).toMatch(/could not be shown to be the real one.*not to install it by hand/);
+    // Set to install since, or found by a version that did not say why.
+    expect(words('told', 'install')).toMatch(/installed at the next look/);
+    expect(words(undefined, 'install')).toMatch(/installed at the next look/);
+  });
+  it('is read back from the file only when it is one of those', () => {
+    expect(parseUpdateState({ available: '2.0.0', why: 'told', failedAt: 5 })).toEqual({
+      available: '2.0.0',
+      why: 'told',
+      failedAt: 5,
+    });
+    expect(parseUpdateState({ available: '2.0.0', why: 'moon', failedAt: 'x' })).toEqual({ available: '2.0.0' });
+    expect(parseUpdateState({ why: 'told' })).toEqual({});
   });
 });
 
@@ -126,7 +168,7 @@ describe('installing a new version', () => {
   const make = (
     release: unknown,
     arrives: string,
-    opts: { target?: boolean; current?: string; proof?: Error; onDisk?: string } = {},
+    opts: { target?: boolean; current?: string; proof?: Error; onDisk?: string; lost?: boolean } = {},
   ) => {
     const folder = mkdtempSync(join(tmpdir(), 'longboard-update-'));
     const target = join(folder, 'Crumpet Browser.AppImage');
@@ -134,7 +176,7 @@ describe('installing a new version', () => {
     const notes: string[] = [];
     const proved: string[] = [];
     let asked = 0;
-    const updater = new Updater({
+    const deps: UpdaterDeps = {
       current: opts.current ?? '1.0.0',
       feed: 'https://feed.example/latest',
       hosts: ['github.com'],
@@ -147,6 +189,7 @@ describe('installing a new version', () => {
         return release;
       },
       download: async (_url, to) => {
+        if (opts.lost) throw new Error('connection reset');
         writeFileSync(to, opts.onDisk ?? arrives);
         return { size: arrives.length, sha256: sha(arrives) };
       },
@@ -156,8 +199,8 @@ describe('installing a new version', () => {
       },
       now: () => 1_000_000,
       note: (l) => notes.push(l),
-    });
-    return { updater, folder, target, notes, proved, asked: () => asked };
+    };
+    return { updater: new Updater(deps), deps, folder, target, notes, proved, asked: () => asked };
   };
   it('puts a newer package that matches its checksum in place, and keeps the one it replaced as .old', async () => {
     const t = make(feed('1.1.0', 'the new one'), 'the new one');
@@ -174,7 +217,7 @@ describe('installing a new version', () => {
   it('goes by the file as it is on the disk, not by what was counted on its way there', async () => {
     // The stream had the right bytes; what reached the disk is short.
     const t = make(feed('1.1.0', 'the new one'), 'the new one', { onDisk: 'the new' });
-    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'unproven' });
     expect(readFileSync(t.target, 'utf8')).toBe('old');
     expect(readdirSync(t.folder).sort()).toEqual(['Crumpet Browser.AppImage', 'data']);
     expect(t.proved).toHaveLength(0);
@@ -198,14 +241,14 @@ describe('installing a new version', () => {
     expect(good.proved).toHaveLength(1);
     expect(good.proved[0]).toMatch(/ 1\.1\.0$/);
     const t = make(feed('1.1.0', 'the new one'), 'the new one', { proof: new Error('GitHub has no build record') });
-    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'unproven' });
     expect(readFileSync(t.target, 'utf8')).toBe('old');
     expect(readdirSync(t.folder).sort()).toEqual(['Crumpet Browser.AppImage', 'data']);
     expect(t.notes.join()).toMatch(/could not be installed \(Error: GitHub has no build record/);
   });
   it('leaves the copy in use alone when what arrives is not what the release describes', async () => {
     const t = make(feed('1.1.0', 'the new one'), 'something else');
-    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'unproven' });
     expect(readFileSync(t.target, 'utf8')).toBe('old');
     expect(readdirSync(t.folder).sort()).toEqual(['Crumpet Browser.AppImage', 'data']);
     expect(t.notes.join()).toMatch(/could not be installed/);
@@ -218,19 +261,50 @@ describe('installing a new version', () => {
       expect(readFileSync(t.target, 'utf8')).toBe('old');
     }
     const telling = make(feed('1.1.0', 'n'), 'n');
-    expect(await telling.updater.check(false)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(await telling.updater.check(false)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'told' });
     expect(readFileSync(telling.target, 'utf8')).toBe('old');
   });
-  it('does nothing for the same or an older release, and survives a feed that cannot be read', async () => {
+  it('does nothing for the same or an older release', async () => {
     for (const t of [
       make(feed('1.0.0', 'n'), 'n'),
       make(feed('0.9.0', 'n'), 'n'),
-      make(new Error('offline'), 'n'),
       make({ message: 'Not Found' }, 'n'),
     ]) {
       expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000 });
       expect(readFileSync(t.target, 'utf8')).toBe('old');
     }
+  });
+  it('looks again within the hour, not tomorrow, when the list could not be read, and does not call that up to date', async () => {
+    const t = make(new Error('offline'), 'n');
+    expect(await t.updater.check(true)).toEqual({ failedAt: 1_000_000 });
+    expect(updateWords('1.0.0', t.updater.state, 'install')).toMatch(/did not work/);
+    // The timer comes round, still in the same moment: it does ask, for no answer has been read today.
+    await t.updater.check(true);
+    expect(t.asked()).toBe(2);
+    expect(readFileSync(t.target, 'utf8')).toBe('old');
+    // Once it is read, the failure is forgotten.
+    const online = make(feed('1.0.0', 'n'), 'n');
+    mkdirSync(join(online.folder, 'data'));
+    writeFileSync(join(online.folder, 'data', 'update.json'), JSON.stringify({ failedAt: 5 }));
+    expect(await online.updater.check(true)).toEqual({ checkedAt: 1_000_000 });
+  });
+  it('says that fetching failed, apart from a package that is not the real one', async () => {
+    const t = make(feed('1.1.0', 'the new one'), 'the new one', { lost: true });
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'failed' });
+  });
+  it('does not fetch again a version the person went back from, nor say that opening again would bring it', async () => {
+    const t = make(feed('1.1.0', 'the new one'), 'the new one');
+    await t.updater.check(true);
+    expect(t.updater.passedOver).toBeNull();
+    // The .old put back by hand and started: a new run of the older version, with the same data folder.
+    writeFileSync(t.target, 'old');
+    const again = new Updater(t.deps);
+    expect(again.passedOver).toBe('1.1.0');
+    expect(updateWords('1.0.0', again.state, 'install', { passedOver: again.passedOver })).toMatch(
+      /put in place, but the file that was started is still version 1\.0\.0/,
+    );
+    await again.check(true, true);
+    expect(readFileSync(t.target, 'utf8')).toBe('old');
   });
 });
 
@@ -447,6 +521,37 @@ describe("Windows' installer as the update", () => {
     expect(t.notes.join()).toMatch(/not the file that was checked/);
   });
 
+  it('is fetched again when it was taken away before it could run', async () => {
+    const t = make('the installer');
+    await t.updater.check(true);
+    rmSync(t.target);
+    // Asked for in Settings while Crumpet Browser is still open.
+    expect((await t.updater.check(true, true)).staged?.version).toBe('1.1.0');
+    expect(readFileSync(t.target, 'utf8')).toBe('the installer');
+    // Or found missing at closing or at the next start.
+    rmSync(t.target);
+    expect(await t.updater.staged()).toBeNull();
+    expect(t.updater.state).toEqual({ checkedAt: 1_000_000 });
+    expect((await t.updater.check(true, true)).staged?.version).toBe('1.1.0');
+  });
+
+  it('is fetched again by a copy an earlier version left waiting for one that is gone', async () => {
+    const t = make('the installer');
+    mkdirSync(t.options.folder);
+    writeFileSync(join(t.options.folder, 'update.json'), JSON.stringify({ checkedAt: 5, installed: '1.1.0' }));
+    expect(await t.updater.staged()).toBeNull();
+    expect(t.updater.state).toEqual({ checkedAt: 5 });
+    expect((await t.updater.check(true, true)).staged?.version).toBe('1.1.0');
+  });
+
+  it('that would not start is said, and fetched again another day', async () => {
+    const t = make('the installer');
+    await t.updater.check(true);
+    t.updater.couldNotRun('1.1.0');
+    expect(t.updater.state).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'failed' });
+    expect(updateWords('1.0.0', t.updater.state, 'install', { canInstall: true })).toMatch(/could not be installed/);
+  });
+
   it('is cleared away once the version it installs is the one running', async () => {
     const t = make('the installer');
     await t.updater.check(true);
@@ -466,7 +571,7 @@ describe("Windows' installer as the update", () => {
   it('is not fetched for a copy unpacked from the zip', async () => {
     const t = make('the installer', { installedIn: false });
     expect(t.updater.canInstall()).toBe(false);
-    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0' });
+    expect(await t.updater.check(true)).toEqual({ checkedAt: 1_000_000, available: '1.1.0', why: 'cannot' });
     expect(existsSync(t.target)).toBe(false);
   });
 

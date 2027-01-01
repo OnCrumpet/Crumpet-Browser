@@ -9,6 +9,7 @@ import { installPurchaseGuard, isSpendControl } from './guard/purchase-guard';
 import { startPolling } from './input/gamepad';
 import { createArriving } from './parts/arriving';
 import { createBack } from './parts/back';
+import { carryOn, placedVideo } from './parts/carry-on';
 import type { Layer, LayerCore, LayerDeps } from './parts/core';
 import { isTextEntry } from './parts/core';
 import { createDialogs } from './parts/dialogs';
@@ -22,7 +23,7 @@ import { createPageKeys } from './parts/page-keys';
 import { createPlayerControls } from './parts/player-controls';
 import { createScrub } from './parts/scrub';
 import { createSearch } from './parts/search';
-import { isPlayerActive, playerScope } from './player';
+import { isHeard, isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
 import { deepActiveElement } from './spatial/deep';
 import { HOST_TAG } from './ui/overlay';
@@ -56,10 +57,21 @@ export function startLayer(deps: LayerDeps): Layer {
   let toldFront: boolean | undefined;
   /** Whether a game controller is plugged in, where the shell knows. */
   let padsHere: boolean | null = core.options.pads ?? null;
+  /** How often it has come to the front from behind another: a controller's button held then is not pressed here too. */
+  let broughtForward = 0;
   const polling = startPolling(
     core.view,
-    core.mode,
-    core.dispatch,
+    // An app made for TVs has its own meaning for the arrows and OK in its player
+    // too, as from a remote: OK presses the button its highlight is on. (Asked for its
+    // mode all the same: that puts away a keyboard whose field has gone.)
+    () => {
+      const mode = core.mode();
+      return core.rules.ownRemote ? 'browse' : mode;
+    },
+    (action) => {
+      if (action.type === 'select') core.send({ kind: 'pressed' });
+      core.dispatch(action);
+    },
     core.options.buttons,
     {
       active: () => core.pointerOn,
@@ -68,6 +80,7 @@ export function startLayer(deps: LayerDeps): Layer {
     () => toldFront,
     () => core.oskOpen,
     () => padsHere !== false,
+    () => broughtForward,
   );
 
   // A desktop that takes a remote's track keys for itself (KDE Plasma does)
@@ -91,6 +104,8 @@ export function startLayer(deps: LayerDeps): Layer {
     const v = core.mainVideo();
     return !core.doc.hidden && !!v && !v.paused && !v.ended;
   };
+  /** For the system: also a video that is no player of the page's but can be heard (an upright clip in a feed). */
+  const playsForSystem = (): boolean => playingNow() || (!core.doc.hidden && isHeard(core.doc));
   const tellPlaying = (playing: boolean): void => {
     if (playing === lastPlaying) return;
     lastPlaying = playing;
@@ -100,13 +115,25 @@ export function startLayer(deps: LayerDeps): Layer {
   // panel showed Pause for a video the browser had paused as its window went
   // away, and its first press then did nothing (seen on KDE and GNOME,
   // 2026-12-19). Media events do not bubble; they are heard on the way down.
-  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied'])
-    core.doc.addEventListener(type, () => tellPlaying(playingNow()), true);
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange'])
+    core.doc.addEventListener(type, () => tellPlaying(playsForSystem()), true);
   // A page the shell puts to sleep (main/browser/standstill.ts) has its video
   // stopped by the engine and runs nothing more, the two-second look below
   // included: it is said now, while the page can still speak.
   core.doc.addEventListener('freeze', () => tellPlaying(false));
-  core.doc.addEventListener('resume', () => tellPlaying(playingNow()));
+  // How far the video has got, for the tab to be kept with. Said as it plays
+  // and as it is paused: the window can close at any moment, and a page is
+  // not asked then.
+  /** A video is being gone on with: until it has got there or been given up, what plays says nothing about its place. */
+  let carrying = false;
+  const tellPlace = (): void => {
+    if (carrying || core.frame || core.options.surface === 'chrome') return;
+    const v = placedVideo(core);
+    if (!v || !v.readyState || !Number.isFinite(v.duration)) return;
+    core.send({ kind: 'videoPlace', at: v.ended ? v.duration : v.currentTime, length: v.duration });
+  };
+  core.doc.addEventListener('pause', tellPlace, true);
+  core.doc.addEventListener('resume', () => tellPlaying(playsForSystem()));
   /** What carries the player mark now. */
   let marked: Element | null = null;
   core.view.setInterval(() => {
@@ -136,7 +163,8 @@ export function startLayer(deps: LayerDeps): Layer {
     if (playing && !core.onPlayerControl()) core.overlay.track(core.pictureStop());
     // A pop-up that opened on its own takes focus too.
     if (!playing) core.enterDialog();
-    tellPlaying(playing);
+    tellPlaying(playing || isHeard(core.doc));
+    tellPlace();
   }, 2000);
 
   if (core.options.automation)
@@ -166,11 +194,18 @@ export function startLayer(deps: LayerDeps): Layer {
     frameIn: core.frameIn,
     frameExit: core.frameExit,
     framePlayer: () => !!core.frame && core.mainVideo() !== null,
+    carryOn: (place) => {
+      carrying = true;
+      carryOn(core, place, () => {
+        carrying = false;
+      });
+    },
     pads: (here) => {
       padsHere = here;
       polling.again();
     },
     front: (on) => {
+      if (toldFront === false && on !== false) broughtForward += 1;
       toldFront = on ?? undefined;
       // Another view is in front (the menu, a question, Home): the keyboard
       // goes, as it does when a controller opens the menu. Left up, it showed

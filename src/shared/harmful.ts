@@ -15,12 +15,14 @@ export interface HarmfulList {
 
 /**
  * The lists, each fetched whole from its publisher. They cover different
- * things: addresses seen handing out malware; scam and fake-download sites
+ * things: sites seen handing out malware; scam and fake-download sites
  * picked by hand; and sites imitating others to take passwords.
  */
 export const HARMFUL_LISTS: readonly HarmfulList[] = [
   {
-    url: 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt',
+    // The one by site. The one by address had 340,000 single files on GitHub alone on 2026-12-27: 36 MB, and 600 MB
+    // of memory to read (docs/decisions, 2026-12-27).
+    url: 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt',
     credit: 'Online Malicious URL Blocklist (malware-filter, from abuse.ch URLhaus; CC0)',
   },
   {

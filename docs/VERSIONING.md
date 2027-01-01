@@ -95,7 +95,8 @@ the profiles repository's check.
 |---|---|
 | `longboard`, `id`, `name`, `version`, `authors`, `licence` | `view` and every key in it |
 | `match` and every key in it (`hosts`, `paths`), and no key it does not know | `focus` and every key in it, and each of `focus.groups` |
-| `evidence` and every key in it (`outline`), and no key it does not know | `player` and every key in it, `text`, `dismiss`, `guard` |
+| `evidence` and every key in it (`outline`), and no key it does not know | `player` and every key in it, `text`, `dismiss` |
+| `guard.purchase`, when it is there: leaving out what a scripted run must not press would weaken the guard unseen | Any other key in `guard` |
 | `scripts` is refused in format 1, always | Any key outside `match` and `evidence` that this version does not know |
 
 `match` and `evidence` are closed because ignoring a key in them would

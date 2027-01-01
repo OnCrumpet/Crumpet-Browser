@@ -61,6 +61,16 @@ export function cleanCredentials(raw: unknown): { user: string; password: string
   return { user, password };
 }
 
+/**
+ * The place whose saved sign-ins are offered on the page now at `url`: the
+ * one its sign-in form was seen at, or null. The rest of the address does
+ * not count. Many sites change it without loading a page (from "/" to
+ * "/login"), and the page and its form are then still the same.
+ */
+export function offeredAt(formAt: string | undefined, url: string): string | null {
+  return formAt !== undefined && formAt === loginPlace(url) ? formAt : null;
+}
+
 /** Validates passwords.json. Anything unusable is dropped, never thrown on. */
 export function parseVault(raw: unknown): Vault {
   const out = emptyVault();

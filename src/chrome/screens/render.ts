@@ -2,7 +2,7 @@
 import { sizeUnit, type ChromeState } from '../../shared/chrome';
 import { PRODUCT } from '../../shared/product';
 import { el } from '../parts';
-import { home } from './home';
+import { home, suggestionsAfter, typedIn } from './home';
 import { menuPanel } from './menu';
 import {
   aboutPanel,
@@ -64,6 +64,9 @@ function draw(): void {
   const s = ui.state;
   if (!s) return;
   if (s.panel === 'downloads' && drawnPanel === 'downloads' && downloadsGoOn(s)) return;
+  // Suggestions stay under the field they were offered for, as long as that field does.
+  const offered = document.getElementById('suggestions');
+  const askedFor = typedIn();
   // Coming back up a page, the highlight goes to the row it went down from (settings/rows.ts).
   const keep = ui.focusNext ?? document.querySelector('[data-longboard-focus]')?.id;
   ui.focusNext = null;
@@ -79,6 +82,7 @@ function draw(): void {
     document.body.replaceChildren(cover, ...document.querySelectorAll('longboard-overlay'));
     return;
   }
+  if (s.prompt?.what !== 'login') ui.login = { user: '', password: '' };
   const reader = s.panel === 'reader';
   const strip = s.surface === 'page' && !reader;
   fitView(strip, s);
@@ -132,7 +136,7 @@ function draw(): void {
     if (s.panel === 'prompt') {
       const before = [...panel.children].slice(
         0,
-        [...panel.children].findIndex((e) => e.matches('button')),
+        [...panel.children].findIndex((e) => e.matches('button, #prompt-answers')),
       );
       const words = before.filter((e) => e.matches('p'));
       words.forEach((p, i) => (p.id ||= `prompt-words-${i}`));
@@ -150,6 +154,7 @@ function draw(): void {
   const scrolled = document.getElementById('panel')?.scrollTop ?? 0;
   const homeScrolled = document.getElementById('home')?.scrollTop ?? 0;
   document.body.replaceChildren(...parts, ...document.querySelectorAll('longboard-overlay'));
+  if (offered && askedFor && askedFor === typedIn()) suggestionsAfter(askedFor).after(offered);
   if (panel && panel.classList.contains('still')) panel.scrollTop = scrolled;
   const homeNow = document.getElementById('home');
   if (homeNow) homeNow.scrollTop = homeScrolled;
@@ -167,7 +172,9 @@ function draw(): void {
     // About is read from its top; its one button, at the foot, is in sight all the while.
     if (first) ui.layer.focus(first, { scroll: s.panel !== 'about' });
   } else {
-    const first = document.querySelector('.tiles button') ?? document.getElementById('go');
+    // After a start, the page left at the last closing comes first: OK goes on with it.
+    const left = s.page ? null : document.getElementById('resume');
+    const first = left ?? document.querySelector('.tiles button') ?? document.getElementById('go');
     if (first) ui.layer.focus(first);
   }
 }

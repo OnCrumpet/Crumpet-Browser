@@ -45,6 +45,7 @@ const SETTING_KEYS = [
   'harmfulSites',
   'siteIcons',
   'siteSuggestions',
+  'starterIcons',
   'downloads',
   'language',
   'httpsOnly',
@@ -150,6 +151,8 @@ export interface UserConfig {
   siteIcons?: boolean;
   /** Set to false to have no "Sites to try" on Home. */
   siteSuggestions?: boolean;
+  /** Set to true to ask the sites to try for their pictures before the person has been there. */
+  starterIcons?: boolean;
   /** Where downloaded files are saved: a folder's full path. The desktop's Downloads folder without it. */
   downloads?: string;
   /** The language sites are asked for, such as "fr" or "en-GB". The system's without it. Read at start. */
@@ -198,6 +201,20 @@ export function normaliseKey(spec: string): string | null {
   if (parts.length === 1 && parts[0]!.toLowerCase() === 'ctrl')
     return `Ctrl+${key.length === 1 ? key.toLowerCase() : key}`;
   return null; // only Ctrl is supported as a modifier
+}
+
+/**
+ * True for the full path of a folder as a system writes it: "/home/x/Films",
+ * "D:\Films" or "D:/Films", "\\server\films". Which system this is,
+ * is the shell's to know.
+ */
+export function isFullPath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    path.length <= 1000 &&
+    !path.includes('\u0000') &&
+    /^(\/|[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/])/.test(path)
+  );
 }
 
 /** Validates untrusted config data. Returns what could be used and a note for each thing that could not. */
@@ -279,18 +296,16 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
     if (typeof r['siteIcons'] === 'boolean') config.siteIcons = r['siteIcons'];
     else problems.push('"siteIcons" must be true or false');
   }
+  if (r['starterIcons'] !== undefined) {
+    if (typeof r['starterIcons'] === 'boolean') config.starterIcons = r['starterIcons'];
+    else problems.push('"starterIcons" must be true or false');
+  }
   if (r['siteSuggestions'] !== undefined) {
     if (typeof r['siteSuggestions'] === 'boolean') config.siteSuggestions = r['siteSuggestions'];
     else problems.push('"siteSuggestions" must be true or false');
   }
   if (r['downloads'] !== undefined) {
-    if (
-      typeof r['downloads'] === 'string' &&
-      r['downloads'].startsWith('/') &&
-      r['downloads'].length <= 1000 &&
-      !r['downloads'].includes('\u0000')
-    )
-      config.downloads = r['downloads'];
+    if (isFullPath(r['downloads'])) config.downloads = r['downloads'];
     else problems.push('"downloads" must be the full path of a folder');
   }
   if (r['language'] !== undefined) {

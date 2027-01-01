@@ -7,14 +7,25 @@ import {
   manifestLink,
   MAX_ICON_BYTES,
   parseIconLinks,
+  pictureSide,
   pngFromDataUrl,
 } from '../src/shared/icons';
 
+/** The first bytes of a PNG that says it has this size. */
+const pngOf = (width: number, height: number): Buffer => {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(b);
+  b.write('IHDR', 12, 'latin1');
+  b.writeUInt32BE(width, 16);
+  b.writeUInt32BE(height, 20);
+  return b;
+};
+const small = pngOf(32, 32);
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)]);
 
 describe('iconDataUrl', () => {
   it("wraps what the site sent under the site's own description of it", () => {
-    expect(iconDataUrl(Buffer.from('abc'), 'IMAGE/PNG')).toBe('data:image/png;base64,YWJj');
+    expect(iconDataUrl(small, 'IMAGE/PNG')).toBe(`data:image/png;base64,${small.toString('base64')}`);
   });
   it('never offers a drawing (SVG), whatever it is called: it is a document, not a picture', () => {
     expect(iconDataUrl(Buffer.from('abc'), 'image/svg+xml; charset=utf-8')).toBeNull();
@@ -23,12 +34,89 @@ describe('iconDataUrl', () => {
   });
   it('offers anything not described as a picture as an icon, never as a page or a script', () => {
     for (const type of ['text/html', 'application/javascript', '', null, 'image/png" onload="x', 'image/']) {
-      expect(iconDataUrl(Buffer.from('abc'), type)).toBe('data:image/x-icon;base64,YWJj');
+      expect(iconDataUrl(small, type)).toBe(`data:image/x-icon;base64,${small.toString('base64')}`);
     }
   });
   it('refuses nothing at all and too much', () => {
     expect(iconDataUrl(Buffer.alloc(0), 'image/png')).toBeNull();
     expect(iconDataUrl(Buffer.alloc(MAX_ICON_BYTES + 1), 'image/png')).toBeNull();
+  });
+});
+
+describe('how big a picture says it is', () => {
+  const bytes = (...parts: Array<string | number[]>): Buffer =>
+    Buffer.concat(parts.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p))));
+  const le16 = (n: number): number[] => [n & 255, n >> 8];
+  const le32 = (n: number): number[] => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255];
+  const bitmap = (w: number, h: number): Buffer => bytes(le32(40), le32(w), le32(h), Array<number>(28).fill(0));
+  const ico = (...inside: Buffer[]): Buffer => {
+    let at = 6 + 16 * inside.length;
+    const entries = inside.map((b) => {
+      const entry = [16, 16, 0, 0, 1, 0, 32, 0, ...le32(b.length), ...le32(at)];
+      at += b.length;
+      return entry;
+    });
+    return Buffer.concat([bytes([0, 0, 1, 0], le16(inside.length)), bytes(...entries), ...inside]);
+  };
+  const gif = (w: number, h: number, pw: number, ph: number): Buffer =>
+    bytes(
+      'GIF89a',
+      le16(w),
+      le16(h),
+      [0x80, 0, 0],
+      [0, 0, 0, 1, 1, 1],
+      [0x21, 0xf9, 2, 1, 1, 0],
+      [0x2c, 0, 0, 0, 0],
+      le16(pw),
+      le16(ph),
+      [0],
+    );
+
+  it('is read from the first bytes of every kind the browser draws', () => {
+    const kinds: Record<string, [Buffer, number]> = {
+      png: [pngOf(16, 48), 48],
+      jpeg: [bytes([0xff, 0xd8, 0xff, 0xe0, 0, 4, 9, 9, 0xff, 0xc2, 0, 17, 8, 0, 30, 1, 44, 3]), 300],
+      gif: [gif(20, 10, 20, 10), 20],
+      'a gif whose picture is larger than its canvas': [gif(1, 1, 10, 9000), 9000],
+      'webp, plain': [
+        bytes('RIFF', le32(0), 'WEBP', 'VP8 ', le32(0), [0, 0, 0, 0x9d, 1, 0x2a], le16(500), le16(40)),
+        500,
+      ],
+      'webp, lossless': [
+        bytes('RIFF', le32(0), 'WEBP', 'VP8L', le32(0), [0x2f], le32((9 - 1) | ((700 - 1) << 14))),
+        700,
+      ],
+      'webp, with more in it': [
+        bytes('RIFF', le32(0), 'WEBP', 'VP8X', le32(10), le32(0), [255, 89, 0], [0, 0, 0]),
+        23_040,
+      ],
+      avif: [
+        bytes([0, 0, 0, 20], 'ftypavif', le32(0), [0, 0, 0, 20], 'ispe', le32(0), [0, 0, 90, 0], [0, 0, 1, 0]),
+        23_040,
+      ],
+      bmp: [Buffer.concat([bytes('BM', Array<number>(12).fill(0)), bitmap(40, -64)]), 64],
+      'ico, of bitmaps': [ico(bitmap(16, 32), bitmap(48, 64)), 48],
+      'ico, with a png in it': [ico(bitmap(16, 32), pngOf(23_000, 1)), 23_000],
+    };
+    for (const [kind, [b, side]] of Object.entries(kinds)) expect(pictureSide(b), kind).toBe(side);
+  });
+  it('is not known for anything else, or for a file cut short', () => {
+    for (const b of [
+      Buffer.from('abc'),
+      Buffer.from('GIF89a'),
+      pngOf(9, 9).subarray(0, 18),
+      ico(Buffer.alloc(0)),
+      Buffer.alloc(0),
+    ])
+      expect(pictureSide(b)).toBeNull();
+  });
+  it('decides whether it is drawn at all, whatever the site calls it', () => {
+    expect(iconDataUrl(pngOf(2048, 2048), 'image/png')).not.toBeNull();
+    for (const type of ['image/png', 'image/x-icon', null]) {
+      expect(iconDataUrl(pngOf(23_000, 23_000), type)).toBeNull();
+      expect(iconDataUrl(ico(pngOf(23_000, 23_000)), type)).toBeNull();
+      expect(iconDataUrl(Buffer.from('abc'), type)).toBeNull();
+    }
   });
 });
 

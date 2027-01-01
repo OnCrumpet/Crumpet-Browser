@@ -26,9 +26,14 @@ import keysSuggestions from './scenarios/keys-suggestions.mjs';
 import speech from './scenarios/speech.mjs';
 import keyring from './scenarios/keyring.mjs';
 import phone from './scenarios/phone.mjs';
+import mends from './scenarios/mends.mjs';
+import siteAsks from './scenarios/site-asks.mjs';
+import reaching from './scenarios/reaching.mjs';
 import languages from './scenarios/languages.mjs';
 import seeking from './scenarios/seeking.mjs';
+import smallPage from './scenarios/small-page.mjs';
 import everyone from './scenarios/everyone.mjs';
+import firstEvening from './scenarios/first-evening.mjs';
 
 const subjects = [
   arrows,
@@ -49,7 +54,12 @@ const subjects = [
   phone,
   languages,
   seeking,
+  smallPage,
   everyone,
+  firstEvening,
+  mends,
+  siteAsks,
+  reaching,
   speech,
   keyring,
 ];

@@ -1,4 +1,4 @@
-# 2026-12-24: the accessibility check's findings (not released)
+# 2026-12-24: the accessibility check's findings (0.6.0)
 
 An accessibility and wording check listed 30 faults here; what was mended:
 

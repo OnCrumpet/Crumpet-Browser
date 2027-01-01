@@ -25,6 +25,34 @@ export function zoomStep(current: number, direction: 1 | -1): number {
   return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, at + direction))]!;
 }
 
+/**
+ * A change to one site's settings. In a private tab (`privately`) it is made
+ * to a copy that is the tab's own and is never written down: `kept`, what is
+ * saved for every other tab, stays as it was. The first change there starts
+ * from what is saved, without the answers to questions, which a private tab
+ * neither changes nor needs a copy of. True when `kept` changed and is to be saved.
+ */
+export function changeSettings(
+  kept: Record<string, SiteSettings>,
+  privately: Record<string, SiteSettings> | null,
+  key: string,
+  change: (site: SiteSettings) => void,
+): boolean {
+  if (privately) {
+    const { answers: _saved, ...rest } = kept[key] ?? {};
+    const site = privately[key] ?? rest;
+    change(site);
+    // Kept even when it is empty: put back to the usual here, whatever is saved.
+    privately[key] = site;
+    return false;
+  }
+  const site = { ...kept[key] };
+  change(site);
+  if (Object.keys(site).length) kept[key] = site;
+  else delete kept[key];
+  return true;
+}
+
 const HOST = /^[a-z0-9.[\]:-]{1,253}$/;
 
 /** Validates the saved file. Anything unusable is dropped. */

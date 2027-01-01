@@ -108,6 +108,7 @@ its table of contents. `core.ts` puts the interfaces together as one type.
 | `pointer-mode.ts` | The on-screen pointer |
 | `keys.ts` | Which keys the shell answers itself |
 | `away.ts` | Losing the screen to another program and getting it back |
+| `small-page.ts` | A page shown small over the one in front, on a TV with Crumpet OS |
 | `permissions.ts` | Asking before a site gets a permission |
 | `privacy.ts` | Ad blocking, identity, privacy signals, extensions |
 | `downloads.ts` | Downloads |
@@ -254,7 +255,17 @@ module that redirects, rewrites or injects.
 `src/main/signals.ts` adds the `DNT` and `Sec-GPC` headers when the person
 turns "ask sites not to track" on (shared/privacy.ts, DECISIONS.md
 2026-11-18). It is the only module that touches request headers, and a unit test holds
-it to those two. Nothing reads or changes a reply anywhere.
+it to those two.
+
+### 6.2 The one thing taken out of answers
+
+`src/main/controllers.ts` takes the word about game controllers out of the
+`Permissions-Policy` and `Feature-Policy` a site sends with its pages and
+frames, so that a controller works on every site (DECISIONS.md,
+2026-12-24). What is left is exactly what the site said, and
+`src/shared/controller-policy.ts`, a pure function, decides it. It is the
+only module that may change an answer. The engine keeps one such listener
+for each session, so anything else that must read answers goes in there.
 
 ### 6.2 Reader view, the parental lock
 
@@ -262,10 +273,15 @@ Reader view: the page's layer reads the article's text (`src/layer/reader.ts`)
 and sends it to the shell, which checks it (`src/shared/reader.ts`) and has
 Crumpet Browser's own screen draw it. The page is only read.
 
-The parental lock: `lock.json` holds a salted hash of the PIN
+The parental lock: `lock.json` holds a salted hash of the PIN, and
+`lock-copy.json` the same again in case that is damaged
 (`src/main/lock.ts`). The rules are pure (`src/shared/lock.ts`); "only the
 sites on Home" is one more reason in `blockReason` (`src/main/navigation.ts`),
-so it is applied wherever a page view is about to go anywhere.
+so it is applied wherever a page view is about to go anywhere. While it
+applies, a private tab needs the PIN and locking closes those that are open, and
+a site that is an app with its own session opens in that session only
+(`placeFor` in `src/main/browser/going-places.ts`), so that what a parent chose
+on a site is there wherever it opens.
 
 ## 7. Web apps
 
@@ -358,5 +374,6 @@ answered, Crumpet Browser gets out of the way so that the program that asked is 
 front again: one started only to ask closes, one that was already running is
 minimised (`afterAnswer`). A name on the list is of one of two kinds: a "list",
 read from the site, or a "signIn", the site's own one-time sign-in code taken
-from the address its sign-in page ends at (`signInCode`), for which the
+from the address its sign-in page ends at (`signInCode`) or from what that
+address answers (`signInCodeInAnswer`), for which the
 question says that the program could act as the person there.

@@ -6,17 +6,22 @@
 import { powerSaveBlocker, type WebContents } from 'electron';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { searchUrl, siteKey, siteName } from '../../shared/address';
+import { hasPin } from '../../shared/lock';
+import { searchUrl, siteName } from '../../shared/address';
 import { addRecent, titleRecent } from '../../shared/home';
 import {
   blockReason,
   blockedMessage,
   certificatePageUrl,
+  crashedPageUrl,
   describeBlockedUrl,
   isCertificateError,
   isLoadFailure,
+  isRefusedHere,
+  mayLeadTo,
   noticePageUrl,
   offlinePageUrl,
+  refusedPageUrl,
   retriesFor,
   retryDelaySeconds,
 } from '../navigation';
@@ -24,9 +29,20 @@ import { readJson, writeJson } from '../store';
 import { MENU_TIP } from '../../shared/about';
 import { addVisit, titleVisit } from '../../shared/history';
 import { wantsTv } from '../../shared/profile';
-import { keepsTabs, parseTabs, tabForApp, tabsToKeep, type KeptTab } from '../../shared/tabs';
+import { PRODUCT } from '../../shared/product';
+import {
+  keepsTabs,
+  parseTabs,
+  tabForApp,
+  tabsToKeep,
+  nextPlace,
+  type KeptTab,
+  type VideoPlace,
+} from '../../shared/tabs';
+import { appFor, appPartition } from '../../shared/apps';
 import type { Core } from './core';
-import { isNotice } from './core';
+import { isNotice, SCREENS_URL } from './core';
+import { goesWithPage } from './site-asks';
 import { l, ln } from '../../shared/i18n';
 
 /** What this part adds to the browser for the other parts to use. */
@@ -47,8 +63,23 @@ export interface GoingPlacesPart {
   lastTab: string;
   /** The places of the open tabs, in the order they were opened; those kept from the last run and not yet looked at come last. */
   tabPlaces: () => string[];
+  /** Whether there is a page after this one, and one that may open. */
+  canGoForward: () => boolean;
+  goForward: () => void;
+  /** Closes every private tab: part of locking. */
+  closePrivate: () => void;
   /** A tab kept from the last run that has not been opened yet: what it will show. Undefined for any other tab. */
   keptTab: (place: string) => KeptTab | undefined;
+  /** The page in a view says how far its video has got; 0 of 0 for none. Kept with the tab. */
+  videoAt: (wc: WebContents, at: unknown, length: unknown) => void;
+  /** The place a kept tab's video was at, for the page now starting in its view at that address. Given once. */
+  takeVideo: (wc: WebContents, url: string) => VideoPlace | undefined;
+  /** Forgets how far every video had got: part of clearing what was opened. A page still open is not listened to again until it shows another address. */
+  forgetVideos: () => void;
+  /** Loads the page in a view again, with its video going on where it was. */
+  reloadInPlace: (wc: WebContents) => void;
+  /** The tab that was in front when Crumpet Browser was last closed, while it has not been opened and nothing else has. */
+  leftTab: () => { place: string; tab: KeptTab } | null;
   /** Offers the tabs kept from the last run again, behind the tab Crumpet Browser starts in. Called once, at the start. */
   restoreTabs: () => void;
   /**
@@ -63,6 +94,8 @@ export interface GoingPlacesPart {
    * takes its place.
    */
   usePartition: (next: string) => void;
+  /** The place of a tab that is not there yet. */
+  newTabPlace: () => string;
   /** Opens an address the person asked for. `remember` puts it on Home. `inSession` is the place it opens in: a tab, or an app's own session. */
   open: (asked: string, remember: boolean, inSession?: string) => void;
   /** Opens a page in a tab of the session everything shares: where extensions live. Not put on Home. */
@@ -73,6 +106,14 @@ export interface GoingPlacesPart {
    * for extensions; a button with no panel just tells its extension.
    */
   pressExtensionButton: (id: string) => void;
+  /**
+   * An extension opens its own panel. Only over a website with nothing of
+   * Crumpet Browser's in front; false when it was not opened. `page` gives
+   * the panel's address for the tab in front.
+   */
+  openExtensionPanel: (id: string, page: (tab: WebContents) => string | null) => boolean;
+  /** An extension closes a tab. The only one stays open, behind Home. */
+  closeTabOf: (tab: WebContents) => void;
   /** Shuts an extension's panel, if one is open, and puts the tab under it in front again. */
   closeExtensionPanel: () => void;
   /**
@@ -88,6 +129,10 @@ export interface GoingPlacesPart {
   backIndex: () => number;
   /** Back: to where backIndex says, or to Home. */
   goBack: () => void;
+  /** True when the page in front may go to an address. A refusal is always logged and shown, never silent. */
+  allowed: (url: string) => boolean;
+  /** Everything opened lately has just been cleared: the page in front stays on screen, and coming back is not written down again. */
+  forgetVisitTo: (wc: WebContents) => void;
 }
 
 export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer' | 'noticeLink' | 'lastTab'> {
@@ -113,11 +158,17 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if ((readJson(tipsFile) as { menu?: unknown } | undefined)?.menu !== true) writeJson(tipsFile, { menu: true });
     menuTip = false;
   };
+  /** The page in front runs again, with its sound; one that stopped working while it was behind is loaded again. */
+  const wakePage = (): void => {
+    core.thaw(core.page);
+    core.page.setAudioMuted(false);
+    if (core.page.isCrashed()) core.page.reload();
+    core.matchYoutube();
+  };
   const showPage = (): void => {
     core.surface = 'page';
     core.panel = null;
-    core.thaw(core.page);
-    core.page.setAudioMuted(false);
+    wakePage();
     core.layout();
     if (menuTip) {
       menuTip = false;
@@ -136,6 +187,16 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     if (op === 'new' || op === 'private' || op === 'reopen') {
       if (tabPlaces().length >= MAX_TABS) {
         core.notify(ln(MAX_TABS, '{n} tab is open. Close it first', '{n} tabs are open. Close one first'));
+        return;
+      }
+      // A private tab starts with nothing stored, so also without what a parent chose on a site: it needs the PIN.
+      if (op === 'private' && core.lock?.homeOnly && !core.unlocked) {
+        if (!hasPin(core.lock)) return core.notify(blockedMessage('locked'));
+        core.withPin(l('Enter the PIN to unlock every site'), () => {
+          core.unlocked = true;
+          void core.refreshStarterIcons();
+          tabAction('private', undefined);
+        });
         return;
       }
       if (core.surface === 'page') core.setPointer(false);
@@ -159,8 +220,12 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       const kept = waiting.get(id);
       if (kept) {
         // Kept from the last run and not looked at until now: this is when it loads.
-        waiting.delete(id);
+        // Behind the PIN it stays in the list until the PIN is given.
+        // One that opens in an app of its own stays too: what opens there is no tab.
+        if (blockReason(kept.url, core.navRules()) !== 'locked' && placeFor(kept.url, id) === id) waiting.delete(id);
+        returning = kept;
         open(kept.url, false, id);
+        returning = null;
         return;
       }
       usePartition(id);
@@ -178,13 +243,25 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       core.notify(l('The only tab cannot be closed'));
       return;
     }
+    let next: KeptTab | undefined;
     if (core.partition === id) {
       // Another tab comes in front first; the nearest one in the list.
-      usePartition(others[Math.min(others.length - 1, tabPlaces().indexOf(id))] ?? others[0]!);
+      const nearest = others[Math.min(others.length - 1, tabPlaces().indexOf(id))] ?? others[0]!;
+      usePartition(nearest);
       core.surface = core.pageLoaded() ? 'page' : 'home';
-      if (core.surface === 'page') {
-        core.thaw(core.page);
-        core.page.setAudioMuted(false);
+      if (core.surface === 'page') wakePage();
+      // One kept from the last run loads now, as when it is chosen. One that
+      // may not open without asking (the PIN, a listed site), or that opens in
+      // an app of its own, stays in the list, with Home in front.
+      next = waiting.get(nearest);
+      if (next && (blockReason(next.url, core.navRules()) || placeFor(next.url, nearest) !== nearest)) next = undefined;
+      if (next) {
+        waiting.delete(nearest);
+        core.surface = 'page';
+        const url = entryAt(next.url) ?? next.url;
+        if (next.video) resumed.set(core.page, { url, video: next.video, until: Date.now() + RESUME_MS });
+        core.coverFor(url);
+        void core.page.loadURL(url).catch(() => undefined);
       }
     }
     const gone = core.views.get(id);
@@ -203,8 +280,19 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       // What a private tab's sites stored goes with the tab.
       if (core.isPrivate(id)) void left.clearStorageData().catch(() => undefined);
     }
+    // So does what was changed for a site in it.
+    core.privateSites.delete(id);
     saveTabs();
     core.layout();
+  };
+
+  /** Closes every private tab; when there is no other tab, an empty one is left. */
+  const closePrivate = (): void => {
+    const open = tabPlaces().filter(core.isPrivate);
+    if (!open.length) return;
+    // Made behind whatever is in front, which may be an app's own view.
+    if (open.length === tabPlaces().length) core.makeView(`tab:${++tabCount}`);
+    for (const place of open) tabAction('close', place);
   };
 
   const showHome = (): void => {
@@ -225,12 +313,23 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
   };
 
-  /** While a video plays the display is kept awake; this lets it sleep again. */
+  /**
+   * While a video plays the display is kept awake and the desktop's media
+   * controls say so; this ends both. A page that has gone, or is no longer in
+   * front, cannot say itself that its video has stopped.
+   */
   const releaseDisplay = (): void => {
     if (core.blocker === undefined) return;
     powerSaveBlocker.stop(core.blocker);
     core.blocker = undefined;
+    core.deps.playback?.(false, '');
   };
+  // Before anything the new page says of itself: that comes once it is there.
+  core.eachPage((wc) =>
+    wc.on('did-navigate', () => {
+      if (wc === core.page) releaseDisplay();
+    }),
+  );
   /** The tab most recently in front: where an address opens when an app's own view is in front, or none is. */
   core.lastTab = '';
   let tabCount = 0;
@@ -242,6 +341,84 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     ...[...waiting.keys()].filter((place) => !core.views.has(place)),
   ];
   const keptTab = (place: string): KeptTab | undefined => waiting.get(place);
+
+  /** How far the video in each view has got, and at which address. */
+  const videos = new Map<WebContents, { url: string; video: VideoPlace }>();
+  /** Pages whose video's place was cleared while they were open, by address. */
+  const forgotten = new WeakMap<WebContents, string>();
+  let videosWrittenAt = 0;
+  /** The place last written down for each view, so that a video standing still is written once. */
+  const writtenAt = new WeakMap<WebContents, number>();
+  const videoAt = (wc: WebContents, at: unknown, length: unknown): void => {
+    const url = wc.getURL();
+    if (forgotten.get(wc) === url) return;
+    forgotten.delete(wc);
+    const kept = videos.get(wc);
+    const had = kept?.url === url ? kept : undefined;
+    const video = nextPlace(had?.video, at, length);
+    if (!video) {
+      videos.delete(wc);
+      if (had) saveTabsSoon();
+      return;
+    }
+    videos.set(wc, { url, video });
+    // Written as the window closes, and once a minute for a power cut; and when it has stopped, which is when people
+    // leave. Once then: the page goes on saying the same, and a write put off again each time would never come.
+    const stopped = had?.video.at === video.at;
+    if (stopped ? writtenAt.get(wc) === video.at : Date.now() - videosWrittenAt < 60_000) return;
+    videosWrittenAt = Date.now();
+    writtenAt.set(wc, video.at);
+    saveTabsSoon();
+  };
+  core.eachPage((wc) => wc.once('destroyed', () => videos.delete(wc)));
+  const videoOf = (wc: WebContents | undefined): VideoPlace | undefined => {
+    const said = wc && videos.get(wc);
+    return said && said.url === wc.getURL() ? said.video : undefined;
+  };
+  /** Videos to go on with, by view: until the page they are on has started, or for as long as a site's own questions before it may take. */
+  let resumed = new WeakMap<WebContents, { url: string; video: VideoPlace; until: number }>();
+  const RESUME_MS = 10 * 60_000;
+  /** Views whose page is being loaded again: the one on its way out is not given what the next is to go on with. */
+  const reloading = new WeakSet<WebContents>();
+  core.eachPage((wc) => wc.on('did-navigate', () => reloading.delete(wc)));
+  const takeVideo = (wc: WebContents, url: string): VideoPlace | undefined => {
+    if (reloading.has(wc)) return undefined;
+    const to = resumed.get(wc);
+    if (!to || to.url !== url) return undefined;
+    resumed.delete(wc);
+    if (Date.now() >= to.until) return undefined;
+    // Still its place until the page says another: closed again before the video has begun, nothing is lost.
+    videos.set(wc, { url, video: to.video });
+    return to.video;
+  };
+  /** The kept tab being opened, for the length of that call. */
+  let returning: KeptTab | null = null;
+  /** The video of a kept tab that a question (the PIN, a listed site) came before: for when that address opens after all. */
+  let asked: { url: string; video: VideoPlace } | null = null;
+  const reloadInPlace = (wc: WebContents): void => {
+    const video = videoOf(wc);
+    if (video) resumed.set(wc, { url: wc.getURL(), video, until: Date.now() + RESUME_MS });
+    reloading.add(wc);
+    wc.reload();
+  };
+  const forgetVideos = (): void => {
+    for (const view of core.views.values())
+      if (!view.webContents.isDestroyed()) forgotten.set(view.webContents, view.webContents.getURL());
+    videos.clear();
+    resumed = new WeakMap();
+    asked = null;
+    for (const [place, tab] of waiting) {
+      const { video: _gone, ...rest } = tab;
+      waiting.set(place, rest);
+    }
+    saveTabs();
+  };
+  const leftTab = (): { place: string; tab: KeptTab } | null => {
+    // Once a page has been opened, that is the one to go back to.
+    if (tabPlaces().some((place) => /^https?:/i.test(core.views.get(place)?.webContents.getURL() ?? ''))) return null;
+    const left = [...waiting].find(([, tab]) => tab.front);
+    return left ? { place: left[0], tab: left[1] } : null;
+  };
 
   // The open tabs are written down as they change, so that they can be
   // offered again at the next start (shared/tabs.ts). Private tabs never are.
@@ -255,12 +432,25 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     }
     const open = tabPlaces()
       .filter((place) => !core.isPrivate(place))
-      .map((place) => {
+      .map((place): KeptTab & { place: string } => {
         const wc = core.views.get(place)?.webContents;
-        return waiting.get(place) ?? { url: wc?.getURL() ?? '', title: wc?.getTitle() ?? '' };
+        const kept = waiting.get(place);
+        if (kept) return { place, ...kept };
+        const video = videoOf(wc);
+        return { place, url: wc?.getURL() ?? '', title: wc?.getTitle() ?? '', ...(video ? { video } : {}) };
       });
+    // The tab in front, once it has a page: until then the one that was in front before it still is.
+    const web = open.filter((tab) => /^https?:/i.test(tab.url));
+    const front = web.find((tab) => tab.place === core.lastTab) ?? web.find((tab) => tab.place === frontPlace);
+    if (front) {
+      frontPlace = front.place;
+      for (const tab of open) delete tab.front;
+      front.front = true;
+    }
     writeJson(tabsFile, tabsToKeep(open));
   };
+  /** The tab last written down as the one in front. */
+  let frontPlace: string | null = null;
   /** A page's title comes a moment after its address, and some pages change theirs often: one write for the lot. */
   const saveTabsSoon = (): void => {
     clearTimeout(tabsTimer);
@@ -268,6 +458,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   core.eachPage((wc) => {
     wc.on('did-navigate', saveTabsSoon);
+    // Another page: what was cleared with the one before it is over.
+    wc.on('did-navigate', (_e, url) => forgotten.get(wc) !== url && forgotten.delete(wc));
     wc.on('did-navigate-in-page', (_e, _url, isMainFrame) => isMainFrame && saveTabsSoon());
     wc.on('page-title-updated', saveTabsSoon);
   });
@@ -320,23 +512,28 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     }
     for (const tab of parseTabs(readJson(tabsFile))) waiting.set(`tab:${++tabCount}`, tab);
   };
+  const newTabPlace = (): string => `tab:${++tabCount}`;
   const usePartition = (next: string): void => {
     if (next === core.partition) return;
+    const wasSmall = next === core.smallPlace;
+    core.notSmall(next);
     // From an extension's panel to anywhere but the tab under it: by way of that tab, so that it is left as a tab is.
     if (core.isPanel(core.partition) && next !== core.lastTab) usePartition(core.lastTab);
     core.setPointer(false);
     clearTimeout(core.retryTimer);
-    if (core.pending?.what === 'permission') core.answerPrompt(false, false);
+    if (goesWithPage(core.pending)) core.answerPrompt(false, false);
     // An extension's panel opens over the tab in front, which goes on as it was beneath it.
     const over = core.isPanel(next) && core.isTab(core.partition);
-    if (!core.page.isDestroyed() && !over) {
+    // One that goes on small over the next one is not left either (small-page.ts).
+    const goesOn = core.partition === core.smallPlace;
+    if (!core.page.isDestroyed() && !over && !goesOn) {
       core.page.send('longboard:away');
       core.page.setAudioMuted(true);
       // A tab left behind stands still until it is in front again.
       if (core.isTab(core.partition)) core.freezeSoon(core.page);
     }
     if (!over) {
-      core.pageView.setVisible(false);
+      if (!goesOn) core.pageView.setVisible(false);
       releaseDisplay();
     }
     const leaving = core.partition;
@@ -345,7 +542,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.page = core.pageView.webContents;
     core.partition = next;
     // A tab stays open behind the one in front. An app's own view is closed when it is left.
-    if (!core.isTab(leaving)) {
+    if (!core.isTab(leaving) && !goesOn) {
       core.views.delete(leaving);
       core.win.contentView.removeChildView(left);
       left.webContents.close();
@@ -355,10 +552,12 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     titleFor = null;
     lastNoticeAt = 0;
     pageShown = core.pageLoaded();
+    if (wasSmall) core.applyZoom();
   };
 
   /** Where an address of a site is opened instead, when the site's profile says its interface for a TV is elsewhere and the person has not switched the profile off. */
-  const entryAt = (url: string): string | null => (core.profileOffAt(url) ? null : core.deps.profiles.entry(url));
+  const entryAt = (url: string, place?: string): string | null =>
+    core.profileOffAt(url, place) ? null : core.deps.profiles.entry(url);
   /**
    * Puts the question "this site may be harmful: open it anyway?". False
    * when another question is already waiting; the address is then refused
@@ -372,14 +571,29 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
     return true;
   };
-  const open = (asked: string, remember: boolean, inSession = core.lastTab): void => {
+  /**
+   * Where an address opens. While only Home's sites do, one that is an app
+   * with sign-ins of its own opens in that app and nowhere else: what a
+   * parent chose on the site is stored there.
+   */
+  const placeFor = (url: string, place: string): string => {
+    const item = core.lock?.homeOnly && !core.unlocked ? appFor(core.apps, url) : null;
+    return item?.ownSession ? appPartition(item) : place;
+  };
+  const open = (address: string, remember: boolean, session = core.lastTab): void => {
+    const inSession = placeFor(address, session);
     // A site whose profile says its interface for a TV starts elsewhere: its front page opens there.
-    const url = entryAt(asked) ?? asked;
+    const url = entryAt(address, inSession) ?? address;
+    const video = returning?.video ?? (asked?.url === url ? asked.video : undefined);
     const reason = blockReason(url, core.navRules());
-    if (reason === 'locked') {
+    const asksPin = reason === 'locked' && hasPin(core.lock);
+    if (video && (asksPin || reason === 'harmful')) asked = { url, video };
+    // (With the PIN lost there is none to ask for: it is refused like any other, and the menu unlocks.)
+    if (asksPin) {
       // Asked for by the person: the PIN opens it, and every other site until Crumpet Browser is locked again.
       core.withPin(l('{site} is not on Home. Enter the PIN to unlock every site', { site: siteName(url) }), () => {
         core.unlocked = true;
+        void core.refreshStarterIcons();
         open(url, remember, inSession);
       });
       return;
@@ -396,7 +610,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       return;
     }
     if (core.edit) core.endEdit(false);
-    usePartition(inSession);
+    usePartition(core.besideSmall(inSession));
+    // Opened in the place of a tab kept from the last run: this is what the tab shows now.
+    waiting.delete(core.partition);
     if (remember && !core.isPrivate(core.partition)) {
       core.recents = addRecent(core.recents, url, Date.now());
       titleFor = url;
@@ -406,7 +622,11 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.setPointer(false);
     // Another site than the one this tab shows, or the tab's first: covered until it has come.
     if (core.otherSite(core.page.getURL(), url)) core.coverFor(url);
+    // A tab kept from the last run: its video goes on where it was. Anything else opened here has nothing to go on with.
     showPage();
+    asked = null;
+    if (video) resumed.set(core.page, { url, video, until: Date.now() + RESUME_MS });
+    else resumed.delete(core.page);
     void core.page.loadURL(url).catch(() => undefined);
   };
 
@@ -432,13 +652,23 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const openInSharedTab = (url: string): void =>
     open(url, false, core.isTab(core.lastTab) && !core.isPrivate(core.lastTab) ? core.lastTab : '');
 
+  const canGoForward = (): boolean => {
+    const history = core.page.navigationHistory;
+    const next = history.getAllEntries()[history.getActiveIndex() + 1]?.url;
+    return next !== undefined && !core.shut(next);
+  };
+  const goForward = (): void => {
+    if (!canGoForward()) return;
+    clearTimeout(core.retryTimer);
+    core.page.navigationHistory.goForward();
+  };
   const backIndex = (): number => {
     const history = core.page.navigationHistory;
     const entries = history.getAllEntries();
     const at = history.getActiveIndex();
     const here = entries[at]?.url ?? '';
     const notice = (url: string | undefined): boolean =>
-      url === undefined || isNotice(url) || url.startsWith('chrome-error:');
+      url === undefined || isNotice(url) || url.startsWith('chrome-error:') || core.shut(url);
     let i = at - 1;
     const skip = notice(here) ? entries[i]?.url : here;
     while (i >= 0 && (notice(entries[i]?.url) || entries[i]?.url === skip)) i -= 1;
@@ -483,6 +713,9 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       core.notify(l('"{name}" was pressed', { name: item.name }));
       return;
     }
+    showPanel(id, url);
+  };
+  const showPanel = (id: string, url: string): void => {
     usePartition(`panel:${id}`);
     core.surface = 'page';
     core.panel = null;
@@ -490,6 +723,21 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.layout();
     core.applyZoom();
     void core.page.loadURL(url).catch(() => undefined);
+  };
+  const openExtensionPanel = (id: string, page: (tab: WebContents) => string | null): boolean => {
+    if (core.surface !== 'page' || core.panel || core.pending || core.edit) return false;
+    if (!core.isTab(core.partition) || core.isPrivate(core.partition)) return false;
+    const url = page(core.page);
+    if (url) showPanel(id, url);
+    return url !== null;
+  };
+  const closeTabOf = (tab: WebContents): void => {
+    const place = [...core.views].find(([, view]) => view.webContents === tab)?.[0];
+    if (place === undefined || !core.isTab(place)) return;
+    // A panel over the tab goes with it.
+    if (place === core.lastTab) closeExtensionPanel();
+    if (tabPlaces().length > 1) tabAction('close', place);
+    else if (core.surface === 'page' && !core.pending) showHome();
   };
 
   core.eachPage((wc) =>
@@ -500,6 +748,10 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
       clearTimeout(core.retryTimer);
       if (isCertificateError(code)) {
         void core.page.loadURL(certificatePageUrl(description)).catch(() => undefined);
+        return;
+      }
+      if (isRefusedHere(code)) {
+        void core.page.loadURL(refusedPageUrl(url)).catch(() => undefined);
         return;
       }
       retryAttempt += 1;
@@ -547,8 +799,17 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     }),
   );
   // History: every page that arrives in the view in front, while the setting is on.
+  /** Pages on screen when everything was cleared, by view: loading again, they are not written down (menu.ts, `clearAll`). */
+  const cleared = new WeakMap<WebContents, string>();
+  const forgetVisitTo = (wc: WebContents): void => void cleared.set(wc, wc.getURL());
   const visited = (wc: WebContents, url: string): void => {
+    if (cleared.has(wc)) {
+      if (cleared.get(wc) === url) return;
+      cleared.delete(wc);
+    }
     if (wc !== core.page || isNotice(url) || core.config.history === false || core.isPrivate(core.partition)) return;
+    // The address a sign-in ends at, which may carry its code, is no page to come back to.
+    if (core.showsCode(url)) return;
     core.visits = addVisit(core.visits, url, Date.now());
     core.saveHistory();
   };
@@ -583,13 +844,29 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   core.eachPage((wc) =>
     wc.on('render-process-gone', (_e, details) => {
       console.error(`[longboard] page renderer exited: ${details.reason}`);
+      // After this event, once it is certain the page has gone for good and not to make way for another.
+      setImmediate(() => {
+        if (windowClosing || core.win.isDestroyed() || wc.isDestroyed() || !wc.isCrashed() || wc !== core.page) return;
+        releaseDisplay();
+        core.setPointer(false);
+        // Behind Home: loaded again when it is next in front (wakePage), as a tab behind another is.
+        if (core.surface !== 'page') return;
+        const url = wc.getURL();
+        // A view with no page in it hears no keys, so something is put there at once: a notice, or Home when even that will not stay.
+        if (isNotice(url)) {
+          showHome();
+          return;
+        }
+        void wc.loadURL(crashedPageUrl(siteName(url), url)).catch(() => undefined);
+        core.layout();
+      });
     }),
   );
 
   const NOTICE_GAP_MS = 5000;
-  /** Returns true when `url` may load. A refusal is always logged and shown, never silent. */
-  const allowed = (url: string): boolean => {
-    const reason = blockReason(url, core.navRules());
+  /** Returns true when `url` may load. A refusal is always logged and shown, never silent. `byRule`: an extension's rule sends the page there, not the page itself. */
+  const allowed = (url: string, byRule = false): boolean => {
+    const reason = byRule || mayLeadTo(core.page.getURL(), url) ? blockReason(url, core.navRules()) : 'not-web';
     if (!reason) return true;
     // A page can send its visitor on before it has finished arriving, and
     // after a refusal there the engine never says the page is ready. The
@@ -623,50 +900,53 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   };
   core.eachPage((wc) =>
     wc.on('will-navigate', (e, url) => {
+      if (core.smallMayGo(wc, url)) return;
       if (wc !== core.page || !allowed(url)) e.preventDefault();
-      else byEntry(wc, e, url);
+      else if (isNotice(wc.getURL())) {
+        // "Try again" and the like on one of Crumpet Browser's own notices: the
+        // person's own choice, opened as an address they typed is. Followed as
+        // a link it would come from a stranger, and a site that keeps its
+        // sign-in from strangers would show them signed out.
+        e.preventDefault();
+        setImmediate(() => {
+          if (!wc.isDestroyed()) void wc.loadURL(entryAt(url) ?? url).catch(() => undefined);
+        });
+      } else byEntry(wc, e, url);
     }),
   );
   // Frames inside a page are the site's own business, but for one thing: a
   // frame is never let go to a site on the harmful-site lists. (The lock is
   // not applied to frames: sites on Home embed players and sign-in boxes
   // from other names, and would break.)
+  const keepFrameFrom = (e: { preventDefault: () => void }, url: string): void => {
+    if (!core.navRules().harmful(url)) return;
+    e.preventDefault();
+    console.error(`[longboard] a frame was kept from a listed site: ${siteName(url)}`);
+  };
   core.eachPage((wc) =>
     wc.on('will-frame-navigate', (e) => {
-      if (e.isMainFrame) return;
-      if (core.navRules().harmful(e.url)) {
-        e.preventDefault();
-        console.error(`[longboard] a frame was kept from a listed site: ${siteName(e.url)}`);
-      }
+      if (!e.isMainFrame) keepFrameFrom(e, e.url);
     }),
   );
+  // A page may ask to be kept ("Leave this page? What you typed is lost").
+  // There is no one to put that question to the person here, and unasked the
+  // page would simply win: another site, a link and Reload did nothing, and
+  // "Lock again" left it open. What the person chose is what happens.
+  core.eachPage((wc) => wc.on('will-prevent-unload', (e) => e.preventDefault()));
   // Only where the view itself goes is checked otherwise.
   core.eachPage((wc) =>
     wc.on('will-redirect', (e, url, _isInPlace, isMainFrame) => {
-      if (!isMainFrame) return;
-      if (wc !== core.page || !allowed(url)) e.preventDefault();
+      if (!isMainFrame) {
+        // Sent on from an address that is on no list to one that is.
+        keepFrameFrom(e, url);
+        return;
+      }
+      if (core.smallMayGo(wc, url)) return;
+      if (wc !== core.page || !allowed(url, core.extensions.sentByRule(wc, url))) e.preventDefault();
       else byEntry(wc, e, url);
     }),
   );
-  // No pop-up windows: a link that asks for one opens in the same view.
-  core.eachPage((wc) =>
-    wc.setWindowOpenHandler(({ url, referrer }) => {
-      // An empty window a script means to fill in later is refused outright:
-      // opened in this view it would put a blank page in place of the site.
-      // Nor may another site's frame in the page (an advertisement's) put
-      // a page in place of the site: on a TV with no address bar the
-      // person could not tell. What asked is known only by the referrer it
-      // gives; one that gives none is taken as the page's own.
-      const asker = referrer?.url ? siteKey(referrer.url) : null;
-      const here = siteKey(wc.getURL());
-      if (asker && here && asker !== here) {
-        console.error(`[longboard] a window another site's frame asked for was refused: ${asker}`);
-        return { action: 'deny' };
-      }
-      if (wc === core.page && allowed(url) && !isNotice(url)) void core.page.loadURL(url).catch(() => undefined);
-      return { action: 'deny' };
-    }),
-  );
+  // (What a page asks a new window for: site-asks.ts.)
 
   const tvCss = readFileSync(join(__dirname, 'tv.css'), 'utf8');
   core.eachPage((wc) =>
@@ -680,6 +960,29 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   core.chrome.setWindowOpenHandler(() => ({ action: 'deny' }));
   core.chrome.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   core.chrome.session.setPermissionCheckHandler(() => false);
+  // Their process can die like any other: a fault of its own, or a machine
+  // out of memory. Without it there is no menu, no Home and no question, and
+  // with a remote no way even to quit. So they are loaded again. What they
+  // show is the shell's to know: they come back where they were, a PIN still
+  // asked for among it.
+  const deaths: number[] = [];
+  core.chrome.on('render-process-gone', (_e, { reason }) => {
+    if (core.win.isDestroyed()) return;
+    const now = Date.now();
+    deaths.push(now);
+    // Dying again and again, they are given longer each time, so as not to keep the machine busy with it.
+    const lately = deaths.filter((at) => now - at < 60_000).length;
+    const wait = Math.min(30_000, 200 * 2 ** (lately - 1));
+    console.error(`[longboard] the process of ${PRODUCT.name}'s own screens ended (${reason}); loading them again`);
+    // An icon it was drawing is not coming.
+    for (const done of [...core.drawing.values()]) done(null);
+    setTimeout(() => {
+      if (windowClosing || core.win.isDestroyed() || core.chrome.isDestroyed()) return;
+      // Once for each time they end: loaded again they would lose what the person has begun to type.
+      if (core.chrome.isCrashed()) core.chrome.loadURL(SCREENS_URL).catch(() => undefined);
+    }, wait);
+    core.chrome.once('dom-ready', () => core.layout());
+  });
 
   core.win.on('resize', () => {
     core.applyZoom();
@@ -693,15 +996,28 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     tabAction,
     showHome,
     tabPlaces,
+    canGoForward,
+    goForward,
+    closePrivate,
     keptTab,
+    videoAt,
+    takeVideo,
+    forgetVideos,
+    reloadInPlace,
+    leftTab,
     restoreTabs,
     openAppInTab,
     usePartition,
+    newTabPlace,
     open,
     openInSharedTab,
     pressExtensionButton,
+    openExtensionPanel,
+    closeTabOf,
     closeExtensionPanel,
     backIndex,
     goBack,
+    allowed,
+    forgetVisitTo,
   };
 }

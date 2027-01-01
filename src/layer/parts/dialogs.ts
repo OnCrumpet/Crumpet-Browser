@@ -76,15 +76,20 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
     }
     return true;
   };
+  /** True while leaveDialog waits: where the highlight goes then is its to say. */
+  let leaving = false;
   const leaveDialog = (): void => {
     core.view.clearTimeout(core.dialogTimer);
+    leaving = true;
     // A pop-up can take a while to go (it slides or fades out): looked for a few times.
     const look = (left: number): void => {
       core.dialogTimer = core.view.setTimeout(() => {
         if (openDialog(core.doc)) {
           if (left > 0) look(left - 1);
+          else leaving = false;
           return;
         }
+        leaving = false;
         const back = beforeDialog;
         beforeDialog = null;
         if (back?.isConnected && isVisible(back, core.view)) {
@@ -106,6 +111,9 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
   // closes). Looked for twice a second, not in a player: its controls come
   // and go by themselves and have their own rules.
   const hiddenTimer = core.view.setInterval(() => {
+    // A pop-up that is closing hides what has the highlight in it. Two looks in that time took the highlight to
+    // whatever was nearest, and what opened the pop-up did not get it back.
+    if (leaving) return;
     // Not on Crumpet Browser's own screens, which put the highlight where it belongs themselves:
     // there this moved it off a question that was about to be shown again.
     if (core.hooks || core.pointerOn || core.frameTyping || core.inPlayer() || core.doc.hidden) return;
