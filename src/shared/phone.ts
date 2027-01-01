@@ -114,7 +114,8 @@ export function siteName(origin: string, addresses: readonly string[]): string {
   for (const address of [origin, ...addresses]) {
     try {
       const { host } = new URL(address);
-      if (host) return host;
+      // "www." says nothing of whose site it is.
+      if (host) return host.replace(/^www\./, '');
     } catch {
       // An origin of "null": the addresses may say.
     }

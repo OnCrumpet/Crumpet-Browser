@@ -124,6 +124,50 @@ export default async function run() {
     );
   }
 
+  // As Netflix has it: the name first, with the password field there already but folded away.
+  {
+    const p = phone();
+    await scenario(
+      'what a phone is told of a sign-in in two steps',
+      { url: `${site.origin}/signin-steps.html`, args: ['--zoom=1', ...p.args] },
+      async (app) => {
+        const page = await app.page(site.origin);
+        const chrome = await app.chrome();
+        const told = async (kind) =>
+          (
+            await until(
+              () => p.send({ t: 'look' }),
+              (a) => a?.view?.kind === kind,
+            )
+          )?.view;
+        await sleep(800);
+        await page.press('ArrowDown', 300);
+        await page.press('Enter', 400);
+        await page.click(await page.keyboardKey('phone'), 600);
+        await p.scan(chrome);
+        await p.send({ t: 'hello' });
+        await panelGone(chrome);
+        await sleep(400);
+        await page.press('ArrowDown', 400);
+        check('first the name alone, by its label', (await told('user'))?.label, 'Email');
+        await page.evaluate('document.getElementById("next").style.height = "auto"; 0');
+        check('and the password once the page shows it', (await told('login'))?.user, true);
+        await page.evaluate('document.getElementById("next").style.height = "0"; 0');
+        // A cookie question takes the cursor, and the highlight stays on the box.
+        await page.evaluate(
+          '{ const d = document.createElement("div"); d.tabIndex = 0; document.body.append(d); d.focus(); } 0',
+        );
+        const still = await told('user');
+        const typed = await p.send({ t: 'text', v: 'someone@example.test', field: still?.field });
+        check(
+          'the box the highlight is on is still told of, and typed into, when the page moved the cursor',
+          [still?.label, typed?.ok, await page.evaluate('document.getElementById("email").value')],
+          ['Email', true, 'someone@example.test'],
+        );
+      },
+    );
+  }
+
   // The phone's own page, laid out by the same engine at a phone's size.
   {
     const p = phone();

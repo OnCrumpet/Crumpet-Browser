@@ -21,6 +21,10 @@ button say "Send to TV", and chose Browser first. The rest is the agent's.
   person presses the site's button. On a page not sent privately each field is
   typed into by itself, as before. The name may go without a password: some sites send a
   link instead. A page too busy to fill it in time does not fill it later.
+- **Only what the TV shows is asked for.** Netflix holds its next step's password field
+  already, folded to no height: the phone asks for the name there, and for the password
+  once it shows. And where a cookie question takes the cursor (Crunchyroll), the box the
+  highlight is on is the one told of, and gets the cursor when text comes.
 - **Nothing keeps it.** The TV drops it once filled in; the phone empties its fields
   when the TV took it, when a field of another site is selected, when the page is left,
   and a minute after that field stopped showing or the page was put away. "Keep the password" in the menu is as it was.

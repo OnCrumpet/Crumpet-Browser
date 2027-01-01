@@ -327,6 +327,14 @@ describe('the field a page tells of', () => {
     // The same form, whichever of its fields has the cursor.
     expect(phoneField(document)?.login).toEqual(email.login);
   });
+  it('is the one the highlight is on when a cookie question has taken the cursor', () => {
+    page('<input id="name" placeholder="Name" data-longboard-focus><div id="cookies" tabindex="0"></div>');
+    at('cookies').focus();
+    expect(phoneField(document)).toMatchObject({ label: 'Name' });
+    page('<button data-longboard-focus>Go</button><div id="cookies" tabindex="0"></div>');
+    at('cookies').focus();
+    expect(phoneField(document)).toBeNull();
+  });
   it('knows a one-time code', () => {
     page('<input id="a" autocomplete="one-time-code"><input id="b" name="verification_code"><input id="c" name="zip">');
     const code = (id: string): boolean => {

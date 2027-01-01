@@ -281,6 +281,7 @@ describe('what the phone is told is selected', () => {
   });
   it('names the site of a page served without an origin, and of a frame without an address', () => {
     expect(siteName('https://shop.example', ['https://other.example/'])).toBe('shop.example');
+    expect(siteName('https://www.shop.example', [])).toBe('shop.example');
     // "Content-Security-Policy: sandbox" makes the origin "null"; the page must not get to name itself by its label.
     expect(siteName('null', ['https://evil.example/login'])).toBe('evil.example');
     expect(siteName('null', ['about:srcdoc', 'https://evil.example/'])).toBe('evil.example');

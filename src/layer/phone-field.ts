@@ -7,7 +7,8 @@ import type { PhoneField } from '../shared/phone';
 import { loginPlace } from '../shared/passwords';
 import { fillLogin, findLogin, type LoginFields } from './logins';
 import { isTextEntry } from './parts/core';
-import { deepActiveElement } from './spatial/deep';
+import { composedParent, deepActiveElement } from './spatial/deep';
+import { FOCUS_ATTR } from './spatial/navigator';
 import { isSecretField } from '../shared/osk';
 
 /** A number for each field that was told of, so that what is sent for one never goes into another. Made up, so a page loaded anew shares none. */
@@ -33,6 +34,26 @@ function labelOf(el: Element): string {
 }
 
 /**
+ * Whether a person sees the field. One step of a sign-in may hold the next
+ * one's password field already, whole but inside a wrapper folded to no
+ * height (Netflix, 2027-01-01): the phone asks only for what the TV shows.
+ */
+function unfolded(el: Element): boolean {
+  const view = el.ownerDocument.defaultView;
+  const root = el.ownerDocument.documentElement.getBoundingClientRect();
+  // Without a layout engine (the unit tests) nothing has a size.
+  const sized = root.width > 0 || root.height > 0;
+  for (let x: Element | null = el; x && view; x = composedParent(x)) {
+    const style = view.getComputedStyle(x);
+    if (style.opacity === '0') return false;
+    const box = x.getBoundingClientRect();
+    if (sized && style.overflow !== 'visible' && style.display !== 'inline' && (box.width <= 2 || box.height <= 2))
+      return false;
+  }
+  return true;
+}
+
+/**
  * The page's sign-in form, when it is surely one. findLogin takes the last
  * text field before the password for the name's; with the two in no form
  * together that may be the search box at the top of the page. And a password
@@ -40,7 +61,7 @@ function labelOf(el: Element): string {
  */
 function signIn(doc: Document): LoginFields | null {
   const found = findLogin(doc);
-  if (!found || /new-password/i.test(found.pass.autocomplete)) return null;
+  if (!found || /new-password/i.test(found.pass.autocomplete) || !unfolded(found.pass)) return null;
   const { user, pass } = found;
   const sure =
     user &&
@@ -49,10 +70,25 @@ function signIn(doc: Document): LoginFields | null {
   return { pass, user: sure ? user : null };
 }
 
-/** The field with the cursor as a phone is told of it, or null when no text field has it. */
-export function phoneField(doc: Document): PhoneField | null {
+/**
+ * The text field that is selected: the one with the cursor, or the one the
+ * highlight is on when the page has given the cursor to something that is not
+ * typed into. A cookie question that appears takes it so, and the person
+ * still sees the box selected (Crunchyroll, 2027-01-01).
+ */
+export function selectedField(doc: Document): HTMLElement | null {
   const el = deepActiveElement(doc);
-  if (!el || !isTextEntry(el)) return null;
+  if (isTextEntry(el)) return el as HTMLElement;
+  // In a frame inside this one: that frame answers for itself.
+  if (el?.tagName === 'IFRAME') return null;
+  const lit = doc.querySelector<HTMLElement>(`[${FOCUS_ATTR}]`);
+  return lit && isTextEntry(lit) ? lit : null;
+}
+
+/** The selected field as a phone is told of it, or null when none is. */
+export function phoneField(doc: Document): PhoneField | null {
+  const el = selectedField(doc);
+  if (!el) return null;
   const type = (el.getAttribute('type') ?? '').toLowerCase();
   const auto = (el.getAttribute('autocomplete') ?? '').toLowerCase();
   const name = `${el.getAttribute('name') ?? ''} ${el.id}`;
