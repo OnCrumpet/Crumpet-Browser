@@ -70,6 +70,16 @@ async function pretendStore() {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
+/** From the page to Settings, and OK on the switch for the code that comes up by itself. */
+async function switchOff(page, chrome) {
+  await page.press('ContextMenu', 500);
+  for (const id of ['menu-settings', 'settings-privacy', 'set-phone-sign-in']) {
+    for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+    check(`the remote reaches ${id}`, await chrome.focused(), id);
+    await chrome.press('Enter', 500);
+  }
+}
+
 /** Signing in for another program: the code for a phone comes up by itself. */
 async function signingInForAProgram() {
   const store = await pretendStore();
@@ -147,13 +157,8 @@ async function signingInForAProgram() {
         const chrome = await app.chrome();
         check('a phone is let in', [await s.scan(chrome), await s.send({ t: 'hello' })], [true, 204]);
         await panelGone(chrome);
-        await page.press('ContextMenu', 500);
-        for (const id of ['menu-settings', 'settings-privacy', 'set-phone-sign-in']) {
-          for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
-          check(`the remote reaches ${id}`, await chrome.focused(), id);
-          if (id === 'set-phone-sign-in') check('and it is still listened for', await listens(s.at()), true);
-          await chrome.press('Enter', 500);
-        }
+        check('and it is listened for', await listens(s.at()), true);
+        await switchOff(page, chrome);
         check(
           'the switch says so',
           await chrome.evaluate(
@@ -262,6 +267,11 @@ async function signingInForAProgram() {
         check("the keyboard's phone key shows a code", await own.scan(chrome), true);
         await chrome.press('Escape', 500);
         check('Back puts it away', await panelGone(chrome), true);
+        await switchOff(page, chrome);
+        await sleep(500);
+        check('the switch is not for that one', await listens(own.at()), true);
+        for (let i = 0; i < 4 && !(await chrome.evaluate('document.getElementById("panel") === null')); i++)
+          await chrome.press('Escape', 300);
         await notNow(page, chrome, 'd.json');
         await sleep(1000);
         check('it is still listened for', await listens(own.at()), true);
