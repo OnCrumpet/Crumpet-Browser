@@ -21,12 +21,16 @@ The reasoning for each is in `docs/LEGAL-GUARDRAILS.md`.
    run time (filter lists, reviewed profiles, a site's icon, an extension
    the person adds) comes from its source, stays on their machine and is
    never committed. The Widevine library is never committed or bundled.
-2. **DRM is left alone.** Protected playback goes through the browser's
-   standard EME interface with the unmodified CDM. Never extract keys, patch or
-   wrap the CDM, inspect or replay licence traffic, record or download streams,
-   or work around a resolution or output restriction. The desktop enlarging
-   the finished picture better on its way to the screen is not that, as long as
-   the browser, the CDM and the stream are left as they are (Andrew, 2026-12-24).
+2. **Digital locks are never broken.** Protected playback goes through the
+   browser's standard EME interface with the unmodified CDM. Never extract
+   keys, patch or wrap the CDM, inspect or replay licence traffic, record or
+   download streams, get past HDCP, or tell the CDM or a licence server
+   anything untrue about the device. A resolution limit that no lock enforces
+   may be worked around (Andrew, 2027-01-01: "getting past resolution limits
+   is totally fine I just don't want to do it in an illegal way, like breaking
+   past digital locks"). One that a lock enforces stays. If it isn't known
+   which it is, treat it as a lock until that is measured. Saying we are
+   another browser still follows rule 3.
 3. **Honest identity, with one kind of exception.** Everywhere it has no
    measured reason to do otherwise, Crumpet Browser says what it is: the embedded
    Chromium's real user agent, without the toolkit's tokens and with
