@@ -1,4 +1,4 @@
-# 2027-01-01: a sideways row at the top of a page goes along with the highlight
+# 2027-01-01: a sideways row at the top of a page goes along with the highlight (0.7.0)
 
 - **Mended:** Left and Right in a row that scrolls sideways bring the card
   into view also where the row lies on the first screenful, or in a page that
