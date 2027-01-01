@@ -16,9 +16,10 @@ import { loginPlace } from '../shared/passwords';
 import { rulesFromUntrusted } from '../layer/profile/rules';
 import { readArticle } from '../layer/reader';
 import { HOST_TAG } from '../layer/ui/overlay';
-import type { Action, BootData, BridgeMessage, EditView, PointerSpot } from '../shared/actions';
-import { l } from '../shared/i18n';
+import type { Action, BootData, BridgeMessage, EditView, FrameLook, PointerSpot } from '../shared/actions';
+import { l, useWords } from '../shared/i18n';
 import { correctAudioAnswers } from '../shared/audio-truth';
+import { offerMediaHandlers } from '../shared/media-handlers';
 import { deepActiveElement, throughFrame } from '../layer/spatial/deep';
 import { cutAtWord } from '../shared/notice';
 import { isSecretField } from '../shared/osk';
@@ -176,6 +177,11 @@ function frameLayer(sayField: (el: Element) => void): void {
   let frameFront: boolean | null | undefined;
   /** Whether a game controller is plugged in, as last heard; null when the shell cannot say. */
   let framePads: boolean | null = null;
+  /** Whether videos on this page get Crumpet Browser's own controls, as last heard. */
+  let frameBar = false;
+  /** The size things are drawn in, as last heard. */
+  let frameSize: number | undefined;
+  let frameWords: FrameLook['words'];
   const started = (made: Layer): Layer => {
     if (frameFront !== undefined) made.front(frameFront);
     return made;
@@ -188,6 +194,9 @@ function frameLayer(sayField: (el: Element) => void): void {
           dev: false,
           automation: process.argv.includes('--longboard-automation'),
           ...(framePads === null ? {} : { pads: framePads }),
+          playerBar: frameBar,
+          ...(frameSize === undefined ? {} : { size: frameSize }),
+          ...(frameWords ? { words: frameWords } : {}),
         },
         rules: rulesFromUntrusted(null, document),
         // Of all a layer may ask the shell, a frame's may ask for these only.
@@ -201,6 +210,7 @@ function frameLayer(sayField: (el: Element) => void): void {
           else if (msg.kind === 'playerKey') tell({ playerKey: msg.key });
           else if (msg.kind === 'revealControls') tell({ reveal: true });
           else if (msg.kind === 'pictureClick') tell({ click: true });
+          else if (msg.kind === 'siteControls') tell({ controls: msg.for });
           // Text from a phone or from speech: whether a field in here has the cursor for it.
           else if (msg.kind === 'phoneOk' || msg.kind === 'phoneNo')
             tell({ phone: msg.id, takes: msg.kind === 'phoneOk' });
@@ -211,10 +221,19 @@ function frameLayer(sayField: (el: Element) => void): void {
         },
       }),
     ));
+  const setBar = (on: boolean): void => {
+    frameBar = on;
+    layer?.useBar(on);
+  };
+  ipcRenderer.on('longboard:player-bar', (_event, on: unknown) => setBar(on === true));
   // The shell asks every frame; the one that has the cursor answers.
-  ipcRenderer.on('longboard:frame-enter', (_event, stay: unknown, pads: unknown) => {
+  ipcRenderer.on('longboard:frame-enter', (_event, stay: unknown, pads: unknown, look: FrameLook) => {
     // Said here too: this frame may have come after the shell last told every frame.
     framePads = typeof pads === 'boolean' ? pads : null;
+    frameSize = look.size;
+    frameWords = look.words;
+    useWords(look.words);
+    if (frameBar !== look.bar) setBar(look.bar);
     if (!document.hasFocus() || document.activeElement instanceof HTMLIFrameElement) return;
     const taken = begin().takeHighlight(stay === true);
     tell({ entered: taken, player: taken && begin().framePlayer() });
@@ -265,6 +284,8 @@ try {
     });
   if (process.platform === 'linux') inPage(correctAudioAnswers);
   inPage(correctVideoAnswers);
+  // What a site's player says it can be asked to do (shared/media-handlers.ts).
+  inPage(offerMediaHandlers);
 } catch {
   // An engine without this call: pages get the engine's own answers.
 }
@@ -444,6 +465,7 @@ const start = (): void => {
       });
     }
   });
+  ipcRenderer.on('longboard:player-bar', (_event, on: unknown) => layer.useBar(on === true));
   ipcRenderer.on('longboard:rules', (_event, profile: unknown) =>
     layer.setRules(rulesFromUntrusted(profile, document)),
   );

@@ -38,6 +38,7 @@ import { createIcons } from './browser/icons';
 import { createApps } from './browser/apps';
 import { createMenu } from './browser/menu';
 import { createChromeMessages } from './browser/chrome-messages';
+import { createPlayerControls } from './browser/player-controls';
 
 export type { Browser, BrowserDeps } from './browser/core';
 
@@ -65,6 +66,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
   Object.assign(core, createPrivacy(core));
   Object.assign(core, createDownloads(core));
   Object.assign(core, createLayerMessages(core));
+  Object.assign(core, createPlayerControls(core));
   Object.assign(core, createFrames(core));
   Object.assign(core, createProfileEditor(core));
   Object.assign(core, createIcons(core));

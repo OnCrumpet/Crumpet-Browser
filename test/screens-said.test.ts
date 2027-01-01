@@ -162,3 +162,42 @@ describe('removing an app', () => {
     }
   });
 });
+
+describe("Crumpet Browser's controls over videos, in the menu", () => {
+  const { page } = chromeStateFor({
+    surface: 'page',
+    panel: null,
+    page: {
+      url: 'https://films.example/',
+      title: 'Films',
+      canGoBack: false,
+      canGoForward: false,
+      loading: false,
+      failed: false,
+    },
+    recents: [],
+    saved: [],
+    notOffered: [],
+    version: '1.2.3',
+    upright: false,
+  });
+  const menu = (playerBar: { on: boolean; video: boolean } | null): void =>
+    draw({ surface: 'page', panel: 'menu', page: { ...page!, playerBar } });
+  it('has the switch on its first page once a video has played, and says what it does', () => {
+    menu({ on: true, video: true });
+    expect([at('menu-player-bar').getAttribute('aria-label'), described(at('menu-player-bar'))]).toEqual([
+      "Crumpet Browser's video controls: on",
+      'Off brings back the ones this site has',
+    ]);
+    at('menu-player-bar').click();
+    expect(sent).toContainEqual({ kind: 'menu', action: 'playerBar' });
+    menu({ on: false, video: true });
+    expect(described(at('menu-player-bar'))).toBe("Off: this site's own controls");
+  });
+  it('not before that, nor on a site with a version for TVs', () => {
+    menu({ on: true, video: false });
+    expect(document.getElementById('menu-player-bar')).toBeNull();
+    menu(null);
+    expect(document.getElementById('menu-player-bar')).toBeNull();
+  });
+});

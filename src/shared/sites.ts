@@ -11,6 +11,8 @@ export interface SiteSettings extends SitePermissions {
   desktop?: boolean;
   /** False when the person switched this site's profile off: the site is then driven in generic mode, as if there were none. */
   profile?: false;
+  /** The person's own choice between Crumpet Browser's controls over this site's videos and the site's (shared/player-bar.ts). Absent until they make one. */
+  playerBar?: boolean;
 }
 
 /** The sizes "bigger" and "smaller" in a site's menu step through. */
@@ -76,7 +78,15 @@ export function parseSites(raw: unknown): Record<string, SiteSettings> {
     if (typeof v['adBlocking'] === 'boolean') site.adBlocking = v['adBlocking'];
     if (v['desktop'] === true) site.desktop = true;
     if (v['profile'] === false) site.profile = false;
+    if (typeof v['playerBar'] === 'boolean') site.playerBar = v['playerBar'];
     if (Object.keys(site).length) out[host] = site;
   }
   return out;
+}
+
+/** The sites where the person chose between Crumpet Browser's video controls and the site's own, by name, for Settings. */
+export function sitesWithControls(sites: Record<string, SiteSettings>): Array<{ site: string; ours: boolean }> {
+  return Object.entries(sites)
+    .flatMap(([site, { playerBar }]) => (playerBar === undefined ? [] : [{ site, ours: playerBar }]))
+    .sort((a, b) => (a.site < b.site ? -1 : 1));
 }

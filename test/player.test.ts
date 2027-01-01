@@ -98,6 +98,24 @@ describe('findMainVideo', () => {
     Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
   });
 
+  it('takes a muted video for the player when its player has a button for the full screen', () => {
+    // A live channel, or an advertisement before a talk: no bar that shows how far it is.
+    mount(
+      `<div>${video('live', 1280, 660, { muted: true })}<button aria-label="Enter fullscreen mode"></button></div>`,
+    );
+    expect(findMainVideo(document)?.id).toBe('live');
+    mount(`<div>${video('dressing', 1280, 660, { muted: true })}<button aria-label="Unmute"></button></div>`);
+    expect(findMainVideo(document)).toBeNull();
+  });
+
+  it("does not take a silent picture behind a trailer for the player by the trailer's button", () => {
+    // Shape seen on a film service: bigger than the trailer, and playing on while that is paused.
+    mount(
+      `<div>${video('behind', 1280, 720, { muted: true })}<div>${video('trailer', 1000, 560)}<button aria-label="Enter full screen"></button></div></div>`,
+    );
+    expect(findMainVideo(document, [], 0.3)?.id).toBe('trailer');
+  });
+
   it('hears a small upright clip that is no player, but not one that is muted or paused', () => {
     mount(video('clip', 400, 700));
     expect(findMainVideo(document)).toBeNull();
@@ -218,6 +236,27 @@ describe('player scope', () => {
     size(document.getElementById('page')!, 1280, 3000);
     const v = document.getElementById('real') as HTMLVideoElement;
     expect(playerScope(v).id).toBe('shell');
+  });
+
+  it('climbs no higher than the element in full screen', () => {
+    mount(
+      `<div id="both"><div id="shell"><div id="inner">${video('real', 1280, 720)}</div></div><button id="chat">Who</button></div>`,
+    );
+    size(document.getElementById('inner')!, 1280, 720);
+    size(document.getElementById('shell')!, 1280, 720);
+    // A box with no size of its own, round the player and the chat.
+    size(document.getElementById('both')!, 0, 0);
+    const v = document.getElementById('real') as HTMLVideoElement;
+    expect(playerScope(v).id).toBe('both');
+    Object.defineProperty(document, 'fullscreenElement', {
+      value: document.getElementById('shell'),
+      configurable: true,
+    });
+    try {
+      expect(playerScope(v).id).toBe('shell');
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
   });
 
   it('climbs no higher than twice the picture, nor into the box the page scrolls in', () => {

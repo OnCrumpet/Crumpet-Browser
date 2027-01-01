@@ -11,6 +11,7 @@ import type { FramesPart } from './frames';
 import type { KeyboardPart } from './keyboard';
 import type { PageKeysPart } from './page-keys';
 import type { DialogsPart } from './dialogs';
+import type { PlayerBarPart } from './player-bar';
 import type { PlayerControlsPart } from './player-controls';
 import type { BackPart } from './back';
 import type { SearchPart } from './search';
@@ -18,6 +19,7 @@ import type { DispatchPart } from './dispatch';
 import type { InputPart } from './input';
 import type { ArrivingPart } from './arriving';
 import type { ScrubPart } from './scrub';
+import type { SitePlayerPart } from './site-player';
 
 /** What a layer is started with. */
 export interface LayerDeps {
@@ -135,6 +137,8 @@ export interface Layer {
   editPick: (x: number, y: number) => void;
   /** The profile editor: draws boxes round what was picked and what is marked; `null` takes them away. */
   editShow: (view: EditView | null) => void;
+  /** Whether videos get Crumpet Browser's own controls here: the person has changed it in the menu, in Settings or on the bar. */
+  useBar: (on: boolean) => void;
   /** Replaces the rules the page is driven by, at once (the editor's draft, as it changes). */
   setRules: (next: SiteRules) => void;
   /** Under automation: may the pointer click at this point? Says so on screen when not. */
@@ -149,7 +153,9 @@ export type LayerCore = { deps: LayerDeps } & PagePart &
   PageKeysPart &
   DialogsPart &
   PlayerControlsPart &
+  SitePlayerPart &
   ScrubPart &
+  PlayerBarPart &
   BackPart &
   SearchPart &
   DispatchPart &
