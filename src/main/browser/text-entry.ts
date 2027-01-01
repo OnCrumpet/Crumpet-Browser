@@ -7,7 +7,15 @@ import { ipcMain, net, safeStorage, type WebContents } from 'electron';
 import qrcode from 'qrcode-generator';
 import { Passwords } from '../passwords';
 import { PhoneTyping } from '../phone';
-import { phoneView, readPhoneField, type PhoneAnswer, type PhoneMessage, type PhoneView } from '../../shared/phone';
+import {
+  phoneMayOpen,
+  phoneView,
+  readPhoneField,
+  siteName,
+  type PhoneAnswer,
+  type PhoneMessage,
+  type PhoneView,
+} from '../../shared/phone';
 import { loginPlace } from '../../shared/passwords';
 import { Voice } from '../voice';
 import { resolveAddress } from '../../shared/address';
@@ -110,35 +118,48 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   // Neither insertText nor Electron's key events reach a frame from another
   // site; the DevTools input channel does (layer-messages.ts, typeText). One
   // thing at a time: the channel is let go after each.
-  let sending: Promise<void> = Promise.resolve();
-  const throughChannel = (send: (command: Electron.Debugger['sendCommand']) => Promise<unknown>): Promise<void> =>
-    (sending = sending.then(async () => {
-      if (core.page.isDestroyed()) return;
+  let sending: Promise<unknown> = Promise.resolve();
+  /** True when the channel took it. */
+  const throughChannel = (send: (command: Electron.Debugger['sendCommand']) => Promise<unknown>): Promise<boolean> => {
+    const mine = sending.then(async () => {
+      if (core.page.isDestroyed()) return false;
       core.attach();
-      if (!core.attached) return;
+      if (!core.attached) return false;
       const { debugger: channel } = core.page;
-      await send(channel.sendCommand.bind(channel)).catch(() => undefined);
+      const sent = await send(channel.sendCommand.bind(channel)).then(
+        () => true,
+        () => false,
+      );
       if (!core.pointerOn) core.detach();
-    }));
+      return sent;
+    });
+    sending = mine;
+    return mine;
+  };
   const heldAnswer = (wc: WebContents, frame: Electron.WebFrameMain, id: number, takes: boolean): void => {
     const held = core.phoneHeld;
     if (!held || held.id !== id || held.to !== wc) return;
     // By its numbers: the engine may hand out another object for the same frame.
     if (held.frame.processId !== frame.processId || held.frame.routingId !== frame.routingId) return;
     core.phoneHeld = null;
-    held.done(takes && Date.now() - held.at <= 3000);
     if (!takes) {
+      held.done(false);
       // Said with no text field selected: it is where to go, or what to search for.
       if (held.from === 'voice') openTyped(held.text);
       else core.notify(l('Choose a text field on the TV first, then send again'));
       return;
     }
-    if (Date.now() - held.at > 3000) return;
+    if (Date.now() - held.at > 3000) return held.done(false);
+    // Said to be typed only once it is: the phone empties its box then.
     if (!frame.parent) {
-      void wc.insertText(held.text);
+      void wc.insertText(held.text).then(
+        () => held.done(true),
+        () => held.done(false),
+      );
       return;
     }
-    void throughChannel((command) => command('Input.insertText', { text: held.text })).then(() => {
+    void throughChannel((command) => command('Input.insertText', { text: held.text })).then((typed) => {
+      held.done(typed);
       // The phone is the keyboard now, so the on-screen one goes away, as it does for a field of the page's own.
       if (core.frameField && !core.page.isDestroyed()) core.page.send('longboard:frame-field', null);
     });
@@ -265,16 +286,17 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     const said = await askFrame(frame, 'longboard:phone-look', wait);
     if (!said || frame.isDestroyed() || frame.url !== url) return null;
     const own = front === core.chrome;
-    const view = phoneView(readPhoneField(said['field']), own ? '' : siteOf(frame), own ? null : loginPlace(url));
+    const view = phoneView(
+      readPhoneField(said['field']),
+      own ? '' : siteOf(frame) || l('Unknown site'),
+      own ? null : loginPlace(url),
+    );
     return { frame, view };
   };
-  /** The name of the site a frame is from. One with no address of its own has that of the page that made it. */
   const siteOf = (frame: Electron.WebFrameMain): string => {
-    try {
-      return new URL(frame.origin).host;
-    } catch {
-      return '';
-    }
+    const addresses: string[] = [];
+    for (let f: Electron.WebFrameMain | null = frame; f; f = f.parent) addresses.push(f.url);
+    return siteName(frame.origin, addresses);
   };
   const textFromPhone = async (text: string, field: number | undefined): Promise<boolean> => {
     // Only into the field the phone showed: another may have been selected since.
@@ -288,7 +310,9 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       typeHeld(text, 'phone', resolve);
       const mine = core.phoneHeld;
       setTimeout(() => {
-        if (mine && core.phoneHeld === mine) core.phoneHeld = null;
+        // Already on its way into the field: the answer comes when it is there.
+        if (!mine || core.phoneHeld !== mine) return;
+        core.phoneHeld = null;
         resolve(false);
       }, 1500);
     });
@@ -302,6 +326,8 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       id: login.field,
       user: login.user,
       password: login.password,
+      // A busy page reads this later: not after the phone has been told that nothing was filled in.
+      until: Date.now() + 700,
     });
     if (said?.['done'] !== true) return false;
     // The phone was the keyboard: the on-screen one goes, off the site's own button.
@@ -339,8 +365,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     if (message.t === 'text') ok = await textFromPhone(message.v, message.field);
     else if (message.t === 'login') ok = await loginFromPhone(message);
     else if (message.t === 'open') {
-      // Not past a question or a PIN that is waiting, as for speech, nor over the profile editor's unsaved marks.
-      ok = core.panel !== 'prompt' && core.panel !== 'pin' && !core.edit;
+      ok = phoneMayOpen(core.panel, !!core.edit);
       // A page that does not answer is no reason to stay on it.
       const view = ok ? (await look())?.view : null;
       ok &&= !view || view.kind === 'none';

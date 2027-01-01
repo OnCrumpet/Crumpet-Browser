@@ -102,6 +102,31 @@ export function phoneView(field: PhoneField | null, site: string, place: string 
   return { kind, field: field.id, label: field.label, site, digits: field.digits };
 }
 
+/**
+ * The name of the site a frame is from, out of its origin and then the
+ * addresses of the frame and of those it is in, nearest first. A page may be
+ * served so that it has no origin to name ("null"), and a frame written by a
+ * page has no address of its own. Empty when none of them names a site.
+ */
+export function siteName(origin: string, addresses: readonly string[]): string {
+  for (const address of [origin, ...addresses])
+    try {
+      const { host } = new URL(address);
+      if (host) return host;
+    } catch {
+      // The next one may say.
+    }
+  return '';
+}
+
+/**
+ * Whether an address from a phone may be opened with this panel in front:
+ * not past a question or a PIN that is waiting, as for speech, nor over the
+ * profile editor's unsaved marks.
+ */
+export const phoneMayOpen = (panel: string | null, editing: boolean): boolean =>
+  panel !== 'prompt' && panel !== 'pin' && !editing;
+
 export const MAX_PHONE_TEXT = 2000;
 /** The most a sealed message can be, as sent: enough for the longest text, and no more. */
 export const MAX_SEALED = 12_000;

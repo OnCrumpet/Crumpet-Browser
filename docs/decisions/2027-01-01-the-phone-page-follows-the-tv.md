@@ -9,7 +9,8 @@ button say "Send to TV", and chose Browser first. The rest is the agent's.
 - **The phone is told what is selected**: the field's label, its kind, a number for
   it, and the site. Never what is in it. It asks about once a second while its page
   is in front; the TV asks the one frame with the cursor then, and nothing otherwise.
-  The site's name comes from the shell, not from the page.
+  The site's name comes from the shell, not from the page; a page served so that it has
+  no origin is named by its address.
 - **The TV answers each message**, sealed with the same key and naming the message
   it answers, so an old answer cannot be replayed. Before, the phone was told "taken"
   before anything was typed, and emptied its box when the TV had refused the text.
@@ -18,10 +19,11 @@ button say "Send to TV", and chose Browser first. The rest is the agent's.
   (layer/logins.ts) on a page sent privately, and filled only in that form at that
   exact site, asked by the shell and once more in the page. It is not sent off: the
   person presses the site's button. On a page not sent privately each field is
-  typed into by itself, as before.
+  typed into by itself, as before. The name may go without a password: some sites send a
+  link instead. A page too busy to fill it in time does not fill it later.
 - **Nothing keeps it.** The TV drops it once filled in; the phone empties its fields
-  when the TV took it, when another site asks, when the page is left, and a minute
-  after they stopped showing. "Keep the password" in the menu is as it was.
+  when the TV took it, when a field of another site is selected, when the page is left,
+  and a minute after that field stopped showing. "Keep the password" in the menu is as it was.
 - **A scripted run fills in no sign-in** (Hard rule 10). So the filling is tested in
   unit tests, and has not been seen in the real app.
 - **The code goes away once a phone is there**, also when it was opened from the menu:

@@ -669,6 +669,7 @@
   "Type from a phone": "スマートフォンで入力",
   "Typing from a phone is off": "スマートフォンでの入力はオフです",
   "Typing from a phone needs this machine to be on your home network": "スマートフォンで入力するには、このデバイスがホームネットワークに接続している必要があります",
+  "Unknown site": "不明なサイト",
   "Unlock": "ロックを解除",
   "Unlock every site (PIN)": "すべてのサイトのロックを解除（PIN）",
   "Unlocked until you lock again or {app} closes": "ロックを解除しました。もう一度ロックするか {app} を閉じるまで有効です",

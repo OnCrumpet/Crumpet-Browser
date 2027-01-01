@@ -94,18 +94,49 @@ const send = (message: PhoneMessage): Promise<boolean> => turns.run(() => sendNo
 
 const KINDS = { text: 'Text', user: 'Email or username', password: 'Password', code: 'Code' } as const;
 
-let forgetAt = 0;
 const forget = (): void => {
   password.value = '';
   hidePassword();
 };
+/** Empties a field that has not been showing for a while. By the clock too: a phone stops a page's timers while it is away. */
+const fading = (empty: () => void): { start: () => void; stop: () => void; check: () => void } => {
+  let due = 0;
+  let timer = 0;
+  const check = (): void => {
+    if (!due || Date.now() < due) return;
+    due = 0;
+    empty();
+  };
+  return {
+    start: () => {
+      due = Date.now() + FORGET_MS;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, FORGET_MS);
+    },
+    stop: () => {
+      due = 0;
+      window.clearTimeout(timer);
+    },
+    check,
+  };
+};
+// One for each place a password can be typed: that one shows says nothing of the other.
+const loginFades = fading(() => {
+  user.value = '';
+  forget();
+});
+const textFades = fading(() => {
+  if (lostKind !== 'password') return;
+  text.value = '';
+  show(view);
+});
 
 function show(next: PhoneView): void {
   const before = view;
   view = next;
   const typing = next.kind !== 'none' && next.kind !== 'login';
   // A password typed for one field is never offered to another.
-  if (typing && lostKind === 'password' && next.field !== lostField) text.value = '';
+  if (lostKind === 'password' && (next.kind === 'login' || (typing && next.field !== lostField))) text.value = '';
   if (typing) lostField = next.field;
   if (next.kind === 'login' && (before.kind !== 'login' || before.place !== next.place)) {
     if (next.place !== loginAt) {
@@ -113,10 +144,18 @@ function show(next: PhoneView): void {
       forget();
     }
     loginAt = next.place;
+    loginSite = next.site;
     loginWarn.hidden = true;
   }
-  if (next.kind === 'login' || next.kind === 'password') forgetAt = 0;
-  else if (before.kind === 'login' || before.kind === 'password') forgetAt = Date.now() + FORGET_MS;
+  // At another site now: what was typed for the one before goes at once.
+  if (typing && next.site !== loginSite) {
+    user.value = '';
+    forget();
+  }
+  if (next.kind === 'login') loginFades.stop();
+  else if (before.kind === 'login') loginFades.start();
+  if (next.kind === 'password') textFades.stop();
+  else if (before.kind === 'password') textFades.start();
 
   // An empty box belongs to nothing any more: with nothing selected it is for searching.
   if (!text.value) lostKind = null;
@@ -161,6 +200,7 @@ function show(next: PhoneView): void {
 }
 /** The site whose sign-in the two fields were last filled for. */
 let loginAt = '';
+let loginSite = '';
 /** What kind of box the text here was typed for, while that box is not selected any more. */
 let lostKind: 'text' | 'user' | 'password' | 'code' | null = null;
 /** The number of that box. */
@@ -272,13 +312,6 @@ let lookTimer = 0;
 const lookIn = (ms: number): void => {
   window.clearTimeout(lookTimer);
   lookTimer = window.setTimeout(() => {
-    if (forgetAt && Date.now() > forgetAt) {
-      forgetAt = 0;
-      user.value = '';
-      forget();
-      if (lostKind === 'password') text.value = '';
-      show(view);
-    }
     // Not while this page is behind another: the phone's own clock slows it there anyway.
     if (document.hidden) return;
     void send({ t: 'look' }).finally(() => lookIn(LOOK_MS));
@@ -291,6 +324,8 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
   });
 }
 document.addEventListener('visibilitychange', () => {
+  loginFades.check();
+  textFades.check();
   if (!document.hidden) lookIn(0);
 });
 // Left, the page may be kept whole by the phone for going back to it: not with a password in it.

@@ -669,6 +669,7 @@
   "Type from a phone": "用手机输入",
   "Typing from a phone is off": "手机输入已关闭",
   "Typing from a phone needs this machine to be on your home network": "要用手机输入，这台设备必须连接到你的家庭网络",
+  "Unknown site": "未知网站",
   "Unlock": "解锁",
   "Unlock every site (PIN)": "解锁所有网站（PIN 码）",
   "Unlocked until you lock again or {app} closes": "已解锁，直到你再次锁定或 {app} 关闭",

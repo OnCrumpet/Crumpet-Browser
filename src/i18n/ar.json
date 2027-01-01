@@ -694,6 +694,7 @@
   "Type from a phone": "اكتب من الهاتف",
   "Typing from a phone is off": "الكتابة من الهاتف متوقفة",
   "Typing from a phone needs this machine to be on your home network": "تحتاج الكتابة من الهاتف إلى أن يكون هذا الجهاز على شبكة منزلك",
+  "Unknown site": "موقع غير معروف",
   "Unlock": "افتح القفل",
   "Unlock every site (PIN)": "افتح قفل كل المواقع (رمز PIN)",
   "Unlocked until you lock again or {app} closes": "القفل مفتوح حتى تقفله مجددًا أو يُغلق {app}",

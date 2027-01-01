@@ -23,6 +23,7 @@ function phone() {
       at = /http:\/\/127\.0\.0\.1:\d+/.exec(words)?.[0] ?? null;
       return at !== null;
     },
+    address: () => at,
     send: async (message) => {
       const nonce = nacl.randomBytes(24);
       const box = nacl.secretbox(new TextEncoder().encode(JSON.stringify({ n: ++n, ...message })), nonce, key);
@@ -107,8 +108,68 @@ export default async function run() {
           [opened?.ok, !!(await app.view((u) => u.endsWith('/article.html'), 40))],
           [true, true],
         );
+        const next = await app.page(`${site.origin}/article.html`);
+        await next.evaluate('navigator.geolocation.getCurrentPosition(() => {}, () => {}); 0');
+        const question = () => chrome.evaluate('document.getElementById("panel")?.textContent ?? ""');
+        const asks = (t) => /wants to/.test(t);
+        check('a question is put', asks(await until(question, asks)), true);
+        const past = await p.send({ t: 'open', v: `${site.origin}/home.html` });
+        await sleep(400);
+        check(
+          'and an address from the phone does not get past it',
+          [past?.ok, asks(await question()), await next.evaluate('location.pathname')],
+          [false, true, '/article.html'],
+        );
       },
     );
+  }
+
+  // The phone's own page, laid out by the same engine at a phone's size.
+  {
+    const p = phone();
+    await scenario("the remote's place on the phone's page", { args: p.args }, async (app) => {
+      const chrome = await app.chrome();
+      await until(
+        () => chrome.focused(),
+        (id) => id === 'go',
+      );
+      await chrome.press('Enter', 500);
+      await chrome.click(await chrome.keyboardKey('phone'), 600);
+      await p.scan(chrome);
+      const at = p.address();
+      await p.send({ t: 'hello' });
+      await panelGone(chrome);
+      await p.send({ t: 'open', v: `${at}/` });
+      const page = await app.page(at);
+      await until(
+        () => page.evaluate('!!document.getElementById("remote")'),
+        (there) => there,
+      );
+      const tops = await page.evaluate(`(async () => {
+        const frame = document.createElement('div');
+        frame.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:664px;overflow:hidden;transform:translate(0)';
+        const main = document.querySelector('main');
+        main.style.height = '664px';
+        document.body.append(frame);
+        frame.append(main);
+        const at = (id) => document.getElementById(id);
+        const top = () => Math.round(at('remote').getBoundingClientRect().top);
+        const all = [];
+        for (const [login, lines] of [[false, false], [false, true], [true, false], [true, true]]) {
+          at('typing').hidden = login;
+          at('login').hidden = !login;
+          for (const id of ['warn', 'login-warn', 'edit', 'send']) at(id).hidden = !lines;
+          for (const id of ['warn', 'login-warn']) at(id).textContent = 'A line that is long enough to need more than one row. '.repeat(3);
+          all.push(top());
+        }
+        return all;
+      })()`);
+      check(
+        'is the same with a box, a sign-in and a warning above it',
+        [tops.length, new Set(tops).size, tops[0] > 300 && tops[0] < 500],
+        [4, 1, true],
+      );
+    });
   }
 
   {
@@ -276,6 +337,14 @@ export default async function run() {
           'a scripted run types nothing into a password field in a frame',
           [await last('at '), (await messages()).some((m) => m.includes('never'))],
           ['at secret', false],
+        );
+        const framed = (await p.send({ t: 'look' }))?.view;
+        const inner = new URL(site.origin);
+        inner.hostname = 'localhost';
+        check(
+          "a sign-in in a frame is for the frame's own site",
+          [framed?.kind, framed?.site, framed?.place],
+          ['login', inner.host, inner.origin],
         );
       },
     );

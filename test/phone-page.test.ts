@@ -25,8 +25,9 @@ describe('the page a phone is given', () => {
   it('says how the connection is to a screen reader, and names every field and button', () => {
     expect(phonePage()).toMatch(/<p id="state" class="wait" role="status">/);
     document.documentElement.innerHTML = phonePage();
-    for (const input of document.querySelectorAll('input'))
-      expect((input.labels?.[0]?.textContent ?? '').trim() || input.id).not.toBe('password');
+    // The one box is named by what it is for just now (below).
+    for (const input of document.querySelectorAll<HTMLInputElement>('input:not(#text)'))
+      expect([input.id, !!input.labels?.[0]?.textContent?.trim()]).toEqual([input.id, true]);
     for (const button of document.querySelectorAll('button'))
       expect(button.getAttribute('aria-label') ?? button.textContent?.trim()).toBeTruthy();
   });
@@ -56,22 +57,32 @@ describe("the phone's page", () => {
   let view: PhoneView;
   let takes: boolean;
   let heard: PhoneMessage[];
+  /** How the TV answers anything but a look, when not as it should. */
+  let fault: 'none' | 'gone' | 'refused' | 'another' | 'slow';
 
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.resetModules();
     vi.stubGlobal('TextEncoder', Encoder);
+    // jsdom has none.
+    Element.prototype.scrollIntoView = () => undefined;
     const key = newPhoneKey();
     location.hash = key;
     document.documentElement.innerHTML = phonePage().replace(/<script src[^>]*><\/script>/, '');
     view = { kind: 'none' };
     takes = true;
     heard = [];
+    fault = 'none';
     vi.stubGlobal('fetch', (_to: string, init: { body: string }) => {
       const got = openPhoneMessage(key, init.body, () => 0)!;
       if (got.message.t !== 'look' && got.message.t !== 'hello') heard.push(got.message);
-      const ok = takes || got.message.t === 'look';
-      return Promise.resolve(new Response(sealPhoneAnswer(key, got.n, got.phone, { ok, view })));
+      const asks = got.message.t === 'look';
+      const sealed = (n: number): string => sealPhoneAnswer(key, n, got.phone, { ok: asks || takes, view })!;
+      if (!asks && fault === 'gone') return Promise.reject(new Error('no TV'));
+      if (!asks && fault === 'refused') return Promise.resolve(new Response('', { status: 403 }));
+      if (!asks && fault === 'another') return Promise.resolve(new Response(sealed(got.n - 1)));
+      const wait = !asks && fault === 'slow' ? 3000 : 0;
+      return new Promise((done) => setTimeout(() => done(new Response(sealed(got.n))), wait));
     });
     await import('../src/phone/index');
     await vi.advanceTimersByTimeAsync(100);
@@ -100,9 +111,83 @@ describe("the phone's page", () => {
     expect([showing(), at('box').textContent]).toEqual([['typing'], 'Use the remote']);
     await select(SEARCH);
     expect([showing(), at('box').textContent]).toEqual([['typing', 'edit', 'send'], 'Search on films.example']);
+    expect(at<HTMLInputElement>('text').labels?.[0]?.textContent?.trim()).toBe('Text');
     await select(LOGIN);
     expect([showing(), at('box').textContent]).toEqual([['login', 'send'], 'shop.example']);
-    expect(at('remote').innerHTML).toBe(remote);
+    // Where it is on the screen is measured in the real page (test/e2e/scenarios/phone.mjs).
+    expect([at('remote').innerHTML, at('remote').hidden]).toEqual([remote, false]);
+    expect([...document.querySelector('main')!.children].map((x) => x.id)).toEqual(['above', 'remote']);
+  });
+  it('keeps what was typed whenever the TV did not do it, or cannot be known to have', async () => {
+    for (const how of ['gone', 'refused', 'another'] as const) {
+      fault = how;
+      await select(SEARCH);
+      type('text', 'harbour');
+      await submit('typing');
+      expect([how, at<HTMLInputElement>('text').value, at('state').className]).toEqual([how, 'harbour', 'bad']);
+      await select(LOGIN);
+      type('user', 'me');
+      type('password', 'made up');
+      await submit('login');
+      const held = ['user', 'password'].map((id) => at<HTMLInputElement>(id).value);
+      expect([how, ...held, at('state').className]).toEqual([how, 'me', 'made up', 'bad']);
+    }
+    fault = 'none';
+    takes = false;
+    await select(LOGIN);
+    await submit('login');
+    expect([at<HTMLInputElement>('password').value, at('login-warn').hidden]).toEqual(['made up', false]);
+  });
+  it('sends once for two presses, and leaves what was typed while the TV was answering', async () => {
+    fault = 'slow';
+    await select(SEARCH);
+    type('text', 'harbour');
+    await submit('typing');
+    await submit('typing');
+    type('text', 'harbour lights');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(heard).toEqual([{ t: 'text', v: 'harbour', field: 4 }]);
+    expect(at<HTMLInputElement>('text').value).toBe(' lights');
+  });
+  it('lets go of a password a minute after its own field was last showing, whatever shows since', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const PASSWORD: PhoneView = { kind: 'password', field: 1, label: 'Password', site: 'shop.example', digits: false };
+    const held = (): string[] => ['text', 'user', 'password'].map((id) => at<HTMLInputElement>(id).value);
+    await select(LOGIN);
+    type('user', 'me');
+    type('password', 'made up');
+    at('show').click();
+    await select(PASSWORD);
+    expect(held()).toEqual(['', 'me', 'made up']);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect([...held(), at<HTMLInputElement>('password').type]).toEqual(['', '', '', 'password']);
+    // Also with the phone's page put away.
+    type('text', 'made up');
+    await select({ kind: 'none' });
+    expect(held()[0]).toBe('made up');
+    hidden.mockReturnValue(true);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(held()).toEqual(['', '', '']);
+    hidden.mockRestore();
+  });
+  it('looks at the clock when it is back in front: a phone stops the timers of a page that is away', async () => {
+    await select(LOGIN);
+    type('password', 'made up');
+    await select({ kind: 'none' });
+    vi.setSystemTime(Date.now() + 120_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(at<HTMLInputElement>('password').value).toBe('');
+  });
+  it('drops a sign-in at once when a field of another site is selected, and a password in the plain box for a sign-in', async () => {
+    await select(LOGIN);
+    type('user', 'me');
+    type('password', 'made up');
+    await select(SEARCH);
+    expect(['user', 'password'].map((id) => at<HTMLInputElement>(id).value)).toEqual(['', '']);
+    await select({ kind: 'password', field: 1, label: 'Password', site: 'shop.example', digits: false });
+    type('text', 'made up');
+    await select(LOGIN);
+    expect(at<HTMLInputElement>('text').value).toBe('');
   });
   it('sends text for the box it named, and empties its own only once the TV took it', async () => {
     await select(SEARCH);
@@ -172,9 +257,10 @@ describe("the phone's page", () => {
   });
   it('never offers a password typed for one site to another, nor keeps one that is not showing', async () => {
     await select(LOGIN);
+    type('user', 'me');
     type('password', 'made up');
     await select({ ...LOGIN, field: 9, place: 'https://other.example', site: 'other.example' });
-    expect(at<HTMLInputElement>('password').value).toBe('');
+    expect(['user', 'password'].map((id) => at<HTMLInputElement>(id).value)).toEqual(['', '']);
     type('password', 'made up');
     await select({ kind: 'none' });
     expect(at<HTMLInputElement>('password').value).toBe('made up');
@@ -242,10 +328,12 @@ describe('the field a page tells of', () => {
     page(FORM);
     at('email').focus();
     const id = phoneField(document)!.login!.id;
-    const ask = { place: 'https://shop.example', id, user: 'me', password: 'made up' };
+    const ask = { place: 'https://shop.example', id, user: 'me', password: 'made up', until: Date.now() + 700 };
     const now = (): string[] => ['email', 'secret'].map((x) => at<HTMLInputElement>(x).value);
     expect(phoneFill(document, 'https://other.example/login', ask)).toBe(false);
     expect(phoneFill(document, 'https://shop.example/login', { ...ask, id: id + 1 })).toBe(false);
+    // A page that was busy reads it too late: the phone was told that nothing was filled in.
+    expect(phoneFill(document, 'https://shop.example/login', { ...ask, until: Date.now() - 1 })).toBe(false);
     expect(now()).toEqual(['', '']);
     expect(phoneFill(document, 'https://shop.example/login', ask)).toBe(true);
     expect(now()).toEqual(['me', 'made up']);

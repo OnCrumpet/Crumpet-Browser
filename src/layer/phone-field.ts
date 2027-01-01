@@ -77,12 +77,14 @@ export function phoneField(doc: Document): PhoneField | null {
 /**
  * Fills the sign-in form the phone was told of. `place` and `id` are what it
  * was told: with another site or another form here now, nothing is filled.
+ * Nor after `until`: the phone has been told by then that it was not.
  */
 export function phoneFill(
   doc: Document,
   address: string,
-  asked: { place: string; id: number; user: string; password: string },
+  asked: { place: string; id: number; user: string; password: string; until: number },
 ): boolean {
+  if (Date.now() > asked.until) return false;
   const form = signIn(doc);
   if (!form || (asked.user && !form.user) || loginPlace(address) !== asked.place || numbers.get(form.pass) !== asked.id)
     return false;

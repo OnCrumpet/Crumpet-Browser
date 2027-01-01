@@ -684,6 +684,7 @@
   "Type from a phone": "Ввод с телефона",
   "Typing from a phone is off": "Ввод с телефона отключён",
   "Typing from a phone needs this machine to be on your home network": "Для ввода с телефона это устройство должно быть в вашей домашней сети",
+  "Unknown site": "Неизвестный сайт",
   "Unlock": "Разблокировать",
   "Unlock every site (PIN)": "Разблокировать все сайты (PIN-код)",
   "Unlocked until you lock again or {app} closes": "Разблокировано, пока вы снова не заблокируете или {app} не закроется",

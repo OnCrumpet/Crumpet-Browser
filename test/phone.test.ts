@@ -15,7 +15,15 @@ import {
   sealPhoneMessage,
   type PhoneMessage,
 } from '../src/shared/phone';
-import { phoneView, readPhoneField, openPhoneAnswer, sealPhoneAnswer, type PhoneAnswer } from '../src/shared/phone';
+import {
+  openPhoneAnswer,
+  phoneMayOpen,
+  phoneView,
+  readPhoneField,
+  sealPhoneAnswer,
+  siteName,
+  type PhoneAnswer,
+} from '../src/shared/phone';
 import { PhoneTyping } from '../src/main/phone';
 
 describe('what a phone sends', () => {
@@ -270,6 +278,23 @@ describe('what the phone is told is selected', () => {
       digits: false,
     });
     expect(phoneView(null, 'shop.example', 'https://shop.example')).toEqual({ kind: 'none' });
+  });
+  it('names the site of a page served without an origin, and of a frame without an address', () => {
+    expect(siteName('https://shop.example', ['https://other.example/'])).toBe('shop.example');
+    // "Content-Security-Policy: sandbox" makes the origin "null"; the page must not get to name itself by its label.
+    expect(siteName('null', ['https://evil.example/login'])).toBe('evil.example');
+    expect(siteName('null', ['about:srcdoc', 'https://evil.example/'])).toBe('evil.example');
+    expect(siteName('null', ['data:text/html,x'])).toBe('');
+  });
+  it('is not left for an address from the phone while a question, a PIN or unsaved marks wait', () => {
+    expect([null, 'menu', 'phone', 'prompt', 'pin'].map((p) => phoneMayOpen(p, false))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(phoneMayOpen(null, true)).toBe(false);
   });
   it('takes a label without anything that could turn or break the line', () => {
     expect(readPhoneField({ ...field, label: 'Na\u202eme\n' + 'x'.repeat(100) })?.label).toBe(

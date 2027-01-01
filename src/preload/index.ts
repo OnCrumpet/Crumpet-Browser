@@ -156,14 +156,11 @@ function phoneEars(): void {
   ipcRenderer.on('longboard:phone-look', (_event, id: unknown) =>
     ipcRenderer.send('longboard:phone', { id, field: phoneField(document) }),
   );
-  ipcRenderer.on(
-    'longboard:phone-fill',
-    (_event, id: unknown, asked: { place: string; id: number; user: string; password: string }) => {
-      // A scripted run never fills in a password (Hard rule 10).
-      const done = !process.argv.includes('--longboard-automation') && phoneFill(document, location.href, asked);
-      ipcRenderer.send('longboard:phone', { id, done });
-    },
-  );
+  ipcRenderer.on('longboard:phone-fill', (_event, id: unknown, asked: Parameters<typeof phoneFill>[2]) => {
+    // A scripted run never fills in a password (Hard rule 10).
+    const done = !process.argv.includes('--longboard-automation') && phoneFill(document, location.href, asked);
+    ipcRenderer.send('longboard:phone', { id, done });
+  });
 }
 
 /**
