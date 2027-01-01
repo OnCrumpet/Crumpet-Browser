@@ -51,6 +51,7 @@ const SETTING_KEYS = [
   'httpsOnly',
   'theme',
   'autoplay',
+  'playerBar',
   'openAtLogin',
   'clearOnExit',
   'doNotTrack',
@@ -113,6 +114,8 @@ export interface UserConfig {
   theme?: 'dark' | 'light';
   /** Set to false to stop videos starting by themselves. Read at start. */
   autoplay?: boolean;
+  /** False when sites keep their own controls over their videos, and not Crumpet Browser's (shared/player-bar.ts). */
+  playerBar?: boolean;
   /**
    * Windows: open Crumpet Browser, full screen, when the person signs in to
    * Windows, as a TV-connected computer's one program. Kept as a login item
@@ -259,6 +262,7 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
   for (const name of [
     'httpsOnly',
     'autoplay',
+    'playerBar',
     'openAtLogin',
     'clearOnExit',
     'doNotTrack',

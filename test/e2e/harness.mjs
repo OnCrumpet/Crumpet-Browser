@@ -307,6 +307,28 @@ async function attach(target) {
         const all = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(all).join(' '));
         return all(node).replace(/\s+/g, ' ').trim();
       }),
+    /** Crumpet Browser's own controls over a video: its buttons' words and the word the highlight is on, or null while it is away. */
+    bar: () =>
+      overlay(({ cls, node }) => {
+        if (!/(^| )bar( |$)/.test(cls)) return undefined;
+        if (!/\bshow\b/.test(cls)) return null;
+        const attr = (n, name) => {
+          const at = n.attributes?.indexOf(name) ?? -1;
+          return at < 0 ? '' : n.attributes[at + 1];
+        };
+        const all = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(all).join(' '));
+        const words = (n) => all(n).replace(/\s+/g, ' ').trim();
+        const [name, line, row, ask] = node.children;
+        const asking = /\bshow\b/.test(attr(ask, 'class'));
+        const choices = (asking ? ask : row).children.filter((n) => attr(n, 'role') === 'button');
+        const on = choices.find((n) => /\bon\b/.test(attr(n, 'class')));
+        return {
+          title: words(name),
+          line: attr(line, 'aria-valuetext'),
+          buttons: choices.map(words),
+          on: on ? words(on) : /\bon\b/.test(attr(line, 'class')) ? 'line' : null,
+        };
+      }),
     /** The downloads drawn over the page: the card's words, 'line' when only the line shows, or null. */
     downloadText: () =>
       overlay(({ cls, node }) => {
@@ -479,10 +501,10 @@ export async function launch({
   child.stderr.on('data', (d) => (app.log += d));
   const open = [];
 
-  const targets = async () => {
+  const targets = async (type = 'page') => {
     try {
       if (!portNow()) return [];
-      return (await (await fetch(`http://127.0.0.1:${portNow()}/json/list`)).json()).filter((t) => t.type === 'page');
+      return (await (await fetch(`http://127.0.0.1:${portNow()}/json/list`)).json()).filter((t) => t.type === type);
     } catch {
       return [];
     }
@@ -506,6 +528,14 @@ export async function launch({
       await sleep(200);
     }
     return null;
+  };
+  /** An embedded frame from another site, by how its address starts, for what is drawn in there. Null when there is none. */
+  app.frame = async (prefix) => {
+    const hit = (await targets('iframe')).find((t) => t.url.startsWith(prefix));
+    if (!hit) return null;
+    const view = await attach(hit);
+    open.push(view);
+    return view;
   };
   /** The website view that is in front, among those showing an address starting with `prefix`. */
   app.frontPage = async (prefix, tries = 50) => {

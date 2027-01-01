@@ -67,6 +67,7 @@ export function createBack(
       core.pressKey('close');
       return;
     }
+    if (core.barBack()) return;
     const active = deepActiveElement(core.doc);
     if (isTextEntry(active)) {
       (active as HTMLElement).blur();

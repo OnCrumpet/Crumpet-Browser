@@ -14,6 +14,7 @@ import { HAND_BACKS, wholeAccount } from '../handback';
 import { siteName, DEFAULT_SEARCH } from '../../shared/address';
 import { type ChromeState } from '../../shared/chrome';
 import { EDIT_MARKS, hasMark, marksOf } from '../../shared/editor';
+import { sitesWithControls } from '../../shared/sites';
 import { ASKABLE, answersInWords, describeAsk, sitesAnswered } from '../../shared/permissions';
 import { shareOf, sizeText, underWayText } from '../../shared/downloads';
 import { sourceLabel } from '../profiles';
@@ -171,6 +172,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             storeExtensionId(core.page.getURL()) !== null &&
             !core.extensions.ids().includes(storeExtensionId(core.page.getURL()) ?? ''),
           desktop: core.siteSettings(core.pageSite())?.desktop === true,
+          playerBar: core.barHere(),
           profileOff: core.siteSettings(core.pageSite())?.profile === false,
           adBlocking: ((key) => {
             if (!key) return null;
@@ -271,6 +273,8 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             hideLocalAddress: core.config.hideLocalAddress === true,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
+            playerBar: core.config.playerBar !== false,
+            playerBarSites: sitesWithControls(core.sites),
             openAtLogin: process.platform === 'win32' ? core.config.openAtLogin === true : null,
             clearOnExit: core.config.clearOnExit === true,
             history: core.config.history !== false,

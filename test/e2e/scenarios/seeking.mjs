@@ -180,40 +180,44 @@ export default async function run() {
     check('steady presses that all land are never said to have failed', [...said], []);
   });
 
-  await scenario('a player with a bar to click', { url: `${site.origin}/slowseek.html?bar` }, async (app) => {
-    const page = await app.page(`${site.origin}/slowseek.html?bar`);
-    await until(
-      () => page.evaluate('document.querySelector("video").currentTime'),
-      (t) => t > 0.5,
-      50,
-    );
-    let before = await state(page);
-    await page.hold('ArrowRight', 1700);
-    await sleep(1500);
-    let after = await state(page);
-    check('a hold lands more than a minute and a half on', after.t - before.t > 90, true);
-    check(
-      'with one press and one click on the bar',
-      [after.keys - before.keys, after.clicks - before.clicks, after.seeks - before.seeks],
-      [1, 1, 2],
-    );
-    await sleep(1500);
-    // On the knob itself the arrows only slide it.
-    for (let i = 0; i < 4 && (await page.focused()) !== 'knob'; i++) await page.press('ArrowDown', 600);
-    check('the highlight reaches the knob', await page.focused(), 'knob');
-    before = await state(page);
-    await page.press('ArrowLeft', 1500);
-    after = await state(page);
-    check('a press on the knob moves the video too', Math.round((after.t - before.t - 1.5) / 5) * 5, -10);
-    await sleep(1500);
-    before = await state(page);
-    await page.hold('ArrowLeft', 1000);
-    await sleep(250);
-    // Again while the first is still on its way: it goes on from there.
-    await page.press('ArrowRight', 2500);
-    after = await state(page);
-    check('a press while it is on its way does not send it elsewhere', after.t < before.t - 20, true);
-  });
+  await scenario(
+    'a player with a bar to click',
+    { url: `${site.origin}/slowseek.html?bar`, config: { playerBar: false } },
+    async (app) => {
+      const page = await app.page(`${site.origin}/slowseek.html?bar`);
+      await until(
+        () => page.evaluate('document.querySelector("video").currentTime'),
+        (t) => t > 0.5,
+        50,
+      );
+      let before = await state(page);
+      await page.hold('ArrowRight', 1700);
+      await sleep(1500);
+      let after = await state(page);
+      check('a hold lands more than a minute and a half on', after.t - before.t > 90, true);
+      check(
+        'with one press and one click on the bar',
+        [after.keys - before.keys, after.clicks - before.clicks, after.seeks - before.seeks],
+        [1, 1, 2],
+      );
+      await sleep(1500);
+      // On the knob itself the arrows only slide it.
+      for (let i = 0; i < 4 && (await page.focused()) !== 'knob'; i++) await page.press('ArrowDown', 600);
+      check('the highlight reaches the knob', await page.focused(), 'knob');
+      before = await state(page);
+      await page.press('ArrowLeft', 1500);
+      after = await state(page);
+      check('a press on the knob moves the video too', Math.round((after.t - before.t - 1.5) / 5) * 5, -10);
+      await sleep(1500);
+      before = await state(page);
+      await page.hold('ArrowLeft', 1000);
+      await sleep(250);
+      // Again while the first is still on its way: it goes on from there.
+      await page.press('ArrowRight', 2500);
+      after = await state(page);
+      check('a press while it is on its way does not send it elsewhere', after.t < before.t - 20, true);
+    },
+  );
 
   await scenario(
     'a player whose bar refuses, as during an advertisement',

@@ -17,9 +17,11 @@ import {
 } from '../player';
 import type { SiteRules } from '../profile/rules';
 import { press } from '../spatial/controls';
-import { deepContains, deepQueryAll } from '../spatial/deep';
+import { isPlayName, nameOf } from '../player-buttons';
+import { deepClosest, deepContains, deepQueryAll } from '../spatial/deep';
 import { coveringLayer, openDialog } from '../spatial/dialogs';
 import { SpatialNavigator, type NavigatorOptions } from '../spatial/navigator';
+import { isVisible } from '../spatial/visibility';
 import { HOST_TAG, Overlay } from '../ui/overlay';
 import type { LayerCore, LayerDeps } from './core';
 
@@ -50,8 +52,8 @@ export interface PagePart {
   inPlayer: () => boolean;
   /** The picture of a player in a longer page while the highlight is on it (nothing else highlighted); null otherwise. */
   pictureStop: () => HTMLVideoElement | null;
-  /** True while the big video of a longer page plays with most of its picture on screen. */
-  playsInSight: () => boolean;
+  /** True while the page's big video, playing or waiting to be started, has most of its picture on screen, with nothing else in front. `within`: only a video in there counts. */
+  videoInSight: (within?: Element) => boolean;
   /** Fills the screen with the picture of a player in a longer page: by the player's own full-screen button when it has one. */
   fillWithPicture: () => void;
   /** The pop-up or covering layer in front, when it is pinned to the screen and so does not move with the page. */
@@ -144,11 +146,43 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   };
   const pictureStop = (): HTMLVideoElement | null =>
     !nav.focused && playerInPage() && inPlayer() ? pageVideo(doc) : null;
-  const playsInSight = (): boolean => {
-    const v = playerInPage() ? pageVideo(doc) : null;
-    if (!v || v.paused || v.readyState === 0) return false;
+  /**
+   * A silent video that waits under a Play button in the middle of its picture: no
+   * background one, which starts by itself. (Seen on a site of talks: until it is
+   * started, its player shows nothing else.)
+   */
+  const unstarted = (): HTMLVideoElement | null =>
+    (deepQueryAll(doc, 'video') as HTMLVideoElement[]).find((v) => {
+      // (Its place says nothing: a site may have put it where the person left off.)
+      if (!v.paused || v.played.length > 0) return false;
+      const r = v.getBoundingClientRect();
+      if (r.width * r.height < PAGE_PLAYER_SHARE * view.innerWidth * view.innerHeight) return false;
+      const middle = doc.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      const button = middle && deepClosest(middle, 'button, [role="button"]');
+      return !!button && isPlayName(nameOf(button)) && deepContains(playerScope(v), button);
+    }) ?? null;
+  const videoInSight = (within?: Element): boolean => {
+    // (A site with a profile says itself where its player is, and where a page starts.)
+    if (!rules.generic || frame || doc.fullscreenElement) return false;
+    // It fills the window already: OK is the player's Pause.
+    if (inPlayer() && !playerInPage()) return false;
+    const shown = pageVideo(doc);
+    const v = shown ?? unstarted();
+    if (!v || v.ended || (within && !deepContains(within, v))) return false;
     const r = v.getBoundingClientRect();
-    return Math.min(r.bottom, view.innerHeight) - Math.max(r.top, 0) >= r.height / 2;
+    const [top, bottom] = [Math.max(r.top, 0), Math.min(r.bottom, view.innerHeight)];
+    if (bottom - top < r.height / 2) return false;
+    // Some pages keep a player of the window's size ready and out of sight, or put a notice over the one they show.
+    const front = doc.elementFromPoint(
+      (Math.max(r.left, 0) + Math.min(r.right, view.innerWidth)) / 2,
+      (top + bottom) / 2,
+    );
+    return (
+      // (One under its Play button may be hidden until it plays, with a still picture shown for it.)
+      !!front &&
+      (!shown || isVisible(v, view, undefined, false)) &&
+      (deepContains(front, v) || deepContains(playerScope(v), front))
+    );
   };
   // OK on the picture of a player in a longer page. The player's own button
   // when it has one, so the site lays its player out for the whole screen
@@ -167,12 +201,18 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
       true,
     );
   const fillWithPicture = (): void => {
-    const v = pageVideo(doc);
+    const v = pageVideo(doc) ?? unstarted();
     if (!v) return;
     if (v.muted && !heard.has(v)) v.muted = false;
     const holder = playerScope(v, playerRoots);
     const own = deepQueryAll(holder, 'button, [role="button"]').find(isFullScreenButton);
+    const waiting = v.paused;
     if (own) press(own);
+    // One that was waiting to be started is what the person meant by OK. (Some players start by themselves on that.)
+    if (waiting)
+      view.setTimeout(() => {
+        if (v.isConnected && v.paused && doc.fullscreenElement) core.playPause();
+      }, 1200);
     view.setTimeout(
       () => {
         if (doc.fullscreenElement || !v.isConnected) return;
@@ -311,7 +351,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     mainVideo,
     inPlayer,
     pictureStop,
-    playsInSight,
+    videoInSight,
     fillWithPicture,
     pinnedLayer,
     scope,
