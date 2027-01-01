@@ -20,5 +20,9 @@
   | Prime Video, a trailer | fills the window by itself, so it pauses | yes | yes | come |
   | Pluto TV (live) | fills the screen | its Pause is off during advertisements: said, and its own controls come | the same | come |
   | Internet Archive | a donation banner has pushed the video off the screen: the highlight goes there | not tried | not tried | not tried |
+- **Read by three reviewers**, and the mends read again. Mended, each with a scenario seen to
+  fail without it: a player that answers nothing was not found out when it was pressed fast;
+  two quick skips at one that only says it can skip went ten seconds; OK held on our controls
+  went on to the site's buttons.
 - **Not verified:** Andrew's TV and remote; signed in; a site's real advertisement; Windows.
   Android has the first OK, untried, and not the bar.
