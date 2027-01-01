@@ -45,9 +45,7 @@ the calendar in places** (the agent's slip; the commit dates are right).
   findings left on purpose (DECISIONS, 2026-12-01); the `tv` identity
   measured again since the rename only as far as the TV app being served
   (below, 2026-12-11).
-- **Waiting on Andrew:** whether hiding Cobalt-only media features for
-  YouTube's TV app counts as working round a resolution limit (DECISIONS,
-  rule 2); a proper trademark search, now for "Crumpet" and "Crumpet
+- **Waiting on Andrew:** a proper trademark search, now for "Crumpet" and "Crumpet
   Browser", for which there is not even a first screen on record
   (LEGAL-GUARDRAILS, "The name"); the branch `review-fixes` (2026-12-11,
   below), which has not been run in the real app.
