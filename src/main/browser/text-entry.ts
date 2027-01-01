@@ -3,10 +3,12 @@
 // person asks, encrypted by the system's keyring, and never in a scripted
 // run (Hard rule 10).
 import { join } from 'node:path';
-import { net, safeStorage, type WebContents } from 'electron';
+import { ipcMain, net, safeStorage, type WebContents } from 'electron';
 import qrcode from 'qrcode-generator';
 import { Passwords } from '../passwords';
 import { PhoneTyping } from '../phone';
+import { phoneView, readPhoneField, type PhoneAnswer, type PhoneMessage, type PhoneView } from '../../shared/phone';
+import { loginPlace } from '../../shared/passwords';
 import { Voice } from '../voice';
 import { resolveAddress } from '../../shared/address';
 import { cdpKey, playerKeyInfo } from '../../shared/player-keys';
@@ -33,11 +35,15 @@ export interface TextEntryPart {
     frame: Electron.WebFrameMain;
     at: number;
     from: 'phone' | 'voice';
+    /** Told once whether it was typed. */
+    done: (typed: boolean) => void;
   } | null;
   /** A layer says whether a text field there has the cursor for the text held: it is typed, or the person is told. */
   heldAnswer: (wc: WebContents, frame: Electron.WebFrameMain, id: number, takes: boolean) => void;
   /** Turns typing from a phone on and shows the code to scan. `from`: the view whose on-screen keyboard asked, or null for the menu. `again`: bring that keyboard up again afterwards, for a field in a frame that a click went to. */
   showPhone: (from: WebContents | null, again?: boolean) => void;
+  /** Hears what a frame answers about its field, for the phone. */
+  onPhone: (event: Electron.IpcMainEvent, said: Record<string, unknown> | null) => void;
   /** Puts that panel away, and goes back to the field when the keyboard asked for it. */
   closePhone: () => void;
   /** Typing from a phone (main/phone.ts): off until the person turns it on from the menu. */
@@ -120,6 +126,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     // By its numbers: the engine may hand out another object for the same frame.
     if (held.frame.processId !== frame.processId || held.frame.routingId !== frame.routingId) return;
     core.phoneHeld = null;
+    held.done(takes && Date.now() - held.at <= 3000);
     if (!takes) {
       // Said with no text field selected: it is where to go, or what to search for.
       if (held.from === 'voice') openTyped(held.text);
@@ -172,12 +179,21 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     }
   };
   /** Holds text from a phone or from speech, and asks the layer in front whether a text field has the cursor for it. */
-  const typeHeld = (text: string, from: 'phone' | 'voice'): void => {
+  const typeHeld = (text: string, from: 'phone' | 'voice', done: (typed: boolean) => void = () => undefined): void => {
     const front = core.active();
-    if (front.isDestroyed()) return;
+    if (front.isDestroyed()) return done(false);
+    core.phoneHeld?.done(false);
     const id = ++phoneCount;
     const frame = innerFrame(front) ?? front.mainFrame;
-    core.phoneHeld = { id, text: text.replace(/[\u0000-\u001f\u007f]+/g, ' '), to: front, frame, at: Date.now(), from };
+    core.phoneHeld = {
+      id,
+      text: text.replace(/[\u0000-\u001f\u007f]+/g, ' '),
+      to: front,
+      frame,
+      at: Date.now(),
+      from,
+      done,
+    };
     frame.send('longboard:phone-text', id);
   };
   const PHONE_BUTTONS = {
@@ -206,44 +222,134 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       await command('Input.dispatchKeyEvent', { type: 'keyUp', ...key, text: undefined });
     });
   };
-  const phone = new PhoneTyping(
-    join(__dirname, 'phone.js'),
-    (message) => {
-      if (core.win.isDestroyed()) return;
-      // Sent with the code still showing: the panel goes, and the text follows once the field has the keys again.
-      if (core.panel === 'phone' && message.t === 'text') {
-        closePhone();
-        setTimeout(() => !core.win.isDestroyed() && typeHeld(message.v, 'phone'), 400);
-        return;
-      }
-      const front = core.active();
-      if (front.isDestroyed()) return;
-      // The text stays here. The layer is only asked whether a text field has the cursor, and answers by number.
-      if (message.t === 'text') typeHeld(message.v, 'phone');
-      else if (message.t === 'key' && message.v === 'menu') core.toggleMenu();
-      else if (message.t === 'key') {
-        // The name came over the network: one that is not on the list is no key at all.
-        if (!Object.hasOwn(PHONE_BUTTONS, message.v)) return;
-        const button = message.v as keyof typeof PHONE_BUTTONS;
-        if (innerFrame(front)) {
-          pressInFrame(button);
-          return;
+  // What is selected, for the phone's page. The one frame with the cursor is
+  // asked and answers by number; the site's name and where a sign-in may go
+  // are the shell's own knowledge of that frame, never the page's word.
+  let askCount = 0;
+  const asks = new Map<
+    number,
+    { frame: Electron.WebFrameMain; answer: (said: Record<string, unknown> | null) => void }
+  >();
+  const askFrame = (
+    frame: Electron.WebFrameMain,
+    channel: 'longboard:phone-look' | 'longboard:phone-fill',
+    ...what: unknown[]
+  ): Promise<Record<string, unknown> | null> =>
+    new Promise((resolve) => {
+      const id = ++askCount;
+      const answer = (said: Record<string, unknown> | null): void => {
+        if (!asks.delete(id)) return;
+        clearTimeout(timer);
+        resolve(said);
+      };
+      // A page that is busy or stuck is not one with nothing selected: the phone is told that it is not known.
+      const timer = setTimeout(() => answer(null), 1000);
+      asks.set(id, { frame, answer });
+      frame.send(channel, id, ...what);
+    });
+  const onPhone = (event: Electron.IpcMainEvent, said: Record<string, unknown> | null): void => {
+    const ask = said && typeof said === 'object' && typeof said['id'] === 'number' ? asks.get(said['id']) : undefined;
+    const from = event.senderFrame;
+    // By its numbers, as above.
+    if (ask && from && ask.frame.processId === from.processId && ask.frame.routingId === from.routingId)
+      ask.answer(said);
+  };
+  ipcMain.on('longboard:phone', onPhone);
+  const look = async (): Promise<{ frame: Electron.WebFrameMain; view: PhoneView } | null> => {
+    const front = core.active();
+    if (front.isDestroyed()) return null;
+    const frame = innerFrame(front) ?? front.mainFrame;
+    const url = frame.url;
+    const said = await askFrame(frame, 'longboard:phone-look');
+    if (!said || frame.isDestroyed() || frame.url !== url) return null;
+    const own = front === core.chrome;
+    const view = phoneView(readPhoneField(said['field']), own ? '' : siteOf(frame), own ? null : loginPlace(url));
+    return { frame, view };
+  };
+  /** The name of the site a frame is from. One with no address of its own has that of the page that made it. */
+  const siteOf = (frame: Electron.WebFrameMain): string => {
+    try {
+      return new URL(frame.origin).host;
+    } catch {
+      return '';
+    }
+  };
+  const textFromPhone = async (text: string, field: number | undefined): Promise<boolean> => {
+    // Only into the field the phone showed: another may have been selected since.
+    if (field !== undefined) {
+      const now = (await look())?.view;
+      if (!now || now.kind === 'none' || now.kind === 'login' || now.field !== field) return false;
+    }
+    return new Promise((resolve) => {
+      // A page that never answers, and a scripted run at a password, which says nothing.
+      setTimeout(() => resolve(false), 1500);
+      typeHeld(text, 'phone', resolve);
+    });
+  };
+  const loginFromPhone = async (login: Extract<PhoneMessage, { t: 'login' }>): Promise<boolean> => {
+    const now = await look();
+    if (now?.view.kind !== 'login' || now.view.field !== login.field || now.view.place !== login.place) return false;
+    // The page asks itself the same once more: it may be on its way to another.
+    const said = await askFrame(now.frame, 'longboard:phone-fill', {
+      place: login.place,
+      id: login.field,
+      user: login.user,
+      password: login.password,
+    });
+    if (said?.['done'] !== true) return false;
+    core.notify(l("Filled in. Press the site's own button to sign in"));
+    return true;
+  };
+  const pressFromPhone = (button: string): void => {
+    const front = core.active();
+    if (front.isDestroyed()) return;
+    if (button === 'menu') return core.toggleMenu();
+    // The name came over the network: one that is not on the list is no key at all.
+    if (!Object.hasOwn(PHONE_BUTTONS, button)) return;
+    const name = button as keyof typeof PHONE_BUTTONS;
+    if (innerFrame(front)) return pressInFrame(name);
+    const keyCode = PHONE_BUTTONS[name];
+    front.sendInputEvent({ type: 'keyDown', keyCode });
+    if (keyCode === 'Return') front.sendInputEvent({ type: 'char', keyCode: '\r' });
+    front.sendInputEvent({ type: 'keyUp', keyCode });
+  };
+  const fromPhone = async (message: PhoneMessage): Promise<PhoneAnswer> => {
+    if (core.win.isDestroyed()) return { ok: false, view: null };
+    // A button is answered at once, so that quick presses are not held up by a slow page.
+    if (message.t === 'key') {
+      pressFromPhone(message.v);
+      return { ok: true, view: null };
+    }
+    // Sent with the code still showing: the panel goes, and the rest follows once the field has the keys again.
+    if (core.panel === 'phone' && message.t !== 'hello' && message.t !== 'look') {
+      closePhone();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    let ok = true;
+    if (message.t === 'text') ok = await textFromPhone(message.v, message.field);
+    else if (message.t === 'login') ok = await loginFromPhone(message);
+    else if (message.t === 'open') {
+      // Not past a question or a PIN that is waiting, as for speech.
+      ok = core.panel !== 'prompt' && core.panel !== 'pin' && (await look())?.view.kind === 'none';
+      if (ok) {
+        if (core.panel) {
+          core.panel = null;
+          core.layout();
         }
-        const keyCode = PHONE_BUTTONS[button];
-        front.sendInputEvent({ type: 'keyDown', keyCode });
-        if (keyCode === 'Return') front.sendInputEvent({ type: 'char', keyCode: '\r' });
-        front.sendInputEvent({ type: 'keyUp', keyCode });
+        openTyped(message.v);
       }
-    },
-    (first) => {
-      if (core.win.isDestroyed()) return;
-      // Opened from the keyboard, the code has done its work: back to the field, with nothing to press on the TV.
-      if (core.panel === 'phone' && phoneFor) closePhone();
-      else if (first) core.refreshChrome();
-      else return;
-      core.notify(l('A phone is connected'));
-    },
-  );
+    }
+    if (core.win.isDestroyed()) return { ok, view: null };
+    return { ok, view: (await look())?.view ?? null };
+  };
+  const phone = new PhoneTyping(join(__dirname, 'phone.js'), fromPhone, (first) => {
+    if (core.win.isDestroyed()) return;
+    // The code has done its work, wherever it was opened from: back to what was there, with nothing to press on the TV.
+    if (core.panel === 'phone') closePhone();
+    else if (first) core.refreshChrome();
+    else return;
+    core.notify(l('A phone is connected'));
+  });
   // Recognised on this machine. The model is fetched once, when the person
   // agrees. What is heard is typed where the cursor is; with no text field
   // selected it is opened as an address or searched for.
@@ -311,6 +417,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     typedNow,
     phone,
     heldAnswer,
+    onPhone,
     showPhone,
     closePhone,
     voice,

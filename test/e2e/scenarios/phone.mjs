@@ -26,8 +26,11 @@ function phone() {
     send: async (message) => {
       const nonce = nacl.randomBytes(24);
       const box = nacl.secretbox(new TextEncoder().encode(JSON.stringify({ n: ++n, ...message })), nonce, key);
-      const { status } = await fetch(`${at}/send`, { method: 'POST', body: url64(Buffer.concat([nonce, box])) });
-      return status;
+      const answer = await fetch(`${at}/send`, { method: 'POST', body: url64(Buffer.concat([nonce, box])) });
+      if (answer.status !== 200) return null;
+      const all = Buffer.from(await answer.text(), 'base64url');
+      const plain = nacl.secretbox.open(all.subarray(24), all.subarray(0, 24), key);
+      return plain && JSON.parse(new TextDecoder().decode(plain));
     },
   };
 }
@@ -45,6 +48,69 @@ const panelGone = (chrome) =>
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  {
+    const p = phone();
+    await scenario(
+      'what a phone is told is selected on the TV',
+      { url: `${site.origin}/signin.html`, args: ['--zoom=1', ...p.args] },
+      async (app) => {
+        const page = await app.page(site.origin);
+        const chrome = await app.chrome();
+        const host = new URL(site.origin).host;
+        const values = () =>
+          page.evaluate('["find", "email", "secret"].map((id) => document.getElementById(id).value)');
+        const told = async (kind) =>
+          (
+            await until(
+              () => p.send({ t: 'look' }),
+              (a) => a?.view?.kind === kind,
+            )
+          )?.view;
+        await sleep(800);
+        await page.press('ArrowDown', 300);
+        await page.press('Enter', 400);
+        await page.click(await page.keyboardKey('phone'), 600);
+        await p.scan(chrome);
+        await p.send({ t: 'hello' });
+        await panelGone(chrome);
+        const find = await told('text');
+        check('a text field, by its label and its site', [find?.label, find?.site], ['Find a film', host]);
+        const typed = await p.send({ t: 'text', v: 'harbour', field: find?.field });
+        check(
+          'text for it is typed, and the phone is told so',
+          [typed?.ok, await values()],
+          [true, ['harbour', '', '']],
+        );
+        await page.press('ArrowDown', 400);
+        const login = await told('login');
+        check(
+          'in a sign-in form, the site it is for and that it wants a name too',
+          [login?.place, login?.site, login?.user],
+          [site.origin, host, true],
+        );
+        const late = await p.send({ t: 'text', v: 'late', field: find?.field });
+        check('text for the field before is refused', [late?.ok, await values()], [false, ['harbour', '', '']]);
+        const filled = await p.send({
+          t: 'login',
+          user: 'someone@example.test',
+          password: 'made up',
+          field: login?.field,
+          place: login?.place,
+        });
+        check('a scripted run fills in no sign-in', [filled?.ok, await values()], [false, ['harbour', '', '']]);
+        await page.press('ArrowDown', 300);
+        await page.press('ArrowDown', 400);
+        check('on a button, nothing is selected', (await told('none'))?.kind, 'none');
+        const opened = await p.send({ t: 'open', v: `${site.origin}/article.html` });
+        check(
+          'and an address from the phone is opened',
+          [opened?.ok, !!(await app.view((u) => u.endsWith('/article.html'), 40))],
+          [true, true],
+        );
+      },
+    );
+  }
+
   {
     const p = phone();
     await scenario(

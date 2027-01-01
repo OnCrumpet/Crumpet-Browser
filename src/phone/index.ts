@@ -2,71 +2,295 @@
 // itself and says how what is sent is sealed). This is its script, served
 // by Crumpet Browser from this machine. It runs in the phone's own browser and has
 // nothing to do with Crumpet Browser's own screens.
-import { InTurn, newPhoneId, PHONE_TEXTS, sealPhoneMessage, type PhoneKey, type PhoneMessage } from '../shared/phone';
+//
+// The page follows the TV: it asks what is selected there, and shows a box, a
+// sign-in or only the remote. What is typed here is never thrown away because
+// the TV did not take it.
+import {
+  InTurn,
+  newPhoneId,
+  openPhoneAnswer,
+  PHONE_TEXTS,
+  sealPhoneMessage,
+  type PhoneKey,
+  type PhoneMessage,
+  type PhoneView,
+} from '../shared/phone';
 
 const key = location.hash.slice(1);
-const state = document.getElementById('state') as HTMLElement;
-const field = document.getElementById('text') as HTMLTextAreaElement;
+const at = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const state = at('state');
+const text = at<HTMLInputElement>('text');
+const user = at<HTMLInputElement>('user');
+const password = at<HTMLInputElement>('password');
+const warn = at('warn');
+const loginWarn = at('login-warn');
 // A number that only goes up, across reloads too, and whose it is: another phone may be in use beside this one.
 let n = Date.now() * 1000;
 const phone = newPhoneId();
 const turns = new InTurn();
 /** How long the TV is given to answer. What waits behind a message that is never answered waits as long. */
 const ANSWER_MS = 6000;
+/** How often the TV is asked what is selected, while this page is in front. */
+const LOOK_MS = 900;
+/** How long a password may stay in a field that is not showing. */
+const FORGET_MS = 60_000;
 
 /** The words in the TV's language, in the order of PHONE_TEXTS. */
-const words = JSON.parse(document.getElementById('words')?.textContent ?? '[]') as string[];
-const said = (text: (typeof PHONE_TEXTS)[number]): string => words[PHONE_TEXTS.indexOf(text)] ?? text;
+const words = JSON.parse(at('words').textContent ?? '[]') as string[];
+const said = (words_: (typeof PHONE_TEXTS)[number]): string => words[PHONE_TEXTS.indexOf(words_)] ?? words_;
 
-const say = (text: string, bad = false): void => {
-  state.textContent = text;
-  state.className = bad ? 'bad' : '';
+let sentUntil = 0;
+/** Says how things stand. Written only when it changes, so that a screen reader is not told again and again. */
+const say = (line: string, kind: '' | 'bad' = ''): void => {
+  if (state.textContent !== line) state.textContent = line;
+  state.className = kind;
 };
 
-const send = (message: PhoneMessage): Promise<boolean> => turns.run(() => sendNow(message));
+/** What the TV last said is selected. */
+let view: PhoneView = { kind: 'none' };
 
-async function sendNow(message: PhoneMessage): Promise<boolean> {
-  const sealed = sealPhoneMessage(key, ++n, message, phone);
+const sendNow = async (message: PhoneMessage): Promise<boolean> => {
+  const mine = ++n;
+  const sealed = sealPhoneMessage(key, mine, message, phone);
   if (!sealed) {
-    say(said('This address has no key. Scan the code on the TV again.'), true);
+    say(said('This address has no key. Scan the code on the TV again.'), 'bad');
     return false;
   }
   const stop = new AbortController();
   const timer = window.setTimeout(() => stop.abort(), ANSWER_MS);
   try {
-    const answer = await fetch('/send', {
+    const reply = await fetch('/send', {
       method: 'POST',
       body: sealed,
       headers: { 'content-type': 'text/plain' },
       cache: 'no-store',
       signal: stop.signal,
     });
-    if (answer.status === 204) {
-      say(said('Connected to the TV'));
+    const answer = reply.ok ? openPhoneAnswer(key, await reply.text(), mine, phone) : null;
+    if (answer) {
+      if (Date.now() > sentUntil || state.className) say(said('Connected to the TV'));
+      if (answer.view) show(answer.view);
+      took = answer.ok;
       return true;
     }
     say(
-      answer.status === 403
+      reply.status === 403
         ? said('The TV did not accept that. Scan the code on the TV again.')
         : said('The TV did not answer.'),
-      true,
+      'bad',
     );
   } catch {
-    say(said('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?'), true);
+    say(said('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?'), 'bad');
   } finally {
     window.clearTimeout(timer);
   }
   return false;
+};
+/** Whether the TV did what the message just answered asked for. */
+let took = false;
+/** Sends one message after those before it. True when the TV got it and did it. */
+const send = (message: PhoneMessage): Promise<boolean> => turns.run(() => sendNow(message)).then((ok) => ok && took);
+
+const KINDS = { text: 'Text', user: 'Email or username', password: 'Password', code: 'Code' } as const;
+
+let forgetAt = 0;
+const forget = (): void => {
+  password.value = '';
+  hidePassword();
+};
+
+function show(next: PhoneView): void {
+  const before = view;
+  view = next;
+  const typing = next.kind !== 'none' && next.kind !== 'login';
+  // A password typed for one field is never offered to another.
+  if (typing && lostKind === 'password' && next.field !== lostField) text.value = '';
+  if (typing) lostField = next.field;
+  if (next.kind === 'login' && (before.kind !== 'login' || before.place !== next.place)) {
+    if (next.place !== loginAt) {
+      user.value = '';
+      forget();
+    }
+    loginAt = next.place;
+    loginWarn.hidden = true;
+  }
+  if (next.kind === 'login' || next.kind === 'password') forgetAt = 0;
+  else if (before.kind === 'login' || before.kind === 'password') forgetAt = Date.now() + FORGET_MS;
+
+  const waiting = next.kind === 'none' && lost();
+  at('typing').hidden = next.kind === 'login';
+  at('login').hidden = next.kind !== 'login';
+  at('edit').hidden = !typing;
+  at('send').hidden = next.kind === 'none' && (waiting || !text.value);
+  document.querySelector('main')!.classList.toggle('alone', next.kind === 'none');
+
+  at('where').hidden = false;
+  at('what').textContent = said(
+    next.kind === 'none'
+      ? 'Nothing is selected on the TV'
+      : next.kind === 'login' || next.kind === 'password'
+        ? 'Signing in to'
+        : 'You are typing into',
+  );
+  at('box').textContent = heading(next);
+  if (next.kind === 'login') {
+    at('user-row').hidden = !next.user;
+    return;
+  }
+  const was = next.kind === 'none' ? (waiting ? lostKind : null) : next.kind;
+  at('text-label').textContent = said(was ? KINDS[was] : 'Search or open a website');
+  const type = was === 'password' ? 'password' : 'text';
+  if (text.type !== type) text.type = type;
+  text.inputMode = was === 'code' ? 'numeric' : was === 'user' ? 'email' : 'text';
+  text.autocomplete =
+    was === 'user' ? 'username' : was === 'password' ? 'current-password' : was === 'code' ? 'one-time-code' : 'off';
+  if (typing) lostKind = next.kind;
+  if (waiting)
+    complain(
+      warn,
+      said('The box on the TV is no longer selected. Your text is still here. Select the box again, then send.'),
+    );
+  else if (
+    next.kind !== before.kind ||
+    (typing && before.kind !== 'none' && 'field' in before && before.field !== next.field)
+  )
+    warn.hidden = true;
+}
+/** The site whose sign-in the two fields were last filled for. */
+let loginAt = '';
+/** What kind of box the text here was typed for, while that box is not selected any more. */
+let lostKind: 'text' | 'user' | 'password' | 'code' | null = null;
+/** The number of that box. */
+let lostField = 0;
+/** True while there is text here for a box that is no longer selected. */
+const lost = (): boolean => lostKind !== null && text.value !== '';
+
+function heading(v: PhoneView): string {
+  if (v.kind === 'none') return said('Use the remote');
+  if (v.kind === 'login') return v.site;
+  const label =
+    v.label || said(v.kind === 'code' ? 'A one-time code' : v.kind === 'password' ? 'Password' : 'A text box');
+  if (!v.site) return label;
+  return v.kind === 'password'
+    ? v.site
+    : said('{label} on {site}').replace(/\{(label|site)\}/g, (_all, name: string) =>
+        name === 'site' ? v.site : label,
+      );
 }
 
-document.getElementById('send')?.addEventListener('click', () => {
-  const text = field.value;
-  if (!text) return;
-  void send({ t: 'text', v: text.slice(0, 2000) }).then((ok) => {
-    if (ok) field.value = '';
+const complain = (where: HTMLElement, line: string): void => {
+  if (where.textContent !== line) where.textContent = line;
+  where.hidden = false;
+};
+const arrived = (): void => {
+  sentUntil = Date.now() + 2500;
+  say(`\u2713 ${said('Sent to the TV')}`);
+};
+const REFUSED =
+  'The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.';
+
+/** One sending at a time: a second press while the first is on its way would type it twice. */
+let busy = false;
+const once = (job: () => Promise<void>): void => {
+  if (busy) return;
+  busy = true;
+  void job().finally(() => (busy = false));
+};
+
+at('typing').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = text.value.slice(0, 2000);
+  const to = view;
+  if (!v || to.kind === 'login' || (to.kind === 'none' && lost())) return;
+  once(async () => {
+    const ok = await send(to.kind === 'none' ? { t: 'open', v } : { t: 'text', v, field: to.field });
+    if (!ok) {
+      // Without an answer the line at the top says why.
+      if (!state.className) complain(warn, said(REFUSED));
+      return;
+    }
+    // Only what was sent goes: more may have been typed since.
+    if (text.value.startsWith(v)) text.value = text.value.slice(v.length);
+    warn.hidden = true;
+    arrived();
+    show(view);
   });
 });
-for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
-  button.addEventListener('click', () => void send({ t: 'key', v: button.dataset['key'] as PhoneKey }));
+text.addEventListener('input', () => {
+  // Emptied, or typed with nothing selected: it is for searching now.
+  if (view.kind === 'none' && !text.value) lostKind = null;
+  if (view.kind === 'none') show(view);
+});
+
+at('login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const to = view;
+  if (to.kind !== 'login') return;
+  if (!password.value) {
+    password.focus();
+    return;
+  }
+  once(async () => {
+    const ok = await send({
+      t: 'login',
+      user: to.user ? user.value.trim() : '',
+      password: password.value,
+      field: to.field,
+      place: to.place,
+    });
+    if (!ok) {
+      if (!state.className) {
+        complain(loginWarn, said(REFUSED));
+        // On a small phone the line pushes the button under the remote.
+        at('login-send').scrollIntoView({ block: 'end' });
+      }
+      return;
+    }
+    user.value = '';
+    forget();
+    loginWarn.hidden = true;
+    arrived();
+  });
+});
+function hidePassword(): void {
+  password.type = 'password';
+  at('show').textContent = said('Show');
 }
-void send({ t: 'hello' });
+at('show').addEventListener('click', () => {
+  if (password.type === 'text') return hidePassword();
+  password.type = 'text';
+  at('show').textContent = said('Hide');
+});
+
+let lookTimer = 0;
+const lookIn = (ms: number): void => {
+  window.clearTimeout(lookTimer);
+  lookTimer = window.setTimeout(() => {
+    if (forgetAt && Date.now() > forgetAt) {
+      forgetAt = 0;
+      user.value = '';
+      forget();
+      if (lostKind === 'password') text.value = '';
+      show(view);
+    }
+    // Not while this page is behind another: the phone's own clock slows it there anyway.
+    if (document.hidden) return;
+    void send({ t: 'look' }).finally(() => lookIn(LOOK_MS));
+  }, ms);
+};
+for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
+  button.addEventListener('click', () => {
+    void send({ t: 'key', v: button.dataset['key'] as PhoneKey });
+    lookIn(250);
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) lookIn(0);
+});
+// Left, the page may be kept whole by the phone for going back to it: not with a password in it.
+window.addEventListener('pagehide', () => {
+  forget();
+  if (view.kind === 'password') text.value = '';
+});
+void send({ t: 'hello' }).finally(() => lookIn(500));
