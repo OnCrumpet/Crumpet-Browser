@@ -13,7 +13,7 @@ import {
   questionBelow,
 } from '../src/layer/spatial/dialogs';
 import { FOCUS_ATTR, SpatialNavigator } from '../src/layer/spatial/navigator';
-import { edgeControl, rowArrow, scrollWithinList } from '../src/layer/spatial/scrolling';
+import { edgeControl, rowArrow, scrollWithinList, scrollWithinRow } from '../src/layer/spatial/scrolling';
 import { clipRowOf, cutOffSideways } from '../src/layer/spatial/visibility';
 
 // jsdom has no layout engine, so each element's rectangle is read from data-rect="left,top,width,height".
@@ -23,6 +23,7 @@ function installLayout(): void {
     return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) };
   };
   Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.scrollTo = () => undefined;
 }
 
 const card = (id: string, x: number, y: number, extra = ''): string =>
@@ -1255,6 +1256,140 @@ describe('scrollWithinList', () => {
   it('does nothing for a control that is in no scrolling list', () => {
     document.body.innerHTML = card('plain', 0, 900);
     expect(() => scrollWithinList(document.getElementById('plain')!, window)).not.toThrow();
+  });
+});
+
+describe('scrollWithinRow', () => {
+  /** Gives a box a width inside and out, and writes down where it is sent. */
+  const scrolls = (id: string, inside: number, outside: number): ScrollToOptions[] => {
+    const el = document.getElementById(id)!;
+    const asked: ScrollToOptions[] = [];
+    Object.defineProperty(el, 'scrollWidth', { value: inside });
+    Object.defineProperty(el, 'clientWidth', { value: outside });
+    el.scrollTo = ((how: ScrollToOptions) => void asked.push(how)) as typeof el.scrollTo;
+    return asked;
+  };
+  const row = (over = 'auto', wide = 1200): ScrollToOptions[] => {
+    document.body.innerHTML = `<div id="row" style="overflow-x: ${over}" data-rect="0,100,500,100">${card('shown', 40, 120)}${card('cut', 450, 120)}${card('past', 900, 120)}<a href="#" id="banner" data-rect="40,120,600,60">x</a><a href="#" id="next-banner" data-rect="640,120,600,60">x</a>${card('pinned', 420, 120, 'style="position: sticky"')}</div>`;
+    return scrolls('row', wide, 500);
+  };
+  const bring = (id: string, how: ScrollBehavior = 'smooth'): number =>
+    scrollWithinRow(document.getElementById(id)!, window, how);
+
+  it('brings a card past the edge towards the middle, and says how far it moves', () => {
+    const asked = row();
+    expect(bring('past')).toBe(-700);
+    expect(asked).toEqual([{ left: 700, behavior: 'smooth' }]);
+  });
+
+  it('brings a card the edge cuts through, without a slide when asked', () => {
+    const asked = row('scroll');
+    bring('cut', 'instant');
+    expect(asked).toEqual([{ left: 250, behavior: 'instant' }]);
+  });
+
+  it('leaves the row alone when the card can be seen', () => {
+    const asked = row();
+    expect(bring('shown')).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it('turns a row round that is about to carry off a card still showing', () => {
+    const asked = row();
+    bring('past');
+    bring('shown');
+    expect(asked[1]).toEqual({ left: 0, behavior: 'smooth' });
+  });
+
+  it('leaves a row that has stopped where it is', () => {
+    const asked = row();
+    bring('past');
+    document.getElementById('row')!.dispatchEvent(new Event('scrollend'));
+    bring('shown');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('does not move a row for a button pinned to it', () => {
+    const asked = row();
+    bring('past');
+    bring('pinned');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('moves a banner as wide as the row only when less than half of it shows', () => {
+    const asked = row();
+    bring('banner');
+    expect(asked).toEqual([]);
+    bring('next-banner');
+    expect(asked).toEqual([{ left: 690, behavior: 'smooth' }]);
+  });
+
+  it('leaves alone what only clips, and what is hardly wider than its box', () => {
+    const clips = row('hidden');
+    bring('past');
+    expect(clips).toEqual([]);
+    const fits = row('auto', 506);
+    bring('past');
+    expect(fits).toEqual([]);
+  });
+
+  it('does not push the pane aside for a card that a row of its own cuts off', () => {
+    document.body.innerHTML = `<div id="pane" style="overflow-x: auto" data-rect="0,0,500,300"><div id="clip" style="overflow: hidden" data-rect="0,100,500,100">${card('past', 480, 120)}</div></div>`;
+    scrolls('clip', 1200, 500);
+    const pane = scrolls('pane', 540, 500);
+    bring('past');
+    expect(pane).toEqual([]);
+  });
+
+  it('a card that hides its own overflow does not stop its row', () => {
+    document.body.innerHTML = `<div id="row" style="overflow-x: auto" data-rect="0,100,500,100"><div id="clip" style="overflow: hidden" data-rect="880,100,200,100">${card('past', 900, 120)}</div></div>`;
+    scrolls('clip', 260, 200);
+    const asked = scrolls('row', 1200, 500);
+    bring('past');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('something as tall as the window is a page, and is not moved', () => {
+    const asked = row();
+    Object.defineProperty(document.getElementById('row')!, 'clientHeight', { value: window.innerHeight });
+    bring('past');
+    expect(asked).toEqual([]);
+  });
+
+  it('a row inside another: the outer one brings the panel, the inner one stays', () => {
+    const w = window.innerWidth;
+    document.body.innerHTML = `<div id="outer" style="overflow-x: auto" data-rect="0,100,${w},100"><div id="inner" style="overflow-x: auto" data-rect="${w},100,${w},100">${card('chip', w + 20, 120)}</div></div>`;
+    const inner = scrolls('inner', w * 2, w);
+    const outer = scrolls('outer', w * 2, w);
+    bring('chip');
+    expect(inner).toEqual([]);
+    expect(outer).toEqual([{ left: 20 + 50 + w / 2, behavior: 'smooth' }]);
+  });
+
+  it('a row laid out backwards goes below 0', () => {
+    const asked = row();
+    document.getElementById('row')!.style.cssText += ';display: flex; flex-direction: row-reverse';
+    document.getElementById('past')!.setAttribute('data-rect', '-400,120,100,60');
+    bring('past');
+    expect(asked).toEqual([{ left: -600, behavior: 'smooth' }]);
+  });
+
+  it('a guide that scrolls both ways is sent both ways at once', () => {
+    const asked = row();
+    bring('shown');
+    scrollWithinRow(document.getElementById('past')!, window, 'smooth', {
+      list: document.getElementById('row')!,
+      top: 90,
+    });
+    expect(asked).toEqual([{ left: 700, top: 90, behavior: 'smooth' }]);
+  });
+
+  it('a card drawn again after its row moved is looked for where it came to rest', () => {
+    row();
+    const nav = new SpatialNavigator(document);
+    nav.focus(document.getElementById('cut'));
+    document.getElementById('cut')!.remove();
+    expect(nav.lostBox()).toMatchObject({ left: 200, right: 300 });
   });
 });
 
