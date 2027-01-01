@@ -162,7 +162,7 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   let asked = 0;
   let askedStarting = false;
   const offerPhone = (wanted: () => boolean): void => {
-    if (phone.on || askedStarting) return;
+    if (core.config.phoneAtSignIn === false || phone.on || askedStarting) return;
     // By itself on a home network only. In a scripted run only where it is told to listen.
     if (!core.deps.phoneAt && (core.options.automation || !onHomeNetwork(networkInterfaces()))) return;
     const before = asked;

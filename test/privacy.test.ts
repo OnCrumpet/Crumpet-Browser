@@ -41,6 +41,11 @@ describe('"ask sites not to track"', () => {
     expect(changeSetting({}, 'doNotTrack', true)).toEqual({ doNotTrack: true });
     expect(changeSetting({}, 'blockTrackers', 'all')).toBeNull();
   });
+  it('lets the phone code that comes up by itself be switched off, and keeps that', () => {
+    expect(changeSetting({}, 'phoneAtSignIn', false)).toEqual({ phoneAtSignIn: false });
+    expect(parseConfig({ phoneAtSignIn: false })).toMatchObject({ config: { phoneAtSignIn: false }, problems: [] });
+    expect(changeSetting({}, 'phoneAtSignIn', 'off')).toBeNull();
+  });
 });
 
 describe('the filter lists in use', () => {

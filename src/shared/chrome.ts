@@ -219,6 +219,7 @@ export interface ChromeState {
     doNotTrack: boolean;
     blockTrackers: boolean;
     hideLocalAddress: boolean;
+    phoneAtSignIn: boolean;
     theme: 'dark' | 'light' | null;
     autoplay: boolean;
     /** Whether videos get Crumpet Browser's own controls, and the sites where the person chose otherwise (`ours`: chose them there). */

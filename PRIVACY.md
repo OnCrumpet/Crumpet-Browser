@@ -124,7 +124,8 @@ case: another program on your machine (Crumpet Market, say) asked for a
 sign-in, and this machine is on a home network. Then the code for your
 phone comes up over the sign-in page. Listening ends when that code leaves
 the screen with no phone connected, or when that sign-in is over, at the
-latest after ten minutes.
+latest after ten minutes. A switch in Settings, under "Privacy and site
+data", turns this off.
 GitHub, which hosts this project's releases, profiles and website, keeps
 its own logs of requests, as its privacy statement says.
 

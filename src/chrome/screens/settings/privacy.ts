@@ -113,6 +113,15 @@ export function privacyPage(st: Settings): Node[] {
       set('hideLocalAddress', st.hideLocalAddress ? null : true),
     ),
     flip(
+      'set-phone-sign-in',
+      l('Offer typing from a phone when another program asks for a sign-in'),
+      st.phoneAtSignIn,
+      set('phoneAtSignIn', st.phoneAtSignIn ? false : null),
+      l(
+        'A code for your phone comes up by itself, and {app} answers on your home network until that sign-in is over, ten minutes at most. Off: only when you ask for the code',
+      ),
+    ),
+    flip(
       'set-https',
       l('Open only pages sent privately (https)'),
       st.httpsOnly,

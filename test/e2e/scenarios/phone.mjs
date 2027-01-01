@@ -126,6 +126,51 @@ async function signingInForAProgram() {
         check('the sign-in is still waited for', existsSync(join(folder, 'b.json')), false);
       },
     );
+    const off = phone();
+    await scenario(
+      'switched off in Settings, the phone is not offered at a sign-in',
+      { args: [...off.args, ...signIn('off.json')], config: { phoneAtSignIn: false } },
+      async (app) => {
+        await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        // (With it on, the code is there about a second after the page.)
+        await sleep(4000);
+        check('no code comes up', await panelGone(chrome), true);
+      },
+    );
+    const s = phone();
+    await scenario(
+      'the phone offered at a sign-in goes when that is switched off in Settings',
+      { args: [...s.args, ...signIn('s.json')] },
+      async (app) => {
+        const page = await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('a phone is let in', [await s.scan(chrome), await s.send({ t: 'hello' })], [true, 204]);
+        await panelGone(chrome);
+        await page.press('ContextMenu', 500);
+        for (const id of ['menu-settings', 'settings-privacy', 'set-phone-sign-in']) {
+          for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+          check(`the remote reaches ${id}`, await chrome.focused(), id);
+          if (id === 'set-phone-sign-in') check('and it is still listened for', await listens(s.at()), true);
+          await chrome.press('Enter', 500);
+        }
+        check(
+          'the switch says so',
+          await chrome.evaluate(
+            '(document.getElementById("set-phone-sign-in").ariaLabel ?? document.getElementById("set-phone-sign-in").textContent).split(": ").pop()',
+          ),
+          'no',
+        );
+        check(
+          'and nothing is listened for any more',
+          await until(
+            () => listens(s.at()),
+            (on) => !on,
+          ),
+          false,
+        );
+      },
+    );
     const m = phone();
     await scenario(
       'the phone offered at a sign-in goes when the menu comes in its place',

@@ -271,6 +271,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             doNotTrack: core.config.doNotTrack === true,
             blockTrackers: core.config.blockTrackers === true,
             hideLocalAddress: core.config.hideLocalAddress === true,
+            phoneAtSignIn: core.config.phoneAtSignIn !== false,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
             playerBar: core.config.playerBar !== false,

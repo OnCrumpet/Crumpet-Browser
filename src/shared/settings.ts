@@ -55,6 +55,7 @@ export const SETTING_NAMES = [
   'doNotTrack',
   'blockTrackers',
   'hideLocalAddress',
+  'phoneAtSignIn',
   'updates',
   'extensionUpdates',
   'passwords',

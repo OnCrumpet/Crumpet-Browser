@@ -22,6 +22,7 @@ script and no address ("sign in with…") could not be reached either.
   code. It ends when the code leaves the screen, by whichever key, with no phone connected,
   and in any case when that sign-in is over, after ten minutes at the latest, unless the
   person turned typing from a phone on themselves. The code says that it came by itself.
-  There is no switch for it in Settings. (Agent's choice; the older rule was "off until the
-  person turns it on", and outside of such a sign-in it still is.)
+  A switch in Settings, "Privacy and site data", turns it off, and ends one that is being
+  answered (Andrew, 2027-01-01, chose "Yes, with a switch in Settings"). The older rule was
+  "off until the person turns it on", and outside of such a sign-in it still is.
 - **Android has no pointer yet,** so there the arrows go past the box, as before.
