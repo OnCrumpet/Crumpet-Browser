@@ -593,7 +593,13 @@ export default async function run() {
           panel,
           `const [tab] = await chrome.tabs.query({ active: true }); void chrome.tabs.update(tab.id, { url: 'panel.html?${query}' });`,
         );
-        return app.view((u) => u === url, 40);
+        const view = await app.view((u) => u === url, 40);
+        // DevTools names a page by where it is going, a moment before the browser is there and can find it by address.
+        await until(
+          () => ask(panel, 'return (await chrome.tabs.query({ active: true })).map((t) => t.status);'),
+          (told) => told?.[0] === 'complete',
+        );
+        return view;
       };
       panel = await openPanel(sees);
       const first = await tabPage(sees, 'first');
