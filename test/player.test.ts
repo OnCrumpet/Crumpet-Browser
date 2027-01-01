@@ -98,6 +98,24 @@ describe('findMainVideo', () => {
     Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
   });
 
+  it('takes a muted video for the player when its player has a button for the full screen', () => {
+    // A live channel, or an advertisement before a talk: no bar that shows how far it is.
+    mount(
+      `<div>${video('live', 1280, 660, { muted: true })}<button aria-label="Enter fullscreen mode"></button></div>`,
+    );
+    expect(findMainVideo(document)?.id).toBe('live');
+    mount(`<div>${video('dressing', 1280, 660, { muted: true })}<button aria-label="Unmute"></button></div>`);
+    expect(findMainVideo(document)).toBeNull();
+  });
+
+  it("does not take a silent picture behind a trailer for the player by the trailer's button", () => {
+    // Shape seen on a film service: bigger than the trailer, and playing on while that is paused.
+    mount(
+      `<div>${video('behind', 1280, 720, { muted: true })}<div>${video('trailer', 1000, 560)}<button aria-label="Enter full screen"></button></div></div>`,
+    );
+    expect(findMainVideo(document, [], 0.3)?.id).toBe('trailer');
+  });
+
   it('hears a small upright clip that is no player, but not one that is muted or paused', () => {
     mount(video('clip', 400, 700));
     expect(findMainVideo(document)).toBeNull();

@@ -20,9 +20,11 @@ import { createKeyboard } from './parts/keyboard';
 import { createMoving } from './parts/moving';
 import { createPage } from './parts/page';
 import { createPageKeys } from './parts/page-keys';
+import { createPlayerBar } from './parts/player-bar';
 import { createPlayerControls } from './parts/player-controls';
 import { createScrub } from './parts/scrub';
 import { createSearch } from './parts/search';
+import { createSitePlayer } from './parts/site-player';
 import { isHeard, isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
 import { deepActiveElement } from './spatial/deep';
@@ -46,7 +48,9 @@ export function startLayer(deps: LayerDeps): Layer {
   Object.assign(core, createPageKeys(core));
   Object.assign(core, createDialogs(core));
   Object.assign(core, createPlayerControls(core));
+  Object.assign(core, createSitePlayer(core));
   Object.assign(core, createScrub(core));
+  Object.assign(core, createPlayerBar(core));
   Object.assign(core, createBack(core));
   Object.assign(core, createSearch(core));
   Object.assign(core, createDispatch(core));
@@ -212,6 +216,7 @@ export function startLayer(deps: LayerDeps): Layer {
       // beside the menu, and Back closed the menu with the keyboard still
       // there (seen in a picture, 2026-12-14).
       if (on === false) {
+        core.closeBar();
         core.closeOsk();
         // Nor does the field bring it back: the field hears that it has the
         // focus again as the menu takes the keys (seen in the same test, OK
@@ -310,6 +315,7 @@ export function startLayer(deps: LayerDeps): Layer {
       if (show.picked) add(show.picked, 'picked');
       core.overlay.marks(list);
     },
+    useBar: (on) => core.useBar(on),
     setRules: (next) => {
       // In place: the navigator and the player rules hold on to these lists.
       for (const key of Object.keys(core.rules.selectors) as Array<keyof SiteRules['selectors']>) {

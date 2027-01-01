@@ -112,6 +112,7 @@ its table of contents. `core.ts` puts the interfaces together as one type.
 | `permissions.ts` | Asking before a site gets a permission |
 | `privacy.ts` | Ad blocking, identity, privacy signals, extensions |
 | `downloads.ts` | Downloads |
+| `player-controls.ts` | Crumpet Browser's own controls over videos: which pages get them, and what was chosen against them |
 | `layer-messages.ts` | Messages from the layer in the page |
 | `frames.ts` | Frames inside a page |
 | `profile-editor.ts` | Making a profile by pointing |
@@ -145,12 +146,13 @@ view. It is Tropic Video's layer, generalised:
 | Profile interpreter | reads a validated profile, feeds the engine | new |
 | Generic mode | finds targets on unknown pages | new, built on the engine |
 | Pointer | on-screen cursor, synthesised pointer events | new |
-| Player | detects full-screen video, sends ordinary keys; seeks with an indicator, asked of the site once (`layer/parts/scrub.ts`) | Tropic Video |
+| Player | detects full-screen video; asks the site's player by its media session, its keys, or a click (`layer/parts/site-player.ts`); seeks with an indicator, asked of the site once (`layer/parts/scrub.ts`) | Tropic Video |
 | Outline | structure-only page dump for evidence and bug reports | Tropic Video |
 | Guard | blocks purchase controls during automated runs | Tropic Video |
 
-The layer never calls the site's player directly and never rewrites the page.
-It draws its own highlight in a closed shadow root and sends ordinary input.
+The layer never touches the site's video element and never rewrites the page.
+It draws its own highlight and controls in a closed shadow root, and asks the
+site's player by what the site told the browser it can do, or with ordinary input.
 
 Frames: the layer starts in the top frame. An embedded frame gets a layer of
 its own the first time the highlight is sent into it (OK on the frame, or an
@@ -173,7 +175,9 @@ pointer mode.
 | `keyboard.ts` | The on-screen keyboard |
 | `page-keys.ts` | Keys given to the page and its player |
 | `dialogs.ts` | Pop-ups and dialogs |
-| `player-controls.ts` | A playing video's controls |
+| `player-controls.ts` | A playing video's controls, the site's own |
+| `player-bar.ts` | Crumpet Browser's own controls over a video ([PLAYERS.md](PLAYERS.md)) |
+| `site-player.ts` | Asking the site's player, and seeing whether it did it |
 | `back.ts` | What Back closes, in order |
 | `search.ts` | Finding the site's search field |
 | `dispatch.ts` | What each action from the remote does |

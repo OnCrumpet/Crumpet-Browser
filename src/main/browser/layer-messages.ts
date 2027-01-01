@@ -12,6 +12,7 @@ import { type ChromeState } from '../../shared/chrome';
 import { parsePicked } from '../../shared/editor';
 import { placeOf, typableText } from '../../shared/osk';
 import { screenSize, sizeOf } from '../../shared/config';
+import { HAND_OVERS } from '../../shared/player-bar';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { startPoint } from '../pointer';
 import { wantsTv, type Profile } from '../../shared/profile';
@@ -156,6 +157,7 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       // Left out when it cannot be said: the layer then looks for itself.
       ...(core.pads === null ? {} : { pads: core.pads }),
       logins: wc !== core.chrome && core.loginsOn() && !core.isPrivate(place),
+      playerBar: wc !== core.chrome && core.barAt(event.senderFrame?.url ?? '', place),
     };
     const words = wc === core.chrome ? screenWords() : pageWords();
     if (words) layerOptions.words = words;
@@ -189,7 +191,10 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
     const wc = event.sender;
     // Only the top frame of one of our two views may talk to the shell.
     if (!msg || typeof msg !== 'object' || event.senderFrame !== wc.mainFrame) return;
-    if (msg.kind === 'playback') playing.set(wc, msg.playing);
+    if (msg.kind === 'playback') {
+      playing.set(wc, msg.playing);
+      if (msg.playing) core.playedVideo(wc);
+    }
     // Said by a page that has just gone behind another one: its keyboard went with that.
     if (msg.kind === 'keyboard' && msg.up !== true) core.keyboardUp.delete(wc);
     if (wc !== core.page && wc !== core.chrome) return;
@@ -366,6 +371,9 @@ export function createLayerMessages(core: Core): Omit<LayerMessagesPart, 'blocke
       case 'playback':
         if (wc !== core.page) break;
         plays(msg.playing);
+        break;
+      case 'siteControls':
+        if (wc === core.page && (msg.for === null || HAND_OVERS.includes(msg.for))) core.siteControls(wc, msg.for);
         break;
       case 'videoPlace':
         if (wc === core.page) core.videoAt(wc, msg.at, msg.length);
