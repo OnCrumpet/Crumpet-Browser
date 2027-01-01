@@ -317,7 +317,12 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     phoneOn: core.phone.on,
     phone: ((url) =>
       core.panel === 'phone' && url
-        ? { url: url.replace(/#.*$/, ''), code: core.codeFor(url), connected: core.phone.connected }
+        ? {
+            url: url.replace(/#.*$/, ''),
+            code: core.codeFor(url),
+            connected: core.phone.connected,
+            offered: core.phoneOffered(),
+          }
         : null)(core.phone.url),
     downloads: core.downloads.map((d) => ({
       id: d.id,

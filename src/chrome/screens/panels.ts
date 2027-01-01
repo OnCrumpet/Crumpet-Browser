@@ -714,9 +714,13 @@ export function phonePanel(s: ChromeState): Node[] {
       cls: 'quiet',
     }),
     note(
-      l(
-        'While it is on, {app} answers on your home network at that address. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere. It goes off when {app} closes.',
-      ),
+      p.offered
+        ? l(
+            'This came up by itself because a program asked for this sign-in. {app} answers on your home network at that address until the sign-in is over. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere.',
+          )
+        : l(
+            'While it is on, {app} answers on your home network at that address. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere. It goes off when {app} closes.',
+          ),
     ),
   );
   return items;

@@ -35,8 +35,26 @@ describe('the box that asks whether a person is there', () => {
       false,
     ]);
   });
-  it('has its tick box at its left, in the middle of its height', () => {
-    expect(tickPlace({ left: 100, top: 200, width: 300, height: 65 })).toEqual({ x: 130, y: 232.5 });
-    expect(tickPlace({ left: 0, top: 0, width: 40, height: 60 })).toEqual({ x: 20, y: 30 });
+  it('is not a row of a form that holds other controls, even a low one', () => {
+    for (const other of ['<select id="c"></select>', '<button id="c"></button>', '<input id="c">', '<a id="c"></a>']) {
+      document.body.innerHTML = `<form data-rect="0,0,420,110">${other}<div data-rect="0,0,300,0">${ANSWER}</div></form>`;
+      expect(ids()).toEqual([]);
+      expect(humanCheckHas(document.getElementById('c')!)).toBe(false);
+    }
+  });
+  it('is found in a column of any width', () => {
+    document.body.innerHTML = `<div id="box" data-rect="0,0,1200,65">${ANSWER}</div>`;
+    expect(ids()).toEqual(['box']);
+  });
+  it('has its tick box at the left of where it is drawn, in the middle of its height', () => {
+    const at = (rect: string, style = ''): { x: number; y: number } => {
+      document.body.innerHTML = `<div id="box" style="${style}" data-rect="${rect}">${ANSWER}</div>`;
+      return tickPlace(document.getElementById('box')!);
+    };
+    expect(at('100,200,300,65')).toEqual({ x: 130, y: 232.5 });
+    expect(at('0,0,40,60')).toEqual({ x: 20, y: 30 });
+    expect(at('100,0,900,60')).toEqual({ x: 130, y: 30 });
+    expect(at('100,0,900,60', 'text-align: center')).toEqual({ x: 430, y: 30 });
+    expect(at('100,0,900,60', 'display: flex; justify-content: center')).toEqual({ x: 430, y: 30 });
   });
 });

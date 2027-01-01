@@ -182,6 +182,8 @@ export interface NetAddress {
 export type NetInterfaces = Readonly<Record<string, readonly NetAddress[] | undefined>>;
 
 /** Names of adapters that lead into a tunnel (a VPN), whose other end is not the home network. */
+/** An address of the kind a home's router gives. */
+const HOME = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const TUNNEL = /^(tun|tap|wg|ppp|utun|zt|tailscale|nordlynx|proton|mullvad)|vpn|wireguard|openconnect/i;
 /** Names of adapters that lead only to virtual machines and containers on this machine. */
 const VIRTUAL = /^(docker|br-|veth|virbr|lxc|lxd|incus|podman|cni|vmnet|vboxnet|vEthernet)|virtual|vmware|hyper-v|wsl/i;
@@ -201,7 +203,7 @@ export const hasAddress = (interfaces: NetInterfaces, address: string): boolean 
  */
 export function homeAddress(interfaces: NetInterfaces, outward: string | null = null): string | null {
   const rank = (name: string, a: NetAddress): number => {
-    const home = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address) ? 0 : 10;
+    const home = HOME.test(a.address) ? 0 : 10;
     if (TUNNEL.test(name)) return home + 3;
     if (a.address === outward) return home;
     return home + (VIRTUAL.test(name) ? 2 : 1);
@@ -212,6 +214,16 @@ export function homeAddress(interfaces: NetInterfaces, outward: string | null = 
     // As the system lists them among equals.
     .sort((x, y) => x.rank - y.rank);
   return all[0]?.a.address ?? null;
+}
+
+/** Is there a home network to be reached on: an address of the kind a home's router gives, not a tunnel's or a virtual machine's? */
+export function onHomeNetwork(interfaces: NetInterfaces): boolean {
+  return Object.entries(interfaces).some(
+    ([name, list]) =>
+      !TUNNEL.test(name) &&
+      !VIRTUAL.test(name) &&
+      (list ?? []).some((a) => !a.internal && (a.family === 'IPv4' || a.family === 4) && HOME.test(a.address)),
+  );
 }
 
 /** The address the phone opens, with the key after the "#". */

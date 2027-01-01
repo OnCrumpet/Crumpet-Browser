@@ -229,9 +229,10 @@ export function createDispatch(core: LayerCore): DispatchPart {
           break;
         }
         // "Verify you are human": the pointer, on its box, for the person to tick it.
-        if (target && box && isHumanCheck(target)) {
+        if (target && isHumanCheck(target)) {
           core.overlay.toast(l('Pointer mode: this part of the page needs the pointer. Hold Back to leave it'));
-          core.send({ kind: 'pointer', ...tickPlace(box) });
+          // (A frame does not know where it is on the page, so there the pointer starts where the shell puts it.)
+          core.send(core.frame ? { kind: 'pointer' } : { kind: 'pointer', ...tickPlace(target) });
           break;
         }
         // A drop-down opens as the browser's own list, with the key that opens it.

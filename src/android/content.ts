@@ -53,7 +53,7 @@ const start = (): void => {
   if (!line) return;
   layer = startLayer({
     doc: document,
-    options: { ...(words ? { words } : {}), dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true },
+    options: { ...(words ? { words } : {}), dev: false, automation: false, surface: 'page', keys: {}, escapeByTime: true, fingerKeyboard: true, noPhone: true, noPointer: true },
     rules: rulesFromUntrusted(null, document),
     send: (msg) => {
       if (msg.kind === 'typeText') typeInto(document, msg.text);

@@ -139,6 +139,8 @@ export interface NavigatorOptions {
    * cursor over them. For sites with no profile, where it is the only sign.
    */
   looksClickable?: boolean;
+  /** The box that asks whether a person is there is a stop: there is a pointer to tick it with. */
+  humanChecks?: boolean;
   /** A class the layer puts on the root element while it hides the real pointer; see handCursorTargets. */
   cursorHiddenClass?: string;
   /**
@@ -359,7 +361,7 @@ export class SpatialNavigator {
     const faded = new Map<Element, boolean>();
     const around = new Map<Element, 'scrolls' | 'fixed' | 'page'>();
     const found = deepQueryAll(scope ?? this.doc, selector, HOSTS_KEPT_MS);
-    found.push(...humanChecks(scope ?? this.doc));
+    if (this.opts.humanChecks) found.push(...humanChecks(scope ?? this.doc));
     if (this.opts.looksClickable)
       found.push(...this.handCursorTargets(scope ?? this.doc, near ? { above, below } : null));
     for (const el of found) {

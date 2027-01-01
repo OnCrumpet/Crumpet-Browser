@@ -13,9 +13,12 @@ const ANSWER = 'input[name="cf-turnstile-response"]';
 /** How far up from that field the box may be. */
 const MOST_UP = 3;
 const SMALLEST = { width: 120, height: 50 };
-/** One that takes up more than this is the form around it, or the page, and not the box. */
-const LARGEST = { width: 700, height: 200 };
-/** Where its tick box is, from its left edge. */
+/** One that is higher than this is the form around it, or the page, and not the box. */
+const HIGHEST = 200;
+/** So is one that holds anything else to press or fill in. */
+const OTHERS = 'a, button, select, textarea, input:not([type="hidden"])';
+/** How wide the maker draws it, and where its tick box is from its left edge. */
+const DRAWN = 300;
 const TICK_FROM_LEFT = 30;
 
 /** The box a field for an answer belongs to; null while it asks nothing and takes no room. */
@@ -23,7 +26,7 @@ function boxFor(answer: Element): Element | null {
   let el = answer.parentElement;
   for (let up = 0; el && up < MOST_UP; up += 1, el = el.parentElement) {
     const { width, height } = el.getBoundingClientRect();
-    if (width > LARGEST.width || height > LARGEST.height) return null;
+    if (height > HIGHEST || el.querySelector(OTHERS)) return null;
     if (width >= SMALLEST.width && height >= SMALLEST.height) return el;
   }
   return null;
@@ -47,7 +50,16 @@ export function humanCheckHas(el: Element): boolean {
   return humanChecks(el.ownerDocument).some((box) => box.contains(el));
 }
 
-/** Where the pointer starts on it: on its tick box, for the person to press. */
-export function tickPlace(box: { left: number; top: number; width: number; height: number }): { x: number; y: number } {
-  return { x: box.left + Math.min(TICK_FROM_LEFT, box.width / 2), y: box.top + box.height / 2 };
+/** Where the pointer starts on it: on its tick box, for the person to press. What holds the box may be a whole column wide. */
+export function tickPlace(el: Element): { x: number; y: number } {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const free = Math.max(0, width - DRAWN);
+  const before =
+    style?.textAlign === 'center' || style?.justifyContent === 'center'
+      ? free / 2
+      : style?.direction === 'rtl'
+        ? free
+        : 0;
+  return { x: left + before + Math.min(TICK_FROM_LEFT, width / 2), y: top + height / 2 };
 }

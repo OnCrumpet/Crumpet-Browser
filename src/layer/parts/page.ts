@@ -254,6 +254,7 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
     initial: rules.initial ?? undefined,
     closeFirst: rules.selectors.dismiss,
     looksClickable: rules.generic,
+    humanChecks: !options.noPointer,
     cursorHiddenClass: 'longboard-no-pointer',
     readingScroll: rules.generic,
     growPicturesOnly: rules.generic,

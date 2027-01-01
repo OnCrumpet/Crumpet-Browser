@@ -26,6 +26,7 @@ import {
   type HandBack,
 } from '../handback';
 import { type Panel } from '../../shared/chrome';
+import { siteOf } from '../../shared/dnr';
 import { type Article } from '../../shared/reader';
 import type { Core } from './core';
 import { l } from '../../shared/i18n';
@@ -348,6 +349,15 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     }),
   );
 
+  /** One page of a shop's sign-in leads to another at the same site, as auth.gog.com does to login.gog.com. */
+  const partOfSite = (one: string, other: string): boolean => {
+    try {
+      const [a, b] = [new URL(one), new URL(other)];
+      return a.protocol === b.protocol && siteOf(a.hostname) === siteOf(b.hostname);
+    } catch {
+      return false;
+    }
+  };
   /**
    * Once the sign-in page is there, the code for typing from a phone comes up over it by
    * itself: that it is behind a key of the on-screen keyboard is not something a person who
@@ -357,15 +367,31 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     const signingIn = (): boolean =>
       core.wanted === ask &&
       core.surface === 'page' &&
+      !core.panel &&
+      partOfSite(core.page.getURL(), ask.at.signIn) &&
       !core.pending &&
       !core.lookingForAccount &&
       !lookingFor.has(ask) &&
       !core.page.isDestroyed() &&
       !showsCode(core.page.getURL());
+    // Somebody who is typing already, or has opened the keyboard, is not interrupted.
+    const { page } = core;
+    let typing = false;
+    const pressed = (_event: unknown, input: Electron.Input): void => {
+      if (input.type === 'keyDown' && (input.key.length === 1 || input.key === 'Enter')) typing = true;
+    };
+    page.on('before-input-event', pressed);
+    try {
+      await waitForSignInPage(ask, signingIn, () => typing);
+    } finally {
+      if (!page.isDestroyed()) page.off('before-input-event', pressed);
+    }
+  };
+  const waitForSignInPage = async (ask: HandBack, signingIn: () => boolean, typing: () => boolean): Promise<void> => {
     let still = 0;
     for (const until = Date.now() + PAGE_WAIT_MS; Date.now() < until;) {
       await pause(250);
-      if (core.win.isDestroyed() || core.wanted !== ask) return;
+      if (core.win.isDestroyed() || core.wanted !== ask || typing()) return;
       // (For a second on end: a sign-in page is often come to by way of two or three others.)
       still = signingIn() && !core.page.isLoading() ? still + 1 : 0;
       if (still >= 4) {
@@ -398,7 +424,11 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
     ask.askedAt = Date.now();
     core.wanted = ask;
     if (HAND_BACKS[ask.what].kind === 'signIn' && !signedInAt.includes(ask.at)) signedInAt.push(ask.at);
-    setTimeout(() => expire(ask), HAND_BACK_WAIT_MS).unref();
+    // (A timer may ring a moment early by the clock, or a machine that slept late: looked at until it is over.)
+    const end = (): void => {
+      if (!expire(ask) && core.wanted === ask) setTimeout(end, 1000).unref();
+    };
+    setTimeout(end, HAND_BACK_WAIT_MS).unref();
     // Said at once, beside where the answer will go: that this Crumpet Browser knows what
     // was asked for. A program asking an older one for something it does not know
     // would otherwise wait for an answer that never comes. The mark is empty, and

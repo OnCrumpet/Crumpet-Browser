@@ -126,39 +126,100 @@ async function signingInForAProgram() {
         check('the sign-in is still waited for', existsSync(join(folder, 'b.json')), false);
       },
     );
-    const r = phone();
+    const m = phone();
     await scenario(
-      'the phone offered at a sign-in goes with it',
-      { args: [...r.args, ...signIn('c.json')] },
+      'the phone offered at a sign-in goes when the menu comes in its place',
+      { args: [...m.args, ...signIn('m.json')] },
       async (app) => {
-        const page = await app.page(`${store.origin}/codes/login/`);
+        await app.page(`${store.origin}/codes/login/`);
         const chrome = await app.chrome();
-        check('a phone is let in', [await r.scan(chrome), await r.send({ t: 'hello' })], [true, 204]);
-        await panelGone(chrome);
-        check('it stays so while the person signs in', await listens(r.at()), true);
-        await page
-          .evaluate('location.href = "/codes/on_login_success?origin=client&code=Pretend_code-123"')
-          .catch(() => undefined);
-        await until(
-          () => chrome.evaluate('document.querySelector("#panel h1")?.textContent'),
-          (t) => t === 'Sign that program in?',
-          80,
-        );
-        await chrome.press('Enter', 300);
-        await until(
-          () => existsSync(join(folder, 'c.json')),
-          (there) => there,
-          60,
-        );
-        check('the person said not now', readFileSync(join(folder, 'c.json'), 'utf8'), '{"declined":true}');
+        check('the code is there, and answered', [await m.scan(chrome), await listens(m.at())], [true, true]);
         check(
-          'and the phone is no longer listened for',
+          'it says that it came by itself, and until when it answers',
+          (await chrome.evaluate('document.getElementById("panel")?.textContent')).includes(
+            'answers on your home network at that address until the sign-in is over',
+          ),
+          true,
+        );
+        await chrome.press('ContextMenu', 300);
+        check(
+          'the Menu key puts it away, and nothing is listened for any more',
           await until(
-            () => listens(r.at()),
+            () => listens(m.at()),
             (on) => !on,
           ),
           false,
         );
+      },
+    );
+    /** The store has signed the person in, they are asked, and say not now. */
+    const notNow = async (page, chrome, file) => {
+      await page
+        .evaluate('location.href = "/codes/on_login_success?origin=client&code=Pretend_code-123"')
+        .catch(() => undefined);
+      await until(
+        () => chrome.evaluate('document.querySelector("#panel h1")?.textContent'),
+        (t) => t === 'Sign that program in?',
+        80,
+      );
+      // (A question ignores a press in its first moments.)
+      await sleep(750);
+      await chrome.press('Enter', 0);
+      await until(
+        () => existsSync(join(folder, file)),
+        (there) => there,
+        60,
+        20,
+      );
+      check('the person said not now', readFileSync(join(folder, file), 'utf8'), '{"declined":true}');
+    };
+    const r = phone();
+    await scenario(
+      'the phone offered at a sign-in goes with it',
+      { url: `${site.origin}/home.html`, args: r.args },
+      async (app) => {
+        const chrome = await app.chrome();
+        await app.page(`${site.origin}/home.html`);
+        await app.again(signIn('c.json'));
+        const page = await app.page(`${store.origin}/codes/login/`);
+        check('a phone is let in', [await r.scan(chrome), await r.send({ t: 'hello' })], [true, 204]);
+        await panelGone(chrome);
+        check('it stays so while the person signs in', await listens(r.at()), true);
+        await notNow(page, chrome, 'c.json');
+        check(
+          'and the phone is no longer listened for, though Crumpet Browser goes on',
+          [
+            await until(
+              () => listens(r.at()),
+              (on) => !on,
+            ),
+            app.child.exitCode,
+          ],
+          [false, null],
+        );
+      },
+    );
+    const own = phone();
+    await scenario(
+      'a phone the person asked for themselves outlives the sign-in',
+      { url: `${site.origin}/home.html`, args: own.args },
+      async (app) => {
+        const chrome = await app.chrome();
+        await app.page(`${site.origin}/home.html`);
+        await app.again(signIn('d.json'));
+        const page = await app.page(`${store.origin}/codes/login/`);
+        await own.scan(chrome);
+        await chrome.press('Escape', 500);
+        await panelGone(chrome);
+        for (let i = 0; i < 6 && (await page.focused()) !== 'email'; i++) await page.press('ArrowUp', 200);
+        await page.press('Enter', 600);
+        await page.click(await page.keyboardKey('phone'), 600);
+        check("the keyboard's phone key shows a code", await own.scan(chrome), true);
+        check('a phone is let in', await own.send({ t: 'hello' }), 204);
+        await panelGone(chrome);
+        await notNow(page, chrome, 'd.json');
+        await sleep(1000);
+        check('it is still listened for', await listens(own.at()), true);
       },
     );
   } finally {

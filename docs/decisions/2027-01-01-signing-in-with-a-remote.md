@@ -17,8 +17,11 @@ script and no address ("sign in with…") could not be reached either.
 - **A link without an address is a stop where it shows the hand cursor,** as any other
   element that only a script makes clickable already was.
 - **The code for typing from a phone comes up by itself** once the page of a sign-in that
-  another program asked for is there. Back puts it away. Listening on the home network
-  begins with that code. It ends when the code is put away with no phone connected, and in
-  any case when that sign-in is over, unless the person turned typing from a phone on
-  themselves. (Agent's choice; the older rule was "off until the person turns it on", and
-  outside of such a sign-in it still is.)
+  another program asked for is there, and nobody is typing already. Only on a home network:
+  not on a public address, a tunnel's or a virtual machine's. Listening begins with that
+  code. It ends when the code leaves the screen, by whichever key, with no phone connected,
+  and in any case when that sign-in is over, after ten minutes at the latest, unless the
+  person turned typing from a phone on themselves. The code says that it came by itself.
+  There is no switch for it in Settings. (Agent's choice; the older rule was "off until the
+  person turns it on", and outside of such a sign-in it still is.)
+- **Android has no pointer yet,** so there the arrows go past the box, as before.

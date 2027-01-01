@@ -138,6 +138,8 @@ export interface LayerOptions {
   fingerKeyboard?: boolean;
   /** The shell has no typing from a phone, so the on-screen keyboard has no key for it. The Android shell's. */
   noPhone?: boolean;
+  /** The shell has no pointer to bring up yet, so nothing that needs one is a stop. The Android shell's. */
+  noPointer?: boolean;
   /** How large the keyboard and the messages over a page are drawn: 1, or none, is the usual (shared/config.ts, screenSize). */
   size?: number;
   /** The shell can look up Chinese words by their sound, for the keyboard. The Android one cannot yet. */

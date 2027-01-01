@@ -2,6 +2,7 @@
 // sign-ins, typing from a phone, speech. A password is kept only when the
 // person asks, encrypted by the system's keyring, and never in a scripted
 // run (Hard rule 10).
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { net, safeStorage, type WebContents } from 'electron';
 import qrcode from 'qrcode-generator';
@@ -9,6 +10,7 @@ import { Passwords } from '../passwords';
 import { PhoneTyping } from '../phone';
 import { Voice } from '../voice';
 import { resolveAddress } from '../../shared/address';
+import { onHomeNetwork } from '../../shared/phone';
 import { cdpKey, playerKeyInfo } from '../../shared/player-keys';
 import type { Core } from './core';
 import { l } from '../../shared/i18n';
@@ -46,9 +48,13 @@ export interface TextEntryPart {
   offerPhone: (wanted: () => boolean) => void;
   /** That sign-in is over: a phone is listened for no more, unless the person asked for it themselves. */
   endPhoneOffer: () => void;
+  /** The code is off the screen, by whichever way: one that came by itself and no phone used is listened for no more. */
+  phoneCodeGone: () => void;
+  /** The code came up by itself, for a sign-in that is not over yet. */
+  phoneOffered: () => boolean;
   /** Puts that panel away, and goes back to the field when the keyboard asked for it. */
   closePhone: () => void;
-  /** Typing from a phone (main/phone.ts): off until the person turns it on from the menu. */
+  /** Typing from a phone (main/phone.ts): off until the person turns it on, or a sign-in asked for by another program offers it (offerPhone). */
   phone: PhoneTyping;
   /** Speech, recognised on this machine (main/voice.ts). */
   voice: Voice;
@@ -99,8 +105,8 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     return typed.get(wc) ?? null;
   };
 
-  // Typing from a phone: off until the person turns it on from the menu, and
-  // off again when Crumpet Browser closes. What a phone sends is typed where the
+  // Typing from a phone: off until the person turns it on, and off
+  // again when Crumpet Browser closes; offered by itself for a sign-in (offerPhone). What a phone sends is typed where the
   // cursor is, or pressed as a button of the remote would be.
   let phoneCount = 0;
   core.phoneHeld = null;
@@ -152,11 +158,17 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   } | null = null;
   /** Listening for a phone was begun for a sign-in and not asked for by the person: it ends with that. */
   let listensForSignIn = false;
+  /** How often the person asked for it themselves, and whether that is still starting. */
+  let asked = 0;
+  let askedStarting = false;
   const offerPhone = (wanted: () => boolean): void => {
-    if (core.phone.on) return;
+    if (phone.on || askedStarting) return;
+    // By itself on a home network only. In a scripted run only where it is told to listen.
+    if (!core.deps.phoneAt && (core.options.automation || !onHomeNetwork(networkInterfaces()))) return;
+    const before = asked;
     void phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
-      // (No home network: the page is there all the same, and nobody asked for a phone.)
-      if (!ok || core.win.isDestroyed()) return;
+      // (The person asked for it while it started: it is theirs.)
+      if (!ok || core.win.isDestroyed() || asked !== before) return;
       // Something else has come up meanwhile, or the person has gone elsewhere.
       if (!wanted() || core.panel) {
         phone.stop();
@@ -178,12 +190,15 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
   const showPhone = (from: WebContents | null, again = false): void => {
     // Asked for by the person now: it goes on until they stop it.
     listensForSignIn = false;
+    asked += 1;
+    askedStarting = true;
     const over = core.panel;
     // Looked at now: once the panel is in front the page's frames no longer have the cursor.
     const frame = from && again ? innerFrame(from) : null;
     const field = frame ? { frame, pointer: core.frameField?.pointer === true } : null;
     // `--phone-at=` is for a scripted run on a machine with no network: this machine's own address.
     void phone.start(core.deps.phoneAt, core.deps.phoneKey).then((ok) => {
+      askedStarting = false;
       if (core.win.isDestroyed()) return;
       if (!ok) {
         core.notify(l('Typing from a phone needs this machine to be on your home network'));
@@ -194,12 +209,12 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
       core.layout();
     });
   };
+  const phoneCodeGone = (): void => {
+    if (!listensForSignIn || phone.connected) return;
+    listensForSignIn = false;
+    phone.stop();
+  };
   const closePhone = (): void => {
-    // Put away with no phone there: nothing is listened for on the network any more.
-    if (listensForSignIn && !phone.connected) {
-      listensForSignIn = false;
-      phone.stop();
-    }
     const back = phoneFor;
     phoneFor = null;
     core.panel = back?.panel ?? null;
@@ -354,6 +369,8 @@ export function createTextEntry(core: Core): Omit<TextEntryPart, 'phoneHeld'> {
     showPhone,
     offerPhone,
     endPhoneOffer,
+    phoneCodeGone,
+    phoneOffered: () => listensForSignIn,
     closePhone,
     voice,
     openTyped,

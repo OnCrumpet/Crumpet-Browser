@@ -121,9 +121,10 @@ Typing from a phone travels over your home network, sealed against someone
 listening but not against someone able to change what travels on it.
 Crumpet Browser listens for a phone when you ask it to, and by itself in one
 case: another program on your machine (Crumpet Market, say) asked for a
-sign-in. Then the code for your phone comes up over the sign-in page.
-Listening ends when you put the code away with no phone connected, or when
-that sign-in is over.
+sign-in, and this machine is on a home network. Then the code for your
+phone comes up over the sign-in page. Listening ends when that code leaves
+the screen with no phone connected, or when that sign-in is over, at the
+latest after ten minutes.
 GitHub, which hosts this project's releases, profiles and website, keeps
 its own logs of requests, as its privacy statement says.
 

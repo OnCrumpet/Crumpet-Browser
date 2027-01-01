@@ -13,4 +13,5 @@ offered at a sign-in…").
 
 **Not verified:** a game shop's own page with this change; whether the real box stands in the
 page as the invented one does (its frame was seen in a closed shadow root, and the field for
-its answer is from its maker's documentation); a real phone; a real account; Windows.
+its answer is from its maker's documentation); a real phone; a real account; Windows, where
+listening may bring up the firewall's question; Android, whose layer has changed with this.
