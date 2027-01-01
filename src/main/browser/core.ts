@@ -28,6 +28,7 @@ import type { SiteAsksPart } from './site-asks';
 import type { PrivacyPart } from './privacy';
 import type { DownloadsPart } from './downloads';
 import type { LayerMessagesPart } from './layer-messages';
+import type { PlayerControlsPart } from './player-controls';
 import type { FramesPart } from './frames';
 import type { ProfileEditorPart } from './profile-editor';
 import type { IconsPart } from './icons';
@@ -178,6 +179,7 @@ export type Core = { deps: BrowserDeps } & ShellPart &
   PrivacyPart &
   DownloadsPart &
   LayerMessagesPart &
+  PlayerControlsPart &
   FramesPart &
   ProfileEditorPart &
   IconsPart &

@@ -810,6 +810,8 @@ private X server and session bus here):
   The page's Media Session handlers are not called: a page's own script
   cannot be reached from the layer's world, and the engine's way to them
   (MPRIS) does not seek (above).
+  *(Changed 2027-01-01: they are asked first, where a page sets them;
+  [decisions/2027-01-01-our-own-player-controls.md](decisions/2027-01-01-our-own-player-controls.md).)*
 - **`player.seek: "video"`, for a site whose player answers no key.** An
   archive's film player answered neither the arrows nor the media keys,
   with focus or without (measured 2026-12-19). A profile may say

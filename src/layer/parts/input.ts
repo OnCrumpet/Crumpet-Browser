@@ -75,6 +75,8 @@ export function createInput(core: LayerCore): InputPart {
   const heldBack = new HeldBack();
   /** The key whose press is skipping through a video, or moving on its progress bar. */
   let skipKey: string | null = null;
+  /** Keys whose press was for Crumpet Browser's own controls over a video: the site does not hear them let go either. (Seen on a broadcaster's player, which skips as an arrow is let go: it skipped for every step along the bar.) */
+  const barKeys = new Set<string>();
   const onKey = (e: KeyboardEvent): void => {
     // Only keys that were really pressed (by a person, or by a script through
     // the browser's own input channel). A key event the page made up is not one.
@@ -100,6 +102,14 @@ export function createInput(core: LayerCore): InputPart {
     // An open list takes its keys itself and the page never sees them. A
     // key that arrives here therefore means the list has closed.
     core.nativeList = null;
+    // A key held since it did something on Crumpet Browser's own controls, which have gone with
+    // that: its repeats are not for what is there now. (They pressed the site's Pause again and again.)
+    if (!e.repeat) barKeys.delete(e.key);
+    else if (barKeys.has(e.key) && !core.barOpen()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     const action = keyToAction(e, core.mode(), core.options.keys);
     if (!action) return;
     // An app made for TVs answers the remote itself. With Crumpet Browser's own
@@ -122,10 +132,12 @@ export function createInput(core: LayerCore): InputPart {
     const keyboardWasUp = core.oskOpen;
     if (action.type === 'seek' || action.type === 'move') skipKey = e.key;
     core.keyRepeat = e.repeat;
+    const onBar = core.barOpen();
     try {
       core.dispatch(action);
     } finally {
       core.keyRepeat = undefined;
+      if (onBar || core.barOpen()) barKeys.add(e.key);
     }
     // (OK on "hide" or "enter" too: its repeats would press the field, and bring the keyboard back.)
     if ((action.type === 'back' || action.type === 'select') && keyboardWasUp && !core.oskOpen) heldBack.closed(e.key);
@@ -139,7 +151,12 @@ export function createInput(core: LayerCore): InputPart {
   // anything (see above). The site does not hear it either, as it did not
   // hear the key go down.
   const onKeyUp = (e: KeyboardEvent): void => {
-    if (!e.isTrusted || e.key !== skipKey || core.injectedUps.consume(e.key, Date.now(), e.location)) return;
+    if (!e.isTrusted || core.injectedUps.consume(e.key, Date.now(), e.location)) return;
+    if (barKeys.delete(e.key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (e.key !== skipKey) return;
     skipKey = null;
     if (!core.scrubbing()) return;
     e.preventDefault();
@@ -268,6 +285,8 @@ export function createInput(core: LayerCore): InputPart {
   const onPointer = (): void => {
     // The shell's own nudge (revealControls in player-controls.ts, and the hover menus) is not the user reaching for a mouse.
     if (core.pointerOn || Date.now() < core.ignorePointerUntil) return;
+    // Whoever takes a mouse has the site's own controls for it, which the bar would cover.
+    core.closeBar();
     core.doc.documentElement.classList.remove('longboard-no-pointer');
   };
   core.view.addEventListener('mousemove', onPointer, { passive: true });

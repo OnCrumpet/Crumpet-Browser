@@ -307,6 +307,7 @@ profile (no programming needed), or change the code. Questions go to
 | Document | What it covers |
 |---|---|
 | [docs/DESIGN.md](docs/DESIGN.md) | What Crumpet Browser is, who it is for, how it behaves |
+| [docs/PLAYERS.md](docs/PLAYERS.md) | What the remote does while a video is watched, on every site |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built |
 | [docs/PROFILES.md](docs/PROFILES.md) | The profile format, the catalogue, import and export |
 | [docs/LEGAL-GUARDRAILS.md](docs/LEGAL-GUARDRAILS.md) | The rules and why they exist |

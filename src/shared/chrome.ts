@@ -88,6 +88,8 @@ export interface ChromeState {
     answers: string | null;
     /** The ad-blocking switch for this site and a line about it. `locked` when Settings has ad blocking off everywhere; null when the page is not a website. */
     adBlocking: { on: boolean; note: string; locked: boolean } | null;
+    /** Crumpet Browser's own controls over this site's videos: whether they are used now, and whether the page has played one. Null where they are never offered (a site's version for TVs has its own). */
+    playerBar: { on: boolean; video: boolean } | null;
     /** False for a page sent over plain http, where anyone on the way can read or change it. */
     secure: boolean;
     /** True on a Chrome Web Store page about an extension that is not installed. */
@@ -219,6 +221,9 @@ export interface ChromeState {
     hideLocalAddress: boolean;
     theme: 'dark' | 'light' | null;
     autoplay: boolean;
+    /** Whether videos get Crumpet Browser's own controls, and the sites where the person chose otherwise (`ours`: chose them there). */
+    playerBar: boolean;
+    playerBarSites: Array<{ site: string; ours: boolean }>;
     /** Whether it opens when the person signs in to the system; null where Crumpet Browser cannot ask for that (Linux). */
     openAtLogin: boolean | null;
     clearOnExit: boolean;
@@ -325,6 +330,7 @@ export type MenuAction =
   | 'adBlocking'
   | 'desktop'
   | 'siteProfile'
+  | 'playerBar'
   | 'reader'
   | 'lock'
   | 'addExtension'
@@ -369,6 +375,7 @@ export const MENU_ACTIONS: readonly MenuAction[] = [
   'adBlocking',
   'desktop',
   'siteProfile',
+  'playerBar',
   'reader',
   'lock',
   'addExtension',
@@ -453,6 +460,8 @@ export type ChromeMessage =
   /** Add the site in front as an app. */
   | { kind: 'addApp'; name: string; ownSession: boolean; launcher: boolean }
   | { kind: 'menu'; action: MenuAction }
+  /** From Settings: a site's own choice of video controls is forgotten. */
+  | { kind: 'forgetPlayerBar'; site: string }
   /**
    * The answer to the question on screen. `remember` false is "not now": the question comes again another time.
    * `never` with a no to keeping a password: do not offer for this site again.
