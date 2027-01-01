@@ -4,6 +4,7 @@
 import type { ActionName } from './config';
 import type { Words } from './i18n';
 import type { OskPlace } from './osk';
+import type { HandOver } from './player-bar';
 import type { PlayerKey, TextKey } from './player-keys';
 import type { PlayerKeyName } from './profile';
 import type { VideoPlace } from './tabs';
@@ -99,6 +100,11 @@ export type BridgeMessage =
   | { kind: 'frameEnter'; stay: boolean; at?: { x: number; y: number } }
   /** A player's play key did nothing, so the picture is clicked instead: an ordinary click at the middle of the picture (page pixels), or of the frame when it comes from a frame's own layer. */
   | { kind: 'pictureClick'; x?: number; y?: number }
+  /**
+   * The person wants the site's own controls instead of Crumpet Browser's: for the video being
+   * watched (also said when its player answered nothing), the site, or every site. Null: that video is over.
+   */
+  | { kind: 'siteControls'; for: HandOver | null }
   /** Directions held on a game controller while pointer mode is on. */
   | { kind: 'pointerHeld'; dirs: Direction[] }
   /**
@@ -118,6 +124,14 @@ export interface EditView {
 
 /** Which of Crumpet Browser's two views a layer is running in. */
 export type Surface = 'page' | 'chrome';
+
+/** What a frame is told as the highlight goes into it, for what the layer draws in there. */
+export interface FrameLook {
+  /** Whether its videos get Crumpet Browser's own controls (shared/player-bar.ts). */
+  bar: boolean;
+  words: LayerOptions['words'] | undefined;
+  size: number;
+}
 
 /** How a layer is told to behave when it starts. */
 export interface LayerOptions {
@@ -142,6 +156,11 @@ export interface LayerOptions {
   size?: number;
   /** The shell can look up Chinese words by their sound, for the keyboard. The Android one cannot yet. */
   pinyin?: boolean;
+  /**
+   * Videos get Crumpet Browser's own controls here (shared/player-bar.ts, wantsBar). Absent is no: the Android
+   * shell has no place yet to keep a person's choice against it.
+   */
+  playerBar?: boolean;
   /** What the layer says in the person's language; none in English. */
   words?: Words;
 }

@@ -31,6 +31,7 @@ import siteAsks from './scenarios/site-asks.mjs';
 import reaching from './scenarios/reaching.mjs';
 import languages from './scenarios/languages.mjs';
 import seeking from './scenarios/seeking.mjs';
+import playerBar from './scenarios/player-bar.mjs';
 import smallPage from './scenarios/small-page.mjs';
 import everyone from './scenarios/everyone.mjs';
 import firstEvening from './scenarios/first-evening.mjs';
@@ -54,6 +55,7 @@ const subjects = [
   phone,
   languages,
   seeking,
+  playerBar,
   smallPage,
   everyone,
   firstEvening,

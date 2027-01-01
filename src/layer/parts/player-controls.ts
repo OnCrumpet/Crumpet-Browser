@@ -1,6 +1,7 @@
 // A playing video: showing the player's controls and moving among them.
 import type { Direction } from '../../shared/actions';
 import { pageVideo, panelAt, playControl, restingPoint } from '../player';
+import { isPlayName, nameOf } from '../player-buttons';
 import { isSidewaysSlider } from '../spatial/controls';
 import { deepActiveElement } from '../spatial/deep';
 import { openDialog } from '../spatial/dialogs';
@@ -200,7 +201,9 @@ export function createPlayerControls(
       // The play button may fade in after what is always shown (a streaming
       // site's row of add-on icons beside its picture): Up waits for it a
       // little before going to whatever is nearest.
-      const waitForPlay = dir === 'up' && !play && tries < 6;
+      // (Or what stands lowest at the left. On a video site that is a link to
+      // another video, until its controls have faded in.)
+      const waitForPlay = dir === 'up' && !(play && isPlayName(nameOf(play))) && tries < 6;
       const done =
         !core.inPlayer() ||
         (all.length > 0 &&
