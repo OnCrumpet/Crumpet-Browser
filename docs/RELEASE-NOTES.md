@@ -3,6 +3,25 @@ game controller. Its owner has tested it at a TV with a remote, and it is checke
 by automated tests; not every part has been tried by hand. Expect rough
 edges.
 
+New in 0.7.0:
+
+- **Crumpet Browser's own controls over videos.** Up or Down over a video shows
+  large buttons: back and forward 10 seconds, Play, Subtitles, Next video and the
+  site's own Skip, where the site has them. YouTube's page for TVs keeps its own.
+
+- **The site's own controls are one choice away**: on the bar, in the menu and in
+  Settings, for one video, one site or every site. They come back by themselves
+  when a player does not answer.
+
+- **The first OK on a video's page fills the screen**, on every site. Until now it
+  could land in a search box or on a link.
+
+- **A player's controls leave the picture in full screen.** On Kick they stayed
+  for good, and OK could not start a paused live stream again.
+
+- **A row that scrolls sideways at the top of a page goes along** with the
+  highlight, which used to move on to cards off the screen's edge.
+
 New in 0.6.2:
 
 - **The warning before harmful sites works on a new install.** One of its three
