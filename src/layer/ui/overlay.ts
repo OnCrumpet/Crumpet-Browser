@@ -9,6 +9,7 @@ import { sayKey, type OskKey, type OskPlace } from '../../shared/osk';
 import { boxOf } from '../spatial/box';
 import { cardAround } from '../spatial/controls';
 import { l } from '../../shared/i18n';
+import { BAR_CSS, PlayerBar, type BarView } from './player-bar';
 
 /** The tag of the one element the layer adds to a page. Everything it draws is inside it. */
 export const HOST_TAG = 'longboard-overlay';
@@ -74,6 +75,8 @@ const CSS = `
   box-shadow: 0 0 0 calc(0.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6); transition: opacity .18s, transform .18s ease-out;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Over Crumpet Browser's own controls of a video it would hide their buttons. */
+.toast.high { bottom: auto; top: calc(9 * var(--u)); }
 .seek {
   zoom: var(--size, 1); position: fixed; left: 50%; top: calc(9 * var(--u)); transform: translateX(-50%); min-width: calc(34 * var(--u));
   background: rgba(20,25,32,.94); color: #f1f3f6; font: 500 calc(2.6 * var(--u))/1.3 system-ui, sans-serif;
@@ -159,6 +162,7 @@ export class Overlay {
   private readonly loadingEl: HTMLElement;
   private readonly seekEl: HTMLElement;
   private readonly dlEl: HTMLElement;
+  private readonly bar: PlayerBar;
   private readonly host: HTMLElement;
   private readonly root: ShadowRoot;
   private target: Element | null = null;
@@ -189,7 +193,7 @@ export class Overlay {
         : undefined;
     if (Sheet && 'adoptedStyleSheets' in root) {
       const sheet = new Sheet();
-      sheet.replaceSync(CSS);
+      sheet.replaceSync(CSS + BAR_CSS);
       root.adoptedStyleSheets = [sheet];
     }
     this.ring = doc.createElement('div');
@@ -218,9 +222,11 @@ export class Overlay {
     this.loadingEl.append(doc.createElement('i'));
     this.seekEl = this.buildSeek(SVG);
     this.dlEl = this.buildDownloading();
+    this.bar = new PlayerBar(doc);
     root.append(
       this.marksEl,
       this.ring,
+      this.bar.el,
       this.loadingEl,
       this.dlEl,
       this.seekEl,
@@ -574,6 +580,12 @@ export class Overlay {
     (track!.firstElementChild as HTMLElement).style.width = share;
     (track!.lastElementChild as HTMLElement).style.left = share;
     this.seekEl.classList.add('show');
+  }
+
+  /** Crumpet Browser's own controls over a video, as they are now; `null` takes them away. */
+  playerBar(view: BarView | null): void {
+    this.bar.show(view);
+    this.toastEl.classList.toggle('high', view !== null);
   }
 
   private buildDownloading(): HTMLElement {

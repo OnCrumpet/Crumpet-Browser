@@ -49,6 +49,7 @@ export const SETTING_NAMES = [
   'httpsOnly',
   'theme',
   'autoplay',
+  'playerBar',
   'openAtLogin',
   'clearOnExit',
   'doNotTrack',

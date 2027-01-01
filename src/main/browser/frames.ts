@@ -3,7 +3,11 @@
 // field in a frame, and in a scripted run whether every frame has its
 // purchase guard up (Hard rule 11).
 import { ipcMain, type WebContents } from 'electron';
+import { HAND_OVERS, type HandOver } from '../../shared/player-bar';
 import { playerKeyInfo, cdpKey } from '../../shared/player-keys';
+import type { FrameLook } from '../../shared/actions';
+import { screenSize, sizeOf } from '../../shared/config';
+import { pageWords } from '../words';
 import type { Core } from './core';
 import { framesIn } from './core';
 
@@ -75,7 +79,13 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
     // A moment for the cursor to arrive in the frame.
     setTimeout(() => {
       if (core.page.isDestroyed() || asker !== from) return;
-      for (const f of framesIn(core.page)) f.send('longboard:frame-enter', stay, core.pads);
+      // What Crumpet Browser's controls over a video in there need: whether they are wanted, the words, the size.
+      const look: FrameLook = {
+        bar: core.barAt(core.page.getURL(), core.partition),
+        words: pageWords(),
+        size: screenSize(sizeOf(core.config, core.deps.systemSize)),
+      };
+      for (const f of framesIn(core.page)) f.send('longboard:frame-enter', stay, core.pads, look);
     }, 60);
     askTimer = setTimeout(() => frameAnswered(false), 700);
   };
@@ -133,8 +143,13 @@ export function createFrames(core: Core): Omit<FramesPart, 'frameAt'> {
         phone?: unknown;
         takes?: unknown;
         pressed?: unknown;
+        controls?: unknown;
       };
       if (event.sender !== core.page || core.active() !== core.page) return;
+      if (said.controls === null || HAND_OVERS.includes(said.controls as HandOver)) {
+        core.siteControls(event.sender, said.controls as HandOver | null);
+        return;
+      }
       // Whether a text field in the frame takes the text held from a phone or from speech.
       if (typeof said.phone === 'number') {
         core.heldAnswer(event.sender, frame, said.phone, said.takes === true);

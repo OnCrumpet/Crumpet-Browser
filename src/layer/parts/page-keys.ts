@@ -71,6 +71,8 @@ export function createPageKeys(core: LayerCore): PageKeysPart {
     const active = deepActiveElement(core.doc);
     if (isTextEntry(active)) return core.typedInto === active ? 'text' : 'browse';
     if (!core.inPlayer()) return 'browse';
+    // On Crumpet Browser's own controls the arrows move and OK presses, as on a page.
+    if (core.barOpen()) return 'browse';
     if (core.onPlayerControl()) return 'browse';
     // A player in a longer page, with the highlight on its picture.
     return core.playerInPage() ? 'picture' : 'player';

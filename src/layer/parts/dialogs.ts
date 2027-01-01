@@ -8,6 +8,8 @@ import type { LayerCore } from './core';
 export interface DialogsPart {
   /** A label whose hidden checkbox opened a list when OK was pressed on it, kept so that Back can close the list. */
   openToggle: { label: HTMLLabelElement; input: HTMLInputElement } | null;
+  /** What the highlight was put on as a pop-up opened, until a key is pressed. */
+  putInDialog: Element | null;
   /** The wait in leaveDialog. */
   dialogTimer: number | undefined;
   /** Moves focus into a pop-up that has opened, if it is not there already. True when one is open. */
@@ -16,8 +18,9 @@ export interface DialogsPart {
   leaveDialog: () => void;
 }
 
-export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' | 'dialogTimer'> {
+export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' | 'dialogTimer' | 'putInDialog'> {
   core.openToggle = null;
+  core.putInDialog = null;
   /** What had the highlight when the pop-up opened. */
   let beforeDialog: Element | null = null;
   core.dialogTimer = undefined;
@@ -35,12 +38,31 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
   // the highlight is still where it was put.
   const goIn = (dialog: Element): void => {
     core.nav.focusFirstIn(dialog, pass, prefer);
+    core.putInDialog = core.nav.focused;
     // Never on Crumpet Browser's own screens: a question there starts on the answer that changes nothing.
     if (core.hooks) return;
     const chosen = core.nav.focused;
     core.view.setTimeout(() => {
-      if (core.nav.focused === chosen && openDialog(core.doc) === dialog) core.nav.focusFirstIn(dialog, pass, prefer);
+      if (core.nav.focused !== chosen || openDialog(core.doc) !== dialog || !core.putInDialog) return;
+      if (forItsVideo(dialog)) return;
+      core.nav.focusFirstIn(dialog, pass, prefer);
+      core.putInDialog = core.nav.focused;
     }, 900);
+  };
+  /**
+   * A pop-up that is there for its video (a trailer): nothing in it is
+   * highlighted, and OK fills the screen with the video. The video often comes
+   * a moment after the pop-up, so the highlight is taken off what it was put on
+   * as well, as long as no key has been pressed since. (Seen on a film service:
+   * the highlight stood on Close, and the first OK shut the trailer.)
+   */
+  const forItsVideo = (dialog: Element): boolean => {
+    const f = core.nav.focused;
+    if (core.hooks || (f && f !== core.putInDialog) || !core.videoInSight(dialog)) return false;
+    met.add(dialog);
+    core.putInDialog = null;
+    if (f) core.nav.clear();
+    return true;
   };
   const enterDialog = (): boolean => {
     const dialog = openDialog(core.doc);
@@ -48,6 +70,10 @@ export function createDialogs(core: LayerCore): Omit<DialogsPart, 'openToggle' |
       opener = core.nav.focused;
       return false;
     }
+    // The pop-up is the player itself, with its video over the whole window: paused too, its keys are the player's.
+    const v = core.inPlayer() && !core.playerInPage() ? core.mainVideo() : null;
+    if (v && deepContains(dialog, v)) return true;
+    if (forItsVideo(dialog)) return true;
     const f = core.nav.focused;
     // Not while the keyboard is typing into a frame of the dialog: taking
     // the highlight there takes the cursor out of the field. (Seen on a

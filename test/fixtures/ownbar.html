@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a player for Crumpet Browser's own controls</title>
+<!-- A made-up page for testing. It imitates no real service. The page notes how its player was asked.
+     The video begins ten seconds in.
+     ?media  tells the browser what the player can be asked to do (the media session), and does it
+     ?keys   answers Space and the arrows
+     ?ad     shows a "Skip ad" button, and takes no skip until it is pressed
+     ?live   has no length
+     ?long   the player is the first part of a longer page
+     ?small  the player is part of a page no longer than the window, under a search box
+     ?waiting the video waits to be started
+     ?muted  the sound is off to begin with
+     ?popup  the player is in a pop-up, under its Close button, and fills the screen with all of that
+     ?poster a Play button lies over the middle of the picture until the video starts
+     ?release skips as an arrow is let go, and notes it
+     ?late   its controls take a second to show
+     ?deaf   its Pause button does nothing
+     With neither ?media nor ?keys it answers nothing but its own buttons. -->
+<style>
+  html, body { margin: 0; background: #111; color: #eee; font: 16px system-ui, sans-serif; }
+  #player { position: relative; width: 100vw; height: 100vh; background: #000; overflow: hidden; }
+  .long #player, .small #player, .popup #player { width: 60vw; height: 60vh; }
+  #close { display: none; } .popup #close { display: block; }
+  .long #rest { height: 200vh; }
+  #rest { display: none; } .long #rest { display: block; }
+  #player:fullscreen, #popup:fullscreen #player { width: 100%; height: 100%; }
+  #player video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #controls { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; visibility: hidden; }
+  #controls.up { visibility: visible; }
+  button { height: 40px; }
+  #start { position: absolute; left: 45%; top: 45%; width: 10%; height: 10%; display: none; }
+  .poster #start { display: block; }
+  #list { position: absolute; right: 20px; bottom: 70px; background: #222; display: none; }
+  #list.open { display: block; }
+  #skip { position: absolute; right: 20px; top: 50%; display: none; }
+  .ad #skip { display: block; }
+</style>
+</head>
+<body>
+<input id="find" type="search" aria-label="Search" hidden>
+<div id="popup">
+<button id="close" aria-label="Close">x</button>
+<div id="player">
+  <video id="v" playsinline></video>
+  <button id="start" aria-label="Play"></button>
+  <button id="skip">Skip ad</button>
+  <div id="list" role="menu"><button role="menuitemradio" id="off">Off</button><button role="menuitemradio" id="english">English</button></div>
+  <div id="controls">
+    <button id="pp" aria-label="Pause">||</button><button id="next" aria-label="Next video">&gt;</button><button id="cc" aria-label="Subtitles" aria-haspopup="menu">cc</button><button id="full" aria-label="Full screen">[]</button>
+  </div>
+</div>
+</div>
+<div id="rest"><a href="#support">Support this site</a></div>
+<script>
+  const has = (name) => new URLSearchParams(location.search).has(name);
+  const $ = (id) => document.getElementById(id);
+  const log = (window.__log = []);
+  const video = $('v');
+  document.body.classList.toggle('long', has('long'));
+  document.body.classList.toggle('small', has('small'));
+  document.body.classList.toggle('popup', has('popup'));
+  if (has('popup')) { $('popup').setAttribute('role', 'dialog'); $('popup').setAttribute('aria-modal', 'true'); }
+  $('close').onclick = () => { log.push('close'); $('popup').remove(); };
+  $('find').hidden = !has('long') && !has('small');
+  $('find').onfocus = () => log.push('search');
+  document.body.classList.toggle('ad', has('ad'));
+  // Two minutes of silence, made here; or a picture drawn on the spot, which has no length, as a live stream has none.
+  const silence = () => {
+    const rate = 8000, length = 120 * rate;
+    const wav = new DataView(new ArrayBuffer(44 + length));
+    const text = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); wav.setUint32(4, 36 + length, true); text(8, 'WAVEfmt ');
+    wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+    wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
+    text(36, 'data'); wav.setUint32(40, length, true);
+    new Uint8Array(wav.buffer, 44).fill(128);
+    return URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
+  };
+  if (has('live')) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    let frame = 0;
+    setInterval(() => { ctx.fillStyle = `hsl(${frame++ % 360} 60% 30%)`; ctx.fillRect(0, 0, 300, 150); }, 100);
+    video.srcObject = canvas.captureStream(10);
+  } else video.src = silence();
+  if (!has('live')) video.currentTime = 10;
+  document.body.classList.toggle('poster', has('poster'));
+  $('start').onclick = () => toggle('start');
+  video.addEventListener('play', () => document.body.classList.remove('poster'));
+  video.muted = has('muted');
+  if (!has('waiting')) video.play();
+  setInterval(() => $('controls').classList.toggle('up', Date.now() < until || video.paused), 50);
+  let until = 0;
+  const show = () => { until = Date.now() + 1500; };
+  $('player').addEventListener('mousemove', () => (has('late') ? setTimeout(show, 1000) : show()));
+  const toggle = (how) => { log.push(`${how}:${video.paused ? 'play' : 'pause'}`); video.paused ? video.play() : video.pause(); };
+  const go = (how, to) => {
+    log.push(`${how}:${Math.round(to - video.currentTime)}`);
+    if (document.body.classList.contains('ad')) return;
+    video.currentTime = Math.max(0, Math.min(119, to));
+  };
+  $('pp').onclick = () => { if (!has('deaf')) toggle('button'); };
+  $('next').onclick = () => log.push('next');
+  $('cc').onclick = () => $('list').classList.toggle('open');
+  $('english').onclick = () => { log.push('english'); $('list').classList.remove('open'); };
+  $('off').onclick = () => { log.push('off'); $('list').classList.remove('open'); };
+  $('skip').onclick = () => { log.push('skip'); document.body.classList.remove('ad'); };
+  $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $(has('popup') ? 'popup' : 'player').requestFullscreen());
+  if (has('media')) {
+    const set = (action, handler) => navigator.mediaSession.setActionHandler(action, handler);
+    set('play', () => toggle('media'));
+    set('pause', () => toggle('media'));
+    set('seekbackward', (d) => go('media-back', video.currentTime - (d.seekOffset ?? 10)));
+    set('seekforward', (d) => go('media-forward', video.currentTime + (d.seekOffset ?? 10)));
+    set('seekto', (d) => go('media-to', d.seekTime));
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'A made-up film' });
+  }
+  if (has('release')) document.addEventListener('keyup', (e) => log.push(`let go of ${e.key}`));
+  if (has('keys'))
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
+      if (e.key === ' ') toggle('key');
+      if (e.key === 'ArrowLeft') go('key', video.currentTime - 10);
+      if (e.key === 'ArrowRight') go('key', video.currentTime + 10);
+    });
+</script>
+</body>
+</html>

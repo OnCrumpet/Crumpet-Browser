@@ -2,6 +2,9 @@
 import { check, fail, sleep, takesKeys, until } from '../harness.mjs';
 import { letLateCome, scenario, site } from './setup.mjs';
 
+/** For players whose own controls are what is tried: up and down go to those, not to Crumpet Browser's. */
+const SITES_OWN = { playerBar: false };
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
   // A made-up player. Player control must reach the page as real key presses,
@@ -9,7 +12,7 @@ export default async function run() {
   // The user config has one remapped key and one mistake that must be reported and ignored.
   await scenario(
     'a full-screen video',
-    { url: `${site.origin}/player.html`, config: { keys: { F4: 'playPause', F6: 'explode' } } },
+    { url: `${site.origin}/player.html`, config: { keys: { F4: 'playPause', F6: 'explode' }, playerBar: false } },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;
@@ -223,93 +226,101 @@ export default async function run() {
     );
   });
 
-  await scenario('a player whose progress knob only slides', { url: `${site.origin}/knob.html` }, async (app) => {
-    const page = await app.page(site.origin);
-    const { evaluate, focused } = page;
-    const press = (key, wait = 500) => page.press(key, wait);
-    await until(
-      () => evaluate('__s.ready'),
-      (v) => v === true,
-      150,
-    );
-    await sleep(800);
-    const mediaKey = async (key) => {
-      await page.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key });
-      await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key });
-      await sleep(900);
-    };
-    await mediaKey('MediaFastForward');
-    check(
-      "with nothing highlighted, the remote's fast forward is the player's own skip",
-      await evaluate('__s.skips'),
-      1,
-    );
-    await press('ArrowDown', 900);
-    check('down lands on the knob, small as it is', await focused(), 'knob');
-    await press('ArrowRight', 1200);
-    check(
-      'right on a knob that only slides is pressed for the player, once the knob is seen to move nothing',
-      [await focused(), await evaluate('__s.slides'), await evaluate('__s.skips')],
-      ['knob', 1, 2],
-    );
-    await press('ArrowRight', 900);
-    await press('ArrowLeft', 900);
-    check(
-      'a second such press marks the knob, and after that left and right go straight to the player',
-      [await focused(), await evaluate('__s.slides'), await evaluate('__s.skips')],
-      ['knob', 2, 2],
-    );
-    await press('ArrowDown');
-    check('down goes to the buttons', ['play', 'sound'].includes(await focused()), true);
-    const on = await focused();
-    await mediaKey('MediaFastForward');
-    await mediaKey('MediaTrackPrevious');
-    await mediaKey('MediaRewind');
-    check(
-      "with the highlight on a button, the remote's fast forward and rewind still skip, and the highlight stays",
-      [await focused(), await evaluate('__s.skips')],
-      [on, 1],
-    );
-  });
+  await scenario(
+    'a player whose progress knob only slides',
+    { url: `${site.origin}/knob.html`, config: SITES_OWN },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 500) => page.press(key, wait);
+      await until(
+        () => evaluate('__s.ready'),
+        (v) => v === true,
+        150,
+      );
+      await sleep(800);
+      const mediaKey = async (key) => {
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key });
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key });
+        await sleep(900);
+      };
+      await mediaKey('MediaFastForward');
+      check(
+        "with nothing highlighted, the remote's fast forward is the player's own skip",
+        await evaluate('__s.skips'),
+        1,
+      );
+      await press('ArrowDown', 900);
+      check('down lands on the knob, small as it is', await focused(), 'knob');
+      await press('ArrowRight', 1200);
+      check(
+        'right on a knob that only slides is pressed for the player, once the knob is seen to move nothing',
+        [await focused(), await evaluate('__s.slides'), await evaluate('__s.skips')],
+        ['knob', 1, 2],
+      );
+      await press('ArrowRight', 900);
+      await press('ArrowLeft', 900);
+      check(
+        'a second such press marks the knob, and after that left and right go straight to the player',
+        [await focused(), await evaluate('__s.slides'), await evaluate('__s.skips')],
+        ['knob', 2, 2],
+      );
+      await press('ArrowDown');
+      check('down goes to the buttons', ['play', 'sound'].includes(await focused()), true);
+      const on = await focused();
+      await mediaKey('MediaFastForward');
+      await mediaKey('MediaTrackPrevious');
+      await mediaKey('MediaRewind');
+      check(
+        "with the highlight on a button, the remote's fast forward and rewind still skip, and the highlight stays",
+        [await focused(), await evaluate('__s.skips')],
+        [on, 1],
+      );
+    },
+  );
 
-  await scenario('a thin progress bar in a player', { url: `${site.origin}/scrub.html` }, async (app) => {
-    const page = await app.page(site.origin);
-    const { evaluate, focused } = page;
-    const press = (key, wait = 500) => page.press(key, wait);
-    await sleep(1500);
-    await press('ArrowRight');
-    check(
-      "with nothing highlighted, right is the player's own key",
-      [await focused(), await evaluate('__s.windowKeys')],
-      [null, 1],
-    );
-    await press('ArrowDown', 900);
-    check('down lands on the progress bar, thin as it is', await focused(), 'bar');
-    await press('ArrowRight');
-    await press('ArrowRight');
-    await press('ArrowLeft');
-    check(
-      'left and right move the bar, once each, and the highlight stays on it',
-      [await focused(), await evaluate('__s.at'), await evaluate('__s.windowKeys')],
-      ['bar', 55, 1],
-    );
-    await press('ArrowDown');
-    check("down again goes to a button in the bar's row", ['play', 'sound'].includes(await focused()), true);
-    const first = await focused();
-    await press(first === 'play' ? 'ArrowRight' : 'ArrowLeft');
-    check('and from there the arrows come back to the bar', await focused(), 'bar');
-    await press('Escape', 700);
-    check('Back returns to the bare picture', await focused(), null);
-    await press('ArrowUp', 900);
-    check(
-      'up brings the highlight to the play button, not the close button or the whole picture',
-      await focused(),
-      'play',
-    );
-    await press('ArrowUp');
-    await press('ArrowUp');
-    check('the button laid over the whole picture is never landed on', await focused(), 'x');
-  });
+  await scenario(
+    'a thin progress bar in a player',
+    { url: `${site.origin}/scrub.html`, config: SITES_OWN },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 500) => page.press(key, wait);
+      await sleep(1500);
+      await press('ArrowRight');
+      check(
+        "with nothing highlighted, right is the player's own key",
+        [await focused(), await evaluate('__s.windowKeys')],
+        [null, 1],
+      );
+      await press('ArrowDown', 900);
+      check('down lands on the progress bar, thin as it is', await focused(), 'bar');
+      await press('ArrowRight');
+      await press('ArrowRight');
+      await press('ArrowLeft');
+      check(
+        'left and right move the bar, once each, and the highlight stays on it',
+        [await focused(), await evaluate('__s.at'), await evaluate('__s.windowKeys')],
+        ['bar', 55, 1],
+      );
+      await press('ArrowDown');
+      check("down again goes to a button in the bar's row", ['play', 'sound'].includes(await focused()), true);
+      const first = await focused();
+      await press(first === 'play' ? 'ArrowRight' : 'ArrowLeft');
+      check('and from there the arrows come back to the bar', await focused(), 'bar');
+      await press('Escape', 700);
+      check('Back returns to the bare picture', await focused(), null);
+      await press('ArrowUp', 900);
+      check(
+        'up brings the highlight to the play button, not the close button or the whole picture',
+        await focused(),
+        'play',
+      );
+      await press('ArrowUp');
+      await press('ArrowUp');
+      check('the button laid over the whole picture is never landed on', await focused(), 'x');
+    },
+  );
 
   // A made-up player with a languages panel that opens over the middle of the
   // picture and stays open while the pointer is over it; Escape does not shut
@@ -317,7 +328,7 @@ export default async function run() {
   // could not be closed; the pointer's own highlight sat on its middle entry.)
   await scenario(
     'a panel over the picture that stays open under the pointer',
-    { url: `${site.origin}/player.html?panel` },
+    { url: `${site.origin}/player.html?panel`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused, press } = page;
@@ -722,7 +733,7 @@ export default async function run() {
   // picture in full screen.
   await scenario(
     'a player that holds its controls up while one has the cursor',
-    { url: `${site.origin}/heldcontrols.html` },
+    { url: `${site.origin}/heldcontrols.html`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;
