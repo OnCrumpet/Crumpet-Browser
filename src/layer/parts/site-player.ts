@@ -95,6 +95,8 @@ export function createSitePlayer(core: LayerCore): SitePlayerPart {
         });
       });
     const go = (way: number): void => {
+      // (Some put the page's cursor on their own button for that, and keep their controls up with it.)
+      core.expectCursor();
       ways[way]!();
       core.view.setTimeout(
         () => {

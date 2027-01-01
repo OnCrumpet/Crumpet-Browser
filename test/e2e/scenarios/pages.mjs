@@ -781,7 +781,7 @@ export default async function run() {
 
   await scenario(
     'what may keep the cursor in a player that holds its controls up',
-    { url: `${site.origin}/heldcontrols.html?short` },
+    { url: `${site.origin}/heldcontrols.html?short`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;
@@ -823,7 +823,7 @@ export default async function run() {
   );
   await scenario(
     'a player whose controls are in the lower half of the picture, on a page no longer than the window',
-    { url: `${site.origin}/heldcontrols.html?keep` },
+    { url: `${site.origin}/heldcontrols.html?keep`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;
@@ -846,7 +846,7 @@ export default async function run() {
   );
   await scenario(
     'a list of episodes across the picture of a player that holds its controls up',
-    { url: `${site.origin}/heldcontrols.html?drawer` },
+    { url: `${site.origin}/heldcontrols.html?drawer`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { focused } = page;
@@ -863,7 +863,7 @@ export default async function run() {
   );
   await scenario(
     'full screen from a player in a frame whose controls always show',
-    { url: `${site.origin}/heldcontrols.html?outer` },
+    { url: `${site.origin}/heldcontrols.html?outer`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;
@@ -887,7 +887,7 @@ export default async function run() {
   );
   await scenario(
     'a player that holds its controls up and takes part of the window',
-    { url: `${site.origin}/heldcontrols.html?beside` },
+    { url: `${site.origin}/heldcontrols.html?beside`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const up = () => page.evaluate('document.getElementById("controls").classList.contains("up")');
@@ -905,7 +905,7 @@ export default async function run() {
   );
   await scenario(
     'the chat beside a player, in a box round both',
-    { url: `${site.origin}/heldcontrols.html` },
+    { url: `${site.origin}/heldcontrols.html`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       await sleep(1500);
@@ -917,7 +917,7 @@ export default async function run() {
   );
   await scenario(
     'a page in full screen with a small video on it',
-    { url: `${site.origin}/heldcontrols.html?page` },
+    { url: `${site.origin}/heldcontrols.html?page`, config: SITES_OWN },
     async (app) => {
       const page = await app.page(site.origin);
       const { evaluate, focused } = page;

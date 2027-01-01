@@ -18,6 +18,7 @@
      ?release skips as an arrow is let go, and notes it
      ?late   its controls take a second to show
      ?slow   takes half a second to skip
+     ?grabs  puts the page's cursor on its own button when it pauses
      ?stuck  says it can be asked, and does nothing then
      ?low    the player is below what the window shows
      ?deaf   its Pause button does nothing
@@ -99,6 +100,7 @@
   if (!has('waiting')) video.play();
   setInterval(() => $('controls').classList.toggle('up', Date.now() < until || video.paused), 50);
   let until = 0;
+  if (has('grabs')) video.addEventListener('pause', () => { show(); setTimeout(() => $('pp').focus(), 100); });
   const show = () => { until = Date.now() + 1500; };
   $('player').addEventListener('mousemove', () => (has('late') ? setTimeout(show, 1000) : show()));
   const toggle = (how) => { log.push(`${how}:${video.paused ? 'play' : 'pause'}`); video.paused ? video.play() : video.pause(); };

@@ -357,6 +357,19 @@ export default async function run() {
     },
   );
 
+  await scenario(
+    "a player that puts the page's cursor on its own button",
+    { url: `${site.origin}/ownbar.html?media&grabs` },
+    async (app) => {
+      const { tap, asked, evaluate } = await open(app);
+      const cursor = () => evaluate('document.activeElement.id');
+      await tap('Enter', 700);
+      check('has it there while paused', [await asked(), await cursor()], [['media:pause'], 'pp']);
+      await tap('Enter', 2500);
+      check('and not once it plays on', [await asked(), await cursor()], [['media:play'], '']);
+    },
+  );
+
   await scenario('a player slow to skip', { url: `${site.origin}/ownbar.html?media&slow&keys` }, async (app) => {
     const { tap, asked } = await open(app);
     await tap('ArrowRight', 2200);
