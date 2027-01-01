@@ -302,6 +302,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
         // changes). Pick focus up again next to where it was.
         if (box && core.inPlayer()) {
           core.pressedControl = target ?? null;
+          core.pressedControlAt = core.lastControlKeyAt;
           const before = new Set(core.nav.candidates());
           core.view.clearTimeout(core.refocusTimer);
           core.refocusTimer = core.view.setTimeout(() => {

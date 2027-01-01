@@ -220,6 +220,27 @@ describe('player scope', () => {
     expect(playerScope(v).id).toBe('shell');
   });
 
+  it('climbs no higher than the element in full screen', () => {
+    mount(
+      `<div id="both"><div id="shell"><div id="inner">${video('real', 1280, 720)}</div></div><button id="chat">Who</button></div>`,
+    );
+    size(document.getElementById('inner')!, 1280, 720);
+    size(document.getElementById('shell')!, 1280, 720);
+    // A box with no size of its own, round the player and the chat.
+    size(document.getElementById('both')!, 0, 0);
+    const v = document.getElementById('real') as HTMLVideoElement;
+    expect(playerScope(v).id).toBe('both');
+    Object.defineProperty(document, 'fullscreenElement', {
+      value: document.getElementById('shell'),
+      configurable: true,
+    });
+    try {
+      expect(playerScope(v).id).toBe('shell');
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
+
   it('climbs no higher than twice the picture, nor into the box the page scrolls in', () => {
     // A page the window's size, scrolling in a box of its own, its player a third of the window.
     const page = (): HTMLVideoElement => {
