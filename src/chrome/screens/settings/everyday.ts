@@ -3,7 +3,7 @@
 import { LANGUAGE_CHOICES, PAGE_SIZES } from '../../../shared/settings';
 import { button, el, heading, note, row, stepButton } from '../../parts';
 import { tell } from '../ui';
-import { back, flip, pick, set, sure, type Settings } from './rows';
+import { back, flip, onToNext, pick, set, sure, type Settings } from './rows';
 import { l } from '../../../shared/i18n';
 
 /** Search and starting: the search site, what opens first, the language sites are asked for. */
@@ -99,6 +99,27 @@ export function displayPage(st: Settings): Node[] {
       set('autoplay', st.autoplay ? false : null),
       l('Takes effect the next time it starts'),
     ),
+    flip(
+      'set-player-bar',
+      l("{app}'s video controls"),
+      st.playerBar,
+      set('playerBar', st.playerBar ? false : null),
+      l('Large buttons made for a remote, on every site. Off, each site shows its own'),
+    ),
+    ...st.playerBarSites.map(({ site, ours }) => {
+      const id = `bar-site-${site}`;
+      return sure(
+        id,
+        site,
+        l('Press again to have {site} like every other site', { site }),
+        () => {
+          onToNext('bar-site-', id);
+          tell({ kind: 'forgetPlayerBar', site });
+        },
+        'globe',
+        ours ? l("Your choice here: {app}'s video controls") : l("Your choice here: the site's own video controls"),
+      );
+    }),
     flip(
       'set-decode',
       l('Decode video on the graphics chip'),

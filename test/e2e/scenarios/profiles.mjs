@@ -312,6 +312,25 @@ export default async function run() {
         ],
         [2, 'ArrowRight,ArrowRight', false],
       );
+      // A video over the whole screen: its controls are the app's, made for a remote (docs/PLAYERS.md, rule 9).
+      await evaluate(`(() => {
+        const v = document.createElement('video');
+        const c = document.createElement('canvas');
+        c.getContext('2d').fillRect(0, 0, 300, 150);
+        v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;background:#000';
+        v.srcObject = c.captureStream(10);
+        document.body.append(v);
+        return v.play().then(() => 1);
+      })()`);
+      await sleep(800);
+      await press('ArrowDown', 300);
+      await press('ArrowUp', 500);
+      check(
+        'with a video on the screen they stay so, and our player controls stay away',
+        [await page.bar(), await evaluate('seen.at(-1)')],
+        [null, 'ArrowUp'],
+      );
+      await evaluate('document.querySelector("video").remove()');
       // Up where the app has nowhere further up: pressed again, it opens the menu, as on any site.
       await press('ArrowUp', 500);
       check(

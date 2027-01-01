@@ -4,7 +4,7 @@
 // suggestions), then the action.
 import type { Action } from '../../shared/actions';
 import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
-import { playerKeyFor, playerKeyInfo } from '../../shared/player-keys';
+import { playerKeyInfo } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
 import { buildOutline, sanitizeUrl } from '../diagnostics/outline';
 import { heardVideo, pageVideo } from '../player';
@@ -74,6 +74,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
 
   const dispatch = (a: Action): void => {
     core.stopArriving();
+    core.putInDialog = null;
     if (!core.inPlayer()) {
       core.browseUrl = core.view.location.href;
       core.playerMenuSeen = false;
@@ -193,6 +194,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
       }
       if (before) core.overlay.track(core.nav.focused);
     }
+    // Crumpet Browser's own controls over a video (parts/player-bar.ts).
+    if (core.barTakes(a)) return;
     switch (a.type) {
       case 'move':
         if (core.inPlayer()) core.moveInPlayer(a.dir);
@@ -204,10 +207,13 @@ export function createDispatch(core: LayerCore): DispatchPart {
         const target = core.nav.focused;
         const box = target?.getBoundingClientRect();
         // The picture of a player in a longer page: OK fills the screen with
-        // it. The same with nothing highlighted yet, while the page's video
-        // plays in plain sight: it is what the person opened the page for.
-        // (Seen on a broadcaster's site: OK there went to a link below.)
-        if (core.pictureStop() || (!target && core.playsInSight())) {
+        // it. The same with nothing highlighted yet, while the page's video is
+        // in plain sight, playing or waiting to be started: it is what the
+        // person opened the page for (docs/PLAYERS.md, rule 1).
+        // (Seen on a broadcaster's site: OK there went to a link below. On a
+        // streaming site it opened the search box, on an archive the amount of
+        // a donation, on a site of talks the way back to its front page.)
+        if (core.pictureStop() || (!target && core.videoInSight())) {
           core.overlay.feedback('press');
           core.fillWithPicture();
           break;
@@ -234,6 +240,9 @@ export function createDispatch(core: LayerCore): DispatchPart {
           core.pressKey('space');
           break;
         }
+        // (Before the press: many players open a menu at once, and what it holds would not be new any more.)
+        const before = core.inPlayer() ? new Set(core.nav.candidates()) : null;
+        const question = before && openDialog(core.doc);
         if (!core.nav.activate()) {
           core.nav.move('down');
           break;
@@ -292,10 +301,9 @@ export function createDispatch(core: LayerCore): DispatchPart {
         }
         // Activating a player control can replace it (a menu opens, a list
         // changes). Pick focus up again next to where it was.
-        if (box && core.inPlayer()) {
+        if (box && before && core.inPlayer()) {
           core.pressedControl = target ?? null;
           core.pressedControlAt = core.lastControlKeyAt;
-          const before = new Set(core.nav.candidates());
           core.view.clearTimeout(core.refocusTimer);
           core.refocusTimer = core.view.setTimeout(() => {
             if (!core.inPlayer()) return;
@@ -304,6 +312,8 @@ export function createDispatch(core: LayerCore): DispatchPart {
             const opened = core.nav.candidates().filter((el) => !before.has(el) && el.matches(MENU_ENTRY));
             if (opened.length > 0) core.playerMenuSeen = true;
             if (opened.length > 0 && core.nav.focused === target) core.nav.focusNearest(point, opened);
+            // The site's question over the video has been answered and is gone: the keys are for our own controls again.
+            else if (question && !openDialog(core.doc) && core.barsTurn()) core.nav.clear();
             else if (!core.onPlayerControl()) core.nav.focusNearest(point);
           }, 500);
         }
@@ -337,37 +347,7 @@ export function createDispatch(core: LayerCore): DispatchPart {
           }
           break;
         }
-        const key = playerKeyFor(a);
-        if (key) core.pressPlayerKey(key);
-        // A player may not answer its keys until it has been clicked (seen
-        // on an open-source player a video site embeds, and on a sports
-        // network's live player: their shortcuts work only once the player
-        // has "focus", which a click gives). OK that changed nothing is
-        // followed by one ordinary click on the picture, which every player
-        // takes as play or pause. Whether it changed is only looked at; the
-        // video is not touched. Not on a site with a profile, which names
-        // its player's own key.
-        const v = core.frame || core.rules.generic ? core.mainVideo() : null;
-        if (v) {
-          const was = v.paused;
-          let answered = false;
-          const heard = (): void => {
-            answered = true;
-          };
-          v.addEventListener('pause', heard, { once: true });
-          v.addEventListener('play', heard, { once: true });
-          core.view.setTimeout(() => {
-            v.removeEventListener('pause', heard);
-            v.removeEventListener('play', heard);
-            if (answered || !v.isConnected || v.paused !== was || !core.inPlayer() || core.onPlayerControl()) return;
-            const box = v.getBoundingClientRect();
-            core.send({
-              kind: 'pictureClick',
-              x: (Math.max(box.left, 0) + Math.min(box.right, core.view.innerWidth)) / 2,
-              y: (Math.max(box.top, 0) + Math.min(box.bottom, core.view.innerHeight)) / 2,
-            });
-          }, 600);
-        }
+        core.playPause();
         break;
       }
       case 'search':
