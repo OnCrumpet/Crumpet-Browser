@@ -208,15 +208,15 @@ async function signingInForAProgram() {
         await app.page(`${site.origin}/home.html`);
         await app.again(signIn('d.json'));
         const page = await app.page(`${store.origin}/codes/login/`);
-        await own.scan(chrome);
-        await chrome.press('Escape', 500);
+        // A phone uses the offered code, and then the person asks for one themselves.
+        check('a phone is let in', [await own.scan(chrome), await own.send({ t: 'hello' })], [true, 204]);
         await panelGone(chrome);
         for (let i = 0; i < 6 && (await page.focused()) !== 'email'; i++) await page.press('ArrowUp', 200);
         await page.press('Enter', 600);
         await page.click(await page.keyboardKey('phone'), 600);
         check("the keyboard's phone key shows a code", await own.scan(chrome), true);
-        check('a phone is let in', await own.send({ t: 'hello' }), 204);
-        await panelGone(chrome);
+        await chrome.press('Escape', 500);
+        check('Back puts it away', await panelGone(chrome), true);
         await notNow(page, chrome, 'd.json');
         await sleep(1000);
         check('it is still listened for', await listens(own.at()), true);
