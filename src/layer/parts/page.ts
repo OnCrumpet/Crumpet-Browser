@@ -118,12 +118,26 @@ export function createPage(core: LayerCore): Omit<PagePart, 'leavingPlayer'> {
   // the picture away.
   const mainVideo = (): HTMLVideoElement | null => findMainVideo(doc, playerRoots, playerShare()) ?? onPagePlayer();
   core.leavingPlayer = false;
+  /** Videos that have been seen to play. */
+  const started = new WeakSet<Element>();
   const inPlayer = (): boolean => {
     if (core.leavingPlayer) return false;
     const v = mainVideo();
     // An embedded frame that a video fills is a player whether or not the
     // video has started: the frame is there for nothing else.
-    if (!v || !(frame || ((!v.paused || v.currentTime > 0) && v.readyState > 0))) return false;
+    if (!v) return false;
+    if ((!v.paused || v.currentTime > 0) && v.readyState > 0) started.add(v);
+    else if (!frame) {
+      // A live stream that is paused may be emptied by its site, as if it had
+      // never started. In full screen it is still what is being watched.
+      // (Seen on two streaming sites: OK paused it and could not start it again.)
+      // A small one on a page that fills the screen as a whole is not: a clip
+      // on a card, over and emptied, would keep the arrows from the page.
+      const full = doc.fullscreenElement;
+      if (!full || !started.has(v) || !deepContains(full, v)) return false;
+      const r = v.getBoundingClientRect();
+      if (r.width * r.height < view.innerWidth * view.innerHeight * 0.5) return false;
+    }
     if (!playerInPage()) return true;
     const on = nav.focused;
     return !on || deepContains(playerScope(v, playerRoots), on);
