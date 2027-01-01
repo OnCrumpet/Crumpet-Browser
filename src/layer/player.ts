@@ -259,7 +259,12 @@ export function playerScope(video: HTMLVideoElement, playerRoots: readonly strin
   const most = picture.width * picture.height * 2 || Infinity;
   let scope: Element = video.parentElement ?? video;
   if (view && isPageBox(scope, view)) return video;
-  for (let el = scope.parentElement; !page(el) && el; el = el.parentElement) {
+  // In full screen nothing outside the full-screen element is drawn, so
+  // nothing outside it is the player's. (Seen on a streaming site: a box with
+  // no size of its own holds the player and the chat, and Up in full screen
+  // went to a button of the chat, which nobody could see.)
+  const full = video.ownerDocument.fullscreenElement;
+  for (let el = scope.parentElement; scope !== full && !page(el) && el; el = el.parentElement) {
     const r = el.getBoundingClientRect();
     if (r.width > maxW || r.height > maxH || r.width * r.height > most) break;
     if (view && isPageBox(el, view)) break;
