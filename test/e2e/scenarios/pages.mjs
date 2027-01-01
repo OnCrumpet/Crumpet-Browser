@@ -717,6 +717,223 @@ export default async function run() {
     },
   );
 
+  // Seen on a streaming site (2027-01-01): its player keeps its controls up
+  // for as long as one of them has the page's cursor, so they never left the
+  // picture in full screen.
+  await scenario(
+    'a player that holds its controls up while one has the cursor',
+    { url: `${site.origin}/heldcontrols.html` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 900) => page.press(key, wait);
+      const up = () => evaluate('document.getElementById("controls").classList.contains("up")');
+      const full = () => evaluate('document.fullscreenElement?.id ?? null');
+      const paused = () => evaluate('document.getElementById("v").paused');
+      await sleep(1500);
+      await press('ArrowDown');
+      await press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'full'; i++) await press('ArrowRight', 500);
+      check('the full-screen button is reached', await focused(), 'full');
+      await press('Enter', 1200);
+      check('OK on it fills the screen', await full(), 'player');
+      await sleep(3000);
+      check(
+        'the controls then leave the picture, and the highlight with them',
+        [await up(), await focused()],
+        [false, null],
+      );
+      await press('Enter');
+      check('OK on the picture pauses, still in full screen', [await paused(), await full()], [true, 'player']);
+      await press('Enter');
+      await sleep(3500);
+      check(
+        'OK again plays, and the controls leave again',
+        [await paused(), await full(), await up()],
+        [false, 'player', false],
+      );
+      await press('ArrowUp', 1300);
+      check('up goes to the play button, not to the chat behind the full screen', await focused(), 'pp');
+      await press('BrowserBack', 3000);
+      check(
+        'Back takes the controls away and stays in full screen',
+        [await up(), await focused(), await full()],
+        [false, null, 'player'],
+      );
+      await press('ArrowUp', 1300);
+      await sleep(5000);
+      check('a control the highlight is on stays up', [await up(), await focused()], [true, 'pp']);
+      await sleep(18_500);
+      check('until no key has come for a while', [await up(), await focused(), await paused()], [false, null, false]);
+    },
+  );
+
+  await scenario(
+    'what may keep the cursor in a player that holds its controls up',
+    { url: `${site.origin}/heldcontrols.html?short` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const press = (key, wait = 900) => page.press(key, wait);
+      const active = () => evaluate('document.activeElement.id');
+      const full = () => evaluate('document.fullscreenElement?.id ?? null');
+      const goTo = async (id) => {
+        await press('ArrowUp', 1300);
+        for (let i = 0; i < 5 && (await focused()) !== id; i++) await press('ArrowRight', 500);
+        return focused();
+      };
+      await sleep(1500);
+      check('the full-screen button is reached', await goTo('full'), 'full');
+      await press('Enter', 2500);
+      check(
+        'a player that swaps the button for another does not get the highlight back on it',
+        [await full(), await focused()],
+        ['player', null],
+      );
+      await press('BrowserBack', 1500);
+      check('Back leaves full screen', await full(), null);
+      // The cursor of a person with a keyboard, which the highlight knows nothing of.
+      await evaluate('document.getElementById("player").dispatchEvent(new Event("mousemove"))');
+      await sleep(200);
+      await evaluate('document.getElementById("mute").focus()');
+      check('a cursor can be put on a control by other means', await active(), 'mute');
+      await sleep(3000);
+      check('and stays there', await active(), 'mute');
+      await evaluate('document.activeElement.blur()');
+      check('the button that opens the menu is reached', await goTo('more'), 'more');
+      await press('Enter', 1500);
+      check('OK opens the menu and goes into it', await focused(), 'm2');
+      await sleep(21_000);
+      check('the highlight stays in an open menu, however long', await focused(), 'm2');
+      await press('BrowserBack', 1500);
+      await press('BrowserBack', 1500);
+      check('two presses of Back shut it', await evaluate('document.getElementById("menu").hidden'), true);
+    },
+  );
+  await scenario(
+    'a player whose controls are in the lower half of the picture, on a page no longer than the window',
+    { url: `${site.origin}/heldcontrols.html?keep` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      await sleep(1500);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'full'; i++) await page.press('ArrowRight', 500);
+      await page.press('Enter', 4000);
+      check(
+        'its controls leave the picture in full screen too',
+        await evaluate('[document.fullscreenElement?.id, document.getElementById("controls").className]'),
+        ['player', ''],
+      );
+      await page.press('BrowserBack', 1500);
+      check(
+        'Back from full screen, the highlight is on the control that filled the screen',
+        [await evaluate('document.fullscreenElement'), await focused()],
+        [null, 'full'],
+      );
+    },
+  );
+  await scenario(
+    'a list of episodes across the picture of a player that holds its controls up',
+    { url: `${site.origin}/heldcontrols.html?drawer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { focused } = page;
+      await sleep(1500);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await focused()) !== 'more'; i++) await page.press('ArrowRight', 500);
+      await page.press('Enter', 1500);
+      for (let i = 0; i < 4 && !/^e/.test((await focused()) ?? ''); i++) await page.press('ArrowUp', 600);
+      const on = await focused();
+      check('the list is reached', /^e[1-4]$/.test(on ?? ''), true);
+      await sleep(21_500);
+      check('the highlight stays in it, however long', await focused(), on);
+    },
+  );
+  await scenario(
+    'full screen from a player in a frame whose controls always show',
+    { url: `${site.origin}/heldcontrols.html?outer` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      const inFrame = (what) =>
+        evaluate(`(() => { const d = document.getElementById('frame').contentDocument; return ${what}; })()`);
+      const ringed = () => inFrame('d.querySelector("[data-longboard-focus]")?.id ?? null');
+      await sleep(1500);
+      for (let i = 0; i < 4 && (await focused()) !== 'frame'; i++) await page.press('ArrowDown', 600);
+      await page.press('Enter', 2000);
+      await page.press('ArrowUp', 1300);
+      for (let i = 0; i < 5 && (await ringed()) !== 'full'; i++) await page.press('ArrowRight', 600);
+      await page.press('Enter', 2000);
+      check('OK in the frame fills the screen', await inFrame('d.fullscreenElement?.id ?? null'), 'player');
+      await page.press('Escape', 2500);
+      check(
+        'Escape leaves it, with one highlight, on the page round the frame',
+        [await evaluate('document.fullscreenElement'), await focused(), await ringed()],
+        [null, 'frame', null],
+      );
+    },
+  );
+  await scenario(
+    'a player that holds its controls up and takes part of the window',
+    { url: `${site.origin}/heldcontrols.html?beside` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const up = () => page.evaluate('document.getElementById("controls").classList.contains("up")');
+      await sleep(1500);
+      await page.press('ArrowDown', 4000);
+      const on = await page.focused();
+      check(
+        'a control is reached from the page, and the highlight stays there',
+        [['pp', 'mute', 'more', 'full'].includes(on), await up()],
+        [true, true],
+      );
+      await page.press('BrowserBack', 3000);
+      check('Back takes the controls away', [await up(), await page.focused()], [false, null]);
+    },
+  );
+  await scenario(
+    'the chat beside a player, in a box round both',
+    { url: `${site.origin}/heldcontrols.html` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      await sleep(1500);
+      for (let i = 0; i < 5 && (await page.focused()) !== 'who'; i++) await page.press('ArrowDown', 900);
+      check('the chat is reached', await page.focused(), 'who');
+      await sleep(22_000);
+      check('the highlight stays there, however long the video plays', await page.focused(), 'who');
+    },
+  );
+  await scenario(
+    'a page in full screen with a small video on it',
+    { url: `${site.origin}/heldcontrols.html?page` },
+    async (app) => {
+      const page = await app.page(site.origin);
+      const { evaluate, focused } = page;
+      await sleep(1000);
+      for (let i = 0; i < 4 && (await focused()) !== 'go'; i++) await page.press(i ? 'ArrowLeft' : 'ArrowDown', 500);
+      await page.press('Enter', 1500);
+      check('the page fills the screen', await evaluate('document.fullscreenElement?.tagName ?? null'), 'HTML');
+      await page.press('ArrowRight', 700);
+      const first = await focused();
+      await page.press('ArrowRight', 700);
+      check('the arrows go about the page while its video has not started', [first, await focused()], ['a', 'b']);
+      await page.press('ArrowLeft', 700);
+      await page.press('Enter', 500);
+      check('a clip on it plays', await evaluate('!document.getElementById("small").paused'), true);
+      await sleep(2500);
+      check('and is over and emptied', await evaluate('document.getElementById("small").readyState'), 0);
+      await page.press('ArrowRight', 700);
+      const then = await focused();
+      await page.press('ArrowLeft', 700);
+      check(
+        'the arrows still go about the page',
+        [then, await focused()].every((id) => ['go', 'a', 'b'].includes(id)),
+        true,
+      );
+    },
+  );
+
   // Seen on a sports network's pages: a card whose picture is bare and
   // whose only link is its title. The highlight is drawn round the card.
   await scenario('cards whose only link is the title', { url: `${site.origin}/titlecards.html` }, async (app) => {

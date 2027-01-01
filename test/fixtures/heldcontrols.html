@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crumpet Browser fixture: a player that holds its controls up while one has the cursor</title>
+<!-- A made-up page for testing. It imitates no real service. The player's controls fade in when the pointer moves
+     and go 1.5 seconds later, unless the page's cursor is on one of them or the video is paused. Space plays and
+     pauses, and puts the cursor on the play button. A box with no size of its own holds the player and a chat, whose
+     button is under the picture in full screen. Paused, the video is emptied, as a live one may be.
+     The picture is drawn on a canvas. "More" opens a menu, plain entries in a box, that Escape shuts while the cursor is
+     in it. With ?keep the page is no longer than the window and the controls are in the lower half of the picture, shaded. With ?short
+     it is as short, and the full-screen button is another one once the screen
+     is filled. With ?page the whole page is put in full screen, with a small video, played by A.
+     With ?drawer "More" opens a list of episodes as wide as the picture, which does not say what it is. With ?outer
+     the player is in a frame (?inner) between two buttons, and its controls always show. With ?beside the player takes part of the window, as with a chat next to it. -->
+<style>
+  html, body { margin: 0; background: #111; color: #eee; font: 16px system-ui, sans-serif; }
+  #player { position: absolute; left: 0; top: 0; width: 100vw; height: 56vw; background: #000; overflow: hidden; }
+  #player:fullscreen { width: 100%; height: 100%; }
+  #player video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #controls { position: absolute; left: 0; right: 0; bottom: 0; height: 50px; visibility: hidden; }
+  #controls.up { visibility: visible; }
+  #controls button { position: absolute; top: 8px; width: 34px; height: 34px; }
+  #pp { left: 10px; } #mute { left: 50px; } #more { left: 90px; } #full { right: 10px; }
+  #menu { position: absolute; left: 90px; bottom: 60px; }
+  #menu button { display: block; }
+  #chat { position: absolute; left: 0; right: 0; top: 56vw; height: 1200px; }
+  #who { position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; }
+</style>
+</head>
+<body>
+<div id="both">
+  <div id="player">
+    <video id="v" playsinline></video>
+    <div id="controls"><button id="pp" aria-label="Pause">||</button><button id="mute" aria-label="Mute">m</button><button id="more" aria-label="More">+</button><button id="full" aria-label="Fullscreen">[]</button></div>
+    <div id="menu" hidden><button id="m1" role="menuitemradio">One</button><button id="m2" role="menuitemradio">Two</button></div>
+  </div>
+  <div id="chat"><button id="who" aria-label="Who is here">w</button></div>
+</div>
+<script>
+  const player = document.getElementById('player');
+  const video = document.getElementById('v');
+  const controls = document.getElementById('controls');
+  const canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  let frame = 0;
+  setInterval(() => { ctx.fillStyle = `hsl(${frame++ % 360} 60% 30%)`; ctx.fillRect(0, 0, 320, 180); }, 100);
+  const stream = canvas.captureStream(10);
+  video.srcObject = stream;
+  video.play();
+  let until = 0;
+  player.addEventListener('mousemove', () => { until = Date.now() + 1500; });
+  setInterval(() => {
+    controls.classList.toggle('up', video.paused || Date.now() < until || controls.contains(document.activeElement));
+  }, 50);
+  // Live: paused, it lets go of the stream, and the video is as if it had never started.
+  const playPause = () => {
+    if (!video.paused) { video.pause(); video.srcObject = null; return; }
+    video.srcObject = stream;
+    video.play();
+  };
+  document.getElementById('pp').addEventListener('click', playPause);
+  document.getElementById('full').addEventListener('click', () => {
+    document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen();
+  });
+  const menu = document.getElementById('menu');
+  document.getElementById('more').addEventListener('click', () => { setTimeout(() => { menu.hidden = false; }, 50); });
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); menu.hidden = true; } });
+  const ask = location.search;
+  if (['?short', '?keep', '?inner', '?drawer'].includes(ask)) {
+    document.getElementById('chat').remove();
+    player.style.height = '100vh';
+    document.body.style.overflow = 'hidden';
+  }
+  if (ask === '?keep') controls.style.cssText = 'height: 46vh; background: linear-gradient(transparent, #000)';
+  if (ask === '?beside') player.style.cssText = 'width: 70vw; height: 39vw';
+  if (ask === '?inner') controls.style.visibility = 'visible';
+  if (ask === '?outer') {
+    document.body.innerHTML = '<button id="above">Above</button><br><iframe id="frame" src="/heldcontrols.html?inner" allow="fullscreen; autoplay" allowfullscreen style="width: 700px; height: 400px"></iframe><br><button id="below">Below</button>';
+  }
+  if (ask === '?drawer') {
+    menu.removeAttribute('id');
+    menu.style.cssText = 'position: absolute; left: 0; right: 0; bottom: 0; height: 45vh; background: #333';
+    menu.innerHTML = [1, 2, 3, 4].map((n) => `<button id="e${n}" style="display: block; width: 160px; height: 34px">Episode ${n}</button>`).join('');
+  }
+  if (ask === '?short') {
+    player.addEventListener('fullscreenchange', () => {
+      const old = document.getElementById('full') ?? document.getElementById('exit');
+      const other = document.createElement('button');
+      other.textContent = '[]';
+      other.id = document.fullscreenElement ? 'exit' : 'full';
+      other.addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen(); });
+      old.replaceWith(other);
+    });
+  }
+  if (ask === '?page') {
+    player.remove();
+    document.body.innerHTML = '<button id="go">Fill</button><button id="a">A</button><button id="b">B</button><video id="small" width="320" height="180"></video>';
+    document.getElementById('go').addEventListener('click', () => document.documentElement.requestFullscreen());
+    // A clip on a card that plays for a moment, and is emptied again.
+    document.getElementById('a').addEventListener('click', () => {
+      const small = document.getElementById('small');
+      small.srcObject = stream;
+      small.play();
+      setTimeout(() => { small.pause(); small.srcObject = null; }, 1500);
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.target.closest('button')) return;
+    e.preventDefault();
+    playPause();
+    document.getElementById('pp').focus();
+  });
+</script>
+</body>
+</html>
