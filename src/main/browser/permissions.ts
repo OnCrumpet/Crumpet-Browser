@@ -17,6 +17,8 @@ import { l } from '../../shared/i18n';
 
 /** How long the system may take to say what it has to hear with, before the site's question is put as it is. */
 const DEVICES_WAIT_MS = 2000;
+/** How long a notice on a page stays (layer/index.ts). */
+const NOTICE_MS = 6000;
 
 /** What this part adds to the browser for the other parts to use. */
 export interface PermissionsPart {
@@ -225,16 +227,22 @@ export function createPermissions(core: Core): PermissionsPart {
           const front = core.active();
           if (front.isDestroyed()) return;
           if (!front.isLoading()) return core.notify(text);
-          // As soon as there is a page to say it on, or the loading has come to nothing: not when its last picture is in.
+          // As soon as there is a page to say it on, or the loading has come to nothing: not when its last picture is
+          // in. Said again on a page that the first one sends on to while it would still be read.
+          let said = false;
           const now = (): void => {
-            front.off('dom-ready', now);
-            front.off('did-stop-loading', now);
+            if (!said) setTimeout(() => front.off('dom-ready', now), NOTICE_MS);
+            said = true;
             core.notify(text);
           };
           front.on('dom-ready', now);
-          front.on('did-stop-loading', now);
+          front.once('did-stop-loading', () => {
+            if (!said) now();
+          });
         }, 0);
       };
+      // "Not now" says nothing, so the tip about the menu need not wait.
+      if (!allow && !remember) core.tipWaits = false;
       const kept = core.deps.protectedVideo.answer(allow ? true : remember ? false : null);
       if (!kept) {
         say(l('That could not be written down. Is the disk full?'));

@@ -207,11 +207,13 @@ export default async function run() {
     },
   );
 
-  // A page that never finishes loading: its picture is never answered. And an app, whose first page brings the tip
+  // A site whose first page sends on to another, which never finishes loading: its picture is never answered. And an app, whose first page brings the tip
   // about the menu, which once took the place of these words.
   const slow = createServer((req, res) => {
-    if (req.url !== '/') return;
-    res.writeHead(200, { 'content-type': 'text/html' }).end('<title>slow</title><button>b</button><img src="/never">');
+    if (req.url === '/never') return;
+    const on =
+      req.url === '/' ? '<script>setTimeout(() => location.replace("/on"), 400)</script>' : '<img src="/never">';
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<title>slow</title><button>b</button>${on}`);
   });
   await new Promise((done) => slow.listen(0, '127.0.0.1', done));
   const slowUrl = `http://127.0.0.1:${slow.address().port}/`;
@@ -234,12 +236,30 @@ export default async function run() {
       await chrome.press('ArrowDown');
       await chrome.press('ArrowDown');
       await chrome.press('Enter');
-      const page = await app.page(slowUrl);
+      const page = await app.page(`${slowUrl}on`);
       const said = await until(() => page.toastText(), Boolean, 20);
       check('what a no means is said though the page is still loading', !!said?.includes(saidNo), true);
       await sleep(2800);
       const then = await page.toastText();
       check('and the tip about the menu does not take its place', then === null || then.includes(saidNo), true);
+    },
+  );
+  await scenario(
+    'protected video: not now, and the tip about the menu',
+    { url: `${site.origin}/home.html`, config: unsaid, env: { LONGBOARD_TIPS: '1' } },
+    async (app) => {
+      const chrome = await app.chrome();
+      await until(() => title(chrome), Boolean);
+      // Longer than the tip takes to come: it is not to be lost behind the question.
+      await sleep(3000);
+      await chrome.press('Escape', 300);
+      const page = await app.page(`${site.origin}/home.html`);
+      const tip = await until(() => page.toastText(), Boolean, 60);
+      check(
+        'the site opens, and the tip comes as at any start',
+        !!tip?.startsWith('For the menu, press Up twice'),
+        true,
+      );
     },
   );
   slow.closeAllConnections();
