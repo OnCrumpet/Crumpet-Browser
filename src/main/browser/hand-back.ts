@@ -91,7 +91,10 @@ export function createHandBack(
     } else if (asked.what === 'extension') core.extensions.discard(asked.extension);
     // Not now: what waited for the answer goes on without the component.
     else if (asked.what === 'protectedVideo') {
-      core.startOvertaken = true;
+      // A menu opened over it takes nobody anywhere: the site opens under it, as it would have. Behind the PIN, which
+      // may be refused, is Home, and not a page that says "Starting" for good.
+      core.startOvertaken = core.panel === null || core.panel === 'pin';
+      if (core.panel === 'pin') core.surface = 'home';
       core.deps.protectedVideo.answer(null);
     }
     // A question that went unanswered is a no, and the program waiting is told.

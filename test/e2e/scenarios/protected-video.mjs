@@ -1,5 +1,6 @@
 // The question asked before the component for protected video is downloaded.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { scryptSync } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, launch, sleep, until } from '../harness.mjs';
@@ -137,24 +138,59 @@ export default async function run() {
     check('it is not taken for an answer', [await title(chrome), kept(app)], [asked, 'ask']);
   });
 
-  await scenario('protected video: a yes that cannot be written down', { config: unsaid }, async (app) => {
-    const chrome = await app.chrome();
-    await until(() => title(chrome), Boolean);
-    await sleep(750);
-    // A folder where the new file is first written makes every save fail.
-    mkdirSync(join(app.userData, 'config.json.tmp'));
-    await chrome.press('Enter', 700);
-    check('the browser says so and stays open', app.child.exitCode, null);
-    check('in place of the question', await title(chrome), null);
-    check(
-      'with the reason',
-      await until(
-        () => chrome.toastText(),
-        (said) => !!said?.includes('could not be written down'),
-      ).then((said) => !!said),
-      true,
+  // Once from Home and once on the way to a site, whose page takes the place of the one the answer was given over.
+  for (const url of [undefined, `${site.origin}/home.html`])
+    await scenario(
+      `protected video: a yes that cannot be written down, ${url ? 'with a site to open' : 'on Home'}`,
+      { url, config: unsaid },
+      async (app) => {
+        const chrome = await app.chrome();
+        await until(() => title(chrome), Boolean);
+        await sleep(750);
+        // A folder where the new file is first written makes every save fail.
+        mkdirSync(join(app.userData, 'config.json.tmp'));
+        await chrome.press('Enter', 300);
+        check('the browser stays open', app.child.exitCode, null);
+        check('the question is gone', await title(chrome), null);
+        const front = url ? await app.page(url) : chrome;
+        const said = await until(() => front.toastText(), Boolean);
+        check('it says that it could not be written down', !!said?.includes('could not be written down'), true);
+      },
     );
-  });
+
+  await scenario(
+    'protected video: a site behind the PIN, opened at the question',
+    {
+      url: `${site.origin}/home.html`,
+      config: unsaid,
+      seed: (folder) => {
+        const home = { url: `${site.origin}/home.html`, title: 'Home', at: 1 };
+        writeFileSync(join(folder, 'home.json'), JSON.stringify({ recents: [], saved: [home], notOffered: [] }));
+        const salt = 'ab'.repeat(16);
+        const hash = scryptSync('1234', Buffer.from(salt, 'hex'), 32).toString('hex');
+        writeFileSync(join(folder, 'lock.json'), JSON.stringify({ salt, hash, homeOnly: true }));
+      },
+    },
+    async (app) => {
+      const chrome = await app.chrome();
+      await until(() => title(chrome), Boolean);
+      // The same machine by its other name is another site, and not on Home.
+      await app.again([`--url=http://localhost:${new URL(site.origin).port}/article.html`]);
+      check(
+        'the PIN is asked for',
+        /PIN/.test(
+          await until(
+            () => title(chrome),
+            (t) => !!t && t !== asked,
+          ),
+        ),
+        true,
+      );
+      await chrome.press('Escape', 700);
+      check('refused, no page that only says "Starting" is left', await app.frontPage('data:', 3), null);
+      check('and Home has the highlight', !!(await chrome.focused()), true);
+    },
+  );
 
   // Told it is a Flatpak by the name alone: nothing here runs in one.
   await scenario(

@@ -218,17 +218,27 @@ export function createPermissions(core: Core): PermissionsPart {
     }
     if (asked.what === 'protectedVideo') {
       core.layout();
+      // The site this start was for, if any, opens at the answer: what is said has to be said there, not on the page
+      // it takes the place of.
+      const say = (text: string): void => {
+        setTimeout(() => {
+          const front = core.active();
+          if (front.isDestroyed()) return;
+          if (front.isLoading()) front.once('did-finish-load', () => core.notify(text));
+          else core.notify(text);
+        }, 0);
+      };
       const kept = core.deps.protectedVideo.answer(allow ? true : remember ? false : null);
       if (!kept) {
-        core.notify(l('That could not be written down. Is the disk full?'));
+        say(l('That could not be written down. Is the disk full?'));
         return;
       }
       if (allow) {
-        if (!core.deps.protectedVideo.restarts) core.notify(l(PROTECTED_VIDEO_WORDS.nextTime));
+        if (!core.deps.protectedVideo.restarts) say(l(PROTECTED_VIDEO_WORDS.nextTime));
         return;
       }
       // Back and "Not now" are the same: the next start asks again. A no is kept.
-      if (remember) core.notify(l(PROTECTED_VIDEO_WORDS.saidNo));
+      if (remember) say(l(PROTECTED_VIDEO_WORDS.saidNo));
       return;
     }
     if (asked.what === 'password') {

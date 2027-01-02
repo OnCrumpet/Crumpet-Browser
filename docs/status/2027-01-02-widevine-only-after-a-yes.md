@@ -6,7 +6,7 @@ What was chosen and measured is in [the decision](../decisions/2027-01-02-widevi
   unpacked Linux package: nothing of the component on the disk before the answer; after "Install from Google" the
   browser opened again by itself on the site it was started with, and `createMediaKeys` worked there.
 - **Verified** by the end-to-end suite: "No thanks", "Not now", Back and "Install from Google" with the arrows and OK;
-  killed at the question; another site opened at the question; a yes that cannot be saved; a start that only adds a
+  killed at the question; another site opened at the question, also one behind the PIN; a yes that cannot be saved; a start that only adds a
   web app; a Flatpak by its name alone.
 - **Not verified:** a remote on a TV; a real Flatpak; Windows, and there a new version waiting during a yes; ARM; an
   AppImage since the question was reworded; a protected film after a yes; what a streaming service shows after a no.
