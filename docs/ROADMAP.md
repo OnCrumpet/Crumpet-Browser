@@ -1,7 +1,7 @@
 # Roadmap
 
 No dates: this is a spare-time project and dates would be guesses. What is
-done is listed so that nobody plans it twice; `docs/STATUS.md` has the detail
+done is listed so that nobody plans it twice; `docs/status/` has the detail
 and what was and was not checked.
 
 ## Done
@@ -48,7 +48,7 @@ Then, as they are asked for:
   for players.
 - More reviewed profiles, written from outlines by the people who use the
   sites.
-- The Android version (`ANDROID.md`): a first one is built, not released; what it lacks is in `STATUS.md`, 2026-12-20.
+- The Android version (`ANDROID.md`): a first one is built, not released; what it lacks is in `status/archive/2026-12.md`, 2026-12-20.
 - Reviewed scripts in profiles (format version 2), only with a recorded
   decision (Hard rule 7).
 - Speech in languages other than English.

@@ -90,12 +90,12 @@ discussion in review. The rest is convention:
   in the code: the site behaviour that forced it, the rule it keeps, the
   thing that was tried and did not work. Do not narrate the code, and do
   not write the history of a change: that goes in the commit message, and
-  a decision somebody might re-argue goes in `docs/DECISIONS.md`.
+  a decision somebody might re-argue goes in `docs/decisions/`.
 - **Words on screen are plain English** and are part of the design: see
   the wording in `src/chrome/` before adding to it.
 - **Commits** are small, do one thing, and have an imperative subject
   ("Stop the pointer leaving the window"). The body says why.
-- **A new runtime dependency** needs a line in `docs/DECISIONS.md` saying
+- **A new runtime dependency** needs a file in `docs/decisions/` saying
   why and what its licence is. Development tools do not.
 
 ## AI assistance
