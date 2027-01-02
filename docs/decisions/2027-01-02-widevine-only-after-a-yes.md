@@ -53,6 +53,10 @@ wording and the three answers):
 | "Install from Google" | Crumpet Browser closes and opens again by itself, with the same site. In a Flatpak it says to do so by hand | A Flatpak's sandbox ends with the program [not tried in one] |
 | Copies from before this | Not asked: they go on as they were | A question there would stop films that play today until it is answered |
 | Switched off in Settings once it is there | Updates stop at once; the copy stays and still plays. Settings says so | Removing it means the shell handling the component's files, which the rule check refuses |
+| Something else opened while the question is up | It is "Not now", and the site the first start was for is not opened over it | The last thing asked for wins |
+| A yes that cannot be written down | Crumpet Browser says so and stays open | Starting again would only ask again, for ever |
+| Started only to add a web app | Nothing fetched; the question waits for the first real start | Crumpet Market may do that before the browser was ever opened |
+| Windows, with a new version waiting to be installed | The new start installs it, not the closing one | They would run at the same time |
 | Started only to hand something back to another program | Not asked in that run | The program is waiting |
 
 From castLabs' version 46 nothing is fetched until the app asks for it

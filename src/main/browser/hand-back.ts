@@ -42,6 +42,8 @@ export interface HandBackPart {
   reading: (Article & { site: string }) | null;
   /** When the question now on screen was put there. */
   promptShownAt: number;
+  /** The question of the first start made way for something else the person opened: the site that start was for is not opened over it. */
+  startOvertaken: boolean;
   /** The panel as of the last layout, which is how layout tells that one has opened or closed. */
   shownPanel: Panel | null;
   /**
@@ -68,11 +70,14 @@ export interface HandBackPart {
   showsCode: (url: string) => boolean;
 }
 
-export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'promptShownAt' | 'shownPanel'> {
+export function createHandBack(
+  core: Core,
+): Omit<HandBackPart, 'reading' | 'promptShownAt' | 'startOvertaken' | 'shownPanel'> {
   /** The article shown in the reader view, while it is open. */
   core.reading = null;
   /** When the question now on screen was put there. */
   core.promptShownAt = 0;
+  core.startOvertaken = false;
   core.shownPanel = null;
   const dropQuestion = (): void => {
     const asked = core.pending;
@@ -85,7 +90,10 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       rmSync(asked.download.temp, { force: true });
     } else if (asked.what === 'extension') core.extensions.discard(asked.extension);
     // Not now: what waited for the answer goes on without the component.
-    else if (asked.what === 'protectedVideo') core.deps.protectedVideo.answer(null);
+    else if (asked.what === 'protectedVideo') {
+      core.startOvertaken = true;
+      core.deps.protectedVideo.answer(null);
+    }
     // A question that went unanswered is a no, and the program waiting is told.
     else if (asked.what === 'handBack') writeHandBack(asked.ask, DECLINED);
     else if (asked.what === 'window') core.windowRefused(asked.from);

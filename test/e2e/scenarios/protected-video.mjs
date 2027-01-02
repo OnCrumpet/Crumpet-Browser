@@ -1,5 +1,5 @@
 // The question asked before the component for protected video is downloaded.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, launch, sleep, until } from '../harness.mjs';
@@ -96,6 +96,64 @@ export default async function run() {
     const page = await app.page(site.origin);
     check('and the site asked for at the start is opened', !!page, true);
     check('without the question', await title(await app.chrome()), null);
+  });
+
+  await scenario(
+    'protected video: something else opened at the question',
+    { url: `${site.origin}/home.html`, config: unsaid },
+    async (app) => {
+      const chrome = await app.chrome();
+      await until(() => title(chrome), Boolean);
+      const starting = await app.frontPage('data:', 20);
+      check(
+        'the page behind the question does not say that something is being downloaded',
+        /download/i.test((await starting?.evaluate('document.body.textContent')) ?? 'no page: download'),
+        false,
+      );
+      await app.again([`--url=${site.origin}/article.html`]);
+      check(
+        'the question makes way for it',
+        await until(
+          () => title(chrome),
+          (t) => t === null,
+        ),
+        null,
+      );
+      await sleep(1500);
+      check(
+        'the site of the first start is not opened over it',
+        await app.frontPage(`${site.origin}/home.html`, 3),
+        null,
+      );
+      check('what was asked for last is in front', !!(await app.frontPage(`${site.origin}/article.html`)), true);
+    },
+  );
+
+  // [That the time counts from when the screens have loaded is not shown here: they load too fast on a test machine.]
+  await scenario('protected video: OK in the first moments of the question', { config: unsaid }, async (app) => {
+    const chrome = await app.chrome();
+    await until(() => title(chrome), Boolean, 400, 10);
+    await chrome.press('Enter', 1200);
+    check('it is not taken for an answer', [await title(chrome), kept(app)], [asked, 'ask']);
+  });
+
+  await scenario('protected video: a yes that cannot be written down', { config: unsaid }, async (app) => {
+    const chrome = await app.chrome();
+    await until(() => title(chrome), Boolean);
+    await sleep(750);
+    // A folder where the new file is first written makes every save fail.
+    mkdirSync(join(app.userData, 'config.json.tmp'));
+    await chrome.press('Enter', 700);
+    check('the browser says so and stays open', app.child.exitCode, null);
+    check('in place of the question', await title(chrome), null);
+    check(
+      'with the reason',
+      await until(
+        () => chrome.toastText(),
+        (said) => !!said?.includes('could not be written down'),
+      ).then((said) => !!said),
+      true,
+    );
   });
 
   // Told it is a Flatpak by the name alone: nothing here runs in one.

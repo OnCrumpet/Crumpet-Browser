@@ -218,13 +218,16 @@ export function createPermissions(core: Core): PermissionsPart {
     }
     if (asked.what === 'protectedVideo') {
       core.layout();
+      const kept = core.deps.protectedVideo.answer(allow ? true : remember ? false : null);
+      if (!kept) {
+        core.notify(l('That could not be written down. Is the disk full?'));
+        return;
+      }
       if (allow) {
-        core.deps.protectedVideo.answer(true);
         if (!core.deps.protectedVideo.restarts) core.notify(l(PROTECTED_VIDEO_WORDS.nextTime));
         return;
       }
       // Back and "Not now" are the same: the next start asks again. A no is kept.
-      core.deps.protectedVideo.answer(remember ? false : null);
       if (remember) core.notify(l(PROTECTED_VIDEO_WORDS.saidNo));
       return;
     }

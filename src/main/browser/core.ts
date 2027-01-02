@@ -85,8 +85,8 @@ export interface BrowserDeps {
     on: () => boolean;
     /** Whether a yes closes and opens the browser by itself. */
     restarts: boolean;
-    /** Carries out the answer; null is "not now", which asks again at the next start. */
-    answer: (allow: boolean | null) => void;
+    /** Carries out the answer; null is "not now", which asks again at the next start. False when it could not be written down. */
+    answer: (allow: boolean | null) => boolean;
   };
   /** The profiles on this machine. */
   profiles: ProfileStore;
