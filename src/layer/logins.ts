@@ -65,12 +65,12 @@ function setValue(field: HTMLInputElement, text: string): void {
   field.dispatchEvent(new Ev('change', { bubbles: true }));
 }
 
-/** Fills the page's sign-in form. Nothing is sent: the person presses the site's own button. False when there is no form. */
+/** Fills the page's sign-in form, leaving alone what nothing was given for. Nothing is sent: the person presses the site's own button. False when there is no form. */
 export function fillLogin(doc: Document, user: string, password: string): boolean {
   const found = findLogin(doc);
   if (!found) return false;
   if (found.user && user) setValue(found.user, user);
-  setValue(found.pass, password);
+  if (password) setValue(found.pass, password);
   return true;
 }
 

@@ -699,13 +699,8 @@ export function phonePanel(s: ChromeState): Node[] {
     scanCode(p.code),
     note(
       l(
-        'The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.',
+        'Use a phone on the same home network. It becomes a remote, and a keyboard for the box selected here. The code opens {url}',
         { url: p.url },
-      ),
-    ),
-    note(
-      l(
-        'On the phone: type or dictate and press Send, and the words go into the text field selected here. It also has arrows, OK, Back and Menu.',
       ),
     ),
     row('phone-close', l('Done'), () => tell({ kind: 'menu', action: 'close' }), { icon: 'check' }),
