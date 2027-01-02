@@ -166,6 +166,19 @@ async function main(): Promise<void> {
     app.quit();
     return;
   }
+  // No spell-checking: on Linux the engine would download dictionaries from
+  // Google by itself (Electron's documentation, spellchecker), a background
+  // request Crumpet Browser does not disclose. Typing on a TV is short: an address,
+  // a search, a sign-in. Switched off alone it still fetched one for every
+  // session at every start; with no language to check it fetches none
+  // (measured on 45.5.0, docs/decisions, 2027-01-02).
+  const noSpellCheck = (s: Electron.Session): void => {
+    s.setSpellCheckerLanguages([]);
+    s.setSpellCheckerEnabled(false);
+  };
+  // Before anything below makes a session, in every kind of start.
+  app.on('session-created', noSpellCheck);
+
   // Started by another program to add or remove a web app, and for nothing
   // else: done without a window, and Crumpet Browser goes again.
   const appAsk = appRequestFrom(argv);
@@ -236,13 +249,8 @@ async function main(): Promise<void> {
       [app.commandLine.getSwitchValue('disable-features'), 'DbusSecretPortal'].filter(Boolean).join(','),
     );
 
-  // No spell-checking: on Linux the engine would download dictionaries from
-  // Google by itself (Electron's documentation, spellchecker), a background
-  // request Crumpet Browser does not disclose. Typing on a TV is short: an address,
-  // a search, a sign-in.
-  app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
   await app.whenReady();
-  session.defaultSession.setSpellCheckerEnabled(false);
+  noSpellCheck(session.defaultSession);
   // From here on everything said on screen is in the person's language.
   speak(config.language ? [config.language] : app.getPreferredSystemLanguages());
   // With the desktop's keyring in use, it is opened before there is a browser.
