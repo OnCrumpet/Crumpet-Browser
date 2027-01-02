@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign in by steps, invented</title>
+    <style>
+      body {
+        font: 20px sans-serif;
+        margin: 60px;
+      }
+      input,
+      button {
+        display: block;
+        width: 320px;
+        height: 44px;
+        margin: 10px 0 24px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label>Find a film <input id="find" /></label>
+    <form onsubmit="return false">
+      <label>Email <input id="email" type="email" autocomplete="username" /></label>
+      <!-- The next step's, folded away until its turn. -->
+      <div id="next" style="height: 0; overflow: hidden">
+        <label>Password <input id="secret" type="password" autocomplete="current-password" /></label>
+      </div>
+      <button id="go">Sign in</button>
+    </form>
+  </body>
+</html>

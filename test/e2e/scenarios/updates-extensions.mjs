@@ -617,7 +617,9 @@ export default async function run() {
         [
           await ask(
             panel,
+            // (The page is there a moment before the tab is known to be on it.)
             `const at = async (path) => (await chrome.tabs.query({ url: chrome.runtime.getURL(path) })).map((t) => t.url);
+             for (let n = 0; n < 40 && !(await at('panel.html?second')).length; n++) await new Promise((done) => setTimeout(done, 50));
              return [await at('panel.html?second'), await at('*'), await at('panel.html'), (await chrome.tabs.query({ url: 'chrome-extension://${sees.id}/*' })).length];`,
           ),
           await ask(second, 'return (await chrome.tabs.query({ url: "http://other.test/*" })).length;'),

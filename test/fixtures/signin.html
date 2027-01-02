@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign in, invented</title>
+    <style>
+      body {
+        font: 20px sans-serif;
+        margin: 60px;
+      }
+      input,
+      button {
+        display: block;
+        width: 320px;
+        height: 44px;
+        margin: 10px 0 24px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label>Find a film <input id="find" /></label>
+    <form onsubmit="return false">
+      <label>Email <input id="email" type="email" autocomplete="username" /></label>
+      <label>Password <input id="secret" type="password" autocomplete="current-password" /></label>
+      <button id="go">Sign in</button>
+    </form>
+  </body>
+</html>

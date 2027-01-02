@@ -41,6 +41,7 @@ export interface StatePart {
     | { what: 'download'; download: Download }
     | { what: 'password'; place: string; user: string; password: string }
     | { what: 'voiceModel' }
+    | { what: 'protectedVideo' }
     | { what: 'harmful'; url: string; remember: boolean }
     /** The page (or a frame in it) wants to open another site, and no press of the person's asked for it. */
     | { what: 'window'; from: WebContents; url: string; open: () => void }

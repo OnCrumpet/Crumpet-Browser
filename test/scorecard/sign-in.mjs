@@ -13,7 +13,7 @@
 // (--data=) under --automation to see the signed-in pages.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { root } from '../e2e/harness.mjs';
 
@@ -25,6 +25,10 @@ if (!data || (data + sep).startsWith(root + sep)) {
   process.exit(2);
 }
 mkdirSync(data, { recursive: true });
+// Widevine is agreed to beforehand: the question would close the browser and open it again, which this script takes for
+// the person having closed the window.
+if (!existsSync(join(data, 'config.json')))
+  writeFileSync(join(data, 'config.json'), JSON.stringify({ protectedVideo: true }));
 const only = args.filter((a) => !a.startsWith('--'));
 const { sites } = JSON.parse(readFileSync(join(root, opt('list') ?? 'test/scorecard/survey-sites.json'), 'utf8'));
 // Sites marked as having an account, less those that share another site's.

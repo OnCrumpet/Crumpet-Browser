@@ -44,7 +44,7 @@ export const background = (): string =>
       'If you have added extensions, it asks the Chrome Web Store once a day for newer versions of them; Settings, under Extensions, can stop that.',
     ),
     l(
-      'The browser engine itself downloads the component that plays protected video (Widevine) from Google and keeps it up to date; that one cannot be turned off here.',
+      'If you agree to it, the browser engine downloads Google Widevine, which plays protected video, straight from Google and keeps it up to date; Settings, under Privacy, can stop that.',
     ),
   ].join(' ');
 

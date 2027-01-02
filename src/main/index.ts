@@ -20,6 +20,7 @@ import { listsInUse } from '../shared/privacy';
 import { bringForward } from '../shared/bring-forward';
 import { waylandImeOff } from '../shared/osk';
 import { PRODUCT } from '../shared/product';
+import { type ProtectedVideo, protectedVideoAt } from '../shared/protected-video';
 import { changeSetting, resetSettings } from '../shared/settings';
 import { TEST_ONLY_SWITCHES, testSwitchesCount } from '../shared/switches';
 import { FORMER, mayTakeOver } from '../shared/takeover';
@@ -140,6 +141,8 @@ const value = (name: string): string | undefined =>
 interface Components {
   whenReady(): Promise<unknown>;
   status(): unknown;
+  /** The engine's own switch for downloading and updating. Kept in the data folder from one run to the next. */
+  updatesEnabled: boolean;
 }
 const components = (electron as unknown as { components?: Components }).components;
 
@@ -159,6 +162,51 @@ function loadConfig(): { config: UserConfig; raw: unknown; broken: boolean } {
 function startUrl(config: UserConfig): string | null {
   const given = value('url') ?? argv.find((a) => /^https?:\/\//i.test(a));
   return given ? resolveAddress(given, config.search) : null;
+}
+
+/**
+ * The component that plays protected video is downloaded only once the person
+ * has agreed (shared/protected-video.ts). The engine looks at its switch a
+ * moment after it is ready and not again in the same run (measured on 45.5.0,
+ * docs/decisions, 2027-01-02): so this is called as soon as it is ready, before
+ * anything else is waited for, in every kind of start, and a yes given later
+ * needs a new start.
+ *
+ * "ask" is kept in config.json (and in `loaded`) before the question is on
+ * screen, so that a start cut short is not taken for a yes. A file with a
+ * mistake in it is left for the person to mend: the engine's own switch covers
+ * that start.
+ */
+function holdProtectedVideo(loaded: ReturnType<typeof loadConfig>, usedBefore: boolean): ProtectedVideo {
+  if (!components) return 'no';
+  const { config } = loaded;
+  const now = protectedVideoAt({
+    setting: config.protectedVideo,
+    usedBefore,
+    engineFetches: components.updatesEnabled,
+  });
+  components.updatesEnabled = now === 'yes';
+  if (now === 'ask' && config.protectedVideo !== 'ask' && !loaded.broken) {
+    const next = changeSetting(loaded.raw, 'protectedVideo', 'ask');
+    if (next) {
+      loaded.raw = next;
+      config.protectedVideo = 'ask';
+      writeJson(join(app.getPath('userData'), 'config.json'), next, { irreplaceable: true });
+    }
+  }
+  return now;
+}
+
+/**
+ * The same before the engine is ready, wherever config.json and a fresh data
+ * folder say enough: without this Chromium's own switch the engine still tells
+ * Google's update service at each start that the component is not wanted
+ * (measured on 45.5.0, docs/decisions, 2027-01-02). A copy already on the disk
+ * goes on playing.
+ */
+function askNothingOfGoogle(config: UserConfig, usedBefore: boolean): void {
+  if (protectedVideoAt({ setting: config.protectedVideo, usedBefore, engineFetches: true }) !== 'yes')
+    app.commandLine.appendSwitch('disable-component-update');
 }
 
 async function main(): Promise<void> {
@@ -182,7 +230,14 @@ async function main(): Promise<void> {
   // Started by another program to add or remove a web app, and for nothing
   // else: done without a window, and Crumpet Browser goes again.
   const appAsk = appRequestFrom(argv);
+  // Whether this data folder has been used before; asked now, before the engine writes to a fresh one.
+  const usedBefore = existsSync(join(app.getPath('userData'), 'Local State'));
   if (appAsk) {
+    // The engine would fetch the component for protected video in this run too, before anyone was asked.
+    const asIs = loadConfig();
+    askNothingOfGoogle(asIs.config, usedBefore);
+    await app.whenReady();
+    holdProtectedVideo(asIs, usedBefore);
     await appRequestAlone(appAsk);
     app.quit();
     return;
@@ -193,6 +248,7 @@ async function main(): Promise<void> {
   const config = loaded.config;
   let rawConfig = loaded.raw;
   let configBroken = loaded.broken;
+  askNothingOfGoogle(config, usedBefore);
   // The language sites are asked for, when the person chose one in Settings.
   // On Linux the browser takes its language from the environment, as every
   // program does, and reads it after this point; its own --lang switch is
@@ -250,6 +306,8 @@ async function main(): Promise<void> {
     );
 
   await app.whenReady();
+  const protectedVideo = holdProtectedVideo(loaded, usedBefore);
+  rawConfig = loaded.raw;
   noSpellCheck(session.defaultSession);
   // From here on everything said on screen is in the person's language.
   speak(config.language ? [config.language] : app.getPreferredSystemLanguages());
@@ -335,7 +393,12 @@ async function main(): Promise<void> {
   const COMPONENT_WAIT_MS = 45_000;
   const componentsReady = (async (): Promise<void> => {
     let widevine: unknown = 'unavailable: not a castLabs Electron build';
-    if (components) {
+    if (components && protectedVideo !== 'yes') {
+      widevine =
+        protectedVideo === 'ask'
+          ? 'not downloaded: the person has not been asked yet'
+          : 'not downloaded: the person said no';
+    } else if (components) {
       try {
         const timedOut = await Promise.race([
           components.whenReady().then(() => false),
@@ -449,12 +512,12 @@ async function main(): Promise<void> {
   const clearing = owedClearing(join(data, 'clear-owed.json'));
   const CLEAR_WAIT_MS = 10_000;
 
-  /** Writes config.json after a change made on the Settings screen, and puts the change into effect. */
-  const saveConfig = (next: Record<string, unknown>): void => {
+  /** Writes config.json after a change made on the Settings screen, and puts the change into effect. False when it could not be written: then it holds for this run only. */
+  const saveConfig = (next: Record<string, unknown>): boolean => {
     rawConfig = next;
     configBroken = false;
     // One with a mistake in it is kept beside the new one: it is a file to edit by hand, and parts of it can be set nowhere else.
-    writeJson(join(data, 'config.json'), next, { irreplaceable: true });
+    const written = writeJson(join(data, 'config.json'), next, { irreplaceable: true });
     const parsed = parseConfig(next).config;
     // The same object the rest of the shell holds, so everything sees the change.
     for (const key of Object.keys(config) as (keyof UserConfig)[]) delete config[key];
@@ -466,6 +529,7 @@ async function main(): Promise<void> {
     // Switched on in Settings: the lists are wanted now, not at the next start.
     void readyHarmful();
     void readyFilters();
+    return written;
   };
   // The look sites are asked for (their dark or light one), when the person chose.
   nativeTheme.themeSource = config.theme ?? 'system';
@@ -561,6 +625,8 @@ async function main(): Promise<void> {
       },
     );
   };
+  /** Closing only to open again, after a yes to the component for protected video. */
+  let startingAgain = false;
   if (process.platform === 'win32' && !options.automation) {
     const found = await updater.staged();
     if (found && updater.state.ranAtStart !== found.version) {
@@ -572,7 +638,8 @@ async function main(): Promise<void> {
     }
     let ran = false;
     app.on('will-quit', (event) => {
-      if (ran) return;
+      // Opening again by itself: the new start runs the installer, which would otherwise run beside it.
+      if (ran || startingAgain) return;
       ran = true;
       event.preventDefault();
       void updater
@@ -600,6 +667,15 @@ async function main(): Promise<void> {
   clearing.owe(config.clearOnExit === true);
 
   const startAsk = handBackFrom(argv, options.automation);
+  // Started only to hand something back: another program is waiting for that
+  // answer, so the question about protected video is left for the next start.
+  const askProtectedVideo = protectedVideo === 'ask' && !startAsk;
+  let protectedVideoAnswered = (): void => undefined;
+  const settled = askProtectedVideo
+    ? new Promise<void>((resolve) => (protectedVideoAnswered = resolve))
+    : Promise.resolve();
+  // A Flatpak's sandbox ends with the program, and would take the new start with it.
+  const canRestart = packaging !== 'flatpak';
   // A media key the desktop took for itself is pressed in the page in front, as the key would be there.
   const media = startMediaControls((what) => browser.mediaAsk(what));
   const browser = createBrowser({
@@ -632,7 +708,34 @@ async function main(): Promise<void> {
     size: /^\d{3,5}x\d{3,5}$/.test(value('size') ?? '')
       ? ((value('size') as string).split('x').map(Number) as [number, number])
       : undefined,
-    ready: componentsReady,
+    ready: Promise.all([componentsReady, settled]).then(() => undefined),
+    protectedVideo: {
+      available: components !== undefined,
+      ask: askProtectedVideo,
+      on: () => (typeof config.protectedVideo === 'boolean' ? config.protectedVideo : protectedVideo === 'yes'),
+      restarts: canRestart,
+      answer: (allow) => {
+        const next = allow === null ? null : changeSetting(configNow(), 'protectedVideo', allow);
+        const written = next ? saveConfig(next) : allow === null;
+        // A yes that is not on the disk would only bring the same question back.
+        if (allow !== true || !canRestart || !written) {
+          protectedVideoAnswered();
+          return written;
+        }
+        console.log('[longboard] protected video: agreed to; starting again to download the component');
+        // An AppImage is started by its own file: the folder it runs from goes
+        // when it closes. The arguments are always given: without them the
+        // new copy got none (measured on 45.5.0), nor the site it was to open.
+        // And the engine puts this in its own environment: a copy that starts
+        // with it already there ends at once, "GPU process isn't usable"
+        // (measured on 45.5.0; its helper starts a thread too early).
+        delete process.env['CHROME_DESKTOP'];
+        app.relaunch({ execPath: appImage ?? process.execPath, args: argv });
+        startingAgain = true;
+        app.quit();
+        return true;
+      },
+    },
     profiles,
     harmful: {
       listsPage: (url) => harmfulStore.filters?.listsPage(url) === true,
@@ -651,9 +754,11 @@ async function main(): Promise<void> {
       set: (name, value) => {
         const next = changeSetting(configNow(), name, value);
         if (next) saveConfig(next);
+        // Switched off, the updates stop at once; switched on, the engine needs a new start.
+        if (components && config.protectedVideo === false) components.updatesEnabled = false;
         return next !== null;
       },
-      reset: () => saveConfig(resetSettings(configNow())),
+      reset: () => void saveConfig(resetSettings(configNow())),
       refreshCatalogue: () => fetchCatalogue(true),
       update: () => ({
         words: updateWords(app.getVersion(), updater.state, updateMode(config.updates), {
