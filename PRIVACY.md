@@ -119,6 +119,13 @@ Websites, and extensions you add, do what they do: a site you sign in to
 knows what you do there, and an extension can see the pages it asked for.
 Typing from a phone travels over your home network, sealed against someone
 listening but not against someone able to change what travels on it.
+Crumpet Browser listens for a phone when you ask it to, and by itself in one
+case: another program on your machine (Crumpet Market, say) asked for a
+sign-in, and this machine is on a home network. Then the code for your
+phone comes up over the sign-in page. Listening ends when that code leaves
+the screen with no phone connected, or when that sign-in is over, at the
+latest after ten minutes. A switch in Settings, under "Privacy and site
+data", turns this off.
 GitHub, which hosts this project's releases, profiles and website, keeps
 its own logs of requests, as its privacy statement says.
 

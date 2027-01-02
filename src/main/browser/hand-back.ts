@@ -26,6 +26,7 @@ import {
   type HandBack,
 } from '../handback';
 import { type Panel } from '../../shared/chrome';
+import { siteOf } from '../../shared/dnr';
 import { type Article } from '../../shared/reader';
 import type { Core } from './core';
 import { l } from '../../shared/i18n';
@@ -33,6 +34,8 @@ import { l } from '../../shared/i18n';
 /** How long a site has to answer when asked for a code, and the waits before each time it is asked. */
 const ANSWER_WAIT_MS = 10_000;
 const ASK_AGAIN_MS = [0, 1000, 3000];
+/** How long the sign-in page has to come before the code for a phone is not offered by itself. */
+const PAGE_WAIT_MS = 30_000;
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -108,7 +111,10 @@ export function createHandBack(
   };
 
   const writeHandBack = (ask: HandBack, line: string): void => {
-    if (core.wanted === ask) core.wanted = null;
+    if (core.wanted === ask) {
+      core.wanted = null;
+      core.endPhoneOffer();
+    }
     const part = `${ask.to}.part`;
     try {
       // A new file each time: whatever sits at that name (a link another user
@@ -360,6 +366,60 @@ export function createHandBack(
     }),
   );
 
+  /** One page of a shop's sign-in leads to another at the same site, as auth.gog.com does to login.gog.com. */
+  const partOfSite = (one: string, other: string): boolean => {
+    try {
+      const [a, b] = [new URL(one), new URL(other)];
+      return a.protocol === b.protocol && siteOf(a.hostname) === siteOf(b.hostname);
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * Once the sign-in page is there, the code for typing from a phone comes up over it by
+   * itself: that it is behind a key of the on-screen keyboard is not something a person who
+   * is asked for a password would guess. Not where the site knew them already and is done.
+   */
+  const offerPhoneFor = async (ask: HandBack): Promise<void> => {
+    const signingIn = (): boolean =>
+      core.wanted === ask &&
+      core.surface === 'page' &&
+      !core.panel &&
+      !core.keyboardUp.has(core.page) &&
+      !core.frameField &&
+      partOfSite(core.page.getURL(), ask.at.signIn) &&
+      !core.pending &&
+      !core.lookingForAccount &&
+      !lookingFor.has(ask) &&
+      !core.page.isDestroyed() &&
+      !showsCode(core.page.getURL());
+    // Somebody who is typing already, or has opened the keyboard, is not interrupted.
+    const { page } = core;
+    let typing = false;
+    const pressed = (_event: unknown, input: Electron.Input): void => {
+      if (input.type === 'keyDown' && (input.key.length === 1 || input.key === 'Enter')) typing = true;
+    };
+    page.on('before-input-event', pressed);
+    try {
+      await waitForSignInPage(ask, signingIn, () => typing);
+    } finally {
+      if (!page.isDestroyed()) page.off('before-input-event', pressed);
+    }
+  };
+  const waitForSignInPage = async (ask: HandBack, signingIn: () => boolean, typing: () => boolean): Promise<void> => {
+    let still = 0;
+    for (const until = Date.now() + PAGE_WAIT_MS; Date.now() < until;) {
+      await pause(250);
+      if (core.win.isDestroyed() || core.wanted !== ask || typing()) return;
+      // (For a second on end: a sign-in page is often come to by way of two or three others.)
+      still = signingIn() && !core.page.isLoading() ? still + 1 : 0;
+      if (still >= 4) {
+        core.offerPhone(signingIn);
+        return;
+      }
+    }
+  };
+
   const handBack = (ask: HandBack): void => {
     const held = core.wanted;
     const second = secondRequest(held, ask, Date.now());
@@ -383,7 +443,11 @@ export function createHandBack(
     ask.askedAt = Date.now();
     core.wanted = ask;
     if (HAND_BACKS[ask.what].kind === 'signIn' && !signedInAt.includes(ask.at)) signedInAt.push(ask.at);
-    setTimeout(() => expire(ask), HAND_BACK_WAIT_MS).unref();
+    // (A timer may ring a moment early by the clock, or a machine that slept late: looked at until it is over.)
+    const end = (): void => {
+      if (!expire(ask) && core.wanted === ask) setTimeout(end, 1000).unref();
+    };
+    setTimeout(end, HAND_BACK_WAIT_MS).unref();
     // Said at once, beside where the answer will go: that this Crumpet Browser knows what
     // was asked for. A program asking an older one for something it does not know
     // would otherwise wait for an answer that never comes. The mark is empty, and
@@ -397,6 +461,7 @@ export function createHandBack(
       // The answer itself will fail the same way, and say so.
     }
     core.open(ask.at.signIn, false);
+    void offerPhoneFor(ask);
   };
 
   const backToAsker = (ask: HandBack): void => {

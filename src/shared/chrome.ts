@@ -219,6 +219,7 @@ export interface ChromeState {
     doNotTrack: boolean;
     blockTrackers: boolean;
     hideLocalAddress: boolean;
+    phoneAtSignIn: boolean;
     theme: 'dark' | 'light' | null;
     autoplay: boolean;
     /** Whether videos get Crumpet Browser's own controls, and the sites where the person chose otherwise (`ours`: chose them there). */
@@ -258,9 +259,9 @@ export interface ChromeState {
   tabs: Array<{ id: string; title: string; site: string; current: boolean; private: boolean }>;
   /** The pages opened lately, newest first, while the history panel is open. */
   history: Array<{ url: string; text: string; title: string; site: string; day: string; time: string }> | null;
-  /** Typing from a phone: whether it is on; and, while its panel is open, the address for the phone, that address as a code to scan (rows of 0 and 1), and whether a phone has got through. */
+  /** Typing from a phone: whether it is on; and, while its panel is open, the address for the phone, that address as a code to scan (rows of 0 and 1), whether a phone has got through, and whether it came up by itself for a sign-in. */
   phoneOn: boolean;
-  phone: { url: string; code: string[]; connected: boolean } | null;
+  phone: { url: string; code: string[]; connected: boolean; offered: boolean } | null;
   /** How many closed tabs can be opened again. */
   closedTabs: number;
   /** The parental lock, when a PIN is set: whether only Home's sites open, and whether the PIN has been given for browsing. */

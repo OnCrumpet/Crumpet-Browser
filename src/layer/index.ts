@@ -26,6 +26,7 @@ import { createSearch } from './parts/search';
 import { createSitePlayer } from './parts/site-player';
 import { isHeard, isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
+import { humanCheckHas } from './spatial/human-check';
 import { deepActiveElement } from './spatial/deep';
 import { selectedField } from './phone-field';
 import { HOST_TAG } from './ui/overlay';
@@ -293,7 +294,8 @@ export function startLayer(deps: LayerDeps): Layer {
         // A click may have left the keys inside an embedded frame, where
         // this layer would never hear them. Take them back.
         const active = core.doc.activeElement;
-        if (active instanceof HTMLIFrameElement && !core.frameTyping && !core.frameInside) active.blur();
+        const has = active instanceof HTMLIFrameElement || (active instanceof HTMLElement && humanCheckHas(active));
+        if (has && !core.frameTyping && !core.frameInside) active.blur();
       }
     },
     editPick: (x, y) => {

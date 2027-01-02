@@ -119,6 +119,8 @@ export function createLayout(core: Core): Omit<LayoutPart, 'covering' | 'coverTi
     // Leaving "find on this page" takes its marks off the page.
     if (core.shownPanel === 'find' && core.panel !== 'find' && !core.page.isDestroyed())
       core.page.stopFindInPage('clearSelection');
+    // The code for a phone is off the screen: put away, or the menu, Home or a question came in its place.
+    if (core.shownPanel === 'phone' && core.panel !== 'phone') core.phoneCodeGone();
     // The article is held only while it is being read.
     if (core.panel !== 'reader') core.reading = null;
     if (core.panel !== 'pin') core.pinFor = null;

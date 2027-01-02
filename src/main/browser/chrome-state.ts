@@ -271,6 +271,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             doNotTrack: core.config.doNotTrack === true,
             blockTrackers: core.config.blockTrackers === true,
             hideLocalAddress: core.config.hideLocalAddress === true,
+            phoneAtSignIn: core.config.phoneAtSignIn !== false,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
             playerBar: core.config.playerBar !== false,
@@ -322,7 +323,12 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     phoneOn: core.phone.on,
     phone: ((url) =>
       core.panel === 'phone' && url
-        ? { url: url.replace(/#.*$/, ''), code: core.codeFor(url), connected: core.phone.connected }
+        ? {
+            url: url.replace(/#.*$/, ''),
+            code: core.codeFor(url),
+            connected: core.phone.connected,
+            offered: core.phoneOffered(),
+          }
         : null)(core.phone.url),
     downloads: core.downloads.map((d) => ({
       id: d.id,

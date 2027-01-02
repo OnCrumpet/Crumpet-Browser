@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   homeAddress,
+  onHomeNetwork,
   InTurn,
   MAX_PHONES,
   newPhoneId,
@@ -122,6 +123,16 @@ describe('what a phone sends quickly', () => {
 
 describe("this machine's address for the phone", () => {
   const v4 = (address: string) => [{ address, family: 'IPv4', internal: false }];
+  it('is on a home network only where a home router gave it', () => {
+    const on = (name: string, address: string): boolean => onHomeNetwork({ lo: [], [name]: v4(address) });
+    expect([on('eth0', '192.168.1.20'), on('wlan0', '10.0.0.7'), on('en0', '172.20.10.2')]).toEqual([true, true, true]);
+    expect([on('eth0', '203.0.113.9'), on('tun0', '10.8.0.2'), on('docker0', '172.17.0.1')]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(onHomeNetwork({ lo: [{ address: '10.0.0.1', family: 'IPv4', internal: true }] })).toBe(false);
+  });
   it('is not that of an adapter for virtual machines, or of a VPN', () => {
     const wifi = { 'Wi-Fi': v4('192.168.1.20') };
     expect(homeAddress({ 'vEthernet (WSL)': v4('172.28.0.1'), ...wifi })).toBe('192.168.1.20');

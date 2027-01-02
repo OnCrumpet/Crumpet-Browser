@@ -1,5 +1,6 @@
 // Typing from a phone: a small web server on the home network, running only
-// while the person has turned it on. It serves one page and its script, and
+// while the person has turned it on, or a sign-in that another program asked for
+// offers it (browser/text-entry.ts, offerPhone). It serves one page and its script, and
 // takes sealed messages (shared/phone.ts). Nothing else is answered. What
 // arrives is handed on only after it has been opened with this run's key.
 import { readFileSync } from 'node:fs';

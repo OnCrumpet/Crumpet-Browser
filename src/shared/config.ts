@@ -57,6 +57,7 @@ const SETTING_KEYS = [
   'doNotTrack',
   'blockTrackers',
   'hideLocalAddress',
+  'phoneAtSignIn',
   'updates',
   'extensionUpdates',
   'passwords',
@@ -129,6 +130,8 @@ export interface UserConfig {
   blockTrackers?: boolean;
   /** Keep this device's address on the home network from sites that set up calls (WebRTC). */
   hideLocalAddress?: boolean;
+  /** Set to false so that the code for typing from a phone never comes up by itself at a sign-in another program asked for. */
+  phoneAtSignIn?: boolean;
   /** Set to false to stop asking the Chrome Web Store daily for newer versions of installed extensions. */
   extensionUpdates?: boolean;
   /** False stops Crumpet Browser offering to keep passwords, and offering saved ones back. */
@@ -276,6 +279,7 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
     'doNotTrack',
     'blockTrackers',
     'hideLocalAddress',
+    'phoneAtSignIn',
     'extensionUpdates',
     'passwords',
     'keyring',

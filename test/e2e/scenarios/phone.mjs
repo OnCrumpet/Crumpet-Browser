@@ -2,6 +2,10 @@
 // and the on-screen keyboard's "phone" key. What the phone's page is given,
 // and what is refused, is in keys-suggestions.mjs.
 import nacl from 'tweetnacl';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { check, sleep, until } from '../harness.mjs';
 import { scenario, site } from './setup.mjs';
 
@@ -47,8 +51,244 @@ const panelGone = (chrome) =>
     (gone) => gone === true,
   );
 
+/** Is anybody answering at the address the code led to? */
+const listens = (at) =>
+  fetch(at).then(
+    () => true,
+    () => false,
+  );
+
+/** A store whose sign-in page asks for an email, and sends whoever has given one on with a code. */
+async function pretendStore() {
+  const server = createServer((req, res) => {
+    const path = (req.url ?? '').split('?')[0];
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(
+      path === '/codes/login/'
+        ? '<title>Harbour Games: sign in</title><input id="email" autofocus><a id="on" href="/codes/">On</a>'
+        : '<title>Harbour Games</title><a href="/">Front page</a>',
+    );
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+}
+
+/** From the page to Settings, and OK on the switch for the code that comes up by itself. */
+async function switchOff(page, chrome) {
+  await page.press('ContextMenu', 500);
+  for (const id of ['menu-settings', 'settings-privacy', 'set-phone-sign-in']) {
+    for (let i = 0; i < 30 && (await chrome.focused()) !== id; i++) await chrome.press('ArrowDown');
+    check(`the remote reaches ${id}`, await chrome.focused(), id);
+    await chrome.press('Enter', 500);
+  }
+}
+
+/** Signing in for another program: the code for a phone comes up by itself. */
+async function signingInForAProgram() {
+  const store = await pretendStore();
+  const folder = mkdtempSync(join(tmpdir(), 'longboard-phone-sign-in-'));
+  const signIn = (file) => [
+    '--hand-back=gog-sign-in',
+    `--hand-back-to=${join(folder, file)}`,
+    `--hand-back-site=${store.origin}/codes`,
+  ];
+  try {
+    const p = phone();
+    await scenario(
+      'a sign-in for another program offers the phone',
+      { args: [...p.args, ...signIn('a.json')] },
+      async (app) => {
+        const page = await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('the code for a phone comes up over the sign-in page by itself', await p.scan(chrome), true);
+        check('a phone that scans it is let in', (await p.send({ t: 'hello' }))?.ok, true);
+        check('and the code goes', await panelGone(chrome), true);
+        await page.evaluate('document.getElementById("email").focus()');
+        await p.send({ t: 'text', v: 'made-up@example.org' });
+        check(
+          'what the phone sends goes into the page',
+          await until(
+            () => page.evaluate('document.getElementById("email").value'),
+            (v) => v !== '',
+          ),
+          'made-up@example.org',
+        );
+      },
+    );
+    const q = phone();
+    await scenario(
+      'the phone offered at a sign-in is put away',
+      { args: [...q.args, ...signIn('b.json')] },
+      async (app) => {
+        await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('the code is there', await q.scan(chrome), true);
+        check('and is answered', await listens(q.address()), true);
+        await chrome.press('Escape', 500);
+        check('Back puts it away', await panelGone(chrome), true);
+        check(
+          'and with no phone there, nothing is listened for any more',
+          await until(
+            () => listens(q.address()),
+            (on) => !on,
+          ),
+          false,
+        );
+        await sleep(2000);
+        check('nor does it come back', await panelGone(chrome), true);
+        check('the sign-in is still waited for', existsSync(join(folder, 'b.json')), false);
+      },
+    );
+    const off = phone();
+    await scenario(
+      'switched off in Settings, the phone is not offered at a sign-in',
+      { args: [...off.args, ...signIn('off.json')], config: { phoneAtSignIn: false } },
+      async (app) => {
+        await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        // (With it on, the code is there about a second after the page.)
+        await sleep(4000);
+        check('no code comes up', await panelGone(chrome), true);
+      },
+    );
+    const s = phone();
+    await scenario(
+      'the phone offered at a sign-in goes when that is switched off in Settings',
+      { args: [...s.args, ...signIn('s.json')] },
+      async (app) => {
+        const page = await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('a phone is let in', [await s.scan(chrome), (await s.send({ t: 'hello' }))?.ok], [true, true]);
+        await panelGone(chrome);
+        check('and it is listened for', await listens(s.address()), true);
+        await switchOff(page, chrome);
+        check(
+          'the switch says so',
+          await chrome.evaluate(
+            '(document.getElementById("set-phone-sign-in").ariaLabel ?? document.getElementById("set-phone-sign-in").textContent).split(": ").pop()',
+          ),
+          'no',
+        );
+        check(
+          'and nothing is listened for any more',
+          await until(
+            () => listens(s.address()),
+            (on) => !on,
+          ),
+          false,
+        );
+      },
+    );
+    const m = phone();
+    await scenario(
+      'the phone offered at a sign-in goes when the menu comes in its place',
+      { args: [...m.args, ...signIn('m.json')] },
+      async (app) => {
+        await app.page(`${store.origin}/codes/login/`);
+        const chrome = await app.chrome();
+        check('the code is there, and answered', [await m.scan(chrome), await listens(m.address())], [true, true]);
+        check(
+          'it says that it came by itself, and until when it answers',
+          (await chrome.evaluate('document.getElementById("panel")?.textContent')).includes(
+            'answers on your home network at that address until the sign-in is over',
+          ),
+          true,
+        );
+        await chrome.press('ContextMenu', 300);
+        check(
+          'the Menu key puts it away, and nothing is listened for any more',
+          await until(
+            () => listens(m.address()),
+            (on) => !on,
+          ),
+          false,
+        );
+      },
+    );
+    /** The store has signed the person in, they are asked, and say not now. */
+    const notNow = async (page, chrome, file) => {
+      await page
+        .evaluate('location.href = "/codes/on_login_success?origin=client&code=Pretend_code-123"')
+        .catch(() => undefined);
+      await until(
+        () => chrome.evaluate('document.querySelector("#panel h1")?.textContent'),
+        (t) => t === 'Sign that program in?',
+        80,
+      );
+      // (A question ignores a press in its first moments.)
+      await sleep(750);
+      await chrome.press('Enter', 0);
+      await until(
+        () => existsSync(join(folder, file)),
+        (there) => there,
+        60,
+        20,
+      );
+      check('the person said not now', readFileSync(join(folder, file), 'utf8'), '{"declined":true}');
+    };
+    const r = phone();
+    await scenario(
+      'the phone offered at a sign-in goes with it',
+      { url: `${site.origin}/home.html`, args: r.args },
+      async (app) => {
+        const chrome = await app.chrome();
+        await app.page(`${site.origin}/home.html`);
+        await app.again(signIn('c.json'));
+        const page = await app.page(`${store.origin}/codes/login/`);
+        check('a phone is let in', [await r.scan(chrome), (await r.send({ t: 'hello' }))?.ok], [true, true]);
+        await panelGone(chrome);
+        check('it stays so while the person signs in', await listens(r.address()), true);
+        await notNow(page, chrome, 'c.json');
+        check(
+          'and the phone is no longer listened for, though Crumpet Browser goes on',
+          [
+            await until(
+              () => listens(r.address()),
+              (on) => !on,
+            ),
+            app.child.exitCode,
+          ],
+          [false, null],
+        );
+      },
+    );
+    const own = phone();
+    await scenario(
+      'a phone the person asked for themselves outlives the sign-in',
+      { url: `${site.origin}/home.html`, args: own.args },
+      async (app) => {
+        const chrome = await app.chrome();
+        await app.page(`${site.origin}/home.html`);
+        await app.again(signIn('d.json'));
+        const page = await app.page(`${store.origin}/codes/login/`);
+        // A phone uses the offered code, and then the person asks for one themselves.
+        check('a phone is let in', [await own.scan(chrome), (await own.send({ t: 'hello' }))?.ok], [true, true]);
+        await panelGone(chrome);
+        for (let i = 0; i < 6 && (await page.focused()) !== 'email'; i++) await page.press('ArrowUp', 200);
+        await page.press('Enter', 600);
+        await page.click(await page.keyboardKey('phone'), 600);
+        check("the keyboard's phone key shows a code", await own.scan(chrome), true);
+        await chrome.press('Escape', 500);
+        check('Back puts it away', await panelGone(chrome), true);
+        await switchOff(page, chrome);
+        await sleep(500);
+        check('the switch is not for that one', await listens(own.address()), true);
+        for (let i = 0; i < 4 && !(await chrome.evaluate('document.getElementById("panel") === null')); i++)
+          await chrome.press('Escape', 300);
+        await notNow(page, chrome, 'd.json');
+        await sleep(1000);
+        check('it is still listened for', await listens(own.address()), true);
+      },
+    );
+  } finally {
+    store.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  await signingInForAProgram();
   {
     const p = phone();
     await scenario(

@@ -3,6 +3,7 @@
 // keyboard for Back, pointer mode, a drop-down, the keyboard, a list of
 // suggestions), then the action.
 import type { Action } from '../../shared/actions';
+import { isHumanCheck, tickPlace } from '../spatial/human-check';
 import { backGoesTo, type BackGoesTo } from '../../shared/keyboard-back';
 import { playerKeyInfo } from '../../shared/player-keys';
 import { activeOption, openCombo } from '../combobox';
@@ -231,6 +232,13 @@ export function createDispatch(core: LayerCore): DispatchPart {
         // An embedded frame: the highlight goes into it (the pointer, on it, when that cannot be).
         if (target instanceof HTMLIFrameElement && box) {
           core.enterFrame(target, false);
+          break;
+        }
+        // "Verify you are human": the pointer, on its box, for the person to tick it.
+        if (target && isHumanCheck(target)) {
+          core.overlay.toast(l('Pointer mode: this part of the page needs the pointer. Hold Back to leave it'));
+          // (A frame does not know where it is on the page, so there the pointer starts where the shell puts it.)
+          core.send(core.frame ? { kind: 'pointer' } : { kind: 'pointer', ...tickPlace(target) });
           break;
         }
         // A drop-down opens as the browser's own list, with the key that opens it.

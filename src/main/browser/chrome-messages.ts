@@ -306,6 +306,8 @@ export function createChromeMessages(core: Core): ChromeMessagesPart {
         }
         if (msg.name === 'pageSize') core.applyZoom();
         if (msg.name === 'playerBar') core.tellBars();
+        // One that came up by itself stops being answered at once.
+        if (msg.name === 'phoneAtSignIn' && msg.value === false) core.endPhoneOffer();
         // Switched on again, the row has every site, the ones taken off before too.
         if (msg.name === 'siteSuggestions' && msg.value !== false) {
           core.notOffered = [];
