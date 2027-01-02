@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- crumpet-design:begin 1 601ea9bc102c07d0 -->
+    <!-- Written by brand/design.py in OnCrumpet/.github. Change it there, not here. -->
     <color name="background">#0b0e13</color>
     <color name="accent">#5fd0d8</color>
     <color name="tile">#09848f</color>
+    <!-- crumpet-design:end -->
 </resources>

@@ -440,8 +440,10 @@ tests once there is something to measure.
 One set of rules for Home, the menu, Settings, questions, the reader view and
 the pages Crumpet Browser shows in place of a site. They live in
 `src/chrome/chrome.html` (colours, type and spacing as CSS variables) and
-`src/chrome/parts.ts` (the icon drawings, rows and switches). Sources for the
-numbers are in `docs/RESEARCH-BROWSERS.md`, part 1.
+`src/chrome/parts.ts` (the icon drawings, rows and switches). The colours are a
+copy of Crumpet's shared design: change them in `brand/design.tokens.json` in
+OnCrumpet/.github, then `python3 brand/design.py write browser <this folder>`
+there. Sources for the numbers are in `docs/RESEARCH-BROWSERS.md`, part 1.
 
 | Rule | What Crumpet Browser does | Why |
 |---|---|---|
