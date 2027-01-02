@@ -194,9 +194,14 @@ describe('certificate errors', () => {
 
 describe('starting page', () => {
   it('says the app is starting and why it may take a moment', () => {
-    const page = decodeURIComponent(startingPageUrl());
+    const page = decodeURIComponent(startingPageUrl(true));
     expect(page).toContain('Starting');
     expect(page).toContain('first run');
+  });
+  it('says nothing of a download the person has not agreed to', () => {
+    const page = decodeURIComponent(startingPageUrl(false));
+    expect(page).toContain('Starting');
+    expect(page).not.toMatch(/download|component/);
   });
 });
 

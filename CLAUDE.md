@@ -118,9 +118,9 @@ The reasoning for each is in `docs/LEGAL-GUARDRAILS.md`.
 12. **Privacy by default.** No telemetry, analytics or crash upload. Outlines
     contain structure only and are written locally. Every request Crumpet Browser
     makes by itself in the background is disclosed in Settings and can be
-    turned off there; adding one needs a recorded decision. The one it cannot
-    turn off is the engine's own download of the protected-playback
-    component, which is disclosed.
+    turned off there; adding one needs a recorded decision. The engine's own
+    download of the protected-playback component is asked about first and can
+    be turned off there too (Andrew, 2027-01-01).
 13. **Least privilege in the shell.** Keep `contextIsolation: true`,
     `sandbox: true`, `nodeIntegration: false`, no `contextBridge` API exposed to
     web pages, default-deny permissions (a site gets camera, microphone,

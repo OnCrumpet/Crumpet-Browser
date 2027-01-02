@@ -110,7 +110,7 @@ export function logo(): SVGSVGElement {
   // The tile again over what is left of the portal's centre line and outside it: the board goes behind the rim there.
   shape('path', {
     'fill-rule': 'evenodd',
-    d: 'M32 64H14A14 14 0 0 1 0 50V14A14 14 0 0 1 14 0H32ZM32 51.8A19.8 19.8 0 0 1 32 12.2Z',
+    d: 'M32 64H14A14 14 0 0 1 0 50V14A14 14 0 0 1 14 0H32ZM32 52A20 20 0 0 1 32 12Z',
     fill: tile,
   });
   return svg;
