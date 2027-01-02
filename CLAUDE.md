@@ -1,7 +1,13 @@
 # Crumpet Browser: working rules
 
 Read this file at the start of every session, and re-read the Hard rules before
-any commit. Then read `docs/STATUS.md` for where things stand.
+any commit. Then read `docs/STATUS.md`, one page, for where things stand.
+
+The records are long and are looked up, never read through: `docs/DECISIONS.md` and
+`docs/status/archive/` (`grep -n '^## '` lists the entries of each, `sed -n` reads
+one), `docs/decisions/` and `docs/status/` (the file names are the index),
+`docs/RELEASE-NOTES.md` (the newest version is at the top) and `src/i18n/*.json`
+(the `words` skill).
 
 Crumpet Browser is an open-source web browser for TVs, driven by a remote or game
 controller. It is a Chromium shell with an original navigation layer, a
@@ -112,9 +118,9 @@ The reasoning for each is in `docs/LEGAL-GUARDRAILS.md`.
 12. **Privacy by default.** No telemetry, analytics or crash upload. Outlines
     contain structure only and are written locally. Every request Crumpet Browser
     makes by itself in the background is disclosed in Settings and can be
-    turned off there; adding one needs a recorded decision. The one it cannot
-    turn off is the engine's own download of the protected-playback
-    component, which is disclosed.
+    turned off there; adding one needs a recorded decision. The engine's own
+    download of the protected-playback component is asked about first and can
+    be turned off there too (Andrew, 2027-01-01).
 13. **Least privilege in the shell.** Keep `contextIsolation: true`,
     `sandbox: true`, `nodeIntegration: false`, no `contextBridge` API exposed to
     web pages, default-deny permissions (a site gets camera, microphone,
@@ -140,15 +146,16 @@ necessary, not sufficient.
 - **Fixtures are invented.** Pages in `test/fixtures/` are made-up layouts.
   Outlines from live sites may be committed only after checking they contain
   no titles, names or IDs.
-- **Small dependencies.** Adding a runtime dependency needs a line in
-  `docs/DECISIONS.md` saying why and what its licence is.
+- **Small dependencies.** Adding a runtime dependency needs a file in
+  `docs/decisions/` saying why and what its licence is.
 - **Record decisions.** Any choice a future session might re-argue goes in
   a file of its own in `docs/decisions/` (see its README) with the date and
   the reason. Those files are part of `docs/DECISIONS.md`, which holds the
   older ones. Mark the agent's own choices as assumptions.
-- **Keep STATUS current.** At the end of each session, write what was done in
-  a file of its own in `docs/status/`, and change the first part of
-  `docs/STATUS.md` only where it is no longer true.
+- **Keep STATUS current.** At the end of a piece of work, write what was done
+  in a file of its own in `docs/status/`, about twenty lines (see its README).
+  In `docs/STATUS.md` change only what is no longer true, and take out what is
+  settled: it stays one page, and `npm run check` holds it to that.
 - **Commits.** Small, one purpose each, imperative subject line. Use a branch
   and a pull request once others contribute.
 - **Sources.** Andrew wants claims backed by sources and guesses labelled as

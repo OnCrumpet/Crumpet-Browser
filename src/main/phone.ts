@@ -1,5 +1,6 @@
 // Typing from a phone: a small web server on the home network, running only
-// while the person has turned it on. It serves one page and its script, and
+// while the person has turned it on, or a sign-in that another program asked for
+// offers it (browser/text-entry.ts, offerPhone). It serves one page and its script, and
 // takes sealed messages (shared/phone.ts). Nothing else is answered. What
 // arrives is handed on only after it has been opened with this run's key.
 import { readFileSync } from 'node:fs';
@@ -15,6 +16,8 @@ import {
   phonePage,
   PhoneNumbers,
   phoneUrl,
+  sealPhoneAnswer,
+  type PhoneAnswer,
   type PhoneMessage,
 } from '../shared/phone';
 
@@ -61,12 +64,12 @@ export class PhoneTyping {
 
   /**
    * `script` is the file with the phone page's script. `take` is given each
-   * message that was sealed with this run's key. `here` is called when a
+   * message that was sealed with this run's key, and says what the phone is answered. `here` is called when a
    * phone's page has opened, and with true the first time one gets through.
    */
   constructor(
     private readonly script: string,
-    private readonly take: (message: PhoneMessage) => void,
+    private readonly take: (message: PhoneMessage) => Promise<PhoneAnswer>,
     private readonly here: (first: boolean) => void,
   ) {}
 
@@ -164,11 +167,18 @@ export class PhoneTyping {
           return;
         }
         this.numbers.take(opened.phone, opened.n);
-        res.writeHead(204, SECURITY).end();
+        const key = this.key;
         const first = !this.heard;
         this.heard = true;
         if (first || opened.message.t === 'hello') this.here(first);
-        if (opened.message.t !== 'hello') this.take(opened.message);
+        void this.take(opened.message)
+          .catch((): PhoneAnswer => ({ ok: false, view: null }))
+          .then((answer) => {
+            // Turned off meanwhile: that key is no longer anyone's.
+            const sealed = this.key === key ? sealPhoneAnswer(key, opened.n, opened.phone, answer) : null;
+            if (!sealed) res.writeHead(403, SECURITY).end();
+            else res.writeHead(200, { ...SECURITY, 'content-type': 'text/plain' }).end(sealed);
+          });
       });
     } else res.writeHead(404, SECURITY).end();
   }

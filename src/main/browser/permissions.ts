@@ -1,13 +1,15 @@
 // Permissions: a site gets nothing until the person says yes for that site
 // (Hard rule 13). Also answerPrompt, which carries out the answer to every
 // kind of question on screen: a permission, a profile, an extension, a
-// download, a password, the speech model, an account to hand back.
+// download, a password, the speech model, protected video, an account to
+// hand back.
 import { rmSync } from 'node:fs';
 import { voiceModelSize } from '../../shared/voice';
 import { DECLINED, HAND_BACKS, signInAnswer, steamAnswer } from '../handback';
 import { siteKey } from '../../shared/address';
 import { hasPermission, mayAsk, permissionDecision, withAnswers } from '../../shared/permissions';
 import { type Profile } from '../../shared/profile';
+import { PROTECTED_VIDEO_WORDS } from '../../shared/protected-video';
 import { harmKey } from '../../shared/harmful';
 import type { Core } from './core';
 import { goesWithPage } from './site-asks';
@@ -15,6 +17,8 @@ import { l } from '../../shared/i18n';
 
 /** How long the system may take to say what it has to hear with, before the site's question is put as it is. */
 const DEVICES_WAIT_MS = 2000;
+/** How long a notice on a page stays (layer/index.ts). */
+const NOTICE_MS = 6000;
 
 /** What this part adds to the browser for the other parts to use. */
 export interface PermissionsPart {
@@ -212,6 +216,44 @@ export function createPermissions(core: Core): PermissionsPart {
           if (ok) core.speak();
           else core.notify(l('The speech model could not be fetched. Is this machine online?'));
         });
+      return;
+    }
+    if (asked.what === 'protectedVideo') {
+      core.layout();
+      // The site this start was for, if any, opens at the answer: what is said has to be said there, not on the page
+      // it takes the place of.
+      const say = (text: string): void => {
+        setTimeout(() => {
+          const front = core.active();
+          if (front.isDestroyed()) return;
+          if (!front.isLoading()) return core.notify(text);
+          // As soon as there is a page to say it on, or the loading has come to nothing: not when its last picture is
+          // in. Said again on a page that the first one sends on to while it would still be read.
+          let said = false;
+          const now = (): void => {
+            if (!said) setTimeout(() => front.off('dom-ready', now), NOTICE_MS);
+            said = true;
+            core.notify(text);
+          };
+          front.on('dom-ready', now);
+          front.once('did-stop-loading', () => {
+            if (!said) now();
+          });
+        }, 0);
+      };
+      // "Not now" says nothing, so the tip about the menu need not wait.
+      if (!allow && !remember) core.tipWaits = false;
+      const kept = core.deps.protectedVideo.answer(allow ? true : remember ? false : null);
+      if (!kept) {
+        say(l('That could not be written down. Is the disk full?'));
+        return;
+      }
+      if (allow) {
+        if (!core.deps.protectedVideo.restarts) say(l(PROTECTED_VIDEO_WORDS.nextTime));
+        return;
+      }
+      // Back and "Not now" are the same: the next start asks again. A no is kept.
+      if (remember) say(l(PROTECTED_VIDEO_WORDS.saidNo));
       return;
     }
     if (asked.what === 'password') {

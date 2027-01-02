@@ -80,6 +80,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
     else if (core.wanted) core.writeHandBack(core.wanted, DECLINED);
     clearInterval(core.downloadsTick);
     core.phone.stop();
+    ipcMain.off('longboard:phone', core.onPhone);
     core.voice.close();
     // A half-fetched file is of no use to anyone.
     for (const d of core.downloads) {
@@ -120,7 +121,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
     console.error(`[longboard] there is no app called "${core.deps.startApp.slice(0, 80)}"`);
   if (startApp) {
     void core.deps.ready.then(() => {
-      if (!core.win.isDestroyed()) core.openApp(startApp.id);
+      if (!core.win.isDestroyed() && !core.startOvertaken) core.openApp(startApp.id);
     });
     core.layout();
   } else if (core.deps.startUrl) {
@@ -128,20 +129,30 @@ export function createBrowser(deps: BrowserDeps): Browser {
     // component is ready, so protected playback works on the first page.
     const url = core.deps.startUrl;
     core.showPage();
-    void core.page.loadURL(startingPageUrl());
+    void core.page.loadURL(startingPageUrl(core.deps.protectedVideo.on()));
     void core.deps.ready.then(() => {
-      if (!core.page.isDestroyed()) core.open(url, false);
+      if (!core.page.isDestroyed() && !core.startOvertaken) core.open(url, false);
     });
   } else if (core.config.startWith === 'last' && core.recents[0]) {
     // "Open with the last site": the one opened most recently, when nothing else was asked for.
     const url = core.recents[0].url;
     core.showPage();
-    void core.page.loadURL(startingPageUrl());
+    void core.page.loadURL(startingPageUrl(core.deps.protectedVideo.on()));
     void core.deps.ready.then(() => {
-      if (!core.page.isDestroyed()) core.open(url, true);
+      if (!core.page.isDestroyed() && !core.startOvertaken) core.open(url, true);
     });
   } else {
     core.layout();
+  }
+  // Before anything is downloaded, and before a site asked for at the start
+  // is opened: a yes starts the browser again, so there is nothing to lose yet.
+  if (core.deps.protectedVideo.ask) {
+    core.pending = { what: 'protectedVideo' };
+    core.panel = 'prompt';
+    core.layout();
+    // It is there to be read only once the screens have loaded: an OK pressed before that is not an answer to it.
+    core.promptShownAt = Infinity;
+    core.chrome.once('did-finish-load', () => (core.promptShownAt = Date.now()));
   }
   return {
     win: core.win,

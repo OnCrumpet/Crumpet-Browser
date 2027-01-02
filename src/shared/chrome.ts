@@ -219,6 +219,7 @@ export interface ChromeState {
     doNotTrack: boolean;
     blockTrackers: boolean;
     hideLocalAddress: boolean;
+    phoneAtSignIn: boolean;
     theme: 'dark' | 'light' | null;
     autoplay: boolean;
     /** Whether videos get Crumpet Browser's own controls, and the sites where the person chose otherwise (`ours`: chose them there). */
@@ -237,6 +238,8 @@ export interface ChromeState {
     siteIcons: boolean;
     /** Whether the sites to try are asked for their pictures. */
     starterIcons: boolean;
+    /** Whether protected video is wanted; null in an engine that cannot play it. */
+    protectedVideo: boolean | null;
     harmfulLists: string[];
     /** The language sites are asked for, as a code; null for the system's. */
     language: string | null;
@@ -256,9 +259,9 @@ export interface ChromeState {
   tabs: Array<{ id: string; title: string; site: string; current: boolean; private: boolean }>;
   /** The pages opened lately, newest first, while the history panel is open. */
   history: Array<{ url: string; text: string; title: string; site: string; day: string; time: string }> | null;
-  /** Typing from a phone: whether it is on; and, while its panel is open, the address for the phone, that address as a code to scan (rows of 0 and 1), and whether a phone has got through. */
+  /** Typing from a phone: whether it is on; and, while its panel is open, the address for the phone, that address as a code to scan (rows of 0 and 1), whether a phone has got through, and whether it came up by itself for a sign-in. */
   phoneOn: boolean;
-  phone: { url: string; code: string[]; connected: boolean } | null;
+  phone: { url: string; code: string[]; connected: boolean; offered: boolean } | null;
   /** How many closed tabs can be opened again. */
   closedTabs: number;
   /** The parental lock, when a PIN is set: whether only Home's sites open, and whether the PIN has been given for browsing. */
@@ -296,6 +299,8 @@ export interface ChromeState {
       }
     /** Fetch the speech model, once? `size` in words. */
     | { what: 'voiceModel'; size: string }
+    /** Download the component that plays protected video? `restarts`: whether a yes closes and opens the browser by itself. */
+    | { what: 'protectedVideo'; restarts: boolean }
     /** The address being opened is on a list of harmful sites: open it anyway? */
     | { what: 'harmful'; site: string }
     /** The page in front (`from`) wants to open another site by itself: open it? */

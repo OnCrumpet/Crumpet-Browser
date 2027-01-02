@@ -1,6 +1,6 @@
 // Sites added as apps.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appCommand, check, sleep, until } from '../harness.mjs';
@@ -406,6 +406,38 @@ export default async function run() {
         Date.now() - started < 30000,
       ],
       [true, '127-0-0-1', ['Asked for'], true, true],
+    );
+    check(
+      'and the question about Widevine is kept for the first real start, so that nothing is fetched unasked',
+      existsSync(join(data, 'config.json')) &&
+        JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).protectedVideo,
+      'ask',
+    );
+    rmSync(data, { recursive: true, force: true });
+  }
+  // An app with a sign-in of its own has a session of its own, which is made to
+  // be emptied when the app goes: also in this kind of start the engine is not
+  // to fetch a spell-checking dictionary for it (docs/decisions, 2027-01-02).
+  {
+    const data = mkdtempSync(join(tmpdir(), 'longboard-e2e-'));
+    const netLog = join(data, 'net.json');
+    writeFileSync(
+      join(data, 'apps.json'),
+      JSON.stringify({
+        apps: [{ id: 'own', url: `${site.origin}/home.html`, name: 'Own', ownSession: true, launcher: false }],
+      }),
+    );
+    ask(data, ['--remove-app=own', `--log-net-log=${netLog}`]);
+    const record = readFileSync(netLog, 'utf8');
+    check(
+      'asked to remove an app with no copy running, it is gone, and no dictionary is asked for',
+      [
+        JSON.parse(readFileSync(join(data, 'apps.json'), 'utf8')).apps,
+        // Its session was made: without one there would be nothing to fetch for.
+        existsSync(join(data, 'Partitions')) ? readdirSync(join(data, 'Partitions')) : [],
+        record.includes('.bdic'),
+      ],
+      [[], ['app-own'], false],
     );
     rmSync(data, { recursive: true, force: true });
   }

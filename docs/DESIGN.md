@@ -147,10 +147,13 @@ An on-screen keyboard, plus any real keyboard that is plugged in **[Decision,
 **From a phone** **[Decision, Andrew, 2026-11-19; the shape is the agent's
 assumption]**. The menu's "Type from a phone", or the on-screen keyboard's
 "phone" key, shows a code. A phone on the
-same home network that scans it gets a page with a text box, Send, Delete
-and Enter, and the arrows, OK, Back, Menu and Play. What is sent goes into
-the text field selected on the TV; with none selected the TV says to choose
-one. The phone's keyboard can take dictation. It stays on, with the panel
+same home network that scans it gets a page that follows the TV: it names the
+field selected there and its site, and has a box for it with "Send to TV"; on
+a sign-in form it has a name and a password field, which a password app can
+fill; with nothing selected its box searches or opens a site. Under that the
+remote keeps its size and place on every screen **[Decision, Andrew,
+2027-01-01]**. What the TV does not take stays on the phone, which says so. The
+phone's keyboard can take dictation. It stays on, with the panel
 put away, until it is turned off or Crumpet Browser closes. How it is kept private
 is in DECISIONS.md.
 

@@ -113,6 +113,15 @@ export function privacyPage(st: Settings): Node[] {
       set('hideLocalAddress', st.hideLocalAddress ? null : true),
     ),
     flip(
+      'set-phone-sign-in',
+      l('Offer typing from a phone when another program asks for a sign-in'),
+      st.phoneAtSignIn,
+      set('phoneAtSignIn', st.phoneAtSignIn ? false : null),
+      l(
+        'A code for your phone comes up by itself, and {app} answers on your home network until that sign-in is over, ten minutes at most. Off: only when you ask for the code',
+      ),
+    ),
+    flip(
       'set-https',
       l('Open only pages sent privately (https)'),
       st.httpsOnly,
@@ -146,6 +155,19 @@ export function privacyPage(st: Settings): Node[] {
           ),
         ]
       : []),
+    ...(st.protectedVideo === null
+      ? []
+      : [
+          flip(
+            'set-protected-video',
+            l('Download Google Widevine, for protected films and series'),
+            st.protectedVideo,
+            set('protectedVideo', !st.protectedVideo),
+            l(
+              "Most streaming services need it. It comes straight from Google and is kept up to date; Google's own terms apply to it. Off: a copy already here still plays, but is no longer updated. On: takes effect the next time it starts",
+            ),
+          ),
+        ]),
     el('h2', { text: l('What is kept') }),
     flip(
       'set-history',

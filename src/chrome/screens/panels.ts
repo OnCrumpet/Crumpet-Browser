@@ -3,6 +3,7 @@ import { aboutTitle, background, HELP, notice, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { tooMany } from '../../shared/lock';
 import { HARMFUL_WORDS } from '../../shared/harmful';
+import { PROTECTED_VIDEO_WORDS } from '../../shared/protected-video';
 import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
@@ -379,7 +380,8 @@ export function aboutPanel(s: ChromeState): Node[] {
 
 /**
  * A question from the shell that needs a yes or a no. The no always has the
- * id 'prompt-deny', which is where render() puts the highlight first.
+ * id 'prompt-deny', which is where render() puts the highlight first (but for
+ * the question about protected video).
  */
 export function promptPanel(s: ChromeState): Node[] {
   const said = questionOf(s);
@@ -442,6 +444,26 @@ function questionOf(s: ChromeState): Node[] {
       el('p', { text: l(HARMFUL_WORDS.more) }),
       no(l(HARMFUL_WORDS.no)),
       yes(l(HARMFUL_WORDS.yes)),
+    ];
+  }
+  if (s.prompt?.what === 'protectedVideo') {
+    return [
+      heading(l(PROTECTED_VIDEO_WORDS.title), 'download'),
+      lead(l(PROTECTED_VIDEO_WORDS.lead)),
+      el('p', { text: l(PROTECTED_VIDEO_WORDS.whose) }),
+      el('p', { text: [l(PROTECTED_VIDEO_WORDS.install), PROTECTED_VIDEO_WORDS.when(s.prompt.restarts)].join(' ') }),
+      el('p', { text: l(PROTECTED_VIDEO_WORDS.without) }),
+      yes(l(PROTECTED_VIDEO_WORDS.yes)),
+      row(
+        'prompt-later',
+        l(PROTECTED_VIDEO_WORDS.later),
+        () => tell({ kind: 'answer', allow: false, remember: false }),
+        {
+          icon: 'history',
+          sub: l(PROTECTED_VIDEO_WORDS.laterSub),
+        },
+      ),
+      no(l(PROTECTED_VIDEO_WORDS.no)),
     ];
   }
   if (s.prompt?.what === 'window') {
@@ -699,13 +721,8 @@ export function phonePanel(s: ChromeState): Node[] {
     scanCode(p.code),
     note(
       l(
-        'The phone must be on the same home network as this TV. The code opens a page at {url} with a key that is only in the code.',
+        'Use a phone on the same home network. It becomes a remote, and a keyboard for the box selected here. The code opens {url}',
         { url: p.url },
-      ),
-    ),
-    note(
-      l(
-        'On the phone: type or dictate and press Send, and the words go into the text field selected here. It also has arrows, OK, Back and Menu.',
       ),
     ),
     row('phone-close', l('Done'), () => tell({ kind: 'menu', action: 'close' }), { icon: 'check' }),
@@ -714,9 +731,13 @@ export function phonePanel(s: ChromeState): Node[] {
       cls: 'quiet',
     }),
     note(
-      l(
-        'While it is on, {app} answers on your home network at that address. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere. It goes off when {app} closes.',
-      ),
+      p.offered
+        ? l(
+            'This came up by itself because a program asked for this sign-in. {app} answers on your home network at that address until the sign-in is over. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere.',
+          )
+        : l(
+            'While it is on, {app} answers on your home network at that address. What a phone sends is sealed, so someone only listening on the network cannot read it; someone able to change traffic on your network could read it and interfere. It goes off when {app} closes.',
+          ),
     ),
   );
   return items;

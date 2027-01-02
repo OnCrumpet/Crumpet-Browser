@@ -55,10 +55,12 @@ export const SETTING_NAMES = [
   'doNotTrack',
   'blockTrackers',
   'hideLocalAddress',
+  'phoneAtSignIn',
   'updates',
   'extensionUpdates',
   'passwords',
   'keyring',
+  'protectedVideo',
   'searchSuggestions',
   'keys',
 ] as const;

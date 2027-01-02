@@ -271,6 +271,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             doNotTrack: core.config.doNotTrack === true,
             blockTrackers: core.config.blockTrackers === true,
             hideLocalAddress: core.config.hideLocalAddress === true,
+            phoneAtSignIn: core.config.phoneAtSignIn !== false,
             theme: core.config.theme ?? null,
             autoplay: core.config.autoplay !== false,
             playerBar: core.config.playerBar !== false,
@@ -281,6 +282,7 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
             keepTabs: core.config.keepTabs !== false,
             harmfulSites: warnsOfHarm(core.config),
             siteIcons: core.config.siteIcons !== false,
+            protectedVideo: core.deps.protectedVideo.available ? core.deps.protectedVideo.on() : null,
             starterIcons: core.config.starterIcons === true,
             harmfulLists: [
               ...HARMFUL_LISTS.map((list) => list.credit),
@@ -321,7 +323,12 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
     phoneOn: core.phone.on,
     phone: ((url) =>
       core.panel === 'phone' && url
-        ? { url: url.replace(/#.*$/, ''), code: core.codeFor(url), connected: core.phone.connected }
+        ? {
+            url: url.replace(/#.*$/, ''),
+            code: core.codeFor(url),
+            connected: core.phone.connected,
+            offered: core.phoneOffered(),
+          }
         : null)(core.phone.url),
     downloads: core.downloads.map((d) => ({
       id: d.id,
@@ -405,21 +412,23 @@ export function createChromeState(core: Core): Omit<ChromeStatePart, 'offeredSea
                 ? askedBySite(core.pending)
                 : core.pending.what === 'voiceModel'
                   ? { what: 'voiceModel', size: voiceModelSize() }
-                  : core.pending.what === 'password'
-                    ? {
-                        what: 'password',
-                        site: core.pending.place.replace(/^https?:\/\//, ''),
-                        user: core.pending.user,
-                      }
-                    : core.pending.what === 'download'
+                  : core.pending.what === 'protectedVideo'
+                    ? { what: 'protectedVideo', restarts: core.deps.protectedVideo.restarts }
+                    : core.pending.what === 'password'
                       ? {
-                          what: 'download',
-                          site: core.pending.download.site,
-                          name: core.pending.download.name,
-                          size: sizeText(core.pending.download.item.getTotalBytes()),
-                          folder: core.downloadsDir(),
+                          what: 'password',
+                          site: core.pending.place.replace(/^https?:\/\//, ''),
+                          user: core.pending.user,
                         }
-                      : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
+                      : core.pending.what === 'download'
+                        ? {
+                            what: 'download',
+                            site: core.pending.download.site,
+                            name: core.pending.download.name,
+                            size: sizeText(core.pending.download.item.getTotalBytes()),
+                            folder: core.downloadsDir(),
+                          }
+                        : { what: 'permission', site: core.pending.site, wants: describeAsk(core.pending.names) },
   });
 
   /** Windows' drives, looked for each time the chooser opens. */

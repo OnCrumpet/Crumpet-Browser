@@ -328,17 +328,22 @@ export default async function run() {
           [
             await post(sealed({ t: 'hello' })),
             await until(
-              () => chrome.evaluate('document.getElementById("phone-state")?.textContent'),
-              (t) => t === 'A phone is connected.',
+              () => chrome.toastText(),
+              (t) => t === 'A phone is connected',
             ),
           ],
-          [204, 'A phone is connected.'],
+          [200, 'A phone is connected'],
         );
-        await chrome.press('Enter', 500);
         check(
-          '"Done" puts the panel away and leaves it on',
-          [await chrome.evaluate('document.getElementById("panel")'), await chrome.focused()],
-          [null, 'go'],
+          'and the panel is put away, with typing from a phone left on',
+          await until(
+            () =>
+              chrome.evaluate(
+                '[!document.getElementById("panel"), document.querySelector("[data-longboard-focus]")?.id]',
+              ),
+            (now) => now[0] && now[1] === 'go',
+          ),
+          [true, 'go'],
         );
 
         await post(sealed({ t: 'text', v: 'nothing selected' }));
