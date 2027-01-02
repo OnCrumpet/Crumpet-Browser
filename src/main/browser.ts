@@ -80,6 +80,7 @@ export function createBrowser(deps: BrowserDeps): Browser {
     else if (core.wanted) core.writeHandBack(core.wanted, DECLINED);
     clearInterval(core.downloadsTick);
     core.phone.stop();
+    ipcMain.off('longboard:phone', core.onPhone);
     core.voice.close();
     // A half-fetched file is of no use to anyone.
     for (const d of core.downloads) {
