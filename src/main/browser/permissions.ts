@@ -224,8 +224,15 @@ export function createPermissions(core: Core): PermissionsPart {
         setTimeout(() => {
           const front = core.active();
           if (front.isDestroyed()) return;
-          if (front.isLoading()) front.once('did-finish-load', () => core.notify(text));
-          else core.notify(text);
+          if (!front.isLoading()) return core.notify(text);
+          // As soon as there is a page to say it on, or the loading has come to nothing: not when its last picture is in.
+          const now = (): void => {
+            front.off('dom-ready', now);
+            front.off('did-stop-loading', now);
+            core.notify(text);
+          };
+          front.on('dom-ready', now);
+          front.on('did-stop-loading', now);
         }, 0);
       };
       const kept = core.deps.protectedVideo.answer(allow ? true : remember ? false : null);

@@ -197,6 +197,18 @@ function holdProtectedVideo(loaded: ReturnType<typeof loadConfig>, usedBefore: b
   return now;
 }
 
+/**
+ * The same before the engine is ready, wherever config.json and a fresh data
+ * folder say enough: without this Chromium's own switch the engine still tells
+ * Google's update service at each start that the component is not wanted
+ * (measured on 45.5.0, docs/decisions, 2027-01-02). A copy already on the disk
+ * goes on playing.
+ */
+function askNothingOfGoogle(config: UserConfig, usedBefore: boolean): void {
+  if (protectedVideoAt({ setting: config.protectedVideo, usedBefore, engineFetches: true }) !== 'yes')
+    app.commandLine.appendSwitch('disable-component-update');
+}
+
 async function main(): Promise<void> {
   if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -209,8 +221,10 @@ async function main(): Promise<void> {
   const usedBefore = existsSync(join(app.getPath('userData'), 'Local State'));
   if (appAsk) {
     // The engine would fetch the component for protected video in this run too, before anyone was asked.
+    const asIs = loadConfig();
+    askNothingOfGoogle(asIs.config, usedBefore);
     await app.whenReady();
-    holdProtectedVideo(loadConfig(), usedBefore);
+    holdProtectedVideo(asIs, usedBefore);
     await appRequestAlone(appAsk);
     app.quit();
     return;
@@ -221,6 +235,7 @@ async function main(): Promise<void> {
   const config = loaded.config;
   let rawConfig = loaded.raw;
   let configBroken = loaded.broken;
+  askNothingOfGoogle(config, usedBefore);
   // The language sites are asked for, when the person chose one in Settings.
   // On Linux the browser takes its language from the environment, as every
   // program does, and reads it after this point; its own --lang switch is

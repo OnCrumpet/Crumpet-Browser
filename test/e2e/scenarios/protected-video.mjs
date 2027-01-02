@@ -1,5 +1,6 @@
 // The question asked before the component for protected video is downloaded.
 import { scryptSync } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,9 +17,11 @@ const asked = 'Install Google Widevine?';
 
 /** Runs this file's scenarios, one after another. */
 export default async function run() {
+  const records = mkdtempSync(join(tmpdir(), 'longboard-net-'));
+  const netLog = join(records, 'net.json');
   await scenario(
     'protected video: no, with the arrows and OK',
-    { url: `${site.origin}/home.html`, config: unsaid },
+    { url: `${site.origin}/home.html`, config: unsaid, args: [`--log-net-log=${netLog}`] },
     async (app) => {
       const chrome = await app.chrome();
       check('a first start asks', await until(() => title(chrome), Boolean), asked);
@@ -36,8 +39,20 @@ export default async function run() {
       const page = await app.page(site.origin);
       check('after a no the site opens', !!page, true);
       check('the no is kept', kept(app), false);
+      // The engine's own record of what it asked the network for is whole once it has closed.
+      await sleep(3000);
+      await chrome.cdp.send('Browser.close').catch(() => undefined);
+      await app.exited;
+      const record = readFileSync(netLog, 'utf8');
+      check(
+        'and Google was asked for nothing of it',
+        [record.includes(site.origin), /update\.googleapis\.com|chrome_component/.test(record)],
+        [true, false],
+      );
     },
   );
+
+  rmSync(records, { recursive: true, force: true });
 
   // Each pair of starts is one scenario, so that `--part` never splits it, and
   // the second is given the config.json the first left: launch() writes it anew.
@@ -191,6 +206,44 @@ export default async function run() {
       check('and Home has the highlight', !!(await chrome.focused()), true);
     },
   );
+
+  // A page that never finishes loading: its picture is never answered. And an app, whose first page brings the tip
+  // about the menu, which once took the place of these words.
+  const slow = createServer((req, res) => {
+    if (req.url !== '/') return;
+    res.writeHead(200, { 'content-type': 'text/html' }).end('<title>slow</title><button>b</button><img src="/never">');
+  });
+  await new Promise((done) => slow.listen(0, '127.0.0.1', done));
+  const slowUrl = `http://127.0.0.1:${slow.address().port}/`;
+  const saidNo = 'Without Widevine, most streaming services will not play';
+  await scenario(
+    'protected video: no, with an app that is slow to load',
+    {
+      config: unsaid,
+      args: ['--app=slow'],
+      env: { LONGBOARD_TIPS: '1' },
+      seed: (folder) =>
+        writeFileSync(
+          join(folder, 'apps.json'),
+          JSON.stringify({ apps: [{ id: 'slow', url: slowUrl, name: 'Slow', ownSession: false, launcher: false }] }),
+        ),
+    },
+    async (app) => {
+      const chrome = await app.chrome();
+      await until(() => title(chrome), Boolean);
+      await chrome.press('ArrowDown');
+      await chrome.press('ArrowDown');
+      await chrome.press('Enter');
+      const page = await app.page(slowUrl);
+      const said = await until(() => page.toastText(), Boolean, 20);
+      check('what a no means is said though the page is still loading', !!said?.includes(saidNo), true);
+      await sleep(2800);
+      const then = await page.toastText();
+      check('and the tip about the menu does not take its place', then === null || then.includes(saidNo), true);
+    },
+  );
+  slow.closeAllConnections();
+  slow.close();
 
   // Told it is a Flatpak by the name alone: nothing here runs in one.
   await scenario(

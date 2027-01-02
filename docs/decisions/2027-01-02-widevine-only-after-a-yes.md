@@ -38,8 +38,14 @@ So ours says only that Google's own terms apply to it.
   browser killed at the question came back without it and took itself for a copy
   from before the question: the download would have begun with nobody asked. So
   "ask" is now kept in `config.json` before the question is on screen.
-- After a yes the component is asked for at `redirector.gvt1.com` and
-  `edgedl.me.gvt1.com`, Google's download servers; after a no, at neither.
+- With that switch alone the engine downloads nothing, but at each start it still
+  tells Google's update service that the component is not wanted
+  ("updatedisabled"). With Chromium's own `--disable-component-update` it says
+  nothing at all, and a copy already there goes on playing. So that is set
+  too, for every start that is known beforehand not to have a yes.
+- After a yes the file itself comes from Google's servers and nobody else's:
+  `update.googleapis.com` names it, and `edgedl.me.gvt1.com` or `dl.google.com`
+  hands it out.
 
 **Choices** (the agent's; assumptions until Andrew says otherwise, but for the
 wording and the three answers):

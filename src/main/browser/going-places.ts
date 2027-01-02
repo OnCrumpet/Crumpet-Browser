@@ -151,6 +151,8 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
   const tipsFile = join(core.dataDir, 'tips.json');
   let menuTip =
     (readJson(tipsFile) as { menu?: unknown } | undefined)?.menu !== true &&
+    // Not in the run that asks about protected video: what is said after the answer would be gone before it is read.
+    !core.deps.protectedVideo.ask &&
     (!core.options.automation || process.env['LONGBOARD_TIPS'] === '1');
   let menuTipTimer: NodeJS.Timeout | undefined;
   const menuLearned = (): void => {
