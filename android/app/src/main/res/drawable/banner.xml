@@ -13,7 +13,7 @@
         <path android:strokeColor="#066870" android:strokeWidth="2.8" android:strokeLineCap="round" android:pathData="M9,32 H55" />
       </group>
     </group>
-    <path android:fillColor="#09848f" android:fillType="evenOdd" android:pathData="M32,64 L14,64 L11.27,63.73 L8.64,62.93 L6.22,61.64 L4.1,59.9 L2.36,57.78 L1.07,55.36 L0.27,52.73 L0,50 L0,14 L0.27,11.27 L1.07,8.64 L2.36,6.22 L4.1,4.1 L6.22,2.36 L8.64,1.07 L11.27,0.27 L14,0 L32,0 Z M32,51.8 A19.8,19.8 0 0,1 32,12.2 Z" />
+    <path android:fillColor="#09848f" android:fillType="evenOdd" android:pathData="M32,64 L14,64 L11.27,63.73 L8.64,62.93 L6.22,61.64 L4.1,59.9 L2.36,57.78 L1.07,55.36 L0.27,52.73 L0,50 L0,14 L0.27,11.27 L1.07,8.64 L2.36,6.22 L4.1,4.1 L6.22,2.36 L8.64,1.07 L11.27,0.27 L14,0 L32,0 Z M32,52 A20,20 0 0,1 32,12 Z" />
     </group>
     <group android:translateX="136" android:translateY="50" android:scaleX="3.5" android:scaleY="3.5">
       <group android:translateX="0.00"><path android:strokeColor="#ffffff" android:strokeWidth="1.15" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6.2,1.4 A4,4 0 1,0 6.2,6.6" /></group>
