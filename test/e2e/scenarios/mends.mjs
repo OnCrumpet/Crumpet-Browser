@@ -22,6 +22,8 @@ export default async function run() {
       seed: (data) => {
         writeFileSync(join(data, 'config.json'), mine);
         writeFileSync(join(data, 'home.json'), cut);
+        // A folder used before, as one with such files is: a new one would start with the question about Widevine.
+        writeFileSync(join(data, 'Local State'), '{}');
       },
     },
     async (app) => {

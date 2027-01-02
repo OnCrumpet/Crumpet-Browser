@@ -407,6 +407,12 @@ export default async function run() {
       ],
       [true, '127-0-0-1', ['Asked for'], true, true],
     );
+    check(
+      'and the question about Widevine is kept for the first real start, so that nothing is fetched unasked',
+      existsSync(join(data, 'config.json')) &&
+        JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).protectedVideo,
+      'ask',
+    );
     rmSync(data, { recursive: true, force: true });
   }
   await scenario(
