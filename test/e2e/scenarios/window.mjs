@@ -607,14 +607,15 @@ export default async function run() {
     await reach('pin-1', 'ArrowLeft');
     await four();
     await four();
-    const kept = lockFile();
+    // Not "1111 is nowhere in the file": about once in 800 runs the salt or the hash has those four digits by chance.
+    const kept = JSON.parse(lockFile() ?? '{}');
     check(
       'the same twice sets it, and the PIN itself is not what is kept',
       [
         await chrome.toastText(),
         await title(),
-        kept !== null && !kept.includes('1111'),
-        Object.keys(JSON.parse(kept ?? '{}')).sort(),
+        /^[0-9a-f]{64}$/.test(kept.hash) && /^[0-9a-f]{32}$/.test(kept.salt) && kept.homeOnly === false,
+        Object.keys(kept).sort(),
       ],
       ['The PIN is set', 'Parental lock', true, ['hash', 'homeOnly', 'salt']],
     );

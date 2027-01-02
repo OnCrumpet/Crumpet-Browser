@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { KEYRING_SKIP_FILE } from '../shared/keyring';
+import { COLOUR } from '../shared/colours';
 import { PRODUCT } from '../shared/product';
 import { type BootData, type BridgeMessage, type LayerOptions } from '../shared/actions';
 import { KEYRING_PASSWORD_MAX, keyringName, type KeyringAnswer, type KeyringAsk } from '../shared/keyrings';
@@ -53,7 +54,7 @@ export function askForKeyring(deps: AskDeps): Promise<boolean> {
       height: deps.size?.[1] ?? 720,
       useContentSize: true,
       fullscreen: deps.fullscreen,
-      backgroundColor: '#0b0e13',
+      backgroundColor: COLOUR.bg,
       autoHideMenuBar: true,
       title: PRODUCT.name,
     });
@@ -68,7 +69,7 @@ export function askForKeyring(deps: AskDeps): Promise<boolean> {
         partition: 'longboard-keyring',
       },
     });
-    view.setBackgroundColor('#0b0e13');
+    view.setBackgroundColor(COLOUR.bg);
     const wc = view.webContents;
     wc.session.protocol.handle('longboard', (request) =>
       request.url === ASK_URL

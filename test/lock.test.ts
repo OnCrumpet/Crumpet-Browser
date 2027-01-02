@@ -14,7 +14,12 @@ describe('the PIN', () => {
   });
   it('is kept only as a salted hash, and checked against it', () => {
     const lock = makeLock('0420', true);
-    expect(JSON.stringify(lock)).not.toContain('0420');
+    // Not "0420 is nowhere in it": now and then the salt or the hash has those four digits by chance.
+    expect(lock).toEqual({
+      salt: expect.stringMatching(/^[0-9a-f]{32}$/),
+      hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      homeOnly: true,
+    });
     expect(checkPin(lock, '0420')).toBe(true);
     expect(checkPin(lock, '0421')).toBe(false);
     expect(checkPin(lock, '')).toBe(false);

@@ -6,6 +6,7 @@
 // The bar reads from left to right in every language: play points to the
 // right and the line fills that way on every player, Arabic ones too.
 import type { BarButton, BarPlace } from '../../shared/player-bar';
+import { COLOUR, veil } from '../../shared/colours';
 import { l } from '../../shared/i18n';
 
 /** What the bar shows now. */
@@ -25,40 +26,40 @@ export const BAR_CSS = `
   zoom: var(--size, 1); position: fixed; left: 0; bottom: 0; width: calc(100vw / var(--size, 1)); box-sizing: border-box;
   --edge: calc(5vw / var(--size, 1)); padding: calc(16 * var(--u)) var(--edge) calc(5vh / var(--size, 1)); direction: ltr;
   /* Solid where the words and buttons are: the site's own controls may be showing underneath. */
-  background: linear-gradient(transparent, rgba(11,14,19,.9) calc(13 * var(--u)), #0b0e13 calc(20 * var(--u)));
-  color: #f1f3f6; font: 500 calc(2.9 * var(--u))/1.3 system-ui, sans-serif;
+  background: linear-gradient(transparent, ${veil(COLOUR.bg, 0.9)} calc(13 * var(--u)), ${COLOUR.bg} calc(20 * var(--u)));
+  color: ${COLOUR.text}; font: 500 calc(2.9 * var(--u))/1.3 system-ui, sans-serif;
   opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s;
 }
 .bar.show { opacity: 1; visibility: visible; transition: opacity .15s; }
 .bar .name { font: 700 calc(3.7 * var(--u))/1.25 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar .line { display: flex; align-items: center; gap: calc(2.2 * var(--u)); margin: calc(1.4 * var(--u)) 0 calc(2 * var(--u)); padding: calc(.8 * var(--u)) 0; border-radius: calc(1.4 * var(--u)); color: #b7bfcb; font-variant-numeric: tabular-nums; }
-.bar .track { flex: 1; position: relative; height: calc(1 * var(--u)); border-radius: calc(.5 * var(--u)); background: #3a4554; }
-.bar .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(.5 * var(--u)); background: #5fd0d8; }
+.bar .line { display: flex; align-items: center; gap: calc(2.2 * var(--u)); margin: calc(1.4 * var(--u)) 0 calc(2 * var(--u)); padding: calc(.8 * var(--u)) 0; border-radius: calc(1.4 * var(--u)); color: ${COLOUR.text2}; font-variant-numeric: tabular-nums; }
+.bar .track { flex: 1; position: relative; height: calc(1 * var(--u)); border-radius: calc(.5 * var(--u)); background: ${COLOUR.track}; }
+.bar .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(.5 * var(--u)); background: ${COLOUR.accent}; }
 .bar .track b { position: absolute; top: 50%; width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); margin: calc(-1.3 * var(--u)) 0 0 calc(-1.3 * var(--u)); border-radius: 50%; background: #fff; }
-.bar .live { display: none; background: #ff8d85; color: #0b0e13; border-radius: calc(.8 * var(--u)); padding: 0 calc(1.2 * var(--u)); font-weight: 700; }
+.bar .live { display: none; background: ${COLOUR.danger}; color: ${COLOUR.bg}; border-radius: calc(.8 * var(--u)); padding: 0 calc(1.2 * var(--u)); font-weight: 700; }
 .bar .line.now .live { display: block; }
 .bar .line.now .at, .bar .line.now .length, .bar .line.now .track { display: none; }
 .bar .row { display: flex; gap: calc(1.6 * var(--u)); }
 .bar .b {
-  flex: 1 1 0; min-width: 0; background: #1d242e; border-radius: calc(1.6 * var(--u)); padding: calc(1.6 * var(--u)) calc(.8 * var(--u));
+  flex: 1 1 0; min-width: 0; background: ${COLOUR.raised}; border-radius: calc(1.6 * var(--u)); padding: calc(1.6 * var(--u)) calc(.8 * var(--u));
   text-align: center; font: 600 calc(2.4 * var(--u))/1.25 system-ui, sans-serif; overflow-wrap: anywhere;
 }
-.bar .b svg { display: block; margin: 0 auto calc(.8 * var(--u)); width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); fill: #5fd0d8; stroke: #5fd0d8; }
-.bar .on, .bar .ask .a.on { background: #f1f3f6; color: #0b0e13; box-shadow: 0 0 0 calc(.45 * var(--u)) rgba(255,255,255,.35); }
-.bar .on svg { fill: #066870; stroke: #066870; }
+.bar .b svg { display: block; margin: 0 auto calc(.8 * var(--u)); width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); fill: ${COLOUR.accent}; stroke: ${COLOUR.accent}; }
+.bar .on, .bar .ask .a.on { background: ${COLOUR.focus}; color: ${COLOUR.focusInk}; box-shadow: 0 0 0 calc(.45 * var(--u)) rgba(255,255,255,.35); }
+.bar .on svg { fill: ${COLOUR.accentDeep}; stroke: ${COLOUR.accentDeep}; }
 .bar .line.on { margin-left: calc(-1.6 * var(--u)); margin-right: calc(-1.6 * var(--u)); padding-left: calc(1.6 * var(--u)); padding-right: calc(1.6 * var(--u)); }
 .bar .line.on .track { background: #8b95a3; }
-.bar .line.on .track i { background: #066870; }
-.bar .line.on .track b { background: #0b0e13; }
+.bar .line.on .track i { background: ${COLOUR.accentDeep}; }
+.bar .line.on .track b { background: ${COLOUR.bg}; }
 .bar .ask {
   position: absolute; right: var(--edge); bottom: calc(5vh / var(--size, 1)); width: min(calc(70 * var(--u)), calc(90vw / var(--size, 1))); box-sizing: border-box; display: none;
-  background: #141920; border-radius: calc(2.4 * var(--u)); padding: calc(2.6 * var(--u)); box-shadow: 0 0 0 calc(.2 * var(--u)) #2b3441, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6);
+  background: ${COLOUR.surface}; border-radius: calc(2.4 * var(--u)); padding: calc(2.6 * var(--u)); box-shadow: 0 0 0 calc(.2 * var(--u)) ${COLOUR.line}, 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.6);
 }
 .bar .ask.show { display: block; }
 .bar .ask h1 { font: 700 calc(3.4 * var(--u))/1.25 system-ui, sans-serif; margin: 0; }
-.bar .ask .a { background: #1d242e; border-radius: calc(1.6 * var(--u)); padding: calc(1.5 * var(--u)) calc(2 * var(--u)); margin-top: calc(1.2 * var(--u)); }
-.bar .ask small { display: block; color: #b7bfcb; font-size: calc(2.3 * var(--u)); }
-.bar .ask .on small { color: #3b4452; }
+.bar .ask .a { background: ${COLOUR.raised}; border-radius: calc(1.6 * var(--u)); padding: calc(1.5 * var(--u)) calc(2 * var(--u)); margin-top: calc(1.2 * var(--u)); }
+.bar .ask small { display: block; color: ${COLOUR.text2}; font-size: calc(2.3 * var(--u)); }
+.bar .ask .on small { color: ${COLOUR.focusInk2}; }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none !important; } }
 `;
 

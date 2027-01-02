@@ -2,6 +2,7 @@
 // tell the person at the screen. Pure: no Electron imports, so every rule
 // here is unit-tested.
 import { looksLikeSpendUrl } from '../layer/guard/purchase-guard';
+import { COLOUR } from '../shared/colours';
 import { PRODUCT } from '../shared/product';
 import { onHomeSite } from '../shared/lock';
 import { extensionOfPage } from '../shared/extensions';
@@ -119,19 +120,19 @@ function noticePage(
 <meta charset="utf-8">
 <title>${escapeHtml(PRODUCT.name)}: ${escapeHtml(title)}</title>
 <style>
-  html, body { height: 100%; margin: 0; background: #0b0e13; color: #f1f3f6; font: 3.2vh/1.45 system-ui, sans-serif; }
+  html, body { height: 100%; margin: 0; background: ${COLOUR.bg}; color: ${COLOUR.text}; font: 3.2vh/1.45 system-ui, sans-serif; }
   main { box-sizing: border-box; height: 100%; max-width: 72vw; margin: 0 auto; padding: 5vh 0; display: flex; flex-direction: column; justify-content: center; gap: 1.8vh; }
-  .sign { width: 9vh; height: 9vh; margin-bottom: 1vh; fill: none; stroke: #f2bd6b; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .sign.calm { stroke: #5fd0d8; }
+  .sign { width: 9vh; height: 9vh; margin-bottom: 1vh; fill: none; stroke: ${COLOUR.warn}; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sign.calm { stroke: ${COLOUR.accent}; }
   h1 { font-size: 5.6vh; line-height: 1.15; margin: 0; }
-  p { margin: 0; color: #b7bfcb; }
-  p.detail { margin-top: 1vh; padding: 1.6vh 2.4vh; border-radius: 1.6vh; background: #141920; font-size: 2.5vh; }
-  code { font: 2.5vh ui-monospace, monospace; color: #5fd0d8; overflow-wrap: anywhere; }
-  .hint { margin-top: 2vh; color: #8d97a6; font-size: 2.5vh; }
+  p { margin: 0; color: ${COLOUR.text2}; }
+  p.detail { margin-top: 1vh; padding: 1.6vh 2.4vh; border-radius: 1.6vh; background: ${COLOUR.surface}; font-size: 2.5vh; }
+  code { font: 2.5vh ui-monospace, monospace; color: ${COLOUR.accent}; overflow-wrap: anywhere; }
+  .hint { margin-top: 2vh; color: ${COLOUR.text3}; font-size: 2.5vh; }
   .actions { display: flex; flex-wrap: wrap; gap: 2vh; margin-top: 1vh; }
-  .actions a { padding: 1.6vh 3vh; border-radius: 1.6vh; background: #1d242e; color: #f1f3f6; text-decoration: none; font-weight: 600; }
-  .actions a:focus { outline: .5vh solid #5fd0d8; }
-  kbd { display: inline-block; padding: .3vh 1.2vh; margin: 0 .4vh; border-radius: .8vh; background: #1d242e; color: #b7bfcb; font: 600 2.2vh/1.3 system-ui, sans-serif; }
+  .actions a { padding: 1.6vh 3vh; border-radius: 1.6vh; background: ${COLOUR.raised}; color: ${COLOUR.text}; text-decoration: none; font-weight: 600; }
+  .actions a:focus { outline: .5vh solid ${COLOUR.accent}; }
+  kbd { display: inline-block; padding: .3vh 1.2vh; margin: 0 .4vh; border-radius: .8vh; background: ${COLOUR.raised}; color: ${COLOUR.text2}; font: 600 2.2vh/1.3 system-ui, sans-serif; }
 </style>
 </head>
 <body>
