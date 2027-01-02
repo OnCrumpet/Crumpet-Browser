@@ -155,6 +155,19 @@ export function privacyPage(st: Settings): Node[] {
           ),
         ]
       : []),
+    ...(st.protectedVideo === null
+      ? []
+      : [
+          flip(
+            'set-protected-video',
+            l('Download Google Widevine, for protected films and series'),
+            st.protectedVideo,
+            set('protectedVideo', !st.protectedVideo),
+            l(
+              "Most streaming services need it. It comes straight from Google and is kept up to date; Google's own terms apply to it. Off: a copy already here still plays, but is no longer updated. On: takes effect the next time it starts",
+            ),
+          ),
+        ]),
     el('h2', { text: l('What is kept') }),
     flip(
       'set-history',

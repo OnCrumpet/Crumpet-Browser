@@ -62,6 +62,7 @@ const SETTING_KEYS = [
   'extensionUpdates',
   'passwords',
   'keyring',
+  'protectedVideo',
   'searchSuggestions',
 ] as const;
 
@@ -141,6 +142,13 @@ export interface UserConfig {
    * (shared/keyring.ts). Read when Crumpet Browser starts.
    */
   keyring?: boolean;
+  /**
+   * Whether the engine may download the component that plays protected video
+   * (Widevine) from Google and keep it up to date. "ask": the question is
+   * still to be answered. Unset: a new copy, or one from before the question
+   * (shared/protected-video.ts). Read when Crumpet Browser starts.
+   */
+  protectedVideo?: boolean | 'ask';
   /** True sends what is typed in the address field to the search site for suggestions; an address with %s asks there instead. Off as shipped. */
   searchSuggestions?: boolean | string;
   /** New versions: "install" them (the usual), only "tell", or "off" to never look. */
@@ -279,6 +287,11 @@ export function parseConfig(raw: unknown): { config: UserConfig; problems: strin
     if (r[name] === undefined) continue;
     if (typeof r[name] === 'boolean') config[name] = r[name];
     else problems.push(`"${name}" must be true or false`);
+  }
+  if (r['protectedVideo'] !== undefined) {
+    if (typeof r['protectedVideo'] === 'boolean' || r['protectedVideo'] === 'ask')
+      config.protectedVideo = r['protectedVideo'];
+    else problems.push('"protectedVideo" must be true, false or "ask"');
   }
   if (r['theme'] !== undefined) {
     if (r['theme'] === 'dark' || r['theme'] === 'light') config.theme = r['theme'];

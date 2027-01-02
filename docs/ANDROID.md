@@ -4,7 +4,7 @@ A second shell round the same layer, for TVs and boxes running Android
 (Google TV, Android TV, a Fire TV where it can), handhelds with a
 controller, and phones and tablets. The plan is DECISIONS.md, 2026-11-19;
 what was built and why is DECISIONS.md, 2026-12-20. What was tested is
-STATUS.md, 2026-12-20.
+`status/archive/2026-12.md`, 2026-12-20.
 
 ## How it fits together
 

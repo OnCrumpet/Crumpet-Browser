@@ -45,6 +45,10 @@ export interface HandBackPart {
   reading: (Article & { site: string }) | null;
   /** When the question now on screen was put there. */
   promptShownAt: number;
+  /** The question of the first start made way for something else the person opened: the site that start was for is not opened over it. */
+  startOvertaken: boolean;
+  /** The tip about the menu is held back: the question of a first start is on screen, or what was said after it, which the tip would replace. */
+  tipWaits: boolean;
   /** The panel as of the last layout, which is how layout tells that one has opened or closed. */
   shownPanel: Panel | null;
   /**
@@ -71,11 +75,15 @@ export interface HandBackPart {
   showsCode: (url: string) => boolean;
 }
 
-export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'promptShownAt' | 'shownPanel'> {
+export function createHandBack(
+  core: Core,
+): Omit<HandBackPart, 'reading' | 'promptShownAt' | 'startOvertaken' | 'tipWaits' | 'shownPanel'> {
   /** The article shown in the reader view, while it is open. */
   core.reading = null;
   /** When the question now on screen was put there. */
   core.promptShownAt = 0;
+  core.startOvertaken = false;
+  core.tipWaits = core.deps.protectedVideo.ask;
   core.shownPanel = null;
   const dropQuestion = (): void => {
     const asked = core.pending;
@@ -87,6 +95,15 @@ export function createHandBack(core: Core): Omit<HandBackPart, 'reading' | 'prom
       if (!asked.download.arrived) asked.download.item.cancel();
       rmSync(asked.download.temp, { force: true });
     } else if (asked.what === 'extension') core.extensions.discard(asked.extension);
+    // Not now: what waited for the answer goes on without the component.
+    else if (asked.what === 'protectedVideo') {
+      // A menu opened over it takes nobody anywhere: the site opens under it, as it would have. Behind the PIN, which
+      // may be refused, is Home, and not a page that says "Starting" for good.
+      core.startOvertaken = core.panel === null || core.panel === 'pin';
+      if (core.panel === 'pin') core.surface = 'home';
+      core.tipWaits = false;
+      core.deps.protectedVideo.answer(null);
+    }
     // A question that went unanswered is a no, and the program waiting is told.
     else if (asked.what === 'handBack') writeHandBack(asked.ask, DECLINED);
     else if (asked.what === 'window') core.windowRefused(asked.from);
