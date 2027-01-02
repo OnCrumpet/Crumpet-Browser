@@ -193,12 +193,15 @@ export function noticePageUrl(reason: BlockReason, url: string): string {
  * Shown the moment the window opens, while the playback component is made
  * ready (a download on the first run). Without it nothing appears until that
  * finishes, and a slow or blocked download looks like an app that never started.
+ * `fetches`: false while the person has yet to agree to that download, or has said no; then nothing is said of it.
  */
-export function startingPageUrl(): string {
+export function startingPageUrl(fetches: boolean): string {
   return noticePage(
     l('starting'),
     l('Starting'),
-    [l('Getting the playback component ready. On the first run this is a download and can take a moment.')],
+    fetches
+      ? [l('Getting the playback component ready. On the first run this is a download and can take a moment.')]
+      : [],
     undefined,
     true,
   );

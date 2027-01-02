@@ -170,7 +170,7 @@ export function createGoingPlaces(core: Core): Omit<GoingPlacesPart, 'retryTimer
     core.panel = null;
     wakePage();
     core.layout();
-    if (menuTip) {
+    if (menuTip && !core.tipWaits) {
       menuTip = false;
       const to = core.page;
       menuTipTimer = setTimeout(() => {

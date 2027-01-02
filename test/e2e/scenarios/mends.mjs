@@ -1,8 +1,18 @@
 // What Crumpet Browser does when something of its own goes wrong: a file of
 // the person's that cannot be read, its own screens' process gone, a name the
 // disk does not take, a microphone that opens after it was told to stop.
-import { existsSync, mkdirSync, readdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, root, sleep, until } from '../harness.mjs';
 import { scenario, sayYes, site } from './setup.mjs';
@@ -22,6 +32,8 @@ export default async function run() {
       seed: (data) => {
         writeFileSync(join(data, 'config.json'), mine);
         writeFileSync(join(data, 'home.json'), cut);
+        // A folder used before, as one with such files is: a new one would start with the question about Widevine.
+        writeFileSync(join(data, 'Local State'), '{}');
       },
     },
     async (app) => {
@@ -198,4 +210,24 @@ export default async function run() {
       );
     },
   );
+
+  // Spell-checking is off, and the privacy text says that its dictionaries are not fetched.
+  const records = mkdtempSync(join(tmpdir(), 'longboard-net-'));
+  const netLog = join(records, 'net.json');
+  await scenario(
+    'no dictionary for spell-checking',
+    { url: `${site.origin}/home.html`, args: [`--log-net-log=${netLog}`] },
+    async (app) => {
+      const chrome = await app.chrome();
+      await app.page(site.origin);
+      // 0.7.0 asked within a tenth of a second of the engine being ready, long before there was a page.
+      await sleep(2000);
+      // The engine's own record of what it asked the network for is whole once it has closed.
+      await chrome.cdp.send('Browser.close').catch(() => undefined);
+      check('it closes', await Promise.race([app.exited.then(() => true), sleep(20_000).then(() => false)]), true);
+      const record = readFileSync(netLog, 'utf8');
+      check('the engine asks nobody for one', [record.includes(site.origin), record.includes('.bdic')], [true, false]);
+    },
+  );
+  rmSync(records, { recursive: true, force: true });
 }

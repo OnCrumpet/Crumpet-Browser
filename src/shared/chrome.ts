@@ -237,6 +237,8 @@ export interface ChromeState {
     siteIcons: boolean;
     /** Whether the sites to try are asked for their pictures. */
     starterIcons: boolean;
+    /** Whether protected video is wanted; null in an engine that cannot play it. */
+    protectedVideo: boolean | null;
     harmfulLists: string[];
     /** The language sites are asked for, as a code; null for the system's. */
     language: string | null;
@@ -296,6 +298,8 @@ export interface ChromeState {
       }
     /** Fetch the speech model, once? `size` in words. */
     | { what: 'voiceModel'; size: string }
+    /** Download the component that plays protected video? `restarts`: whether a yes closes and opens the browser by itself. */
+    | { what: 'protectedVideo'; restarts: boolean }
     /** The address being opened is on a list of harmful sites: open it anyway? */
     | { what: 'harmful'; site: string }
     /** The page in front (`from`) wants to open another site by itself: open it? */
