@@ -3,6 +3,7 @@ import { aboutTitle, background, HELP, notice, SHORTCUT_HELP } from '../../share
 import { type ChromeState } from '../../shared/chrome';
 import { tooMany } from '../../shared/lock';
 import { HARMFUL_WORDS } from '../../shared/harmful';
+import { PROTECTED_VIDEO_WORDS } from '../../shared/protected-video';
 import { button, el, heading, icon, note, progressBar, row, setProgress, stepButton, systemsWords } from '../parts';
 import { render } from './render';
 import { tell, ui } from './ui';
@@ -379,7 +380,8 @@ export function aboutPanel(s: ChromeState): Node[] {
 
 /**
  * A question from the shell that needs a yes or a no. The no always has the
- * id 'prompt-deny', which is where render() puts the highlight first.
+ * id 'prompt-deny', which is where render() puts the highlight first (but for
+ * the question about protected video).
  */
 export function promptPanel(s: ChromeState): Node[] {
   const said = questionOf(s);
@@ -442,6 +444,26 @@ function questionOf(s: ChromeState): Node[] {
       el('p', { text: l(HARMFUL_WORDS.more) }),
       no(l(HARMFUL_WORDS.no)),
       yes(l(HARMFUL_WORDS.yes)),
+    ];
+  }
+  if (s.prompt?.what === 'protectedVideo') {
+    return [
+      heading(l(PROTECTED_VIDEO_WORDS.title), 'download'),
+      lead(l(PROTECTED_VIDEO_WORDS.lead)),
+      el('p', { text: l(PROTECTED_VIDEO_WORDS.whose) }),
+      el('p', { text: [l(PROTECTED_VIDEO_WORDS.install), PROTECTED_VIDEO_WORDS.when(s.prompt.restarts)].join(' ') }),
+      el('p', { text: l(PROTECTED_VIDEO_WORDS.without) }),
+      yes(l(PROTECTED_VIDEO_WORDS.yes)),
+      row(
+        'prompt-later',
+        l(PROTECTED_VIDEO_WORDS.later),
+        () => tell({ kind: 'answer', allow: false, remember: false }),
+        {
+          icon: 'history',
+          sub: l(PROTECTED_VIDEO_WORDS.laterSub),
+        },
+      ),
+      no(l(PROTECTED_VIDEO_WORDS.no)),
     ];
   }
   if (s.prompt?.what === 'window') {

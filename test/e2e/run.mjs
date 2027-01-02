@@ -35,6 +35,7 @@ import playerBar from './scenarios/player-bar.mjs';
 import smallPage from './scenarios/small-page.mjs';
 import everyone from './scenarios/everyone.mjs';
 import firstEvening from './scenarios/first-evening.mjs';
+import protectedVideo from './scenarios/protected-video.mjs';
 
 const subjects = [
   arrows,
@@ -63,6 +64,7 @@ const subjects = [
   siteAsks,
   reaching,
   speech,
+  protectedVideo,
   keyring,
 ];
 for (const run of subjects) await run();
