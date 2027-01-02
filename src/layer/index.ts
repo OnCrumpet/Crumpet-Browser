@@ -11,7 +11,6 @@ import { createArriving } from './parts/arriving';
 import { createBack } from './parts/back';
 import { carryOn, placedVideo } from './parts/carry-on';
 import type { Layer, LayerCore, LayerDeps } from './parts/core';
-import { isTextEntry } from './parts/core';
 import { createDialogs } from './parts/dialogs';
 import { createDispatch } from './parts/dispatch';
 import { createFrames } from './parts/frames';
@@ -29,6 +28,7 @@ import { isHeard, isPlayerActive, playerScope } from './player';
 import type { SiteRules } from './profile/rules';
 import { humanCheckHas } from './spatial/human-check';
 import { deepActiveElement } from './spatial/deep';
+import { selectedField } from './phone-field';
 import { HOST_TAG } from './ui/overlay';
 import type { PinyinWord } from '../shared/pinyin';
 import { l, useWords } from '../shared/i18n';
@@ -250,9 +250,14 @@ export function startLayer(deps: LayerDeps): Layer {
         (!!core.frame && core.mainVideo() !== null)
       );
     },
+    phoneFilled: () => {
+      core.typedInto = deepActiveElement(core.doc);
+      core.closeOsk();
+    },
     phoneText: (id) => {
-      const into = deepActiveElement(core.doc);
-      if (!into || !isTextEntry(into)) {
+      const into = selectedField(core.doc);
+      if (into && deepActiveElement(core.doc) !== into) into.focus({ preventScroll: true });
+      if (!into || deepActiveElement(core.doc) !== into) {
         core.send({ kind: 'phoneNo', id });
         return;
       }

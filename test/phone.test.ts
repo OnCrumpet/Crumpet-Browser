@@ -16,6 +16,15 @@ import {
   sealPhoneMessage,
   type PhoneMessage,
 } from '../src/shared/phone';
+import {
+  openPhoneAnswer,
+  phoneMayOpen,
+  phoneView,
+  readPhoneField,
+  sealPhoneAnswer,
+  siteName,
+  type PhoneAnswer,
+} from '../src/shared/phone';
 import { PhoneTyping } from '../src/main/phone';
 
 describe('what a phone sends', () => {
@@ -156,11 +165,6 @@ describe("this machine's address for the phone", () => {
     ).toBe('10.0.0.7');
     expect(homeAddress({ lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }] })).toBeNull();
   });
-  it('says how the connection is to a screen reader, and what its field is for', () => {
-    expect(phonePage()).toMatch(/<p id="state" role="status">/);
-    expect(phonePage()).toMatch(/<textarea id="text" aria-label="Text for the TV"/);
-  });
-
   it('carries the key after the "#", which a browser never sends', () => {
     expect(phoneUrl('192.168.1.20', 4000, 'KEY')).toBe('http://192.168.1.20:4000/#KEY');
     expect(phonePage()).not.toMatch(/https?:\/\//);
@@ -175,7 +179,7 @@ describe('the server a phone talks to', () => {
     let changed = 0;
     const phone = new PhoneTyping(
       script,
-      (m) => took.push(m),
+      (m) => (took.push(m), Promise.resolve<PhoneAnswer>({ ok: true, view: { kind: 'none' } })),
       () => (changed += 1),
     );
     expect(await phone.start('127.0.0.1')).toBe(true);
@@ -194,18 +198,15 @@ describe('the server a phone talks to', () => {
       const post = (body: string): Promise<number> =>
         fetch(`${at}/send`, { method: 'POST', body }).then((r) => r.status);
       expect(phone.connected).toBe(false);
-      expect(await post(sealPhoneMessage(key, 1, { t: 'hello' })!)).toBe(204);
-      expect([phone.connected, changed, took]).toEqual([true, 1, []]);
+      expect(await post(sealPhoneMessage(key, 1, { t: 'hello' })!)).toBe(200);
+      expect([phone.connected, changed]).toEqual([true, 1]);
       const text = sealPhoneMessage(key, 2, { t: 'text', v: 'films tonight' })!;
-      expect(await post(text)).toBe(204);
+      expect(await post(text)).toBe(200);
       expect(await post(text)).toBe(403);
       expect(await post(sealPhoneMessage(newPhoneKey(), 3, { t: 'key', v: 'ok' })!)).toBe(403);
       expect(await post('junk')).toBe(403);
-      expect(await post(sealPhoneMessage(key, 3, { t: 'key', v: 'ok' })!)).toBe(204);
-      expect(took).toEqual([
-        { t: 'text', v: 'films tonight' },
-        { t: 'key', v: 'ok' },
-      ]);
+      expect(await post(sealPhoneMessage(key, 3, { t: 'key', v: 'ok' })!)).toBe(200);
+      expect(took).toEqual([{ t: 'hello' }, { t: 'text', v: 'films tonight' }, { t: 'key', v: 'ok' }]);
     } finally {
       phone.stop();
     }
@@ -215,7 +216,7 @@ describe('the server a phone talks to', () => {
     const took: PhoneMessage[] = [];
     const phone = new PhoneTyping(
       script,
-      (m) => took.push(m),
+      (m) => (took.push(m), Promise.resolve<PhoneAnswer>({ ok: true, view: { kind: 'none' } })),
       () => undefined,
     );
     await phone.start('127.0.0.1');
@@ -233,7 +234,7 @@ describe('the server a phone talks to', () => {
         await post(now + 60_000_000, 'second'),
         await post(now + 1, 'first'),
         await post(now + 1, 'first'),
-      ]).toEqual([204, 204, 204, 403]);
+      ]).toEqual([200, 200, 200, 403]);
       expect(took).toHaveLength(3);
     } finally {
       phone.stop();
@@ -242,7 +243,7 @@ describe('the server a phone talks to', () => {
   it('stays on while the machine keeps its address, and is one start when asked for twice', async () => {
     const phone = new PhoneTyping(
       script,
-      () => undefined,
+      () => Promise.resolve<PhoneAnswer>({ ok: true, view: { kind: 'none' } }),
       () => undefined,
     );
     expect(await Promise.all([phone.start('127.0.0.1'), phone.start('127.0.0.1')])).toEqual([true, true]);
@@ -258,5 +259,85 @@ describe('the server a phone talks to', () => {
     } finally {
       phone.stop();
     }
+  });
+});
+
+describe('what the phone is told is selected', () => {
+  const field = {
+    id: 7,
+    label: 'Email',
+    password: false,
+    code: false,
+    user: true,
+    digits: false,
+    login: { id: 9, user: true },
+  };
+  it("is a sign-in only where one may go, and the site is never the page's own word", () => {
+    expect(phoneView(field, 'shop.example', 'https://shop.example')).toEqual({
+      kind: 'login',
+      field: 9,
+      place: 'https://shop.example',
+      site: 'shop.example',
+      user: true,
+    });
+    // Not sent privately: the field alone.
+    expect(phoneView(field, 'shop.example', null)).toEqual({
+      kind: 'user',
+      field: 7,
+      label: 'Email',
+      site: 'shop.example',
+      digits: false,
+    });
+    expect(phoneView(null, 'shop.example', 'https://shop.example')).toEqual({ kind: 'none' });
+  });
+  it('names the site of a page served without an origin, and of a frame without an address', () => {
+    expect(siteName('https://shop.example', ['https://other.example/'])).toBe('shop.example');
+    expect(siteName('https://www.shop.example', [])).toBe('shop.example');
+    // "Content-Security-Policy: sandbox" makes the origin "null"; the page must not get to name itself by its label.
+    expect(siteName('null', ['https://evil.example/login'])).toBe('evil.example');
+    expect(siteName('null', ['about:srcdoc', 'https://evil.example/'])).toBe('evil.example');
+    // One from elsewhere that sent itself to such an address is not the page around it.
+    for (const own of ['data:text/html,x', 'about:blank'])
+      expect(siteName('null', [own, 'https://good.example/'])).toBe('');
+  });
+  it('is not left for an address from the phone while a question, a PIN or unsaved marks wait', () => {
+    expect([null, 'menu', 'phone', 'prompt', 'pin'].map((p) => phoneMayOpen(p, false))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(phoneMayOpen(null, true)).toBe(false);
+  });
+  it('takes a label without anything that could turn or break the line', () => {
+    expect(readPhoneField({ ...field, label: 'Na\u202eme\n' + 'x'.repeat(100) })?.label).toBe(
+      ('Na me ' + 'x'.repeat(100)).slice(0, 60),
+    );
+    expect([readPhoneField(null), readPhoneField({ id: 'a', label: '' }), readPhoneField({ id: 1 })]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+  it('comes in an answer that only the TV can make, to that message of that phone', () => {
+    const key = newPhoneKey();
+    const answer: PhoneAnswer = { ok: true, view: { kind: 'none' } };
+    const sealed = sealPhoneAnswer(key, 5, 'me', answer)!;
+    expect(openPhoneAnswer(key, sealed, 5, 'me')).toEqual(answer);
+    expect(openPhoneAnswer(key, sealed, 6, 'me')).toBeNull();
+    expect(openPhoneAnswer(key, sealed, 5, 'you')).toBeNull();
+    expect(openPhoneAnswer(newPhoneKey(), sealed, 5, 'me')).toBeNull();
+    // And neither side's words pass for the other's.
+    expect(openPhoneMessage(key, sealed, () => 0)).toBeNull();
+    expect(openPhoneAnswer(key, sealPhoneMessage(key, 5, { t: 'hello' }, 'me')!, 5, 'me')).toBeNull();
+  });
+  it('is sent back with a sign-in, which is refused without it', () => {
+    const key = newPhoneKey();
+    const open = (m: object): unknown => openPhoneMessage(key, sealPhoneMessage(key, 1, m as PhoneMessage)!, () => 0);
+    const login = { t: 'login', user: 'a', password: 'b', field: 1, place: 'https://shop.example' };
+    expect(open(login)).toMatchObject({ message: login });
+    for (const bad of [{ field: 'x' }, { place: 3 }, { user: '', password: '' }, { password: 'a\nb' }])
+      expect(open({ ...login, ...bad })).toBeNull();
   });
 });

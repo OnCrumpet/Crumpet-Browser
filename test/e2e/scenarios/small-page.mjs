@@ -270,8 +270,16 @@ export default async function run() {
     async (app) => {
       const hives = await app.page(camera);
       const chrome = await app.chrome();
-      const cookie = (page) => page.evaluate('document.cookie');
-      await hives.evaluate('document.cookie = "who=mine"');
+      // (A page can be found by its address a moment before it is there to be asked.)
+      const cookie = (page) =>
+        until(
+          () => page.evaluate('document.readyState === "complete" ? document.cookie : undefined'),
+          (said) => said !== undefined,
+        );
+      await until(
+        () => hives.evaluate('document.cookie = "who=mine"; document.cookie'),
+        (said) => said === 'who=mine',
+      );
       await sleep(1000);
       const whole = await width(hives);
       const article = `${site.origin}/article.html`;

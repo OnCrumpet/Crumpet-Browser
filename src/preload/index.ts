@@ -10,6 +10,7 @@ import { installPurchaseGuard } from '../layer/guard/purchase-guard';
 import { startLayer, type Layer } from '../layer/index';
 import { isTextEntry } from '../layer/parts/core';
 import { fillLogin, watchLogins } from '../layer/logins';
+import { phoneField, phoneFill } from '../layer/phone-field';
 import { watchPaper } from '../layer/paper';
 import { loginPlace } from '../shared/passwords';
 import { rulesFromUntrusted } from '../layer/profile/rules';
@@ -145,6 +146,22 @@ function watchFrameFields(): (el: Element) => void {
   return (el) => {
     if (isField(el)) say(el);
   };
+}
+
+/**
+ * In the page and in every frame: what a phone is told of the field with the
+ * cursor, and a sign-in the phone sent, put into the form it was told of. The
+ * shell asks only the one frame that has the cursor, and only while a phone asks.
+ */
+function phoneEars(): void {
+  ipcRenderer.on('longboard:phone-look', (_event, id: unknown) =>
+    ipcRenderer.send('longboard:phone', { id, field: phoneField(document) }),
+  );
+  ipcRenderer.on('longboard:phone-fill', (_event, id: unknown, asked: Parameters<typeof phoneFill>[2]) => {
+    // A scripted run never fills in a password (Hard rule 10).
+    const done = !process.argv.includes('--longboard-automation') && phoneFill(document, location.href, asked);
+    ipcRenderer.send('longboard:phone', { id, done });
+  });
 }
 
 /**
@@ -356,6 +373,7 @@ const start = (): void => {
   ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
     if (typeof id === 'number') layer.phoneText(id);
   });
+  ipcRenderer.on('longboard:phone-filled', () => layer.phoneFilled());
   // A text field inside an embedded frame has the cursor (or no longer has): the keyboard comes up for it here.
   ipcRenderer.on('longboard:frame-field', (_event, field: unknown) => {
     const f = field as { hint?: unknown; top?: unknown; bottom?: unknown } | null;
@@ -488,6 +506,7 @@ const start = (): void => {
 // What the page asked a window for, opened in its place. Heard from the page's first moment, before there is a layer.
 if (window.top === window) ipcRenderer.on('longboard:go', (_event, go: GoThere) => goThere(document, go));
 
+phoneEars();
 if (window.top !== window) {
   guardFrame();
   frameLayer(watchFrameFields());

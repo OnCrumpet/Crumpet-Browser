@@ -10,6 +10,7 @@
 // reaches the phone through the camera, from the code on the TV's screen.
 import nacl from 'tweetnacl';
 import { direction, l, msg, uiLanguage } from './i18n';
+import { cleanCredentials } from './passwords';
 
 /** The buttons on the phone's page. */
 export type PhoneKey = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'menu' | 'delete' | 'enter' | 'playPause';
@@ -26,8 +27,110 @@ export const PHONE_KEYS: readonly PhoneKey[] = [
   'playPause',
 ];
 
-/** The few things a phone may say: that it is there, text to type, or one button. */
-export type PhoneMessage = { t: 'hello' } | { t: 'text'; v: string } | { t: 'key'; v: PhoneKey };
+/**
+ * The few things a phone may say: that it is there, what is selected on the
+ * TV now, text to type, a sign-in to fill in, where to go, or one button.
+ * `field` and `place` are the phone's word for where it was told it is typing
+ * (PhoneView): with anything else selected by then, nothing is typed.
+ */
+export type PhoneMessage =
+  | { t: 'hello' }
+  | { t: 'look' }
+  | { t: 'text'; v: string; field?: number }
+  | { t: 'login'; user: string; password: string; field: number; place: string }
+  | { t: 'open'; v: string }
+  | { t: 'key'; v: PhoneKey };
+
+/** The text field with the cursor, as the page's own layer tells of it (layer/phone-field.ts). Never what is in it. */
+export interface PhoneField {
+  id: number;
+  label: string;
+  password: boolean;
+  /** A one-time code, or another short secret that is read off something. */
+  code: boolean;
+  /** An email address or a user name: what a password app on the phone may offer. */
+  user: boolean;
+  /** The field itself asks for digits, so the phone may bring up its number keys. */
+  digits: boolean;
+  /** The sign-in form the field belongs to, and whether it asks for a name as well as a password. */
+  login: { id: number; user: boolean } | null;
+}
+
+/** What the phone is told is selected on the TV. `site` is the name of the site the field belongs to, empty for the browser's own. */
+export type PhoneView =
+  | { kind: 'none' }
+  | { kind: 'text' | 'password' | 'code' | 'user'; field: number; label: string; site: string; digits: boolean }
+  | { kind: 'login'; field: number; place: string; site: string; user: boolean };
+
+/** The TV's answer to one message: whether it was done, and what is selected now (null: not known this time). */
+export interface PhoneAnswer {
+  ok: boolean;
+  view: PhoneView | null;
+}
+
+/** Checks the shape of what a page's layer said of its field. Null for no field, and for anything else. */
+export function readPhoneField(raw: unknown): PhoneField | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const login = r['login'] as Record<string, unknown> | null | undefined;
+  if (!Number.isSafeInteger(r['id']) || typeof r['label'] !== 'string') return null;
+  return {
+    id: r['id'] as number,
+    // No control characters, and none that turn the reading direction round: the words are the page's.
+    label: r['label'].replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').slice(0, 60),
+    password: r['password'] === true,
+    code: r['code'] === true,
+    user: r['user'] === true,
+    digits: r['digits'] === true,
+    login:
+      login && typeof login === 'object' && Number.isSafeInteger(login['id'])
+        ? { id: login['id'] as number, user: login['user'] === true }
+        : null,
+  };
+}
+
+/**
+ * What the phone is told, from the field and from what the shell itself
+ * knows of the frame it is in: `site`, its host, and `place`, where a sign-in
+ * may go (shared/passwords.ts), null for a page that is not sent privately.
+ * The page has no say in those two.
+ */
+export function phoneView(field: PhoneField | null, site: string, place: string | null): PhoneView {
+  if (!field) return { kind: 'none' };
+  if (field.login && place) return { kind: 'login', field: field.login.id, place, site, user: field.login.user };
+  const kind = field.password ? 'password' : field.code ? 'code' : field.user ? 'user' : 'text';
+  return { kind, field: field.id, label: field.label, site, digits: field.digits };
+}
+
+/**
+ * The name of the site a frame is from, out of its origin and then the
+ * addresses of the frame and of those it is in, nearest first. A page may be
+ * served so that it has no origin to name ("null"), and a frame whose words
+ * the page around it wrote ("about:srcdoc") has no address of its own. Any
+ * other frame without a host may have gone there by itself, and must not pass
+ * for the page around it. Empty when no site can be named.
+ */
+export function siteName(origin: string, addresses: readonly string[]): string {
+  for (const address of [origin, ...addresses]) {
+    try {
+      const { host } = new URL(address);
+      // "www." says nothing of whose site it is.
+      if (host) return host.replace(/^www\./, '');
+    } catch {
+      // An origin of "null": the addresses may say.
+    }
+    if (address !== origin && address !== 'about:srcdoc') return '';
+  }
+  return '';
+}
+
+/**
+ * Whether an address from a phone may be opened with this panel in front:
+ * not past a question or a PIN that is waiting, as for speech, nor over the
+ * profile editor's unsaved marks.
+ */
+export const phoneMayOpen = (panel: string | null, editing: boolean): boolean =>
+  panel !== 'prompt' && panel !== 'pin' && !editing;
 
 export const MAX_PHONE_TEXT = 2000;
 /** The most a sealed message can be, as sent: enough for the longest text, and no more. */
@@ -64,19 +167,52 @@ export const newPhoneId = (): string => b64.to(nacl.randomBytes(12));
  * Seals a message. `n` is a number that only ever goes up, so a message
  * heard on the network cannot be sent again; `phone` says whose number it is.
  */
-export function sealPhoneMessage(key: string, n: number, message: PhoneMessage, phone = ''): string | null {
+export const sealPhoneMessage = (key: string, n: number, message: PhoneMessage, phone = ''): string | null =>
+  seal(key, { n, ...(phone ? { p: phone } : {}), ...message });
+
+/**
+ * Seals the TV's answer to message `n` of `phone`. It names both, so an
+ * answer heard earlier, or another phone's, cannot be passed off as this one.
+ */
+export const sealPhoneAnswer = (key: string, n: number, phone: string, answer: PhoneAnswer): string | null =>
+  seal(key, { re: n, to: phone, ...answer });
+
+function seal(key: string, what: object): string | null {
   const k = keyBytes(key);
   if (!k) return null;
   const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
-  const box = nacl.secretbox(
-    new TextEncoder().encode(JSON.stringify({ n, ...(phone ? { p: phone } : {}), ...message })),
-    nonce,
-    k,
-  );
+  const box = nacl.secretbox(new TextEncoder().encode(JSON.stringify(what)), nonce, k);
   const all = new Uint8Array(nonce.length + box.length);
   all.set(nonce);
   all.set(box, nonce.length);
   return b64.to(all);
+}
+
+/** What was sealed with this key, or null. */
+function unseal(key: string, sealed: string): Record<string, unknown> | null {
+  const k = keyBytes(key);
+  if (!k || typeof sealed !== 'string' || sealed.length > MAX_SEALED) return null;
+  const all = b64.from(sealed);
+  if (!all || all.length <= nacl.secretbox.nonceLength) return null;
+  const plain = nacl.secretbox.open(
+    all.subarray(nacl.secretbox.nonceLength),
+    all.subarray(0, nacl.secretbox.nonceLength),
+    k,
+  );
+  if (!plain) return null;
+  try {
+    const raw: unknown = JSON.parse(new TextDecoder().decode(plain));
+    return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Opens the TV's answer. Null unless the TV sealed it, for this message of this phone. */
+export function openPhoneAnswer(key: string, sealed: string, n: number, phone: string): PhoneAnswer | null {
+  const r = unseal(key, sealed);
+  if (!r || r['re'] !== n || r['to'] !== phone || typeof r['ok'] !== 'boolean') return null;
+  return { ok: r['ok'], view: (r['view'] ?? null) as PhoneView | null };
 }
 
 /** The most phones whose numbers are remembered in one run. A page loaded again counts as another. */
@@ -143,33 +279,29 @@ export function openPhoneMessage(
   after: (phone: string) => number,
   mostN = Number.MAX_SAFE_INTEGER,
 ): { n: number; phone: string; message: PhoneMessage } | null {
-  const k = keyBytes(key);
-  if (!k || typeof sealed !== 'string' || sealed.length > MAX_SEALED) return null;
-  const all = b64.from(sealed);
-  if (!all || all.length <= nacl.secretbox.nonceLength) return null;
-  const plain = nacl.secretbox.open(
-    all.subarray(nacl.secretbox.nonceLength),
-    all.subarray(0, nacl.secretbox.nonceLength),
-    k,
-  );
-  if (!plain) return null;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(new TextDecoder().decode(plain));
-  } catch {
-    return null;
-  }
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Record<string, unknown>;
+  const r = unseal(key, sealed);
+  if (!r) return null;
   const n = r['n'];
   const phone = r['p'] ?? '';
   if (typeof phone !== 'string' || phone.length > 32) return null;
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n <= after(phone) || n > mostN) return null;
-  if (r['t'] === 'hello') return { n, phone, message: { t: 'hello' } };
+  if (r['t'] === 'hello' || r['t'] === 'look') return { n, phone, message: { t: r['t'] } };
   if (r['t'] === 'key' && (PHONE_KEYS as readonly unknown[]).includes(r['v']))
     return { n, phone, message: { t: 'key', v: r['v'] as PhoneKey } };
-  if (r['t'] === 'text' && typeof r['v'] === 'string' && r['v'].length >= 1 && r['v'].length <= MAX_PHONE_TEXT)
-    return { n, phone, message: { t: 'text', v: r['v'] } };
+  const field = r['field'];
+  if (r['t'] === 'login') {
+    // The name may come alone; the shape of what is there is checked all the same.
+    const alone = r['password'] === '' && r['user'] !== '';
+    const clean = cleanCredentials(alone ? { ...r, password: '-' } : r);
+    const login = clean && alone ? { ...clean, password: '' } : clean;
+    if (!login || !Number.isSafeInteger(field) || typeof r['place'] !== 'string') return null;
+    return { n, phone, message: { t: 'login', ...login, field: field as number, place: r['place'] } };
+  }
+  const v = r['v'];
+  if (typeof v !== 'string' || v.length < 1 || v.length > MAX_PHONE_TEXT) return null;
+  if (r['t'] === 'open') return { n, phone, message: { t: 'open', v } };
+  if (r['t'] === 'text' && (field === undefined || Number.isSafeInteger(field)))
+    return { n, phone, message: { t: 'text', v, ...(field === undefined ? {} : { field: field as number }) } };
   return null;
 }
 
@@ -236,6 +368,24 @@ export const PHONE_TEXTS = [
   msg('The TV did not accept that. Scan the code on the TV again.'),
   msg('The TV did not answer.'),
   msg('Cannot reach the TV. Is typing from a phone still on, and is this phone on the same network?'),
+  msg('Nothing is selected on the TV'),
+  msg('Use the remote'),
+  msg('You are typing into'),
+  msg('Signing in to'),
+  msg('A text box'),
+  msg('A one-time code'),
+  msg('Password'),
+  msg('Email or username'),
+  msg('Text'),
+  msg('Code'),
+  msg('Search or open a website'),
+  msg('{label} on {site}'),
+  msg('Sent to the TV'),
+  msg('The TV did not take it. Nothing was typed, and it is still here. Select the box on the TV again, then send.'),
+  msg('The box on the TV is no longer selected. Your text is still here. Select the box again, then send.'),
+  msg('The TV did not open it. Close what is open on the TV, then send again.'),
+  msg('Show'),
+  msg('Hide'),
 ] as const;
 
 const html = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -243,7 +393,8 @@ const html = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g,
 /**
  * The page the phone is given, in the TV's language. It has no secrets in it:
  * the key is in the phone's own address bar. The words its script says come
- * along as data, which a browser never runs.
+ * along as data, which a browser never runs. The remote keeps its size and
+ * its place whatever is above it (Andrew, 2027-01-01).
  */
 export const phonePage = (): string => `<!doctype html>
 <html lang="${uiLanguage()}" dir="${direction(uiLanguage())}">
@@ -255,36 +406,77 @@ export const phonePage = (): string => `<!doctype html>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 16px; background: #0b0e13; color: #f1f3f6; font: 17px/1.4 system-ui, sans-serif; }
-  main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  h1 { margin: 4px 0 0; font-size: 20px; }
-  #state { margin: 0; color: #b7bfcb; font-size: 15px; min-height: 21px; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #0b0e13; color: #f1f3f6; font: 17px/1.35 system-ui, sans-serif; }
+  main { max-width: 440px; height: 100vh; height: 100svh; margin: 0 auto; display: flex; flex-direction: column; }
+  #above { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
+  #above > * { flex: none; }
+  #state { margin: 0; color: #7fe0a8; font-size: 15px; font-weight: 600; min-height: 20px; }
+  #state.wait { color: #b7bfcb; }
   #state.bad { color: #f2bd6b; }
-  textarea { width: 100%; min-height: 92px; padding: 12px; border: 2px solid #8d97a6; border-radius: 12px; background: #141920; color: inherit; font: inherit; resize: vertical; }
-  textarea::placeholder { color: #b7bfcb; opacity: 1; }
-  textarea:focus { outline: none; border-color: #5fd0d8; }
-  button { min-height: 54px; border: 0; border-radius: 12px; background: #1d242e; color: inherit; font: 600 17px system-ui, sans-serif; touch-action: manipulation; }
+  #where { margin: 0; background: #12363a; border-radius: 14px; padding: 11px 14px; overflow-wrap: anywhere; }
+  #where span { display: block; color: #b5dfe2; font-size: 14px; }
+  #where strong { font-size: 19px; }
+  form { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  label { display: block; color: #c3cad4; font-size: 14px; font-weight: 600; }
+  .in { position: relative; margin-top: 4px; }
+  input { width: 100%; min-height: 50px; padding: 10px 12px; border: 2px solid #8d97a6; border-radius: 12px; background: #141920; color: #f1f3f6; font: 17px system-ui, sans-serif; }
+  input:focus { outline: none; border-color: #5fd0d8; }
+  #password { padding-inline-end: 92px; }
+  button { min-height: 50px; border: 0; border-radius: 12px; background: #1d242e; color: #f1f3f6; font: 600 17px system-ui, sans-serif; touch-action: manipulation; }
   button:active { background: #f1f3f6; color: #0b0e13; }
-  button.main { background: #5fd0d8; color: #054e54; }
+  button:focus-visible { outline: 3px solid #f1f3f6; outline-offset: 2px; }
+  .send { min-height: 54px; background: #5fd0d8; color: #054e54; }
+  #show { position: absolute; inset-block: 2px; inset-inline-end: 2px; min-height: 0; min-width: 76px; background: #141920; color: #5fd0d8; font-size: 15px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { margin: 0; text-align: center; color: #b7bfcb; font-size: 14px; }
+  #warn, #login-warn { margin: 0; background: #3b2d12; color: #f8d79b; border-radius: 12px; padding: 11px 13px; font-size: 15px; }
+  #login-warn:not([hidden]) ~ .hint { display: none; }
+  #remote { padding: 8px 16px 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .pad { position: relative; width: 192px; height: 192px; margin: 0 auto 12px; border-radius: 50%; background: #1d242e; overflow: hidden; }
+  .pad button { position: absolute; min-height: 0; background: none; font-size: 22px; border-radius: 0; }
+  .pad button:active { background: #f1f3f6; color: #0b0e13; }
+  .pad button:focus-visible { outline-offset: -5px; }
+  .pad [data-key="up"], .pad [data-key="down"] { left: 46px; width: 100px; height: 54px; }
+  .pad [data-key="left"], .pad [data-key="right"] { top: 46px; width: 54px; height: 100px; }
+  .pad [data-key="up"] { top: 0; } .pad [data-key="down"] { bottom: 0; }
+  .pad [data-key="left"] { left: 0; } .pad [data-key="right"] { right: 0; }
+  .pad [data-key="ok"] { inset: 55px; border: 2px solid #5fd0d8; border-radius: 50%; background: #0b0e13; color: #5fd0d8; }
+  .alone .pad [data-key="ok"] { background: #5fd0d8; color: #054e54; }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .pad button { min-height: 64px; font-size: 22px; }
-  .pad .gap { visibility: hidden; }
-  small { color: #8d97a6; }
+  details { margin-top: auto; color: #aab3bf; font-size: 14px; }
+  summary { min-height: 44px; padding-top: 12px; text-align: center; cursor: pointer; }
+  /* Too low for both, a phone held sideways: the page scrolls as one. */
+  @media (max-height: 540px) { main { height: auto; } #above { overflow: visible; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>${html(l('{app} remote'))}</h1>
-  <p id="state" role="status">${html(l('Connecting to the TV'))}</p>
-  <textarea id="text" aria-label="${html(l('Text for the TV'))}" placeholder="${html(l('Type or dictate here, then Send'))}" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-  <div class="row"><button id="send" class="main">${html(l('Send'))}</button><button data-key="delete">${html(l('Delete'))}</button><button data-key="enter">${html(l('Enter'))}</button></div>
-  <div class="pad" dir="ltr">
-    <button data-key="back">${html(l('Back'))}</button><button data-key="up" aria-label="${html(l('Up'))}">&#9650;</button><button data-key="menu">${html(l('Menu'))}</button>
-    <button data-key="left" aria-label="${html(l('Left'))}">&#9664;</button><button data-key="ok" class="main">OK</button><button data-key="right" aria-label="${html(l('Right'))}">&#9654;</button>
-    <button class="gap" tabindex="-1" aria-hidden="true"></button><button data-key="down" aria-label="${html(l('Down'))}">&#9660;</button><button data-key="playPause" aria-label="${html(l('Play or pause'))}">&#9654;&#10074;&#10074;</button>
+<main class="alone">
+  <div id="above">
+  <p id="state" class="wait" role="status">${html(l('Connecting to the TV'))}</p>
+  <p id="where" hidden><span id="what"></span><strong id="box"></strong></p>
+  <form id="typing" hidden autocomplete="off">
+    <label><span id="text-label"></span><span class="in"><input id="text" autocapitalize="off" autocomplete="off" spellcheck="false"></span></label>
+    <p id="warn" role="alert" hidden></p>
+    <button id="send" class="send">${html(l('Send to TV'))}</button>
+    <div class="two" id="edit"><button type="button" data-key="delete">${html(l('Erase on TV'))}</button><button type="button" data-key="enter">${html(l('Press Enter'))}</button></div>
+  </form>
+  <form id="login" hidden>
+    <label id="user-row">${html(l('Email or username'))}<span class="in"><input id="user" name="username" autocapitalize="off" autocomplete="username" spellcheck="false"></span></label>
+    <div><label for="password">${html(l('Password'))}</label><div class="in"><input id="password" name="password" type="password" autocapitalize="off" autocomplete="current-password" spellcheck="false"><button type="button" id="show" aria-controls="password">${html(l('Show'))}</button></div></div>
+    <p id="login-warn" role="alert" hidden></p>
+    <button id="login-send" class="send">${html(l('Send to TV'))}</button>
+    <p class="hint">${html(l("Then press the site's own sign-in button on the TV."))}</p>
+    <div class="two"><button type="button" data-key="delete">${html(l('Erase on TV'))}</button><button type="button" data-key="enter">${html(l('Press Enter'))}</button></div>
+  </form>
+    <details><summary>${html(l('How private is this?'))}</summary>${html(l('What you send is sealed with a key from the code you scanned, so someone only listening on your network cannot read it. Someone able to change what travels on your network could: this page itself comes to your phone unsealed. The TV keeps nothing you send, unless you ask it to keep a password.'))}</details>
   </div>
-  <small>${html(l('What you send goes into the text field that is selected on the TV. It is sealed with a key from the code you scanned, so someone only listening on your network cannot read it. Someone able to change what travels on your network could: this page itself comes to your phone unsealed.'))}</small>
+  <div id="remote">
+    <div class="pad" dir="ltr">
+      <button data-key="up" aria-label="${html(l('Up'))}">&#9650;</button><button data-key="left" aria-label="${html(l('Left'))}">&#9664;</button><button data-key="ok">OK</button><button data-key="right" aria-label="${html(l('Right'))}">&#9654;</button><button data-key="down" aria-label="${html(l('Down'))}">&#9660;</button>
+    </div>
+    <div class="row" dir="ltr"><button data-key="back">${html(l('Back'))}</button><button data-key="playPause" aria-label="${html(l('Play or pause'))}">&#9654;&#10074;&#10074;</button><button data-key="menu">${html(l('Menu'))}</button></div>
+  </div>
 </main>
 <script id="words" type="application/json">${JSON.stringify(PHONE_TEXTS.map((text) => l(text))).replace(/</g, '\\u003c')}</script>
 <script src="/app.js"></script>
