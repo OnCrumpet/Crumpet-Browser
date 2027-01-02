@@ -8,7 +8,7 @@ What a piece of work did, what was verified and what was not, from 2026-12-24 on
   sentence or two, what was tried and on what, what was **not verified**, what was left.
   Reasons go in the decision, and how it was found in the commit message.
 - **Looking something up:** the file names are the index. Nothing here is to be read
-  through. `grep -n -iE 'not (verified|checked|tried|looked|done)|unverified' -A12
+  through. `grep -n -iE 'not (verified|checked|tried|looked|done)|unverified|left:' -A20
   docs/status/*some-word*` shows what is owed on one subject.
 - **Older entries** are in [archive/2026-12.md](archive/2026-12.md) (up to the 24th) and
   [archive/2026-11.md](archive/2026-11.md), which are long:
