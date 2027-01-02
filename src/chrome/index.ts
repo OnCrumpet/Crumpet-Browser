@@ -9,6 +9,7 @@
 // This file listens to the shell and starts the layer. Each screen is drawn
 // by a function in ./screens; how they look is in chrome.html; the parts
 // they are built from (rows, switches, icons) are in ./parts.
+import { phoneField } from '../layer/phone-field';
 import type { DownloadGlance } from '../shared/downloads';
 import { ipcRenderer } from 'electron';
 
@@ -116,6 +117,10 @@ ipcRenderer.on('longboard:type-address', () => {
 ipcRenderer.on('longboard:phone-text', (_event, id: unknown) => {
   if (typeof id === 'number') ui.layer?.phoneText(id);
 });
+// What a phone is told is selected on these screens.
+ipcRenderer.on('longboard:phone-look', (_event, id: unknown) =>
+  ipcRenderer.send('longboard:phone', { id, field: phoneField(document) }),
+);
 ipcRenderer.on('longboard:downloading', (_event, glance: DownloadGlance | null) => ui.layer?.downloading(glance));
 ipcRenderer.on('longboard:pinyin', (_event, typed: unknown, words: unknown) => ui.layer?.pinyin(typed, words));
 ipcRenderer.on('longboard:notice', (_event, text: unknown) => {

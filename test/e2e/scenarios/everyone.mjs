@@ -57,6 +57,15 @@ export default async function everyone() {
         );
         await chrome.press('ArrowDown', 600);
         check('and then it goes round', await chrome.focused(), 'phone-close');
+        await chrome.press('Enter', 500);
+        check(
+          '"Done" puts the panel away',
+          await until(
+            () => chrome.evaluate('!document.getElementById("phone-close")'),
+            (gone) => gone,
+          ),
+          true,
+        );
       }
     }
   });
