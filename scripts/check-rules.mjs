@@ -197,6 +197,15 @@ for (const file of files) {
   if (/(^|\/)adapters\//.test(file)) fail(8, file, 'site selectors live in profiles/, with their outline');
 }
 
+// Every session reads STATUS.md before it starts. At 270 KB it was the largest thing
+// any of them read, so it is held to a page: the record goes in docs/status/.
+const STATUS_MOST = 6000;
+const statusSize = Buffer.byteLength(readFileSync('docs/STATUS.md', 'utf8'));
+if (statusSize > STATUS_MOST)
+  problems.push(
+    `docs/STATUS.md is ${statusSize} bytes and may be ${STATUS_MOST}: keep where things stand, move the rest to docs/status/`,
+  );
+
 if (problems.length) {
   console.error(`Hard-rule check failed:\n  ${problems.join('\n  ')}`);
   process.exit(1);

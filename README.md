@@ -214,8 +214,9 @@ says where that file is).
 ## What works
 
 Any site should be usable; these are the ones somebody has actually sat
-through. "Tested" means by the owner or by script on the date in
-[docs/STATUS.md](docs/STATUS.md), which has the detail and the rough spots.
+through. "Tested" means by the owner or by script;
+[docs/STATUS.md](docs/STATUS.md) has the rough spots, and
+[docs/status](docs/status/README.md) the dates and the detail.
 Names are used only to say what was tested; see the notice at the foot.
 
 | Site | State | Notes |
@@ -311,7 +312,7 @@ profile (no programming needed), or change the code. Questions go to
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built |
 | [docs/PROFILES.md](docs/PROFILES.md) | The profile format, the catalogue, import and export |
 | [docs/LEGAL-GUARDRAILS.md](docs/LEGAL-GUARDRAILS.md) | The rules and why they exist |
-| [docs/STATUS.md](docs/STATUS.md) | What exists and what has been checked, newest first |
+| [docs/STATUS.md](docs/STATUS.md) | Where things stand, on one page; [docs/status](docs/status/README.md) has the record of what was checked |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Choices made, with dates and reasons |
 | [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) | What changed in each release |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Order of work |
